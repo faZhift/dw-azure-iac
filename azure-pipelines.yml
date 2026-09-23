@@ -8,6 +8,13 @@
 # never a re-merged or re-planned copy of it. Prod is the one stage gated
 # behind a human clicking approve (see the `production` Environment's
 # checks in Azure DevOps); dev and test apply automatically.
+#
+# Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows), not
+# `pwsh:`. This machine's PowerShell module environment has a conflict
+# that breaks the pwsh task before any of our own commands even run -
+# see docs/01-cicd-setup.md. These steps only ever run `terraform ...`
+# with some flags, no actual scripting logic, so cmd is sufficient and
+# sidesteps the problem entirely instead of depending on a fix for it.
 
 trigger:
   branches:
@@ -76,18 +83,10 @@ stages:
     jobs:
       - job: TerraformPlanDev
         steps:
-          - pwsh: |
-              $ErrorActionPreference = "Stop"
-              Set-Location "$(devDir)"
-              terraform init -input=false `
-                -backend-config="resource_group_name=$(TFSTATE_RG)" `
-                -backend-config="storage_account_name=$(TFSTATE_SA)" `
-                -backend-config="container_name=tfstate" `
-                -backend-config="key=dev.tfstate"
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-              terraform plan -input=false -out=tfplan
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          - script: |
+              cd /d "$(devDir)"
+              terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
+              terraform plan -input=false -out=tfplan || exit /b 1
             displayName: "terraform init + plan (dev)"
 
           - publish: "$(devDir)/tfplan"
@@ -109,18 +108,10 @@ stages:
               steps:
                 - download: current
                   artifact: tfplan-dev
-                - pwsh: |
-                    $ErrorActionPreference = "Stop"
-                    Set-Location "$(devDir)"
-                    terraform init -input=false `
-                      -backend-config="resource_group_name=$(TFSTATE_RG)" `
-                      -backend-config="storage_account_name=$(TFSTATE_SA)" `
-                      -backend-config="container_name=tfstate" `
-                      -backend-config="key=dev.tfstate"
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan"
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                - script: |
+                    cd /d "$(devDir)"
+                    terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan" || exit /b 1
                   displayName: "terraform apply (dev, from saved plan)"
 
   # ---------------------------------------------------------------------
@@ -135,18 +126,10 @@ stages:
     jobs:
       - job: TerraformPlanTest
         steps:
-          - pwsh: |
-              $ErrorActionPreference = "Stop"
-              Set-Location "$(testDir)"
-              terraform init -input=false `
-                -backend-config="resource_group_name=$(TFSTATE_RG)" `
-                -backend-config="storage_account_name=$(TFSTATE_SA)" `
-                -backend-config="container_name=tfstate" `
-                -backend-config="key=test.tfstate"
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-              terraform plan -input=false -out=tfplan
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          - script: |
+              cd /d "$(testDir)"
+              terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
+              terraform plan -input=false -out=tfplan || exit /b 1
             displayName: "terraform init + plan (test)"
 
           - publish: "$(testDir)/tfplan"
@@ -167,18 +150,10 @@ stages:
               steps:
                 - download: current
                   artifact: tfplan-test
-                - pwsh: |
-                    $ErrorActionPreference = "Stop"
-                    Set-Location "$(testDir)"
-                    terraform init -input=false `
-                      -backend-config="resource_group_name=$(TFSTATE_RG)" `
-                      -backend-config="storage_account_name=$(TFSTATE_SA)" `
-                      -backend-config="container_name=tfstate" `
-                      -backend-config="key=test.tfstate"
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan"
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                - script: |
+                    cd /d "$(testDir)"
+                    terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan" || exit /b 1
                   displayName: "terraform apply (test, from saved plan)"
 
   # ---------------------------------------------------------------------
@@ -195,18 +170,10 @@ stages:
     jobs:
       - job: TerraformPlanProd
         steps:
-          - pwsh: |
-              $ErrorActionPreference = "Stop"
-              Set-Location "$(prodDir)"
-              terraform init -input=false `
-                -backend-config="resource_group_name=$(TFSTATE_RG)" `
-                -backend-config="storage_account_name=$(TFSTATE_SA)" `
-                -backend-config="container_name=tfstate" `
-                -backend-config="key=prod.tfstate"
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-              terraform plan -input=false -out=tfplan
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          - script: |
+              cd /d "$(prodDir)"
+              terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
+              terraform plan -input=false -out=tfplan || exit /b 1
             displayName: "terraform init + plan (prod)"
 
           - publish: "$(prodDir)/tfplan"
@@ -227,16 +194,8 @@ stages:
               steps:
                 - download: current
                   artifact: tfplan-prod
-                - pwsh: |
-                    $ErrorActionPreference = "Stop"
-                    Set-Location "$(prodDir)"
-                    terraform init -input=false `
-                      -backend-config="resource_group_name=$(TFSTATE_RG)" `
-                      -backend-config="storage_account_name=$(TFSTATE_SA)" `
-                      -backend-config="container_name=tfstate" `
-                      -backend-config="key=prod.tfstate"
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan"
-                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                - script: |
+                    cd /d "$(prodDir)"
+                    terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan" || exit /b 1
                   displayName: "terraform apply (prod, from saved plan)"

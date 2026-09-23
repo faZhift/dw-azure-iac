@@ -198,6 +198,31 @@ just re-running the pipeline.
 
 ---
 
+## Troubleshooting: pipeline steps fail immediately with a PowerShell module error
+
+Symptom, in the failed step's log:
+
+```
+Error in TypeData "System.Security.AccessControl.ObjectSecurity": The member AuditToString is already present.
+...
+The 'ConvertTo-SecureString' command was found in the module 'Microsoft.PowerShell.Security',
+but the module could not be loaded.
+```
+
+This fails before any of the step's own commands run — it's the Azure
+Pipelines `pwsh` task itself failing to start, caused by a conflict in
+this machine's PowerShell module environment (duplicate/corrupted type
+data, commonly from multiple PowerShell installs polluting
+`PSModulePath`). It has nothing to do with Terraform.
+
+**Fix applied:** every self-hosted step in `azure-pipelines.yml` uses
+`script:` (which runs via `cmd.exe` on a Windows agent) instead of
+`pwsh:`. These steps only ever run `terraform ...` with some flags —
+no actual scripting logic — so cmd is sufficient, and it sidesteps the
+broken PowerShell environment entirely rather than depending on a fix
+for it. If you ever need real PowerShell logic in a self-hosted step,
+you'll need to actually repair the module conflict first.
+
 ## Checkpoint
 
 - Why does this setup have no Azure DevOps *service connection* at all?
