@@ -37,38 +37,60 @@ variables:
 stages:
   # ---------------------------------------------------------------------
   # Validate: syntax + internal consistency only. No Azure credentials
-  # involved, so this runs on a free, always-available Microsoft-hosted
-  # agent rather than the self-hosted one.
+  # needed - in principle this belongs on a free Microsoft-hosted agent
+  # instead of burning the self-hosted one's availability (that's still
+  # the right instinct for a mature org). It runs on local-pc here
+  # instead because a brand-new Azure DevOps org's Microsoft-hosted
+  # parallel jobs aren't enabled until Microsoft manually grants them,
+  # which isn't instant - see docs/01-cicd-setup.md. Once that grant
+  # comes through, switch `pool: { name: "local-pc" }` back to
+  # `pool: { vmImage: "ubuntu-latest" }` and the bash-on-Linux version
+  # of these steps (kept below, commented, for that day).
   # ---------------------------------------------------------------------
   - stage: Validate
     displayName: "Validate (fmt + validate, no Azure credentials)"
     pool:
-      vmImage: "ubuntu-latest"
+      name: "local-pc"
     jobs:
       - job: ValidateTerraform
         steps:
-          - bash: |
-              set -euo pipefail
-              curl -sSLo terraform.zip "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip"
-              sudo unzip -o terraform.zip -d /usr/local/bin
-              terraform -version
-            displayName: "Install Terraform $(terraformVersion)"
-
-          - bash: |
-              set -euo pipefail
-              # Root configs: full fmt + init + validate.
-              for dir in "$(bootstrapDir)" "$(devDir)" "$(testDir)" "$(prodDir)"; do
-                echo "== $dir =="
-                terraform -chdir="$dir" fmt -check -diff
-                terraform -chdir="$dir" init -backend=false -input=false
-                terraform -chdir="$dir" validate
-              done
-              # Modules have no provider block of their own (inherited from
-              # the calling environment), so only fmt applies standalone -
-              # see scripts/validate.ps1 for the full explanation.
-              echo "== $(moduleDir) (module) =="
-              terraform -chdir="$(moduleDir)" fmt -check -diff
+          - script: |
+              terraform -chdir="$(bootstrapDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(bootstrapDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(bootstrapDir)" validate || exit /b 1
+              terraform -chdir="$(devDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(devDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(devDir)" validate || exit /b 1
+              terraform -chdir="$(testDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(testDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(testDir)" validate || exit /b 1
+              terraform -chdir="$(prodDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(prodDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(prodDir)" validate || exit /b 1
+              terraform -chdir="$(moduleDir)" fmt -check -diff || exit /b 1
             displayName: "terraform fmt -check && terraform validate"
+          # Modules have no provider block of their own (inherited from
+          # the calling environment), so only fmt applies standalone to
+          # $(moduleDir) - see scripts/validate.ps1 for the full
+          # explanation of why.
+
+          # --- Microsoft-hosted version, once parallel jobs are granted ---
+          # pool: { vmImage: "ubuntu-latest" }
+          # steps:
+          #   - bash: |
+          #       set -euo pipefail
+          #       curl -sSLo terraform.zip "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip"
+          #       sudo unzip -o terraform.zip -d /usr/local/bin
+          #     displayName: "Install Terraform $(terraformVersion)"
+          #   - bash: |
+          #       set -euo pipefail
+          #       for dir in "$(bootstrapDir)" "$(devDir)" "$(testDir)" "$(prodDir)"; do
+          #         terraform -chdir="$dir" fmt -check -diff
+          #         terraform -chdir="$dir" init -backend=false -input=false
+          #         terraform -chdir="$dir" validate
+          #       done
+          #       terraform -chdir="$(moduleDir)" fmt -check -diff
+          #     displayName: "terraform fmt -check && terraform validate"
 
   # ---------------------------------------------------------------------
   # Dev: fast feedback, no approval gate. Plan runs on every PR too, as
