@@ -1,7 +1,13 @@
-# See docs/01-cicd-setup.md for the full setup runbook and the reasoning
-# behind every non-obvious choice below (why no service connection, why
-# Validate runs on a different agent than Plan/Apply, why Apply needs
-# TFSTATE_RG/TFSTATE_SA as pipeline variables).
+# See docs/01-cicd-setup.md for the full setup runbook and reasoning.
+#
+# Promotion model: one branch (main) is the single source of truth. A
+# pull request gets a dry run (Validate + Plan Dev) as a check, before
+# merge. A push to main walks the SAME commit through every environment
+# in order - Plan then Apply, dev, then test, then prod - so what reaches
+# prod is provably the exact thing that was planned and applied to test,
+# never a re-merged or re-planned copy of it. Prod is the one stage gated
+# behind a human clicking approve (see the `production` Environment's
+# checks in Azure DevOps); dev and test apply automatically.
 
 trigger:
   branches:
@@ -15,8 +21,11 @@ pr:
 
 variables:
   terraformVersion: "1.16.2"
-  environmentDir: "terraform/environment"
   bootstrapDir: "terraform/bootstrap"
+  moduleDir: "terraform/modules/workload"
+  devDir: "terraform/environments/dev"
+  testDir: "terraform/environments/test"
+  prodDir: "terraform/environments/prod"
 
 stages:
   # ---------------------------------------------------------------------
@@ -40,80 +49,194 @@ stages:
 
           - bash: |
               set -euo pipefail
-              for dir in "$(bootstrapDir)" "$(environmentDir)"; do
+              # Root configs: full fmt + init + validate.
+              for dir in "$(bootstrapDir)" "$(devDir)" "$(testDir)" "$(prodDir)"; do
                 echo "== $dir =="
                 terraform -chdir="$dir" fmt -check -diff
-                # -backend=false: this only needs provider schemas to
-                # validate against, not a real backend connection.
                 terraform -chdir="$dir" init -backend=false -input=false
                 terraform -chdir="$dir" validate
               done
+              # Modules have no provider block of their own (inherited from
+              # the calling environment), so only fmt applies standalone -
+              # see scripts/validate.ps1 for the full explanation.
+              echo "== $(moduleDir) (module) =="
+              terraform -chdir="$(moduleDir)" fmt -check -diff
             displayName: "terraform fmt -check && terraform validate"
 
   # ---------------------------------------------------------------------
-  # Plan: reads real Azure state to compute a diff. Needs the self-hosted
-  # agent's cached `az login` session — see docs/01-cicd-setup.md Step 5.
-  # Runs on every PR and every push to main.
+  # Dev: fast feedback, no approval gate. Plan runs on every PR too, as
+  # the dry run you see before merging.
   # ---------------------------------------------------------------------
-  - stage: Plan
-    displayName: "Plan (reads Azure state)"
+  - stage: PlanDev
+    displayName: "Plan Dev (dry run)"
     dependsOn: Validate
     condition: succeeded()
     pool:
       name: "local-pc"
     jobs:
-      - job: TerraformPlan
+      - job: TerraformPlanDev
         steps:
           - pwsh: |
               $ErrorActionPreference = "Stop"
-              Set-Location "$(environmentDir)"
+              Set-Location "$(devDir)"
               terraform init -input=false `
                 -backend-config="resource_group_name=$(TFSTATE_RG)" `
                 -backend-config="storage_account_name=$(TFSTATE_SA)" `
                 -backend-config="container_name=tfstate" `
-                -backend-config="key=environment.tfstate"
+                -backend-config="key=dev.tfstate"
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
               terraform plan -input=false -out=tfplan
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            displayName: "terraform init + plan"
+            displayName: "terraform init + plan (dev)"
 
-          - publish: "$(environmentDir)/tfplan"
-            artifact: tfplan
+          - publish: "$(devDir)/tfplan"
+            artifact: tfplan-dev
 
-  # ---------------------------------------------------------------------
-  # Apply: writes to Azure. Only runs on main (never on a PR), and only
-  # after a human approves the `production` environment check — the one
-  # manual gate in this pipeline, placed at the one irreversible step.
-  # ---------------------------------------------------------------------
-  - stage: Apply
-    displayName: "Apply (writes to Azure - manual approval gate)"
-    dependsOn: Plan
-    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  - stage: ApplyDev
+    displayName: "Apply Dev (auto)"
+    dependsOn: PlanDev
+    # Only real merges to main go further than a dry run - a PR stops here.
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
     pool:
       name: "local-pc"
     jobs:
-      - deployment: TerraformApply
+      - deployment: TerraformApplyDev
+        environment: dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: tfplan-dev
+                - pwsh: |
+                    $ErrorActionPreference = "Stop"
+                    Set-Location "$(devDir)"
+                    terraform init -input=false `
+                      -backend-config="resource_group_name=$(TFSTATE_RG)" `
+                      -backend-config="storage_account_name=$(TFSTATE_SA)" `
+                      -backend-config="container_name=tfstate" `
+                      -backend-config="key=dev.tfstate"
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan"
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  displayName: "terraform apply (dev, from saved plan)"
+
+  # ---------------------------------------------------------------------
+  # Test: same shape as dev, one rung up. Still no approval gate.
+  # ---------------------------------------------------------------------
+  - stage: PlanTest
+    displayName: "Plan Test (dry run)"
+    dependsOn: ApplyDev
+    condition: succeeded()
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: TerraformPlanTest
+        steps:
+          - pwsh: |
+              $ErrorActionPreference = "Stop"
+              Set-Location "$(testDir)"
+              terraform init -input=false `
+                -backend-config="resource_group_name=$(TFSTATE_RG)" `
+                -backend-config="storage_account_name=$(TFSTATE_SA)" `
+                -backend-config="container_name=tfstate" `
+                -backend-config="key=test.tfstate"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+              terraform plan -input=false -out=tfplan
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            displayName: "terraform init + plan (test)"
+
+          - publish: "$(testDir)/tfplan"
+            artifact: tfplan-test
+
+  - stage: ApplyTest
+    displayName: "Apply Test (auto)"
+    dependsOn: PlanTest
+    condition: succeeded()
+    pool:
+      name: "local-pc"
+    jobs:
+      - deployment: TerraformApplyTest
+        environment: test
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: tfplan-test
+                - pwsh: |
+                    $ErrorActionPreference = "Stop"
+                    Set-Location "$(testDir)"
+                    terraform init -input=false `
+                      -backend-config="resource_group_name=$(TFSTATE_RG)" `
+                      -backend-config="storage_account_name=$(TFSTATE_SA)" `
+                      -backend-config="container_name=tfstate" `
+                      -backend-config="key=test.tfstate"
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan"
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  displayName: "terraform apply (test, from saved plan)"
+
+  # ---------------------------------------------------------------------
+  # Prod: the one stage a human has to approve. See docs/01-cicd-setup.md
+  # for creating the `production` Environment's approval check - that
+  # check is what actually pauses this stage, not anything in this file.
+  # ---------------------------------------------------------------------
+  - stage: PlanProd
+    displayName: "Plan Prod (dry run)"
+    dependsOn: ApplyTest
+    condition: succeeded()
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: TerraformPlanProd
+        steps:
+          - pwsh: |
+              $ErrorActionPreference = "Stop"
+              Set-Location "$(prodDir)"
+              terraform init -input=false `
+                -backend-config="resource_group_name=$(TFSTATE_RG)" `
+                -backend-config="storage_account_name=$(TFSTATE_SA)" `
+                -backend-config="container_name=tfstate" `
+                -backend-config="key=prod.tfstate"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+              terraform plan -input=false -out=tfplan
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            displayName: "terraform init + plan (prod)"
+
+          - publish: "$(prodDir)/tfplan"
+            artifact: tfplan-prod
+
+  - stage: ApplyProd
+    displayName: "Apply Prod (manual approval gate)"
+    dependsOn: PlanProd
+    condition: succeeded()
+    pool:
+      name: "local-pc"
+    jobs:
+      - deployment: TerraformApplyProd
         environment: production
         strategy:
           runOnce:
             deploy:
               steps:
                 - download: current
-                  artifact: tfplan
-
+                  artifact: tfplan-prod
                 - pwsh: |
                     $ErrorActionPreference = "Stop"
-                    Set-Location "$(environmentDir)"
+                    Set-Location "$(prodDir)"
                     terraform init -input=false `
                       -backend-config="resource_group_name=$(TFSTATE_RG)" `
                       -backend-config="storage_account_name=$(TFSTATE_SA)" `
                       -backend-config="container_name=tfstate" `
-                      -backend-config="key=environment.tfstate"
+                      -backend-config="key=prod.tfstate"
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-                    # Apply the exact plan Plan computed - never re-plan
-                    # implicitly at apply time.
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan/tfplan"
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan"
                     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                  displayName: "terraform apply (from saved plan)"
+                  displayName: "terraform apply (prod, from saved plan)"

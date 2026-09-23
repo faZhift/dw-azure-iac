@@ -1,7 +1,6 @@
 variable "workload_name" {
   description = "Short name for the workload. Becomes part of every resource name."
   type        = string
-  default     = "iaclab"
 
   validation {
     condition     = length(var.workload_name) >= 3 && length(var.workload_name) <= 10
@@ -12,7 +11,6 @@ variable "workload_name" {
 variable "environment" {
   description = "Deployment environment. Drives naming and, later, SKU selection."
   type        = string
-  default     = "dev"
 
   validation {
     condition     = contains(["dev", "test", "prod"], var.environment)
@@ -21,7 +19,7 @@ variable "environment" {
 }
 
 variable "location" {
-  description = "Azure region for everything in this config. Fixed project-wide."
+  description = "Azure region for everything this module creates."
   type        = string
   default     = "northcentralus"
 }

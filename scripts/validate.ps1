@@ -10,6 +10,15 @@
     azure-pipelines.yml), so a failure here is a failure there too, before
     you ever push.
 
+    Root configs (terraform/bootstrap, terraform/environments/*) get the
+    full treatment: fmt -check, init -backend=false, validate. Modules
+    (terraform/modules/*) only get fmt -check - a bare module has no
+    provider block of its own (it inherits one from whichever environment
+    calls it), so `terraform validate` run directly inside a module
+    directory fails for reasons that have nothing to do with whether the
+    module is actually correct. Modules are exercised for real when their
+    calling environment is validated.
+
 .EXAMPLE
     ./scripts/validate.ps1
 #>
@@ -23,18 +32,31 @@ if (-not (Get-Command terraform -ErrorAction SilentlyContinue)) {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$configDirs = Get-ChildItem -Path (Join-Path $repoRoot 'terraform') -Directory |
-    Where-Object { Get-ChildItem -Path $_.FullName -Filter '*.tf' -File }
+$terraformRoot = Join-Path $repoRoot 'terraform'
 
-if ($configDirs.Count -eq 0) {
+$rootDirs = @()
+if (Test-Path (Join-Path $terraformRoot 'bootstrap')) {
+    $rootDirs += Get-Item (Join-Path $terraformRoot 'bootstrap')
+}
+if (Test-Path (Join-Path $terraformRoot 'environments')) {
+    $rootDirs += Get-ChildItem -Path (Join-Path $terraformRoot 'environments') -Directory
+}
+
+$moduleDirs = @()
+if (Test-Path (Join-Path $terraformRoot 'modules')) {
+    $moduleDirs += Get-ChildItem -Path (Join-Path $terraformRoot 'modules') -Directory
+}
+
+if ($rootDirs.Count -eq 0 -and $moduleDirs.Count -eq 0) {
     Write-Host "No Terraform configs found under terraform/." -ForegroundColor Yellow
     return
 }
 
-Write-Host "Validating $($configDirs.Count) config(s)`n" -ForegroundColor Cyan
+Write-Host "Validating $($rootDirs.Count) root config(s), fmt-checking $($moduleDirs.Count) module(s)`n" -ForegroundColor Cyan
 
 $failed = @()
-foreach ($dir in $configDirs) {
+
+foreach ($dir in $rootDirs) {
     $relative = [IO.Path]::GetRelativePath($repoRoot, $dir.FullName)
     Write-Host "== $relative ==" -ForegroundColor Cyan
 
@@ -63,6 +85,20 @@ foreach ($dir in $configDirs) {
         Write-Host "FAIL" -ForegroundColor Red
         $validateOutput | ForEach-Object { Write-Host "      $_" -ForegroundColor Red }
         $failed += "$relative (validate)"
+        continue
+    }
+    Write-Host "OK" -ForegroundColor Green
+}
+
+foreach ($dir in $moduleDirs) {
+    $relative = [IO.Path]::GetRelativePath($repoRoot, $dir.FullName)
+    Write-Host "== $relative (module) ==" -ForegroundColor Cyan
+
+    Write-Host "  fmt -check " -NoNewline
+    & terraform "-chdir=$($dir.FullName)" fmt -check -diff | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAIL (run 'terraform fmt' to fix)" -ForegroundColor Red
+        $failed += "$relative (fmt)"
         continue
     }
     Write-Host "OK" -ForegroundColor Green

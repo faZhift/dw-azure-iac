@@ -128,41 +128,73 @@ first thing to check.
 
 ## Step 6 — Understand what the pipeline will and won't need a login for
 
-`azure-pipelines.yml` (repo root) has three stages:
+`azure-pipelines.yml` (repo root) has seven stages — one `Validate`, then
+`Plan`/`Apply` pairs for each of dev, test, prod in order. See
+[terraform/README.md](../terraform/README.md#the-promotion-model) for why
+it's shaped this way (one branch, environments as folders, not branches).
 
 | Stage | Runs on | Needs Azure auth? | Trigger |
 |-------|---------|--------------------|---------|
 | `Validate` | Microsoft-hosted (`ubuntu-latest`) | No — `fmt`/`validate` only check syntax and internal consistency | every push, every PR |
-| `Plan` | self-hosted (`local-pc`) | Yes — reads real Azure state to compute a diff | every PR |
-| `Apply` | self-hosted (`local-pc`) | Yes — writes to Azure | only on `main`, after manual approval |
+| `PlanDev` | self-hosted (`local-pc`) | Yes — reads real Azure state to compute a diff | every push, every PR (this is the dry run a PR shows you) |
+| `ApplyDev` | self-hosted (`local-pc`) | Yes — writes to Azure | only on `main` (never on a PR); no approval needed |
+| `PlanTest` | self-hosted (`local-pc`) | Yes | after `ApplyDev` succeeds |
+| `ApplyTest` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanTest`; no approval needed |
+| `PlanProd` | self-hosted (`local-pc`) | Yes | after `ApplyTest` succeeds |
+| `ApplyProd` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanProd`; **pauses for manual approval** |
 
 **Why split Validate onto a Microsoft-hosted agent:** it's free, always
 available, and needs nothing from your PC — no reason to burn your own
 machine's availability on a check that doesn't touch Azure. Only the
 stages that actually need the self-hosted identity use it.
 
-## Step 7 — Create the pipeline
+**Why dev/test auto-apply but prod doesn't:** a deliberate choice, not a
+default — fast feedback for the environments where mistakes are cheap,
+one deliberate human checkpoint for the one where they aren't.
+
+## Step 7 — Gate `ApplyProd` behind manual approval, before the first run
+
+Do this **before** running the pipeline for the first time. Here's why
+order matters: a `deployment` job targeting an Environment that doesn't
+exist yet (like `dev` or `test`) just auto-creates it, with no checks, on
+first use — fine, since those don't need a gate. But `production` needs
+its approval check attached *before* the first prod deploy ever runs, or
+that first run sails through ungated.
+
+1. **Pipelines → Environments → New environment**, name it `production`
+   (must match `environment: production` in `azure-pipelines.yml` exactly).
+2. On the environment, **Approvals and checks → Approvals** → add
+   yourself as an approver.
+3. When the pipeline reaches `ApplyProd`, Azure DevOps will pause and wait
+   for your sign-off there before running `terraform apply` — even though
+   the pipeline triggered automatically all the way through dev and test.
+
+**Why require a click here specifically:** `Validate` and every `Plan` are
+read-only/side-effect-free, and `ApplyDev`/`ApplyTest` are cheap to
+re-apply or tear down if wrong. `ApplyProd` changes real, billed
+resources that (eventually) matter. The one manual gate in this whole
+automated pipeline is placed at the one step that isn't reversible by
+just re-running the pipeline.
+
+## Step 8 — Create the pipeline and set its variables
 
 1. In the project: **Pipelines → New pipeline → Azure Repos Git** → select
    this repo → **Existing Azure Pipelines YAML file** → `/azure-pipelines.yml`.
-2. Run it. The `Validate` stage should go green immediately. `Plan` will
-   only go green once Step 5 is done and the agent (`.\run.cmd`) is
-   running and listening.
+2. On the review screen, **don't run it yet** — click the dropdown next to
+   **Run** and choose **Save** instead.
+3. **Edit → Variables → New variable**, add two (values are the outputs
+   from `terraform/bootstrap`'s `apply` — see
+   [terraform/bootstrap/README.md](../terraform/bootstrap/README.md)):
+   - `TFSTATE_RG` = the resource group name (e.g. `rg-iaclab-tfstate`)
+   - `TFSTATE_SA` = the storage account name (e.g. `stiaclabtfstateXXXXXX`)
 
-## Step 8 — Gate `Apply` behind manual approval
-
-1. **Pipelines → Environments → New environment**, name it `production`.
-2. On the environment, **Approvals and checks → Approvals** → add
-   yourself as an approver.
-3. In `azure-pipelines.yml`, the `Apply` stage deploys to this environment
-   (see the `environment: production` line) — Azure DevOps will pause and
-   wait for your sign-off there before running `terraform apply`, even
-   though the pipeline triggered automatically.
-
-**Why require a click here specifically:** `Validate` and `Plan` are
-read-only/side-effect-free. `Apply` changes real, billed cloud resources.
-The one manual gate in this whole automated pipeline is placed at the
-one step that isn't reversible by re-running the pipeline.
+   Neither is a secret — they're just names — but they're
+   environment-specific (regenerating `bootstrap` gives a new storage
+   account name), so they live as pipeline variables, not hardcoded in
+   the YAML that's shared across every clone of this repo.
+4. **Now** run it. `Validate` should go green immediately. `PlanDev`
+   onward will only go green once the agent (`.\run.cmd`) is running and
+   listening, and Step 5's `az login` is done.
 
 ---
 
@@ -171,6 +203,9 @@ one step that isn't reversible by re-running the pipeline.
 - Why does this setup have no Azure DevOps *service connection* at all?
 - If the agent's `az login` session expires, which pipeline stage fails
   first, and what does the error look like?
-- Why does `Validate` run on a different agent than `Plan`/`Apply`?
-- What would have to change to make `Apply` run without you present at
-  your PC? (See the Managed Identity VM note in the README.)
+- Why does `Validate` run on a different agent than the `Plan`/`Apply` stages?
+- Why does a pull request only ever reach `PlanDev`, never `ApplyDev`?
+- If you created `production`'s approval check *after* the pipeline's
+  first run instead of before, what would have gone wrong?
+- What would have to change to make `ApplyProd` run without you present
+  at your PC? (See the Managed Identity VM note in the README.)

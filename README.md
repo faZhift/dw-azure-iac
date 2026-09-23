@@ -61,8 +61,9 @@ them implicitly rather than through app registration.
 | Path | Purpose |
 |------|---------|
 | `terraform/bootstrap/` | One-time, locally-stated config that creates the remote state storage account itself (the classic chicken-and-egg: you can't store a thing's state before the storage for state exists). Run manually, once, not from the pipeline. |
-| `terraform/` | The actual lab environment, using the `azurerm` remote backend created by bootstrap. Built up in stages, same spirit as before. |
-| `azure-pipelines.yml` | The Azure DevOps pipeline definition: validate → plan → apply. |
+| `terraform/modules/workload/` | The actual resource definitions. No backend, no provider block - both inherited from whichever environment calls it, which is what keeps dev/test/prod structurally identical. |
+| `terraform/environments/{dev,test,prod}/` | Thin, near-identical wrappers around the module, one per environment, each with its own remote state file. See [terraform/README.md](terraform/README.md#the-promotion-model) for the promotion model - one branch, not one branch per environment. |
+| `azure-pipelines.yml` | The pipeline: validate → (plan → apply) × dev, test, prod, in order, with `prod` gated behind manual approval. |
 | `docs/` | Setup and concept notes, in the order you need them. |
 
 ---
@@ -71,4 +72,4 @@ them implicitly rather than through app registration.
 
 1. [docs/01-cicd-setup.md](docs/01-cicd-setup.md) — tooling, Azure DevOps org/project, the self-hosted agent, the pipeline itself.
 2. [terraform/bootstrap/README.md](terraform/bootstrap/README.md) — create remote state storage (manual, one-time).
-3. Then the numbered stages under `terraform/`.
+3. [terraform/README.md](terraform/README.md) — the environment/module layout and promotion model.
