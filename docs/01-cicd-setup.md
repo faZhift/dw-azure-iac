@@ -95,11 +95,17 @@ Expand-Archive agent.zip -DestinationPath .
 - **Agent pool**: `local-pc`
 - **Agent name**: default is fine.
 - **Run as a service?** — say **no** for now, and instead run it
-  interactively (`.\run.cmd`) in a terminal you keep open. This matters:
-  the pipeline authenticates to Azure by reusing this Windows user's
-  cached `az login` session (`%USERPROFILE%\.azure`). A Windows *service*
-  runs under a different account by default and won't see that cache. You
-  can switch to a service later, configured to "run as" your own Windows
+  interactively in a terminal you keep open, using
+  **`.\run-clean.cmd`** (not `.\run.cmd` — see the PSModulePath
+  troubleshooting section below for why this matters; `run-clean.cmd` is
+  a wrapper added after hitting that bug, not something `config.cmd`
+  creates for you, so if `C:\azagent\run-clean.cmd` doesn't exist yet,
+  recreate it — contents are in the troubleshooting section). Running
+  interactively (vs. as a service) matters too: the pipeline
+  authenticates to Azure by reusing this Windows user's cached
+  `az login` session (`%USERPROFILE%\.azure`). A Windows *service* runs
+  under a different account by default and won't see that cache. You can
+  switch to a service later, configured to "run as" your own Windows
   account specifically — that's the upgrade path, not today's setup.
 
 ## Step 5 — Authenticate the agent's identity to Azure
@@ -193,8 +199,47 @@ just re-running the pipeline.
    account name), so they live as pipeline variables, not hardcoded in
    the YAML that's shared across every clone of this repo.
 4. **Now** run it. `Validate` should go green immediately. `PlanDev`
-   onward will only go green once the agent (`.\run.cmd`) is running and
-   listening, and Step 5's `az login` is done.
+   onward will only go green once the agent (`.\run-clean.cmd`) is
+   running and listening, and Step 5's `az login` is done.
+
+## Troubleshooting: a stage sits at "pending" forever, never starts
+
+The very first time a pipeline uses a given agent pool, or a given
+Environment (`dev`/`test`/`production`), Azure DevOps requires an
+explicit one-time authorization before it'll actually run anything
+there — normally this shows up as a "This pipeline needs permission to
+access resources" prompt with a **Permit** button, **in the UI, on that
+specific run**. If you trigger the run any other way (API, CLI, or just
+miss the prompt), the stage just sits at `pending` silently — no error,
+no explanation, it simply never starts.
+
+**Fix:** open the run in the Azure DevOps UI. If a stage is stuck
+pending, there should be a permission prompt visible on that stage —
+click **Permit**. If you don't see one and it's still stuck, check
+**Project settings → Agent pools → local-pc → Security**, and
+**Pipelines → Environments → (dev/test/production) → Approvals and
+checks → Pipeline permissions**, and make sure this pipeline is
+authorized on each. Once granted for a given pool/environment, it's
+permanent — you won't hit this again for that pool/environment unless
+you delete and recreate it.
+
+## Operating the pipeline from the command line
+
+Useful once you don't want to click through the UI for every run:
+
+```powershell
+az extension add --name azure-devops
+az devops configure --defaults organization=https://dev.azure.com/ETSU-WATSOND4 project=dw-azure-iac
+
+# Trigger a run on main
+az pipelines run --id 1 --branch main
+
+# Check a run's stage-level status (replace <buildId> with the id printed above)
+az devops invoke --area build --resource timeline --route-parameters project=dw-azure-iac buildId=<buildId> --org https://dev.azure.com/ETSU-WATSOND4 --query "records[?type=='Stage'].{name:name, state:state, result:result}" -o table
+```
+
+Approving the `production` gate still has to happen in the UI —
+deliberately not scripted, same reasoning as the approval gate itself.
 
 ---
 

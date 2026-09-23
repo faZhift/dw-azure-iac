@@ -46,3 +46,25 @@ Since this uses the same remote state the pipeline does, a `plan` you run
 locally and a `plan` the pipeline runs will agree - there's exactly one
 source of truth for what's actually deployed. Swap `dev` for `test`/`prod`
 (and the matching `key=`) to work against those instead.
+
+Current bootstrap values (from `terraform/bootstrap`'s last `apply`):
+`resource_group_name=rg-iaclab-tfstate`, `storage_account_name=stiaclabtfstated4zp8b`,
+`container_name=tfstate`.
+
+## Tearing an environment down
+
+Nothing here destroys resources automatically - not on a schedule, not
+after some idle period. An environment exists until someone deliberately
+destroys it. To do that, initialize it as above, then:
+
+```powershell
+terraform destroy
+```
+
+This is manual and deliberate on purpose, same reasoning as the `prod`
+approval gate - destruction should never happen silently. Right now this
+only costs a `terraform plan`'s worth of API calls either way, since the
+only thing each environment contains so far is an empty resource group
+(free on its own). That changes once real workload resources land in
+`modules/workload` - at that point, an idle `dev`/`test` left running
+between sessions starts actually costing (student) credit.
