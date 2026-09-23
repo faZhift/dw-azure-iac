@@ -1,0 +1,176 @@
+# 01 — CI/CD setup (Azure DevOps, self-hosted agent)
+
+This is a manual runbook, not a script. Several steps create external
+accounts/resources (an Azure DevOps org, a Personal Access Token, a running
+agent service) that have to go through a browser under your own identity —
+they're deliberately not automated so you can see, and later repeat,
+exactly what each one does.
+
+Read [README.md](../README.md#why-azure-devops-and-why-a-self-hosted-agent)
+first if you haven't — it explains *why* this path (self-hosted agent, no
+service connection, no service principal) is the one that works under this
+tenant's `allowedToCreateApps: false` restriction.
+
+---
+
+## Step 1 — Create an Azure DevOps organization
+
+Go to **https://dev.azure.com** and sign in. This is a separate account
+system from Entra ID app registrations — any Microsoft account (including
+your ETSU one) can create a free Azure DevOps organization; it isn't
+gated by the tenant policy that blocks app registrations.
+
+1. Click **New organization**.
+2. Pick a name (e.g. `<yourname>-iac-lab`) — this becomes part of your org
+   URL: `https://dev.azure.com/<org-name>`.
+3. Choose a region close to you for the org's own data (this is unrelated
+   to where your Azure *resources* live — North Central US stays the
+   resource region regardless).
+
+**Why Azure DevOps and not GitHub Actions**, given you already chose Azure
+DevOps: it has first-class self-hosted agent pools with a simple
+registration flow, and pipeline YAML lives in the same product as the
+repo, work items, and (later) environments/approvals — one place instead
+of stitching GitHub + a separate secrets story together.
+
+## Step 2 — Create a project and push this repo
+
+1. In the new org, click **New project**. Name it `azure-iac-lab`,
+   visibility **Private**, version control **Git**.
+2. The empty project's "Repos" tab shows push instructions. From this
+   repo's root:
+
+   ```powershell
+   git remote add origin https://dev.azure.com/<org-name>/azure-iac-lab/_git/azure-iac-lab
+   git push -u origin main
+   ```
+
+   The first push will prompt a browser sign-in (Azure DevOps uses Entra
+   ID for repo auth, but this is just *authenticating as yourself* to read/write
+   a git repo — not creating an app registration, so it's unaffected by the
+   tenant policy).
+
+**Why push before the pipeline exists:** Azure Pipelines is defined by a
+YAML file *in* the repo. The pipeline can't exist as "connected to this
+repo" until the repo exists on the server.
+
+## Step 3 — Create an agent pool and a Personal Access Token (PAT)
+
+1. In the project, go to **Project settings → Agent pools → Add pool**.
+   Choose **Self-hosted**, name it `local-pc` (or similar — the pipeline
+   YAML will reference this name).
+2. Click into the new pool → **Agents** tab → **New agent**. This shows a
+   download link and the exact commands below — follow along, don't just
+   copy blindly, since the version number changes over time.
+3. You'll need a PAT to let the agent register itself. Click your user
+   icon (top right) → **Personal access tokens → New Token**. Scope:
+   **Agent Pools → Read & manage**. Expiration: 30 days is fine to start
+   (you'll rotate it — a PAT is a credential, treat it like a password:
+   never commit it, never paste it somewhere it'll be logged).
+
+**Why a PAT and not something else:** the agent has to prove to Azure
+DevOps that it's allowed to register itself into your pool. A PAT scoped
+to just "Agent Pools" is the minimum-privilege way to do that — it can't
+read your code or touch pipelines, only register/deregister agents.
+
+## Step 4 — Install and run the agent on this PC
+
+Run these yourself, in your own terminal — the config step prompts for
+the PAT interactively, and typing a secret into a tool that logs its
+input (like this session's transcript) defeats the purpose of it being a
+secret.
+
+```powershell
+mkdir C:\azagent
+cd C:\azagent
+# Download link + exact version comes from the "New agent" dialog in step 3
+Invoke-WebRequest -Uri https://vstsagentpackage.azureedge.net/agent/<version>/vsts-agent-win-x64-<version>.zip -OutFile agent.zip
+Expand-Archive agent.zip -DestinationPath .
+.\config.cmd
+```
+
+`config.cmd` will ask for:
+- **Server URL**: `https://dev.azure.com/<org-name>`
+- **Authentication type**: `PAT` → paste the token from Step 3.
+- **Agent pool**: `local-pc`
+- **Agent name**: default is fine.
+- **Run as a service?** — say **no** for now, and instead run it
+  interactively (`.\run.cmd`) in a terminal you keep open. This matters:
+  the pipeline authenticates to Azure by reusing this Windows user's
+  cached `az login` session (`%USERPROFILE%\.azure`). A Windows *service*
+  runs under a different account by default and won't see that cache. You
+  can switch to a service later, configured to "run as" your own Windows
+  account specifically — that's the upgrade path, not today's setup.
+
+## Step 5 — Authenticate the agent's identity to Azure
+
+In the **same terminal session** the agent runs in (so it shares the
+same `%USERPROFILE%\.azure` token cache):
+
+```powershell
+az login
+az account set --subscription "Azure for Students"
+```
+
+This is the only Azure authentication step in the entire pipeline. There
+is no service connection, no service principal, no client secret,
+anywhere. Terraform's `azurerm` provider, when given no explicit
+credentials, falls back to whatever `az` is currently logged in as — so
+as long as this terminal (and therefore the agent process it spawns) has
+a valid `az login` session, `terraform plan`/`apply` running as a
+pipeline step just works.
+
+**Consequence to plan around:** this session eventually expires (Entra ID
+refresh tokens are long-lived but not infinite — expect to redo this every
+couple of months, sooner if you explicitly sign out or change your
+password). When a pipeline run fails with an auth error, this is the
+first thing to check.
+
+## Step 6 — Understand what the pipeline will and won't need a login for
+
+`azure-pipelines.yml` (repo root) has three stages:
+
+| Stage | Runs on | Needs Azure auth? | Trigger |
+|-------|---------|--------------------|---------|
+| `Validate` | Microsoft-hosted (`ubuntu-latest`) | No — `fmt`/`validate` only check syntax and internal consistency | every push, every PR |
+| `Plan` | self-hosted (`local-pc`) | Yes — reads real Azure state to compute a diff | every PR |
+| `Apply` | self-hosted (`local-pc`) | Yes — writes to Azure | only on `main`, after manual approval |
+
+**Why split Validate onto a Microsoft-hosted agent:** it's free, always
+available, and needs nothing from your PC — no reason to burn your own
+machine's availability on a check that doesn't touch Azure. Only the
+stages that actually need the self-hosted identity use it.
+
+## Step 7 — Create the pipeline
+
+1. In the project: **Pipelines → New pipeline → Azure Repos Git** → select
+   this repo → **Existing Azure Pipelines YAML file** → `/azure-pipelines.yml`.
+2. Run it. The `Validate` stage should go green immediately. `Plan` will
+   only go green once Step 5 is done and the agent (`.\run.cmd`) is
+   running and listening.
+
+## Step 8 — Gate `Apply` behind manual approval
+
+1. **Pipelines → Environments → New environment**, name it `production`.
+2. On the environment, **Approvals and checks → Approvals** → add
+   yourself as an approver.
+3. In `azure-pipelines.yml`, the `Apply` stage deploys to this environment
+   (see the `environment: production` line) — Azure DevOps will pause and
+   wait for your sign-off there before running `terraform apply`, even
+   though the pipeline triggered automatically.
+
+**Why require a click here specifically:** `Validate` and `Plan` are
+read-only/side-effect-free. `Apply` changes real, billed cloud resources.
+The one manual gate in this whole automated pipeline is placed at the
+one step that isn't reversible by re-running the pipeline.
+
+---
+
+## Checkpoint
+
+- Why does this setup have no Azure DevOps *service connection* at all?
+- If the agent's `az login` session expires, which pipeline stage fails
+  first, and what does the error look like?
+- Why does `Validate` run on a different agent than `Plan`/`Apply`?
+- What would have to change to make `Apply` run without you present at
+  your PC? (See the Managed Identity VM note in the README.)

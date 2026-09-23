@@ -1,67 +1,74 @@
 # azure-iac-lab
 
-A progressive, hands-on project for learning Infrastructure as Code on Azure —
-**Bicep first, then Terraform**, building the same environment twice so the
-differences between the two models become obvious rather than abstract.
+A hands-on project for learning Infrastructure as Code on Azure with
+**Terraform**, wired to a real CI/CD pipeline from day one instead of bolted
+on at the end.
 
-Everything here is written and validated **offline**. No Azure subscription is
-needed until the deploy stages, which are clearly marked.
-
----
-
-## The scenario
-
-We build one realistic environment, in stages: the infrastructure behind a small
-internal web application — storage, a network, a secrets store, an app host, and
-observability — then wire it to CI/CD across dev/test/prod.
-
-Each stage is a self-contained folder plus a `README.md` explaining **why**, not
-just what. Each stage is also one commit, so `git log` becomes the lesson index.
+All resources target **North Central US** (`northcentralus`) — chosen once,
+used everywhere, so naming and provider config never have to think about it
+twice.
 
 ---
 
-## Roadmap
+## Why CI/CD before any infrastructure code
 
-### Track 1 — Bicep
+Most IaC tutorials write resources first and add a pipeline later, once
+there's something to deploy. This project inverts that: the pipeline is
+stage zero. Two reasons:
 
-| Stage | Folder | Concepts |
-|-------|--------|----------|
-| 00 | `bicep/stage-00-first-template/` | Resource declarations, API versions, `bicep build`, ARM JSON underneath |
-| 01 | `bicep/stage-01-parameters/` | `param`/`var`/`output`, decorators, `.bicepparam`, `uniqueString()` |
-| 02 | `bicep/stage-02-scopes/` | `targetScope`, subscription-level deploys, creating the resource group itself |
-| 03 | `bicep/stage-03-modules/` | Decomposition, module inputs/outputs, dependency graph |
-| 04 | `bicep/stage-04-networking/` | VNet, subnets, NSGs, service endpoints, loops (`for`) |
-| 05 | `bicep/stage-05-identity/` | Managed identity, Key Vault, RBAC role assignments, `existing` |
-| 06 | `bicep/stage-06-app/` | App Service plan + app, Log Analytics, App Insights, diagnostic settings |
-| 07 | `bicep/stage-07-environments/` | dev/test/prod via parameter files, conditions, SKU tiering |
-| 08 | `bicep/stage-08-cicd/` | GitHub Actions, `what-if`, OIDC federated credentials (no secrets) |
+1. **The pipeline is infrastructure too.** It has its own failure modes
+   (auth, agent availability, state locking) that are easier to learn in
+   isolation, on a trivial config, than debugged for the first time
+   alongside a real outage.
+2. **Every later stage is exercised the same way from the start** —
+   `fmt`/`validate` on every push, `plan` on every pull request, `apply` only
+   after review — so the habit is built in, not retrofitted.
 
-### Track 2 — Terraform
+See [docs/01-cicd-setup.md](docs/01-cicd-setup.md) for the full setup, and
+why it uses a self-hosted Azure DevOps agent instead of the usual
+Microsoft-hosted one.
 
-Rebuild stages 02–07 in `terraform/`, which adds the concepts Bicep hides:
-state files, providers and versions, `plan` vs `apply`, `import`, and remote
-state in an Azure Storage backend.
+---
+
+## Why Azure DevOps, and why a self-hosted agent
+
+This subscription is an **Azure for Students** account inside a university
+Entra ID tenant. That tenant has `allowedToCreateApps: false` — students
+cannot create App Registrations or Service Principals. That single fact
+rules out both of the usual CI/CD auth patterns:
+
+- **OIDC federated credentials** — needs an App Registration to federate to.
+- **Service principal + client secret** — same requirement.
+
+The workaround: a **self-hosted Azure DevOps agent**, running on hardware we
+control (to start, this PC), authenticated with a plain `az login` as our
+own user. No app registration involved — it's the same kind of sign-in as
+opening the Azure Portal. Terraform's `azurerm` provider then authenticates
+by reusing that cached Azure CLI session.
+
+The trade-off is explicit: pipeline runs only work while this machine is on
+and the agent service is running, and the login will need refreshing
+periodically. That's an acceptable cost for a personal lab; a later
+upgrade path (documented, not yet built) is a small Azure VM with a
+system-assigned Managed Identity as an always-on agent host — Managed
+Identities are exempt from the same tenant policy because Azure creates
+them implicitly rather than through app registration.
+
+---
+
+## Layout
+
+| Path | Purpose |
+|------|---------|
+| `terraform/bootstrap/` | One-time, locally-stated config that creates the remote state storage account itself (the classic chicken-and-egg: you can't store a thing's state before the storage for state exists). Run manually, once, not from the pipeline. |
+| `terraform/` | The actual lab environment, using the `azurerm` remote backend created by bootstrap. Built up in stages, same spirit as before. |
+| `azure-pipelines.yml` | The Azure DevOps pipeline definition: validate → plan → apply. |
+| `docs/` | Setup and concept notes, in the order you need them. |
 
 ---
 
 ## Getting started
 
-Tooling install and first build: see [docs/00-setup.md](docs/00-setup.md).
-
-Then start at [bicep/stage-00-first-template/](bicep/stage-00-first-template/).
-
----
-
-## Offline vs. online
-
-| Command | Needs internet | Needs an Azure account |
-|---------|----------------|------------------------|
-| `bicep build` / `bicep lint` | no | no |
-| `bicep format` | no | no |
-| `terraform fmt` / `validate` | no | no |
-| `terraform init` | yes (downloads provider once) | no |
-| `az deployment ... what-if` | yes | yes |
-| `terraform plan` / `apply` | yes | yes |
-
-Stages 00–07 can be written and validated entirely offline. Stage 08 and any
-actual deployment need a subscription.
+1. [docs/01-cicd-setup.md](docs/01-cicd-setup.md) — tooling, Azure DevOps org/project, the self-hosted agent, the pipeline itself.
+2. [terraform/bootstrap/README.md](terraform/bootstrap/README.md) — create remote state storage (manual, one-time).
+3. Then the numbered stages under `terraform/`.

@@ -1,0 +1,119 @@
+# See docs/01-cicd-setup.md for the full setup runbook and the reasoning
+# behind every non-obvious choice below (why no service connection, why
+# Validate runs on a different agent than Plan/Apply, why Apply needs
+# TFSTATE_RG/TFSTATE_SA as pipeline variables).
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  terraformVersion: "1.16.2"
+  environmentDir: "terraform/environment"
+  bootstrapDir: "terraform/bootstrap"
+
+stages:
+  # ---------------------------------------------------------------------
+  # Validate: syntax + internal consistency only. No Azure credentials
+  # involved, so this runs on a free, always-available Microsoft-hosted
+  # agent rather than the self-hosted one.
+  # ---------------------------------------------------------------------
+  - stage: Validate
+    displayName: "Validate (fmt + validate, no Azure credentials)"
+    pool:
+      vmImage: "ubuntu-latest"
+    jobs:
+      - job: ValidateTerraform
+        steps:
+          - bash: |
+              set -euo pipefail
+              curl -sSLo terraform.zip "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip"
+              sudo unzip -o terraform.zip -d /usr/local/bin
+              terraform -version
+            displayName: "Install Terraform $(terraformVersion)"
+
+          - bash: |
+              set -euo pipefail
+              for dir in "$(bootstrapDir)" "$(environmentDir)"; do
+                echo "== $dir =="
+                terraform -chdir="$dir" fmt -check -diff
+                # -backend=false: this only needs provider schemas to
+                # validate against, not a real backend connection.
+                terraform -chdir="$dir" init -backend=false -input=false
+                terraform -chdir="$dir" validate
+              done
+            displayName: "terraform fmt -check && terraform validate"
+
+  # ---------------------------------------------------------------------
+  # Plan: reads real Azure state to compute a diff. Needs the self-hosted
+  # agent's cached `az login` session — see docs/01-cicd-setup.md Step 5.
+  # Runs on every PR and every push to main.
+  # ---------------------------------------------------------------------
+  - stage: Plan
+    displayName: "Plan (reads Azure state)"
+    dependsOn: Validate
+    condition: succeeded()
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: TerraformPlan
+        steps:
+          - pwsh: |
+              $ErrorActionPreference = "Stop"
+              Set-Location "$(environmentDir)"
+              terraform init -input=false `
+                -backend-config="resource_group_name=$(TFSTATE_RG)" `
+                -backend-config="storage_account_name=$(TFSTATE_SA)" `
+                -backend-config="container_name=tfstate" `
+                -backend-config="key=environment.tfstate"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+              terraform plan -input=false -out=tfplan
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            displayName: "terraform init + plan"
+
+          - publish: "$(environmentDir)/tfplan"
+            artifact: tfplan
+
+  # ---------------------------------------------------------------------
+  # Apply: writes to Azure. Only runs on main (never on a PR), and only
+  # after a human approves the `production` environment check — the one
+  # manual gate in this pipeline, placed at the one irreversible step.
+  # ---------------------------------------------------------------------
+  - stage: Apply
+    displayName: "Apply (writes to Azure - manual approval gate)"
+    dependsOn: Plan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    pool:
+      name: "local-pc"
+    jobs:
+      - deployment: TerraformApply
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: tfplan
+
+                - pwsh: |
+                    $ErrorActionPreference = "Stop"
+                    Set-Location "$(environmentDir)"
+                    terraform init -input=false `
+                      -backend-config="resource_group_name=$(TFSTATE_RG)" `
+                      -backend-config="storage_account_name=$(TFSTATE_SA)" `
+                      -backend-config="container_name=tfstate" `
+                      -backend-config="key=environment.tfstate"
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                    # Apply the exact plan Plan computed - never re-plan
+                    # implicitly at apply time.
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan/tfplan"
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  displayName: "terraform apply (from saved plan)"

@@ -1,8 +1,3 @@
-# Compiled ARM output from `bicep build`
-*.json
-!.vscode/*.json
-!**/expected/*.json
-
 # Terraform
 **/.terraform/*
 *.tfstate
@@ -10,7 +5,8 @@
 *.tfvars
 !example.tfvars
 crash.log
-.terraform.lock.hcl
+# .terraform.lock.hcl is intentionally NOT ignored: it pins exact provider
+# versions/checksums and must be committed for reproducible plans/applies.
 
 # Azure CLI / secrets
 .azure/

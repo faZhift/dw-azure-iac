@@ -1,15 +1,27 @@
-# Track 2 — Terraform
+# Terraform
 
-Not started yet. This track begins after Bicep stage 03, once the Azure resource
-model itself is familiar — learning Terraform's state and provider model at the
-same time as Azure's resource model means debugging two unknowns at once.
+| Folder | Run by | State | Purpose |
+|--------|--------|-------|---------|
+| `bootstrap/` | you, manually, once | local (gitignored) | Creates the storage account that everything else's remote state lives in. See [bootstrap/README.md](bootstrap/README.md). |
+| `environment/` | the CI/CD pipeline (`azure-pipelines.yml`), or you locally while iterating | remote, in the storage account `bootstrap/` created | The actual lab environment. Starts as a single resource group; grows in later stages. |
 
-When we get here, we rebuild stages 02–07 in HCL to surface what Bicep hides:
+All resources across both live in **North Central US** (`northcentralus`).
 
-- **State.** Bicep has none; Azure Resource Manager *is* the state. Terraform
-  keeps its own file, and most real Terraform problems are state problems.
-- **Providers and versions.** Explicit, lockfile-pinned, downloaded at `init`.
-- **`plan` as a first-class artifact.** Bicep's nearest equivalent, `what-if`,
-  is a diagnostic; a Terraform plan can be saved and applied verbatim.
-- **`import`.** Adopting resources that already exist — a real and constant task.
-- **Remote state** in an Azure Storage backend, with locking.
+## Working on `environment/` locally
+
+Same backend the pipeline uses — initialize it the same way, with the
+values from `bootstrap`'s outputs:
+
+```powershell
+cd terraform/environment
+terraform init `
+  -backend-config="resource_group_name=<...>" `
+  -backend-config="storage_account_name=<...>" `
+  -backend-config="container_name=tfstate" `
+  -backend-config="key=environment.tfstate"
+terraform plan
+```
+
+Since this uses the same remote state the pipeline does, a `plan` you run
+locally and a `plan` the pipeline runs will agree — there's exactly one
+source of truth for what's actually deployed.
