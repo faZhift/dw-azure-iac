@@ -198,9 +198,12 @@ just re-running the pipeline.
 
 ---
 
-## Troubleshooting: pipeline steps fail immediately with a PowerShell module error
+## Troubleshooting: every self-hosted step fails immediately with a PowerShell module error
 
-Symptom, in the failed step's log:
+Symptom, in the failed step's log — regardless of whether the step is
+`pwsh:` or `script:` (cmd.exe), since **every** Windows agent task type
+is internally wrapped in a PowerShell-hosted SDK (`VstsTaskSdk`), not
+just tasks you write in PowerShell yourself:
 
 ```
 Error in TypeData "System.Security.AccessControl.ObjectSecurity": The member AuditToString is already present.
@@ -209,19 +212,39 @@ The 'ConvertTo-SecureString' command was found in the module 'Microsoft.PowerShe
 but the module could not be loaded.
 ```
 
-This fails before any of the step's own commands run — it's the Azure
-Pipelines `pwsh` task itself failing to start, caused by a conflict in
-this machine's PowerShell module environment (duplicate/corrupted type
-data, commonly from multiple PowerShell installs polluting
-`PSModulePath`). It has nothing to do with Terraform.
+**Root cause:** the agent (`Agent.Listener.exe` / `run.cmd`) was started
+from inside a **PowerShell 7** (`pwsh`) window. PS7 always prepends its
+own module paths (`C:\Program Files\PowerShell\7\Modules`, plus any
+user-level ones) to its *in-memory* `$env:PSModulePath` at startup — but
+never writes that back to the registry. Since `run.cmd` is a `.cmd` file,
+launching it spawns a child `cmd.exe` that inherits PS7's live,
+PS7-polluted environment. That inherited `PSModulePath` then flows down
+through `Agent.Listener.exe` → `Agent.Worker.exe` → every task's spawned
+**Windows PowerShell 5.1** process (5.1 is what the agent's task SDK
+actually uses internally, regardless of what task type you picked).
+5.1 then scans PS7's module folder too, finds PS7's copy of
+`Microsoft.PowerShell.Security` (which ships its own `Security.types.ps1xml`),
+and gets a duplicate-type-registration conflict against its own built-in
+copy of the same type extensions. Confirmed via a Process Monitor trace
+of a live failing run, which showed the process loading
+`C:\Program Files\PowerShell\7\Modules\Microsoft.PowerShell.Security\Security.types.ps1xml`
+from inside a `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+process.
 
-**Fix applied:** every self-hosted step in `azure-pipelines.yml` uses
-`script:` (which runs via `cmd.exe` on a Windows agent) instead of
-`pwsh:`. These steps only ever run `terraform ...` with some flags —
-no actual scripting logic — so cmd is sufficient, and it sidesteps the
-broken PowerShell environment entirely rather than depending on a fix
-for it. If you ever need real PowerShell logic in a self-hosted step,
-you'll need to actually repair the module conflict first.
+This is why it never reproduced manually — every manual test spawned
+`powershell.exe` directly, or from a genuinely fresh `cmd.exe`, never
+through a `pwsh` parent.
+
+**Fix:** always start the agent via `C:\azagent\run-clean.cmd`, never
+`run.cmd` directly, and never from inside a `pwsh` window. `run-clean.cmd`
+explicitly resets `PSModulePath` to the clean Windows PowerShell 5.1
+default before calling `run.cmd`, so it's correct no matter which shell
+launched it:
+
+```powershell
+cd C:\azagent
+.\run-clean.cmd
+```
 
 ## Checkpoint
 

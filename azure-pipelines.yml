@@ -9,12 +9,12 @@
 # behind a human clicking approve (see the `production` Environment's
 # checks in Azure DevOps); dev and test apply automatically.
 #
-# Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows), not
-# `pwsh:`. This machine's PowerShell module environment has a conflict
-# that breaks the pwsh task before any of our own commands even run -
-# see docs/01-cicd-setup.md. These steps only ever run `terraform ...`
-# with some flags, no actual scripting logic, so cmd is sufficient and
-# sidesteps the problem entirely instead of depending on a fix for it.
+# Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows). The
+# real fix for the PowerShell module conflict these steps used to hit is
+# starting the agent via run-clean.cmd, not run.cmd - see
+# docs/01-cicd-setup.md for the full root cause. Kept as cmd here anyway
+# since these steps only ever run `terraform ...` with flags, no real
+# scripting logic needed.
 
 trigger:
   branches:
