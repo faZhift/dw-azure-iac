@@ -1,0 +1,104 @@
+# Monitoring: one Log Analytics workspace per environment as the single
+# place every resource's logs land, plus VNet (Virtual Network) flow logs
+# and NSG (Network Security Group) rule logs so the deny-by-default
+# network from the networking module is actually observable. See
+# terraform/modules/monitoring/README.md for the reasoning.
+
+resource "azurerm_log_analytics_workspace" "this" {
+  name                = "log-${var.workload_name}-${var.environment}-ncus"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  sku                 = "PerGB2018" # pay-per-GB (gigabyte) ingested - the only current SKU for new workspaces
+  retention_in_days   = var.log_retention_days
+  tags                = local.common_tags
+}
+
+# ---------------------------------------------------------------------
+# NSG rule logs: WHICH rule matched, and how often. Complements flow
+# logs below, which record each individual connection.
+# ---------------------------------------------------------------------
+
+resource "azurerm_monitor_diagnostic_setting" "nsg" {
+  for_each = var.nsg_ids
+
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-ncus"
+  target_resource_id         = each.value
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+
+  enabled_log {
+    category = "NetworkSecurityGroupEvent" # which rule applied to which subnet/NIC
+  }
+
+  enabled_log {
+    category = "NetworkSecurityGroupRuleCounter" # how many times each rule matched
+  }
+}
+
+# ---------------------------------------------------------------------
+# VNet flow logs. Raw records go to a storage account (Azure requires
+# one); Traffic Analytics then processes them into the workspace above
+# so they can be queried instead of read as raw JSON (JavaScript Object
+# Notation) blobs.
+# ---------------------------------------------------------------------
+
+resource "azurerm_storage_account" "flow_logs" {
+  name                     = var.flow_log_storage_account_name
+  resource_group_name      = var.resource_group_name
+  location                 = var.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS" # Locally Redundant Storage - cheapest; losing lab logs to a datacenter outage is acceptable
+
+  https_traffic_only_enabled      = true
+  min_tls_version                 = "TLS1_2" # Transport Layer Security
+  allow_nested_items_to_be_public = false    # no anonymous blob access, ever
+
+  tags = local.common_tags
+}
+
+# Shared, Azure-created, not owned by this module - see variables.tf.
+data "azurerm_network_watcher" "this" {
+  name                = var.network_watcher_name
+  resource_group_name = var.network_watcher_resource_group_name
+}
+
+resource "azurerm_network_watcher_flow_log" "vnet" {
+  for_each = var.vnets
+
+  # Flow logs are child resources of the Network Watcher, so they live in
+  # ITS resource group (NetworkWatcherRG), not this environment's. Still
+  # tracked in this environment's state, so `terraform destroy` still
+  # removes them.
+  name                 = "flowlog-${each.value.name}"
+  network_watcher_name = data.azurerm_network_watcher.this.name
+  resource_group_name  = data.azurerm_network_watcher.this.resource_group_name
+  location             = data.azurerm_network_watcher.this.location
+
+  target_resource_id = each.value.id
+  storage_account_id = azurerm_storage_account.flow_logs.id
+  enabled            = true
+  version            = 2 # v2 adds byte/packet counts per flow
+
+  retention_policy {
+    enabled = true
+    days    = var.flow_log_retention_days
+  }
+
+  traffic_analytics {
+    enabled               = true
+    workspace_id          = azurerm_log_analytics_workspace.this.workspace_id
+    workspace_region      = azurerm_log_analytics_workspace.this.location
+    workspace_resource_id = azurerm_log_analytics_workspace.this.id
+    interval_in_minutes   = 60 # 10 is also allowed, and costs more
+  }
+
+  tags = local.common_tags
+}
+
+locals {
+  common_tags = {
+    workload    = var.workload_name
+    environment = var.environment
+    managedBy   = "terraform"
+    repo        = "azure-iac-lab"
+  }
+}

@@ -1,0 +1,63 @@
+# modules/monitoring
+
+One Log Analytics workspace per environment, plus the logging that makes
+the networking module's deny-by-default design observable.
+
+| Resource | Name (dev shown) | Why |
+|---|---|---|
+| Log Analytics workspace | `log-iaclab-dev-ncus` | The single place every resource's logs land. Queried with KQL (Kusto Query Language), which reads a lot like SQL (Structured Query Language). 30-day retention - the minimum, and inside the free retention window. |
+| NSG (Network Security Group) diagnostic settings | `diag-to-log-iaclab-dev-ncus` on each of the 3 NSGs | **Which rule** matched, and **how often** (`NetworkSecurityGroupEvent`, `NetworkSecurityGroupRuleCounter`). |
+| Flow-log storage account | `stiaclabflowlogsdevncus` | Azure requires raw flow logs to land in a storage account. Standard LRS (Locally Redundant Storage), HTTPS only, TLS (Transport Layer Security) 1.2 minimum, no anonymous access. |
+| VNet (Virtual Network) flow logs | `flowlog-vnet-iaclab-dmz-dev-ncus`, `flowlog-vnet-iaclab-internal-dev-ncus` | **Every individual connection**: source, destination, port, allowed or denied, bytes. |
+| Traffic Analytics (setting on each flow log) | - | Processes raw flow logs (JSON - JavaScript Object Notation - blobs, unreadable by eye) into the workspace every 60 minutes, so they can be queried and mapped. |
+
+## NSG logs vs flow logs - why both
+
+NSG logs tell you *a rule is working* ("DenyAllInbound matched 40 times").
+Flow logs tell you *who was knocking* ("203.0.113.9 tried port 22 on
+10.0.1.4, denied"). Neither answers the other's question.
+
+## The Network Watcher is shared, and not ours
+
+Flow logs attach to a **Network Watcher**. Azure creates exactly one per
+region per subscription, automatically, the first time a VNet is created
+there - `NetworkWatcher_northcentralus` in resource group
+`NetworkWatcherRG` appeared when stage 03 created the first VNet.
+
+Because it's shared by dev, test and prod, this module only *references*
+it (a `data` block) and never manages it. If dev's Terraform owned it,
+destroying dev would delete test's and prod's watcher too.
+
+Consequence worth knowing: flow logs are child resources of the watcher,
+so they live in `NetworkWatcherRG`, **not** in the environment's own
+resource group. They're still in the environment's Terraform state, so
+`terraform destroy` still removes them - but deleting the environment's
+resource group by hand in the portal would leave them orphaned.
+
+## Why the storage account name is passed in, not built
+
+Every other name in this module is built from `workload_name` and
+`environment`. Storage account names can't be: they're lowercase letters
+and digits only (no hyphens), globally unique across all of Azure, and at
+most 24 characters. `stiaclabflowlogs` + `test` + `ncus` is exactly 24 - a
+formula that fits one environment can silently overflow for another, or
+collide with a name someone else already took. Each environment states
+its name explicitly, and the variable validates the format.
+
+## Per-environment differences
+
+| | dev | test | prod |
+|---|---|---|---|
+| Flow-log retention (raw, in storage) | 7 days | 7 days | 30 days |
+| Workspace retention | 30 days | 30 days | 30 days |
+
+Same code, different settings - see `terraform/environments/*/main.tf`.
+
+## Cost
+
+Everything here is billed by volume (per GB - gigabyte - ingested,
+recorded or processed), and volume tracks real traffic. With empty
+networks the realistic total is cents per month. It starts to matter once
+workloads (stage 06) generate real traffic - Traffic Analytics' per-GB
+processing charge is the largest piece, and switching its interval from
+60 to 10 minutes raises it.

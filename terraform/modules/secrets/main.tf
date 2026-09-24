@@ -1,0 +1,68 @@
+# Secrets: one Key Vault per environment - where per-environment secrets
+# and settings (connection strings, passwords) live, so code never has
+# to contain them. See terraform/modules/secrets/README.md.
+
+# Whoever is running Terraform right now - you locally, or the pipeline,
+# which runs as you via `az login` (see docs/01-cicd-setup.md).
+data "azurerm_client_config" "current" {}
+
+resource "azurerm_key_vault" "this" {
+  # Globally unique across ALL of Azure (it becomes
+  # https://<name>.vault.azure.net), 3-24 characters.
+  name                = "kv-${var.workload_name}-${var.environment}-ncus"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  tenant_id           = data.azurerm_client_config.current.tenant_id
+  sku_name            = "standard" # premium adds HSM (Hardware Security Module)-backed keys - not needed
+
+  # RBAC (Role-Based Access Control), not the legacy access-policy model.
+  rbac_authorization_enabled = true
+
+  # Soft-delete is always on in Azure and can't be disabled. 7 days is the
+  # minimum, keeping the "name is reserved after deletion" window short.
+  # Can't be changed after creation.
+  soft_delete_retention_days = 7
+
+  # OFF on purpose, in every environment including prod. Once turned on it
+  # can NEVER be turned off, and it blocks purging a deleted vault early -
+  # which would make lab teardowns painful. A real production vault would
+  # have this on.
+  purge_protection_enabled = false
+
+  # Reachable over the internet, but every request still needs an RBAC
+  # role. Locking it to a private network needs a private endpoint
+  # (a paid resource) - revisited in the data stage.
+  public_network_access_enabled = true
+
+  tags = local.common_tags
+}
+
+# Being subscription Owner lets you manage the vault (the control plane)
+# but NOT read or write the secrets inside it (the data plane). This
+# grants the data-plane role. Azure requires role assignment names to be
+# GUIDs (Globally Unique Identifiers), so Terraform generates one - the
+# one unavoidably random name in this stage.
+resource "azurerm_role_assignment" "secrets_officer" {
+  scope                = azurerm_key_vault.this.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+resource "azurerm_monitor_diagnostic_setting" "key_vault" {
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-ncus"
+  target_resource_id         = azurerm_key_vault.this.id
+  log_analytics_workspace_id = var.log_analytics_workspace_id
+
+  enabled_log {
+    category = "AuditEvent" # every operation: who, what, when, from where
+  }
+}
+
+locals {
+  common_tags = {
+    workload    = var.workload_name
+    environment = var.environment
+    managedBy   = "terraform"
+    repo        = "azure-iac-lab"
+  }
+}
