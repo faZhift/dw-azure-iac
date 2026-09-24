@@ -59,11 +59,9 @@ module "monitoring" {
   flow_log_storage_account_name = "stiaclabflowlogsdevncus"
   flow_log_retention_days       = 7
 
-  vnets = {
-    dmz      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
-    internal = { id = module.networking.internal_vnet_id, name = module.networking.internal_vnet_name }
-  }
-  nsg_ids = module.networking.nsg_ids
+  dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
+  internal_vnet = { id = module.networking.internal_vnet_id, name = module.networking.internal_vnet_name }
+  nsg_ids       = module.networking.nsg_ids
 }
 
 module "secrets" {

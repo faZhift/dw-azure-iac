@@ -61,19 +61,25 @@ data "azurerm_network_watcher" "this" {
   resource_group_name = var.network_watcher_resource_group_name
 }
 
-resource "azurerm_network_watcher_flow_log" "vnet" {
-  for_each = var.vnets
+# Two separate resources rather than one for_each over both VNets, on
+# purpose: Terraform creates for_each instances IN PARALLEL, and the
+# shared Network Watcher does not reliably handle two flow-log writes at
+# once. Stage 04's first deploy submitted both within 0.1s of each other;
+# one succeeded, the other hung and failed with a bare
+# "InternalServerError". depends_on below forces them one at a time.
+#
+# Flow logs are child resources of the Network Watcher, so they live in
+# ITS resource group (NetworkWatcherRG), not this environment's. Still
+# tracked in this environment's state, so `terraform destroy` still
+# removes them.
 
-  # Flow logs are child resources of the Network Watcher, so they live in
-  # ITS resource group (NetworkWatcherRG), not this environment's. Still
-  # tracked in this environment's state, so `terraform destroy` still
-  # removes them.
-  name                 = "flowlog-${each.value.name}"
+resource "azurerm_network_watcher_flow_log" "dmz" {
+  name                 = "flowlog-${var.dmz_vnet.name}"
   network_watcher_name = data.azurerm_network_watcher.this.name
   resource_group_name  = data.azurerm_network_watcher.this.resource_group_name
   location             = data.azurerm_network_watcher.this.location
 
-  target_resource_id = each.value.id
+  target_resource_id = var.dmz_vnet.id
   storage_account_id = azurerm_storage_account.flow_logs.id
   enabled            = true
   version            = 2 # v2 adds byte/packet counts per flow
@@ -92,6 +98,46 @@ resource "azurerm_network_watcher_flow_log" "vnet" {
   }
 
   tags = local.common_tags
+}
+
+# Identical to "dmz" above except the target - keep the two in sync.
+resource "azurerm_network_watcher_flow_log" "internal" {
+  name                 = "flowlog-${var.internal_vnet.name}"
+  network_watcher_name = data.azurerm_network_watcher.this.name
+  resource_group_name  = data.azurerm_network_watcher.this.resource_group_name
+  location             = data.azurerm_network_watcher.this.location
+
+  target_resource_id = var.internal_vnet.id
+  storage_account_id = azurerm_storage_account.flow_logs.id
+  enabled            = true
+  version            = 2
+
+  retention_policy {
+    enabled = true
+    days    = var.flow_log_retention_days
+  }
+
+  traffic_analytics {
+    enabled               = true
+    workspace_id          = azurerm_log_analytics_workspace.this.workspace_id
+    workspace_region      = azurerm_log_analytics_workspace.this.location
+    workspace_resource_id = azurerm_log_analytics_workspace.this.id
+    interval_in_minutes   = 60
+  }
+
+  tags = local.common_tags
+
+  # One at a time - see the comment above the "dmz" resource.
+  depends_on = [azurerm_network_watcher_flow_log.dmz]
+}
+
+# dev already has the DMZ flow log in state under the old for_each
+# address. This tells Terraform it's the same resource under a new name,
+# so it's re-labelled in state instead of destroyed and recreated.
+# Harmless no-op in test/prod, which never had the old address.
+moved {
+  from = azurerm_network_watcher_flow_log.vnet["dmz"]
+  to   = azurerm_network_watcher_flow_log.dmz
 }
 
 locals {
