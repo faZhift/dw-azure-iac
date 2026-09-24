@@ -34,6 +34,14 @@ resource group. They're still in the environment's Terraform state, so
 `terraform destroy` still removes them - but deleting the environment's
 resource group by hand in the portal would leave them orphaned.
 
+**The watcher can't take two flow-log writes at once.** The first deploy
+created both flow logs in parallel (a single `for_each` resource - and
+Terraform always creates `for_each` instances concurrently). One
+succeeded; the other hung and failed with a bare `InternalServerError`.
+They're now two separate resources, the internal one `depends_on` the
+DMZ one, so they're created one at a time. Keep it that way if you add a
+third VNet: chain it after the previous flow log.
+
 ## Why the storage account name is passed in, not built
 
 Every other name in this module is built from `workload_name` and
