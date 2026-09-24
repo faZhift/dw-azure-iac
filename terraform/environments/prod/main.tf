@@ -23,3 +23,17 @@ module "workload" {
   environment   = "prod"
   location      = "northcentralus"
 }
+
+module "networking" {
+  source = "../../modules/networking"
+
+  workload_name       = "iaclab"
+  environment         = "prod"
+  location            = "northcentralus"
+  resource_group_name = module.workload.resource_group_name
+  dmz_vnet_cidr       = "10.4.0.0/16"
+  dmz_subnet_cidr     = "10.4.1.0/24"
+  internal_vnet_cidr  = "10.5.0.0/16"
+  app_subnet_cidr     = "10.5.1.0/24"
+  data_subnet_cidr    = "10.5.2.0/24"
+}
