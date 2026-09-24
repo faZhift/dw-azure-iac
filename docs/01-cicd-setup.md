@@ -141,18 +141,32 @@ it's shaped this way (one branch, environments as folders, not branches).
 
 | Stage | Runs on | Needs Azure auth? | Trigger |
 |-------|---------|--------------------|---------|
-| `Validate` | Microsoft-hosted (`ubuntu-latest`) | No — `fmt`/`validate` only check syntax and internal consistency | every push, every PR |
-| `PlanDev` | self-hosted (`local-pc`) | Yes — reads real Azure state to compute a diff | every push, every PR (this is the dry run a PR shows you) |
-| `ApplyDev` | self-hosted (`local-pc`) | Yes — writes to Azure | only on `main` (never on a PR); no approval needed |
+| `Validate` | self-hosted (`local-pc`) — see below | No — `fmt`/`validate` only check syntax and internal consistency | every merge to `main`, every pull request (PR) |
+| `PlanDev` | self-hosted (`local-pc`) | Yes — reads real Azure state to compute a diff | every merge to `main`, every PR (this is the dry run a PR shows you) |
+| `ApplyDev` | self-hosted (`local-pc`) | Yes — writes to Azure | only on a merge to `main` (never on a PR); no approval needed |
 | `PlanTest` | self-hosted (`local-pc`) | Yes | after `ApplyDev` succeeds |
 | `ApplyTest` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanTest`; no approval needed |
 | `PlanProd` | self-hosted (`local-pc`) | Yes | after `ApplyTest` succeeds |
 | `ApplyProd` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanProd`; **pauses for manual approval** |
 
-**Why split Validate onto a Microsoft-hosted agent:** it's free, always
-available, and needs nothing from your PC — no reason to burn your own
-machine's availability on a check that doesn't touch Azure. Only the
-stages that actually need the self-hosted identity use it.
+**What counts as a qualifying change:** only changes that touch `terraform/**`
+(excluding `*.md` files anywhere under it) or `azure-pipelines.yml`
+itself start a run — see the `trigger.paths` block at the top of the
+YAML. Docs, READMEs, `.vscode/`, and `scripts/` (local-only helpers the
+pipeline never runs) are deliberately excluded, so a documentation fix
+never walks dev → test → prod and asks for a prod approval. If you ever
+add a new top-level folder the pipeline *does* depend on, add it to
+`trigger.paths.include` too, or changes to it will silently not deploy.
+
+**Why Validate *should* run on a Microsoft-hosted agent, and why it
+doesn't yet:** it needs no Azure credentials, so ideally it'd run on a
+free, always-available Microsoft-hosted agent instead of tying up your
+PC. But a brand-new Azure DevOps organization gets **zero**
+Microsoft-hosted parallel jobs until Microsoft manually grants them —
+anything targeting a hosted pool just queues forever, with no error.
+So it runs on `local-pc` for now. The hosted-agent version is kept,
+commented out, in `azure-pipelines.yml` for the day the grant comes
+through.
 
 **Why dev/test auto-apply but prod doesn't:** a deliberate choice, not a
 default — fast feedback for the environments where mistakes are cheap,
@@ -201,6 +215,79 @@ just re-running the pipeline.
 4. **Now** run it. `Validate` should go green immediately. `PlanDev`
    onward will only go green once the agent (`.\run-clean.cmd`) is
    running and listening, and Step 5's `az login` is done.
+
+## Step 9 — Require a pull request dry run before anything merges to `main`
+
+**Why this is a branch policy and not YAML:** `azure-pipelines.yml`
+has a `pr:` keyword, but it only works for GitHub and Bitbucket
+repositories — Azure Repos silently ignores it. For Azure Repos, pull
+request (PR) builds come from a **build validation branch policy**.
+Side effect worth knowing about up front: once a *required* policy
+exists on `main`, **direct pushes to `main` are blocked** — every change
+has to go through a PR.
+
+In the UI: **Repos → Branches → `main` → ⋯ → Branch policies → Build
+Validation → +**, select this pipeline, set **Path filter** (below),
+**Trigger: Automatic**, **Policy requirement: Required**,
+**Build expiration: Immediately when `main` is updated**.
+
+Or from the CLI:
+
+```powershell
+az repos policy build create `
+  --repository-id <repo-id> `
+  --branch main `
+  --build-definition-id 1 `
+  --display-name "PR validation: Validate + Plan Dev" `
+  --blocking true --enabled true `
+  --manual-queue-only false `
+  --queue-on-source-update-only false `
+  --valid-duration 0 `
+  --path-filter "/terraform/*;/azure-pipelines.yml;!*.md"
+```
+
+(`az repos show --repository dw-azure-iac --query id` gives the repo
+ID. `--valid-duration` has to be `0` when
+`--queue-on-source-update-only` is `false`, or Azure rejects the policy.)
+
+**The path filter uses a different syntax than the YAML one** — same
+meaning, different rules:
+
+| | YAML `trigger.paths` | Branch policy path filter |
+|---|---|---|
+| Leading slash | none (`terraform/**`) | required (`/terraform/*`) — a path without `/` or a wildcard at the start is silently ignored |
+| Wildcard | `**` for "any depth" | `*` already matches across `/` |
+| Exclusions | separate `exclude:` list | `!` prefix, and order matters — filters apply left to right, so exclusions go *after* the includes they carve out of |
+| Separator | YAML list | `;` |
+
+Keep the two filters equivalent. If one changes and the other doesn't,
+PR dry runs and merge deploys will disagree about which changes matter.
+
+## Making changes, day to day
+
+With the branch policy in place, every change follows this path:
+
+```powershell
+git checkout -b <short-descriptive-branch-name>
+# ...edit, commit...
+git push -u origin <branch-name>
+az repos pr create --source-branch <branch-name> --target-branch main `
+  --title "<what this changes>" --description "<why>"
+```
+
+1. **Opening the PR** automatically runs `Validate` + `PlanDev` against
+   the PR's code (`ApplyDev` and everything after it are skipped — its
+   condition excludes PR builds). Read `PlanDev`'s log: that's exactly
+   what dev *would* change.
+2. **Merging the PR** (the "Complete" button in Azure DevOps, or
+   `az repos pr update --id <pr-id> --status completed`) puts the change on
+   `main`, which starts the real deploy run: dev → test → prod approval
+   gate.
+3. **Changes that only touch docs** don't match the path filter, so the
+   PR has no required build and can merge straight away — and the merge
+   doesn't start a deploy either.
+
+Treat merging a PR the same way you'd treat a deploy — because it is one.
 
 ## Troubleshooting: a stage sits at "pending" forever, never starts
 
