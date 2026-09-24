@@ -69,12 +69,20 @@ variable "network_watcher_resource_group_name" {
   default     = "NetworkWatcherRG"
 }
 
-variable "vnets" {
-  description = "VNets to enable flow logs on. Map key becomes part of the flow log's name (e.g. \"dmz\")."
-  type = map(object({
+variable "dmz_vnet" {
+  description = "The DMZ (Demilitarized Zone) VNet to enable flow logs on."
+  type = object({
     id   = string
     name = string
-  }))
+  })
+}
+
+variable "internal_vnet" {
+  description = "The internal VNet to enable flow logs on."
+  type = object({
+    id   = string
+    name = string
+  })
 }
 
 variable "nsg_ids" {
