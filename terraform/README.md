@@ -21,6 +21,11 @@ PR merged  → Validate → Plan Dev → Apply Dev → Plan Test → Apply Test
              → Plan Prod → Apply Prod (paused for manual approval)
 ```
 
+`main` only accepts changes through pull requests (PRs) — a required
+build-validation branch policy blocks direct pushes, and is what runs
+the PR dry run. See [docs/01-cicd-setup.md](../docs/01-cicd-setup.md)
+Step 9 and "Making changes, day to day."
+
 Every `Apply` is preceded by its own `Plan` immediately before it in the
 same run - see [azure-pipelines.yml](../azure-pipelines.yml). `dev` and
 `test` apply automatically; `prod` pauses for a human to click approve

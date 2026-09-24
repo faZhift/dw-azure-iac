@@ -1,8 +1,9 @@
 # See docs/01-cicd-setup.md for the full setup runbook and reasoning.
 #
-# Promotion model: one branch (main) is the single source of truth. A
-# pull request gets a dry run (Validate + Plan Dev) as a check, before
-# merge. A push to main walks the SAME commit through every environment
+# Promotion model: one branch (main) is the single source of truth, and
+# it only accepts changes through pull requests (a required branch
+# policy blocks direct pushes). A pull request gets a dry run (Validate +
+# Plan Dev, no Apply) as a required check before merge. A merge to main walks the SAME commit through every environment
 # in order - Plan then Apply, dev, then test, then prod - so what reaches
 # prod is provably the exact thing that was planned and applied to test,
 # never a re-merged or re-planned copy of it. Prod is the one stage gated
@@ -16,20 +17,34 @@
 # since these steps only ever run `terraform ...` with flags, no real
 # scripting logic needed.
 
+# Only changes that can affect what gets deployed start a run: Terraform
+# code, and this pipeline definition itself. Docs, READMEs (including
+# module READMEs under terraform/), editor config, and local-only helper
+# scripts don't - a README typo shouldn't walk dev -> test -> prod and
+# ask for a prod approval.
 trigger:
   branches:
     include:
       - main
-
-pr:
-  branches:
+  paths:
     include:
-      - main
+      - terraform/**
+      - azure-pipelines.yml
+    exclude:
+      - terraform/**/*.md
+
+# No `pr:` block on purpose. YAML pr: triggers only work for GitHub and
+# Bitbucket repos - Azure Repos silently ignores them. Pull request (PR)
+# dry runs here come from a build-validation *branch policy* on main,
+# configured in Azure DevOps, not in this file - see
+# docs/01-cicd-setup.md Step 9. That policy's path filter
+# (/terraform/*;/azure-pipelines.yml;!*.md) mirrors trigger.paths above;
+# keep the two in sync if either changes.
 
 variables:
   terraformVersion: "1.16.2"
   bootstrapDir: "terraform/bootstrap"
-  moduleDir: "terraform/modules/workload"
+  moduleDir: "terraform/modules"
   devDir: "terraform/environments/dev"
   testDir: "terraform/environments/test"
   prodDir: "terraform/environments/prod"
@@ -67,12 +82,13 @@ stages:
               terraform -chdir="$(prodDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(prodDir)" init -backend=false -input=false || exit /b 1
               terraform -chdir="$(prodDir)" validate || exit /b 1
-              terraform -chdir="$(moduleDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1
             displayName: "terraform fmt -check && terraform validate"
           # Modules have no provider block of their own (inherited from
-          # the calling environment), so only fmt applies standalone to
-          # $(moduleDir) - see scripts/validate.ps1 for the full
-          # explanation of why.
+          # the calling environment), so only fmt applies standalone -
+          # -recursive covers every module under $(moduleDir), so a new
+          # module can't silently skip the check. See scripts/validate.ps1
+          # for why modules aren't `validate`d standalone.
 
           # --- Microsoft-hosted version, once parallel jobs are granted ---
           # pool: { vmImage: "ubuntu-latest" }
@@ -89,7 +105,7 @@ stages:
           #         terraform -chdir="$dir" init -backend=false -input=false
           #         terraform -chdir="$dir" validate
           #       done
-          #       terraform -chdir="$(moduleDir)" fmt -check -diff
+          #       terraform -chdir="$(moduleDir)" fmt -check -diff -recursive
           #     displayName: "terraform fmt -check && terraform validate"
 
   # ---------------------------------------------------------------------
