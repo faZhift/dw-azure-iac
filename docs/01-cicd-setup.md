@@ -310,6 +310,47 @@ authorized on each. Once granted for a given pool/environment, it's
 permanent — you won't hit this again for that pool/environment unless
 you delete and recreate it.
 
+## Troubleshooting: the merge's run hasn't appeared yet
+
+A merge to `main` usually starts its run within a minute, but it has
+taken up to ~5 minutes here. **Don't queue a manual run to "help"** —
+the real one still arrives, and the manual one queues behind it on the
+single self-hosted agent, giving you two runs of the same commit (and
+two prod approvals to deal with). Check **Pipelines → Runs** again after
+a few minutes; only if nothing appears after ~20 minutes is something
+actually wrong (check the agent is online first).
+
+## Troubleshooting: an Apply fails partway through
+
+Terraform is not all-or-nothing. If an Apply creates 9 of 10 resources
+and the 10th fails, the 9 **stay created** and are recorded in that
+environment's state; only the failed one is missing. Every later stage
+is skipped automatically (each stage requires the previous one to
+succeed), so the failure never reaches the next environment. Fix the
+cause, merge the fix through a PR (pull request), and the next run's
+plan picks up exactly where the failed one stopped — e.g. "1 to add".
+
+**The trap: a resource that exists in Azure but not in state.** If Azure
+got far enough to create the resource before reporting the failure (it
+shows up in the portal with provisioning state `Failed`), Terraform
+never recorded it. The next apply tries to create it again and fails
+with *"a resource with the ID ... already exists - to be managed via
+Terraform this resource needs to be imported"*. Two ways out:
+
+- **Delete the leftover** in Azure (portal or `az ... delete`) and let the
+  next apply recreate it. Right choice when it's a broken, empty
+  configuration object — this is what we did for stage 04's failed flow
+  log.
+- **Import it** with an `import { to = <address>  id = "<azure id>" }` block
+  in the environment's `main.tf`, so Terraform adopts the existing
+  resource instead of creating it. Right choice when the resource holds
+  data or is healthy and you want to keep it.
+
+Real example (stage 04, build 18): both VNet (Virtual Network) flow logs
+were created in parallel, and the shared Network Watcher failed one with
+a bare `InternalServerError`. Fix: create them one at a time (see
+`terraform/modules/monitoring/main.tf`).
+
 ## Operating the pipeline from the command line
 
 Useful once you don't want to click through the UI for every run:

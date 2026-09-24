@@ -3,8 +3,22 @@
 | Folder | Run by | State | Purpose |
 |--------|--------|-------|---------|
 | `bootstrap/` | you, manually, once | local (gitignored) | Creates the storage account all remote state (including this folder's own bootstrap problem aside) lives in. See [bootstrap/README.md](bootstrap/README.md). |
-| `modules/workload/` | nobody directly | none | The actual resource definitions. Has no backend and no provider block - both are inherited from whichever environment calls it. This is what makes dev/test/prod structurally identical instead of three hand-maintained copies. |
-| `environments/dev/`, `environments/test/`, `environments/prod/` | the CI/CD pipeline, or you locally while iterating | remote, one state file per environment, same storage account | Thin wrappers: each just calls `modules/workload` with its own `environment` value. All three live in North Central US. |
+| `modules/*` | nobody directly | none | The actual resource definitions. No backend and no provider block - both are inherited from whichever environment calls them. This is what makes dev/test/prod structurally identical instead of three hand-maintained copies. Each module has its own README with the design reasoning. |
+| `environments/dev/`, `environments/test/`, `environments/prod/` | the CI/CD pipeline, or you locally while iterating | remote, one state file per environment, same storage account | Thin wrappers: each calls every module with its own values (`environment`, address ranges, retention). All three live in North Central US. |
+
+### Modules (in dependency order)
+
+| Module | Stage | Creates, per environment |
+|---|---|---|
+| [`workload`](modules/workload/) | 01 | Resource group `rg-iaclab-<env>-ncus`. |
+| [`networking`](modules/networking/README.md) | 03 | DMZ (Demilitarized Zone) and internal VNets (Virtual Networks), 3 subnets, peering, 3 NSGs (Network Security Groups). |
+| [`monitoring`](modules/monitoring/README.md) | 04 | Log Analytics workspace, NSG rule logs, VNet flow logs + Traffic Analytics, flow-log storage account. |
+| [`secrets`](modules/secrets/README.md) | 04 | Key Vault `kv-iaclab-<env>-ncus`, your "Key Vault Secrets Officer" role on it, its audit log. |
+
+Stage 04 also depends on one thing **no module owns**: the region's
+Network Watcher (`NetworkWatcher_northcentralus` in `NetworkWatcherRG`),
+which Azure created automatically and dev/test/prod share. See the
+monitoring README.
 
 ## The promotion model
 
@@ -67,9 +81,23 @@ terraform destroy
 ```
 
 This is manual and deliberate on purpose, same reasoning as the `prod`
-approval gate - destruction should never happen silently. Right now this
-only costs a `terraform plan`'s worth of API calls either way, since the
-only thing each environment contains so far is an empty resource group
-(free on its own). That changes once real workload resources land in
-`modules/workload` - at that point, an idle `dev`/`test` left running
-between sessions starts actually costing (student) credit.
+approval gate - destruction should never happen silently.
+
+What an idle environment costs today (stages 01-04): effectively
+nothing. VNets, subnets, NSGs and peering are free; Log Analytics, flow
+logs, Traffic Analytics and Key Vault are all billed by volume, and
+empty networks generate almost none. That changes at the compute stage,
+when real traffic (and VMs - Virtual Machines - billed by the hour)
+arrive.
+
+Two things to know before destroying:
+
+- **Always destroy through Terraform, not by deleting the resource group
+  in the portal.** The Key Vault is soft-deleted and keeps its name
+  reserved unless Terraform purges it (the provider is configured to),
+  and the flow logs live in `NetworkWatcherRG`, outside the environment's
+  resource group - a portal delete of `rg-iaclab-<env>-ncus` would leave
+  them orphaned, still pointing at VNets that no longer exist.
+- The next merge to `main` recreates anything destroyed, since the code
+  still describes it. To retire an environment for good, remove it from
+  the code and the pipeline too.
