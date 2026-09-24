@@ -27,3 +27,12 @@ output "app_subnet_id" {
 output "data_subnet_id" {
   value = azurerm_subnet.data.id
 }
+
+output "nsg_ids" {
+  description = "Resource IDs of the three NSGs (Network Security Groups), keyed by tier - consumed by the monitoring module's diagnostic settings."
+  value = {
+    dmz  = azurerm_network_security_group.dmz.id
+    app  = azurerm_network_security_group.app.id
+    data = azurerm_network_security_group.data.id
+  }
+}
