@@ -42,7 +42,8 @@ Checked 2026-09-25 against the live subscription:
   but in practice it's capacity management: credit-based offers
   (students, trials, sponsorships) get held back from regions where
   capacity is tight. Only Microsoft can lift it, via a **Region access**
-  quota request (stage 05, option A); ETSU's IT can't.
+  quota request (stage 05, option A), which Azure for Students isn't
+  eligible for; ETSU's IT can't.
 
 ---
 
@@ -63,8 +64,12 @@ Checked 2026-09-25 against the live subscription:
     Create a support request → "Service and subscription limits
     (quotas)" → problem type **SQL Database** → quota type **Region
     access** → location North Central US → expected consumption in
-    vCores (virtual cores). Keeps everything in one region; approval
-    isn't guaranteed for a student subscription.
+    vCores (virtual cores). Keeps everything in one region.
+    **Not available on this subscription (checked 2026-09-25):** the
+    portal blocks the request with "Your subscription isn't eligible for
+    a quota increase. To request a quota increase, first upgrade to a
+    Pay-As-You-Go subscription." (The Support REST API can't file it
+    either - it only offers the DTUs and Servers subtypes for SQL.)
   - **B. Put the SQL server in `westus`:** a private endpoint must sit in
     the same region as the VNet, but the resource behind it can be in
     any region - so the endpoint stays in North Central US's
@@ -107,7 +112,7 @@ restore-priority guarantees only apply within a pair).
 
 | Stage 05 outcome | Database runs in | DR region |
 |---|---|---|
-| A. Region access granted | North Central US | **West US**, the only other allowed US region, so data stays in the country |
+| A. Region access granted (needs a Pay-As-You-Go upgrade - see stage 05) | North Central US | **West US**, the only other allowed US region, so data stays in the country |
 | B. Database placed in West US | West US | **Canada Central**, the nearest remaining allowed region; data leaves the US during DR |
 
 Either way, the whole DR environment (network, Key Vault, monitoring,
