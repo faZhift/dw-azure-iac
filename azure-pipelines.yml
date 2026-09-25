@@ -49,15 +49,6 @@ trigger:
 # trigger.paths above - the policy's `!` exclusion does work as written,
 # unlike YAML's exclude. Keep the two equivalent if either changes.
 
-# TEMPORARY (2026-09-25): every `terraform apply` below runs with
-# -parallelism=1 (one resource at a time) for the North Central US ->
-# West US migration. Its first run (build 26) failed in dev with
-# 409 AnotherOperationInProgress: Terraform sent several changes to the
-# same VNet at once and Azure's networking service only accepts one at a
-# time per VNet. Serial applies make that collision impossible, at the
-# cost of slower applies. To be reverted to the default (10 at a time)
-# once the migration has completed in all three environments. Plans are
-# unaffected.
 variables:
   terraformVersion: "1.16.2"
   bootstrapDir: "terraform/bootstrap"
@@ -166,7 +157,7 @@ stages:
                 - script: |
                     cd /d "$(devDir)"
                     terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
-                    terraform apply -input=false -parallelism=1 "$(Pipeline.Workspace)/tfplan-dev/tfplan" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan" || exit /b 1
                   displayName: "terraform apply (dev, from saved plan)"
 
   # ---------------------------------------------------------------------
@@ -208,7 +199,7 @@ stages:
                 - script: |
                     cd /d "$(testDir)"
                     terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
-                    terraform apply -input=false -parallelism=1 "$(Pipeline.Workspace)/tfplan-test/tfplan" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan" || exit /b 1
                   displayName: "terraform apply (test, from saved plan)"
 
   # ---------------------------------------------------------------------
@@ -252,5 +243,5 @@ stages:
                 - script: |
                     cd /d "$(prodDir)"
                     terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
-                    terraform apply -input=false -parallelism=1 "$(Pipeline.Workspace)/tfplan-prod/tfplan" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan" || exit /b 1
                   displayName: "terraform apply (prod, from saved plan)"

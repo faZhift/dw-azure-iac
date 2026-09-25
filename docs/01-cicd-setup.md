@@ -368,6 +368,19 @@ were created in parallel, and the shared Network Watcher failed one with
 a bare `InternalServerError`. Fix: create them one at a time (see
 `terraform/modules/monitoring/main.tf`).
 
+**Another real example (West US migration, build 26):** replacing a
+whole environment destroyed many networking resources at once, and
+Azure rejected one with `409 AnotherOperationInProgress` — Terraform
+had sent several changes to the *same VNet* in parallel, and Azure's
+networking service accepts only one at a time per VNet. Nothing was
+wrong with the code; it's a timing collision, so a fresh run usually
+gets past it (the new plan picks up where the failed one stopped).
+For a large teardown or region move where it keeps recurring, add
+`-parallelism=1` to the `terraform apply` steps in
+`azure-pipelines.yml` for that one change (one resource at a time —
+slower, but the collision becomes impossible), then take it back out.
+Terraform's default is 10.
+
 ## Operating the pipeline from the command line
 
 Useful once you don't want to click through the UI for every run:
