@@ -73,3 +73,4 @@ them implicitly rather than through app registration.
 1. [docs/01-cicd-setup.md](docs/01-cicd-setup.md) — tooling, Azure DevOps org/project, the self-hosted agent, the pipeline itself.
 2. [terraform/bootstrap/README.md](terraform/bootstrap/README.md) — create remote state storage (manual, one-time).
 3. [terraform/README.md](terraform/README.md) — the environment/module layout and promotion model.
+4. [docs/roadmap.md](docs/roadmap.md) — what's deployed, and what each upcoming stage (data, Disaster Recovery, compute) will add.
