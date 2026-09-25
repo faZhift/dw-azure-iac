@@ -18,28 +18,36 @@
 # scripting logic needed.
 
 # Only changes that can affect what gets deployed start a run: Terraform
-# code, and this pipeline definition itself. Docs, READMEs (including
-# module READMEs under terraform/), editor config, and local-only helper
-# scripts don't - a README typo shouldn't walk dev -> test -> prod and
-# ask for a prod approval.
+# code (.tf), the provider lock files, and this pipeline definition
+# itself. Docs, READMEs (including module READMEs under terraform/),
+# editor config, and local-only helper scripts don't - a README typo
+# shouldn't walk dev -> test -> prod and ask for a prod approval.
+#
+# Include-only, on purpose. The first version was `include: terraform/**`
+# plus `exclude: terraform/**/*.md`, and README-only merges (PRs #4 and
+# #5) still started runs: Azure DevOps doesn't reliably let a wildcard
+# exclude carve files back out of an overlapping wildcard include (its
+# documented rule is that an excluded path can only be re-included by a
+# DEEPER folder - it decides by path specificity, not glob matching).
+# Listing only the file types that matter needs no exclude at all.
 trigger:
   branches:
     include:
       - main
   paths:
     include:
-      - terraform/**
+      - terraform/**/*.tf
+      - terraform/**/.terraform.lock.hcl
       - azure-pipelines.yml
-    exclude:
-      - terraform/**/*.md
 
 # No `pr:` block on purpose. YAML pr: triggers only work for GitHub and
 # Bitbucket repos - Azure Repos silently ignores them. Pull request (PR)
 # dry runs here come from a build-validation *branch policy* on main,
 # configured in Azure DevOps, not in this file - see
 # docs/01-cicd-setup.md Step 9. That policy's path filter
-# (/terraform/*;/azure-pipelines.yml;!*.md) mirrors trigger.paths above;
-# keep the two in sync if either changes.
+# (/terraform/*;/azure-pipelines.yml;!*.md) is equivalent in effect to
+# trigger.paths above - the policy's `!` exclusion does work as written,
+# unlike YAML's exclude. Keep the two equivalent if either changes.
 
 variables:
   terraformVersion: "1.16.2"
