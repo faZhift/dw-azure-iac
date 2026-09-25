@@ -9,7 +9,7 @@ and approved before any stage is committed.
 | 00–02 | Foundations: tooling, CI/CD (Continuous Integration / Continuous Deployment) pipeline on a self-hosted agent, remote state bootstrap, one resource group per environment | ✅ deployed |
 | 03 | Networking: DMZ (Demilitarized Zone) and internal VNets (Virtual Networks), app/data subnets, tiered NSGs (Network Security Groups) | ✅ deployed |
 | 04 | Secrets and monitoring: Key Vault, Log Analytics, NSG rule logs, VNet flow logs + Traffic Analytics | ✅ deployed |
-| 04b | Move all environments from North Central US to West US; Terraform state replicated to three regions | in progress |
+| 04b | Move all environments from North Central US to West US; Terraform state replicated to three regions | ✅ deployed |
 | 05 | Data: Azure SQL Database in the data subnet behind a private endpoint, connection string in Key Vault | next |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, and a scheduled DR drill | planned |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
