@@ -149,14 +149,16 @@ it's shaped this way (one branch, environments as folders, not branches).
 | `PlanProd` | self-hosted (`local-pc`) | Yes | after `ApplyTest` succeeds |
 | `ApplyProd` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanProd`; **pauses for manual approval** |
 
-**What counts as a qualifying change:** only changes that touch `terraform/**`
-(excluding `*.md` files anywhere under it) or `azure-pipelines.yml`
-itself start a run — see the `trigger.paths` block at the top of the
+**What counts as a qualifying change:** only changes to Terraform code
+(`terraform/**/*.tf`), provider lock files
+(`terraform/**/.terraform.lock.hcl`), or `azure-pipelines.yml` itself
+start a run — see the `trigger.paths` block at the top of the
 YAML. Docs, READMEs, `.vscode/`, and `scripts/` (local-only helpers the
 pipeline never runs) are deliberately excluded, so a documentation fix
 never walks dev → test → prod and asks for a prod approval. If you ever
-add a new top-level folder the pipeline *does* depend on, add it to
-`trigger.paths.include` too, or changes to it will silently not deploy.
+add a new file type or folder the pipeline *does* depend on (a
+`.tfvars` file, say), add it to `trigger.paths.include` too, or changes
+to it will silently not deploy.
 
 **Why Validate *should* run on a Microsoft-hosted agent, and why it
 doesn't yet:** it needs no Azure credentials, so ideally it'd run on a
@@ -255,13 +257,28 @@ meaning, different rules:
 
 | | YAML `trigger.paths` | Branch policy path filter |
 |---|---|---|
-| Leading slash | none (`terraform/**`) | required (`/terraform/*`) — a path without `/` or a wildcard at the start is silently ignored |
+| Leading slash | none (`terraform/**/*.tf`) | required (`/terraform/*`) — a path without `/` or a wildcard at the start is silently ignored |
 | Wildcard | `**` for "any depth" | `*` already matches across `/` |
-| Exclusions | separate `exclude:` list | `!` prefix, and order matters — filters apply left to right, so exclusions go *after* the includes they carve out of |
+| Exclusions | separate `exclude:` list — **avoid it** (below) | `!` prefix, and order matters — filters apply left to right, so exclusions go *after* the includes they carve out of. This one works as expected. |
 | Separator | YAML list | `;` |
 
-Keep the two filters equivalent. If one changes and the other doesn't,
-PR dry runs and merge deploys will disagree about which changes matter.
+Keep the two filters equivalent in effect. If one changes and the other
+doesn't, PR dry runs and merge deploys will disagree about which changes
+matter.
+
+**Lesson learned — don't carve exclusions out of a wildcard include in
+YAML.** The YAML trigger originally mirrored the policy literally:
+`include: terraform/**` plus `exclude: terraform/**/*.md`. The policy
+side worked (docs-only PRs #4 and #5 needed no dry run), but both
+merges still started full deploy runs. Microsoft's documented rule is
+that an excluded path can only be re-included by a *deeper folder* —
+the YAML trigger resolves overlaps by path specificity, not by glob
+matching, so the two wildcard patterns didn't combine the way they read.
+The fix was to stop excluding and instead include only the file types
+that matter (`*.tf`, `.terraform.lock.hcl`). Include-only filters have
+no overlap to resolve. The runs were harmless (every Apply reported
+0 added, 0 changed, 0 destroyed), just noisy — and each one asked for a
+prod approval.
 
 ## Making changes, day to day
 
