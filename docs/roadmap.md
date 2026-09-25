@@ -23,29 +23,48 @@ Checked 2026-09-25 against the live subscription:
   Students subscription, "Allowed resource deployment regions", **denies**
   creating resources anywhere except: `northcentralus`, `westus`,
   `canadacentral`, `swedencentral`, `denmarkeast` (plus resources whose
-  location is `global`, like Azure Front Door and Traffic Manager). It
-  can't be changed from inside the subscription.
+  location is `global`, like Azure Front Door and Traffic Manager).
+  **Set by Microsoft, not ETSU:** the assignment (`sys.regionrestriction`)
+  was created by a Microsoft first-party provisioning app
+  ("CABProvisioning", owned by Microsoft's own tenant) on 2026-09-21, the
+  moment the subscription was created. It's part of the Azure for
+  Students offer - don't try to remove it, even though subscription
+  Owner technically has permission to delete policy assignments.
 - **Azure SQL Database is restricted in North Central US.** Azure's SQL
   capabilities check for this subscription reports *"Provisioning is
   restricted in this region"* for North Central US, while `westus`,
   `canadacentral`, `swedencentral` and `denmarkeast` all report available.
   SQL Managed Instance is not restricted there, but costs far more.
+  **Also Microsoft's, not ETSU's:** it comes from the SQL service itself,
+  per subscription and region, not from any policy in the tenant.
+  Microsoft doesn't publish per-subscription reasons - its docs only say
+  "some subscriptions have limits to where they can create resources" -
+  but in practice it's capacity management: credit-based offers
+  (students, trials, sponsorships) get held back from regions where
+  capacity is tight. Only Microsoft can lift it, via a **Region access**
+  quota request (stage 05, option A); ETSU's IT can't.
 
 ---
 
 ## 05 — Data
 
-- Azure SQL Database (serverless, using the free offer where it fits),
+- **Azure SQL Database**, chosen 2026-09-25 over SQL Managed Instance: no
+  instance-level features (Agent jobs, linked servers) are needed, it
+  costs a fraction as much, and geo-restore only needs a free, instantly
+  created logical server in the DR region rather than a pre-existing
+  instance. Serverless, using the free offer where it fits,
   reachable only through a **private endpoint** in `subnet-data` (a
   private IP address inside the VNet, so the database has no public
   exposure). Private endpoints cost roughly $7–8/month each, which makes
   this the first stage with a real spending decision.
 - **Open decision — where the database lives,** because of the North
   Central US restriction above:
-  - **A. Ask Microsoft to lift it:** a free "Service and subscription
-    limits (quotas)" support request for SQL in North Central US. Keeps
-    everything in one region; approval isn't guaranteed for student
-    subscriptions.
+  - **A. Ask Microsoft to lift it:** Azure portal → Help + support →
+    Create a support request → "Service and subscription limits
+    (quotas)" → problem type **SQL Database** → quota type **Region
+    access** → location North Central US → expected consumption in
+    vCores (virtual cores). Keeps everything in one region; approval
+    isn't guaranteed for a student subscription.
   - **B. Put the SQL server in `westus`:** a private endpoint must sit in
     the same region as the VNet, but the resource behind it can be in
     any region - so the endpoint stays in North Central US's
@@ -78,18 +97,22 @@ geo-replicated backups lag the live database; RTO (Recovery Time
 Objective) in hours, dominated by the restore itself. The drill
 measures the real values.
 
-**DR region: West US (`westus`)**, proposed. North Central US's official
-paired region, South Central US, is **not in the subscription's allowed
-regions**, so it can't be used. West US is the only other allowed
-region in the United States (keeping data in the same country); the
-alternatives are Canada Central, Sweden Central and Denmark East. The
-trade-off: a non-paired region doesn't get Azure's staggered-update and
-restore-priority guarantees, which only apply within a pair.
+**DR region: depends on where stage 05 puts the database.** The rule:
+the DR region must differ from wherever the database actually runs - an
+outage that takes out the database must not also take out its recovery
+target. North Central US's official paired region, South Central US, is
+**not in the subscription's allowed regions**, so DR uses a non-paired
+region either way (the trade-off: Azure's staggered-update and
+restore-priority guarantees only apply within a pair).
 
-If stage 05 puts the database itself in West US (option B), the
-database's DR target has to be a *different* allowed region
-(`canadacentral` is the nearest), and the rest of the DR environment
-should follow it there.
+| Stage 05 outcome | Database runs in | DR region |
+|---|---|---|
+| A. Region access granted | North Central US | **West US**, the only other allowed US region, so data stays in the country |
+| B. Database placed in West US | West US | **Canada Central**, the nearest remaining allowed region; data leaves the US during DR |
+
+Either way, the whole DR environment (network, Key Vault, monitoring,
+later compute) goes to the DR region together, next to the restored
+database.
 
 ### Prerequisites (changes to existing code)
 
@@ -102,7 +125,7 @@ should follow it there.
 ### What gets built
 
 - `terraform/environments/prod-dr/`: the same modules as prod, with
-  `location = "westus"`, its own state file, and
+  `location` set to the DR region above, its own state file, and
   **non-overlapping address ranges** (e.g. `10.8.0.0/16` and up).
 - It must be **self-contained**: no reference of any kind to North Central
   US resources (no remote state lookups, no data sources, no peering to
