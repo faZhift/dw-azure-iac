@@ -5,10 +5,10 @@ the networking module's deny-by-default design observable.
 
 | Resource | Name (dev shown) | Why |
 |---|---|---|
-| Log Analytics workspace | `log-iaclab-dev-ncus` | The single place every resource's logs land. Queried with KQL (Kusto Query Language), which reads a lot like SQL (Structured Query Language). 30-day retention - the minimum, and inside the free retention window. |
-| NSG (Network Security Group) diagnostic settings | `diag-to-log-iaclab-dev-ncus` on each of the 3 NSGs | **Which rule** matched, and **how often** (`NetworkSecurityGroupEvent`, `NetworkSecurityGroupRuleCounter`). |
-| Flow-log storage account | `stiaclabflowlogsdevncus` | Azure requires raw flow logs to land in a storage account. Standard LRS (Locally Redundant Storage), HTTPS only, TLS (Transport Layer Security) 1.2 minimum, no anonymous access. |
-| VNet (Virtual Network) flow logs | `flowlog-vnet-iaclab-dmz-dev-ncus`, `flowlog-vnet-iaclab-internal-dev-ncus` | **Every individual connection**: source, destination, port, allowed or denied, bytes. |
+| Log Analytics workspace | `log-iaclab-dev-wus` | The single place every resource's logs land. Queried with KQL (Kusto Query Language), which reads a lot like SQL (Structured Query Language). 30-day retention - the minimum, and inside the free retention window. |
+| NSG (Network Security Group) diagnostic settings | `diag-to-log-iaclab-dev-wus` on each of the 3 NSGs | **Which rule** matched, and **how often** (`NetworkSecurityGroupEvent`, `NetworkSecurityGroupRuleCounter`). |
+| Flow-log storage account | `stiaclabflowlogsdevwus` | Azure requires raw flow logs to land in a storage account. Standard LRS (Locally Redundant Storage), HTTPS only, TLS (Transport Layer Security) 1.2 minimum, no anonymous access. |
+| VNet (Virtual Network) flow logs | `flowlog-vnet-iaclab-dmz-dev-wus`, `flowlog-vnet-iaclab-internal-dev-wus` | **Every individual connection**: source, destination, port, allowed or denied, bytes. |
 | Traffic Analytics (setting on each flow log) | - | Processes raw flow logs (JSON - JavaScript Object Notation - blobs, unreadable by eye) into the workspace every 60 minutes, so they can be queried and mapped. |
 
 ## NSG logs vs flow logs - why both
@@ -19,18 +19,27 @@ Flow logs tell you *who was knocking* ("203.0.113.9 tried port 22 on
 
 ## The Network Watcher is shared, and not ours
 
-Flow logs attach to a **Network Watcher**. Azure creates exactly one per
-region per subscription, automatically, the first time a VNet is created
-there - `NetworkWatcher_northcentralus` in resource group
-`NetworkWatcherRG` appeared when stage 03 created the first VNet.
+Flow logs attach to a **Network Watcher**. Azure allows exactly one per
+region per subscription, and would create one automatically - but only
+*after* the first VNet exists in that region. This module looks the
+watcher up at plan time, before anything exists, so it has to be there
+first: `terraform/bootstrap` creates `NetworkWatcher_<region>` (Azure's
+own naming convention, so Azure never adds a duplicate) in
+`rg-iaclab-networkwatcher-<location_short>`.
 
 Because it's shared by dev, test and prod, this module only *references*
 it (a `data` block) and never manages it. If dev's Terraform owned it,
 destroying dev would delete test's and prod's watcher too.
 
+Why its resource group is in the same region as the watcher: a resource
+group's region holds the metadata for everything in it. The original
+North Central US setup used Azure's default `NetworkWatcherRG`; had
+that pattern carried over, West US flow logs would have been
+unmanageable during a North Central US outage.
+
 Consequence worth knowing: flow logs are child resources of the watcher,
-so they live in `NetworkWatcherRG`, **not** in the environment's own
-resource group. They're still in the environment's Terraform state, so
+so they live in the watcher's resource group, **not** in the
+environment's own resource group. They're still in the environment's Terraform state, so
 `terraform destroy` still removes them - but deleting the environment's
 resource group by hand in the portal would leave them orphaned.
 
@@ -47,7 +56,7 @@ third VNet: chain it after the previous flow log.
 Every other name in this module is built from `workload_name` and
 `environment`. Storage account names can't be: they're lowercase letters
 and digits only (no hyphens), globally unique across all of Azure, and at
-most 24 characters. `stiaclabflowlogs` + `test` + `ncus` is exactly 24 - a
+most 24 characters. `stiaclabflowlogs` + `test` + `ncus` was exactly 24 - a
 formula that fits one environment can silently overflow for another, or
 collide with a name someone else already took. Each environment states
 its name explicitly, and the variable validates the format.

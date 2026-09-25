@@ -8,9 +8,9 @@ reads "my connection string" and never knows which environment it's in.
 
 | Resource | Name (dev shown) | Why |
 |---|---|---|
-| Key Vault | `kv-iaclab-dev-ncus` | Standard tier. RBAC (Role-Based Access Control) permission model. |
+| Key Vault | `kv-iaclab-dev-wus` | Standard tier. RBAC (Role-Based Access Control) permission model. |
 | Role assignment | (GUID - Globally Unique Identifier - assigned) | Gives whoever runs Terraform the "Key Vault Secrets Officer" role on the vault. |
-| Diagnostic setting | `diag-to-log-iaclab-dev-ncus` | Sends the vault's `AuditEvent` log (who touched which secret, when, from where) to the environment's Log Analytics workspace. |
+| Diagnostic setting | `diag-to-log-iaclab-dev-wus` | Sends the vault's `AuditEvent` log (who touched which secret, when, from where) to the environment's Log Analytics workspace. |
 
 ## Global uniqueness
 
@@ -32,7 +32,7 @@ open.
 
 A deleted vault isn't gone: Azure keeps it recoverable for a retention
 period (7 days here, the minimum) and **reserves its name** meanwhile.
-Deleting `kv-iaclab-dev-ncus` in the portal and then re-running
+Deleting `kv-iaclab-dev-wus` in the portal and then re-running
 Terraform would fail with "name already in use".
 
 Terraform avoids that itself - each environment's `provider` block sets

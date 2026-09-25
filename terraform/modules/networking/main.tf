@@ -8,7 +8,7 @@
 # this.
 
 resource "azurerm_virtual_network" "dmz" {
-  name                = "vnet-${var.workload_name}-dmz-${var.environment}-ncus"
+  name                = "vnet-${var.workload_name}-dmz-${var.environment}-${var.location_short}"
   resource_group_name = var.resource_group_name
   location            = var.location
   address_space       = [var.dmz_vnet_cidr]
@@ -23,7 +23,7 @@ resource "azurerm_subnet" "dmz" {
 }
 
 resource "azurerm_virtual_network" "internal" {
-  name                = "vnet-${var.workload_name}-internal-${var.environment}-ncus"
+  name                = "vnet-${var.workload_name}-internal-${var.environment}-${var.location_short}"
   resource_group_name = var.resource_group_name
   location            = var.location
   address_space       = [var.internal_vnet_cidr]

@@ -9,7 +9,7 @@ data "azurerm_client_config" "current" {}
 resource "azurerm_key_vault" "this" {
   # Globally unique across ALL of Azure (it becomes
   # https://<name>.vault.azure.net), 3-24 characters.
-  name                = "kv-${var.workload_name}-${var.environment}-ncus"
+  name                = "kv-${var.workload_name}-${var.environment}-${var.location_short}"
   resource_group_name = var.resource_group_name
   location            = var.location
   tenant_id           = data.azurerm_client_config.current.tenant_id
@@ -49,7 +49,7 @@ resource "azurerm_role_assignment" "secrets_officer" {
 }
 
 resource "azurerm_monitor_diagnostic_setting" "key_vault" {
-  name                       = "diag-to-log-${var.workload_name}-${var.environment}-ncus"
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = azurerm_key_vault.this.id
   log_analytics_workspace_id = var.log_analytics_workspace_id
 

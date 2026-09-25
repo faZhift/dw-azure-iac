@@ -4,9 +4,13 @@ A hands-on project for learning Infrastructure as Code on Azure with
 **Terraform**, wired to a real CI/CD pipeline from day one instead of bolted
 on at the end.
 
-All resources target **North Central US** (`northcentralus`) — chosen once,
-used everywhere, so naming and provider config never have to think about it
-twice.
+All environments (dev, test, prod) run in **West US** (`westus`). The
+project started in North Central US and moved on 2026-09-25, because this
+Azure for Students subscription can't create Azure SQL Database there —
+see [docs/roadmap.md](docs/roadmap.md#subscription-constraints-that-shape-every-stage).
+Terraform state lives in North Central US and is replicated to West US
+and Canada Central, so no single region outage can take it out — see
+[terraform/bootstrap/README.md](terraform/bootstrap/README.md).
 
 ---
 

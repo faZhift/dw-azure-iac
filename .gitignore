@@ -20,3 +20,7 @@ secrets.*
 *.swp
 .DS_Store
 Thumbs.db
+
+# Saved plans (terraform plan -out=...) can contain sensitive values - never commit them.
+*.tfplan
+tfplan

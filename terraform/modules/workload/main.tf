@@ -4,7 +4,7 @@
 # can never structurally diverge: they're all running this exact code.
 
 resource "azurerm_resource_group" "this" {
-  name     = "rg-${var.workload_name}-${var.environment}-ncus"
+  name     = "rg-${var.workload_name}-${var.environment}-${var.location_short}"
   location = var.location
 
   tags = {

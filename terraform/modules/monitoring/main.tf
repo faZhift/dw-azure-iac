@@ -5,7 +5,7 @@
 # terraform/modules/monitoring/README.md for the reasoning.
 
 resource "azurerm_log_analytics_workspace" "this" {
-  name                = "log-${var.workload_name}-${var.environment}-ncus"
+  name                = "log-${var.workload_name}-${var.environment}-${var.location_short}"
   resource_group_name = var.resource_group_name
   location            = var.location
   sku                 = "PerGB2018" # pay-per-GB (gigabyte) ingested - the only current SKU for new workspaces
@@ -21,7 +21,7 @@ resource "azurerm_log_analytics_workspace" "this" {
 resource "azurerm_monitor_diagnostic_setting" "nsg" {
   for_each = var.nsg_ids
 
-  name                       = "diag-to-log-${var.workload_name}-${var.environment}-ncus"
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = each.value
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
 
@@ -55,10 +55,16 @@ resource "azurerm_storage_account" "flow_logs" {
   tags = local.common_tags
 }
 
-# Shared, Azure-created, not owned by this module - see variables.tf.
+# The region's Network Watcher: one per region per subscription, shared
+# by dev/test/prod, so it's created by terraform/bootstrap (not by any
+# environment) and only referenced here. It must already exist when this
+# plans - Azure would only auto-create one after the first VNet exists.
+# Name follows Azure's own convention; its resource group is in the same
+# region as the watcher, so an outage elsewhere can't freeze it. See
+# README.md.
 data "azurerm_network_watcher" "this" {
-  name                = var.network_watcher_name
-  resource_group_name = var.network_watcher_resource_group_name
+  name                = "NetworkWatcher_${var.location}"
+  resource_group_name = "rg-${var.workload_name}-networkwatcher-${var.location_short}"
 }
 
 # Two separate resources rather than one for_each over both VNets, on

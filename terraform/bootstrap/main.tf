@@ -53,8 +53,11 @@ resource "azurerm_storage_account" "state" {
 
   # Blob versioning means an accidental `terraform apply` that corrupts
   # state isn't unrecoverable — previous blob versions are still there.
+  # Change feed (a log of every blob change) is what object replication
+  # reads to know what to copy to the West US / Canada Central replicas.
   blob_properties {
-    versioning_enabled = true
+    versioning_enabled  = true
+    change_feed_enabled = true
   }
 
   tags = azurerm_resource_group.state.tags
@@ -64,6 +67,115 @@ resource "azurerm_storage_container" "tfstate" {
   name                  = "tfstate"
   storage_account_id    = azurerm_storage_account.state.id
   container_access_type = "private"
+}
+
+# ---------------------------------------------------------------------
+# State replicas: read-only copies of the state container in two more
+# regions, so losing North Central US never means losing Terraform state.
+#
+# Azure's built-in geo-redundant storage (GRS) can only copy to a
+# region's official pair - South Central US for North Central US, which
+# this subscription's allowed-regions policy blocks. Object replication
+# can target any region, up to two destinations per source account.
+#
+# Each replica has its own resource group IN ITS OWN REGION: a resource
+# group's region holds the metadata for everything in it, and if that
+# region is down, nothing in the group can be changed - even resources
+# physically elsewhere. A West US replica managed from a North Central US
+# group would be frozen during exactly the outage it exists for.
+#
+# Replicas are read-only while replication is active. To use one in an
+# outage: delete its replication policy (makes it writable), then point
+# the pipeline's TFSTATE_RG / TFSTATE_SA variables at it. See README.md.
+# ---------------------------------------------------------------------
+
+locals {
+  state_replicas = {
+    wus = "westus"
+    cnc = "canadacentral"
+  }
+}
+
+resource "azurerm_resource_group" "state_replica" {
+  for_each = local.state_replicas
+
+  name     = "rg-iaclab-tfstate-${each.key}"
+  location = each.value
+
+  tags = {
+    workload  = "iaclab"
+    purpose   = "terraform-remote-state-replica"
+    managedBy = "terraform-bootstrap"
+  }
+}
+
+resource "azurerm_storage_account" "state_replica" {
+  for_each = local.state_replicas
+
+  name                = "stiaclabtfstate${each.key}"
+  resource_group_name = azurerm_resource_group.state_replica[each.key].name
+  location            = each.value
+
+  account_tier                    = "Standard"
+  account_replication_type        = "LRS" # redundancy comes from having three regions, not from each copy
+  min_tls_version                 = "TLS1_2"
+  allow_nested_items_to_be_public = false
+
+  # Required on every destination of an object replication policy.
+  blob_properties {
+    versioning_enabled = true
+  }
+
+  tags = azurerm_resource_group.state_replica[each.key].tags
+}
+
+resource "azurerm_storage_container" "tfstate_replica" {
+  for_each = local.state_replicas
+
+  name                  = "tfstate"
+  storage_account_id    = azurerm_storage_account.state_replica[each.key].id
+  container_access_type = "private"
+}
+
+resource "azurerm_storage_object_replication" "state" {
+  for_each = local.state_replicas
+
+  source_storage_account_id      = azurerm_storage_account.state.id
+  destination_storage_account_id = azurerm_storage_account.state_replica[each.key].id
+
+  rules {
+    source_container_name      = azurerm_storage_container.tfstate.name
+    destination_container_name = azurerm_storage_container.tfstate_replica[each.key].name
+    copy_blobs_created_after   = "Everything" # include the state files that already exist, not just new writes
+  }
+}
+
+# ---------------------------------------------------------------------
+# Network Watcher for West US. Azure only auto-creates one per region
+# AFTER the first VNet there exists, but the environments' monitoring
+# module looks it up at plan time - so it has to exist first. Azure's own
+# naming convention (NetworkWatcher_<region>) so Azure recognizes it and
+# never creates a duplicate; its own West US resource group for the same
+# region-metadata reason as the state replicas above. Shared by dev,
+# test and prod, so it lives here rather than in any one environment.
+# ---------------------------------------------------------------------
+
+resource "azurerm_resource_group" "network_watcher_wus" {
+  name     = "rg-iaclab-networkwatcher-wus"
+  location = "westus"
+
+  tags = {
+    workload  = "iaclab"
+    purpose   = "network-watcher"
+    managedBy = "terraform-bootstrap"
+  }
+}
+
+resource "azurerm_network_watcher" "wus" {
+  name                = "NetworkWatcher_westus"
+  resource_group_name = azurerm_resource_group.network_watcher_wus.name
+  location            = azurerm_resource_group.network_watcher_wus.location
+  tags                = azurerm_resource_group.network_watcher_wus.tags
 }
 
 output "resource_group_name" {
