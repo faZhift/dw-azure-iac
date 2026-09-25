@@ -14,9 +14,23 @@ variable "environment" {
 }
 
 variable "location" {
-  description = "Azure region for everything this module creates."
+  description = "Azure region for everything this module creates, e.g. \"westus\"."
   type        = string
-  default     = "northcentralus"
+}
+
+variable "location_short" {
+  description = <<-EOT
+    Short code for var.location, used in resource names (e.g. "wus" for
+    West US, "cnc" for Canada Central). A variable rather than a lookup
+    table so each environment states it explicitly and names are
+    predictable from the environment's main.tf alone.
+  EOT
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z]{2,5}$", var.location_short))
+    error_message = "location_short must be 2-5 lowercase letters."
+  }
 }
 
 variable "resource_group_name" {
@@ -50,23 +64,6 @@ variable "log_retention_days" {
   description = "Log Analytics workspace retention. 30 is the minimum, and inside the free retention window."
   type        = number
   default     = 30
-}
-
-variable "network_watcher_name" {
-  description = <<-EOT
-    The region's Network Watcher. Azure creates exactly one per region per
-    subscription automatically, the first time a VNet is created there.
-    It's shared by dev/test/prod, so this module references it and never
-    owns it - see README.md.
-  EOT
-  type        = string
-  default     = "NetworkWatcher_northcentralus"
-}
-
-variable "network_watcher_resource_group_name" {
-  description = "Resource group Azure put the Network Watcher in (also where flow log resources live)."
-  type        = string
-  default     = "NetworkWatcherRG"
 }
 
 variable "dmz_vnet" {

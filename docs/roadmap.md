@@ -9,6 +9,7 @@ and approved before any stage is committed.
 | 00–02 | Foundations: tooling, CI/CD (Continuous Integration / Continuous Deployment) pipeline on a self-hosted agent, remote state bootstrap, one resource group per environment | ✅ deployed |
 | 03 | Networking: DMZ (Demilitarized Zone) and internal VNets (Virtual Networks), app/data subnets, tiered NSGs (Network Security Groups) | ✅ deployed |
 | 04 | Secrets and monitoring: Key Vault, Log Analytics, NSG rule logs, VNet flow logs + Traffic Analytics | ✅ deployed |
+| 04b | Move all environments from North Central US to West US; Terraform state replicated to three regions | in progress |
 | 05 | Data: Azure SQL Database in the data subnet behind a private endpoint, connection string in Key Vault | next |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, and a scheduled DR drill | planned |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
@@ -47,6 +48,26 @@ Checked 2026-09-25 against the live subscription:
 
 ---
 
+## 04b — Move to West US, and state in three regions
+
+Decided 2026-09-25, after Azure SQL Database turned out to be
+unavailable in North Central US for this subscription (see stage 05).
+
+- **Bootstrap (done):** `NetworkWatcher_westus` in
+  `rg-iaclab-networkwatcher-wus`; Terraform state replicated from North
+  Central US to `stiaclabtfstatewus` (West US) and `stiaclabtfstatecnc`
+  (Canada Central) with object replication; the bootstrap's own state
+  moved into the replicated container.
+- **Environments:** every name `-ncus` → `-wus`, `location = "westus"`.
+  Each environment's plan is 24 to add, 24 to destroy - every resource is
+  replaced, since a new name or region forces it. No data exists yet, so
+  nothing is lost.
+- **Resource groups may now be deleted while Azure-created Traffic
+  Analytics resources (`NWTA-...`) are still in them** - otherwise every
+  destroy would fail partway.
+
+---
+
 ## 05 — Data
 
 - **Azure SQL Database**, chosen 2026-09-25 over SQL Managed Instance: no
@@ -58,23 +79,22 @@ Checked 2026-09-25 against the live subscription:
   private IP address inside the VNet, so the database has no public
   exposure). Private endpoints cost roughly $7–8/month each, which makes
   this the first stage with a real spending decision.
-- **Open decision — where the database lives,** because of the North
-  Central US restriction above:
-  - **A. Ask Microsoft to lift it:** Azure portal → Help + support →
-    Create a support request → "Service and subscription limits
-    (quotas)" → problem type **SQL Database** → quota type **Region
-    access** → location North Central US → expected consumption in
-    vCores (virtual cores). Keeps everything in one region.
-    **Not available on this subscription (checked 2026-09-25):** the
-    portal blocks the request with "Your subscription isn't eligible for
-    a quota increase. To request a quota increase, first upgrade to a
-    Pay-As-You-Go subscription." (The Support REST API can't file it
-    either - it only offers the DTUs and Servers subtypes for SQL.)
-  - **B. Put the SQL server in `westus`:** a private endpoint must sit in
-    the same region as the VNet, but the resource behind it can be in
-    any region - so the endpoint stays in North Central US's
-    `subnet-data` while the database runs in West US. Works today; adds
-    cross-region latency (tens of milliseconds) to every query.
+- **Region: West US**, with everything else (decided 2026-09-25). The
+  North Central US restriction left three options, and moving the whole
+  project won:
+  - **A. Ask Microsoft to lift the restriction** (Azure portal → Help +
+    support → "Service and subscription limits (quotas)" → SQL Database →
+    Region access). **Not available:** the portal blocks it with "Your
+    subscription isn't eligible for a quota increase. To request a quota
+    increase, first upgrade to a Pay-As-You-Go subscription." The
+    Support REST API can't file it either - it only offers the DTUs and
+    Servers subtypes for SQL.
+  - **B. Database alone in West US, everything else in North Central
+    US.** Rejected: prod would depend on *two* regions being healthy
+    (roughly doubling the ways it can go down) and every query would
+    cross the country.
+  - **C. Move every environment to West US** - chosen. Cheapest while
+    there's no data yet; no split. See stage 04b.
 - **Backups: geo-redundant, for geo-restore** (the chosen DR approach -
   see stage 06). Azure SQL keeps automatic backups and, with
   geo-redundant backup storage, copies them to the region's paired
@@ -86,7 +106,7 @@ Checked 2026-09-25 against the live subscription:
 ## 06 — Disaster Recovery
 
 **Goal:** prove that prod could be rebuilt and serving in another region
-if North Central US became unavailable, without ever interrupting
+if West US became unavailable, without ever interrupting
 prod to test it. Comes directly after stage 05, because that's when
 there's real data worth protecting.
 
@@ -102,38 +122,47 @@ geo-replicated backups lag the live database; RTO (Recovery Time
 Objective) in hours, dominated by the restore itself. The drill
 measures the real values.
 
-**DR region: depends on where stage 05 puts the database.** The rule:
-the DR region must differ from wherever the database actually runs - an
-outage that takes out the database must not also take out its recovery
-target. North Central US's official paired region, South Central US, is
-**not in the subscription's allowed regions**, so DR uses a non-paired
-region either way (the trade-off: Azure's staggered-update and
-restore-priority guarantees only apply within a pair).
+**Faster alternative, to revisit at stage 05:** a **failover group** - a
+continuously replicated secondary database in the DR region, one
+connection address that follows the primary, RPO of seconds and failover
+in seconds to a minute. Unlike geo-restore's backup copies, it works with
+**any** region, paired or not. The catch is cost: the secondary is a full
+database in the same service tier, and geo-replication disables
+serverless auto-pause on both copies. A Basic-tier pair (a small fixed
+size) is roughly $5/month per database - a cheap way to practice real
+failover; a serverless General Purpose pair that can never pause is
+roughly $100+/month per database. Possible split: geo-restore for dev and
+test, failover group for prod.
 
-| Stage 05 outcome | Database runs in | DR region |
-|---|---|---|
-| A. Region access granted (needs a Pay-As-You-Go upgrade - see stage 05) | North Central US | **West US**, the only other allowed US region, so data stays in the country |
-| B. Database placed in West US | West US | **Canada Central**, the nearest remaining allowed region; data leaves the US during DR |
+**DR region: Canada Central (`canadacentral`).** It must differ from the
+primary (West US) - an outage that takes out the database must not also
+take out its recovery target. West US's official paired region, East US,
+is **not in the subscription's allowed regions**; Canada Central is the
+nearest allowed one. The trade-offs: Azure's staggered-update and
+restore-priority guarantees only apply within a pair, and during a DR
+event or drill the data leaves the US. There's no extra transfer charge
+for crossing the border - Azure prices inter-region transfer by
+continent, and US ↔ Canada is the same North America rate (roughly
+$0.02/GB).
 
-Either way, the whole DR environment (network, Key Vault, monitoring,
-later compute) goes to the DR region together, next to the restored
-database.
+The whole DR environment (network, Key Vault, monitoring, later compute)
+goes to Canada Central together, next to the restored database.
 
-### Prerequisites (changes to existing code)
+### Prerequisites
 
-| Change | Why | Effect on existing resources |
-|---|---|---|
-| Replace the hardcoded `-ncus` in every name with a region short-code variable | Two regions' globally unique names (Key Vault, storage) would otherwise collide | None, as long as the variable's value is `ncus` for existing environments: names come out identical, so nothing is recreated |
-| Make the Network Watcher name come from the region | It's currently defaulted to `NetworkWatcher_northcentralus` | None |
-| Give the DR environment its own state storage account in the DR region | Today all state lives in North Central US; if that region is down, Terraform can't run for **any** environment, including DR. (Geo-redundant storage alone would replicate to South Central US, which this subscription can't deploy to, so a failed-over account couldn't be managed.) | None - a new storage account, created by the bootstrap step |
+| Change | Status |
+|---|---|
+| Region is a variable: every name ends in `location_short`, set once per environment | ✅ done in stage 04b (`wus`; DR will use `cnc`) |
+| Network Watcher name and resource group come from the region | ✅ done in stage 04b; stage 06 adds `NetworkWatcher_canadacentral` in `rg-iaclab-networkwatcher-cnc` via bootstrap |
+| Terraform state survives a regional outage | ✅ done in stage 04b: primary in North Central US (a third region, separate from both prod and DR), replicated to West US and Canada Central. See `terraform/bootstrap/README.md` |
 
 ### What gets built
 
 - `terraform/environments/prod-dr/`: the same modules as prod, with
-  `location` set to the DR region above, its own state file, and
+  `location = "canadacentral"`, `location_short = "cnc"`, its own state file, and
   **non-overlapping address ranges** (e.g. `10.8.0.0/16` and up).
-- It must be **self-contained**: no reference of any kind to North Central
-  US resources (no remote state lookups, no data sources, no peering to
+- It must be **self-contained**: no reference of any kind to West US
+  resources (no remote state lookups, no data sources, no peering to
   primary VNets). Otherwise it can't be deployed at the one moment it's
   needed, when the primary region is unreachable.
 - **Data layer:** geo-restore. Geo-restore can create the restored

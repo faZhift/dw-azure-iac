@@ -1,14 +1,19 @@
-# Bootstrap — the remote state backend
+# Bootstrap — shared, one-per-subscription infrastructure
 
-Terraform's remote state (the `azurerm` backend) is itself an Azure
-resource group + storage account + blob container. You can't store the
-state of that storage account inside itself before it exists — the
-classic chicken-and-egg problem every real Terraform setup hits once.
+Everything here exists once for the whole subscription, not once per
+environment, and is run **manually by a human** — never from the
+pipeline:
 
-The resolution here is the standard one: this one config keeps **local**
-state (a `terraform.tfstate` file on disk, gitignored) and is run
-**manually, once, by a human** — never from the pipeline. Everything
-built after this point uses the remote backend this creates.
+| Resource | Name | Region | Why it's here |
+|---|---|---|---|
+| Terraform state (primary) | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` / container `tfstate` | North Central US | Where every environment's state lives. Can't be created by an environment, since environments need it to exist first. |
+| State replica | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` / `tfstate` | West US | Read-only copy, kept up to date by object replication |
+| State replica | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` / `tfstate` | Canada Central | Read-only copy, kept up to date by object replication |
+| Network Watcher | `rg-iaclab-networkwatcher-wus` / `NetworkWatcher_westus` | West US | Shared by dev/test/prod; must exist before their first plan (see below) |
+
+The primary state account's random suffix (`d4zp8b`) predates the
+project's meaningful-names rule and is a deliberate exception; renaming
+it would mean recreating it and moving every state file.
 
 ## Run it
 
@@ -16,40 +21,83 @@ From this directory, using your already-authenticated `az login` session:
 
 ```powershell
 terraform init
-terraform plan
-terraform apply
+terraform plan -out=bootstrap.tfplan
+terraform apply bootstrap.tfplan
 ```
 
-## After `apply`
+## State in three regions
 
-Copy the three outputs — you'll need them in two places:
+Terraform reads and writes state in **North Central US**. Azure Storage
+**object replication** asynchronously copies every change (including old
+blob versions) to **West US** and **Canada Central**, usually within
+minutes.
 
-1. `terraform/environment/backend.tf` uses a deliberately empty
-   `backend "azurerm" {}` block (Terraform doesn't allow variables inside
-   a backend block, only literals or values supplied at `init` time).
-   Initialize it with:
+Why not Azure's built-in geo-redundant storage (GRS)? GRS can only copy
+to a region's official pair — South Central US for North Central US —
+and this subscription's allowed-regions policy blocks that region.
+Object replication can target any region, up to two per source account.
+
+Why each replica has its own resource group **in its own region**: a
+resource group's region holds the metadata for everything in it. If
+that region is down, nothing in the group can be changed, even
+resources physically elsewhere. A West US replica managed from a North
+Central US resource group would be frozen during exactly the outage it
+exists for. The Network Watcher gets its own West US resource group for
+the same reason.
+
+### Using a replica during a North Central US outage
+
+Replica containers are **read-only** while replication is active
+(writes fail with 409 Conflict). To switch Terraform over:
+
+1. Make the replica writable by deleting its replication policy, **on
+   the replica account** (the source account may be unreachable):
 
    ```powershell
-   cd ../environment
-   terraform init `
-     -backend-config="resource_group_name=<resource_group_name output>" `
-     -backend-config="storage_account_name=<storage_account_name output>" `
-     -backend-config="container_name=<container_name output>" `
-     -backend-config="key=environment.tfstate"
+   az storage account or-policy list --account-name stiaclabtfstatewus --query "[].policyId" -o tsv
+   az storage account or-policy delete --account-name stiaclabtfstatewus --policy-id <policyId>
    ```
 
-2. The Azure DevOps pipeline needs the same two values as pipeline
-   variables (`TFSTATE_RG`, `TFSTATE_SA`) so its own `terraform init` in
-   `azure-pipelines.yml` can find the same backend: **Pipelines → your
-   pipeline → Edit → Variables**.
+2. Point the pipeline at it: **Pipelines → the pipeline → Edit →
+   Variables**, set `TFSTATE_RG=rg-iaclab-tfstate-wus` and
+   `TFSTATE_SA=stiaclabtfstatewus`. Locally, pass the same values as
+   `-backend-config` to `terraform init -reconfigure`.
+3. Run a plan before any apply. Replication is asynchronous, so the
+   replica may be missing the last few minutes of changes. A resource
+   Azure has but the replica's state doesn't know about shows up as
+   "already exists" on apply — fix with an `import` block (see
+   `docs/01-cicd-setup.md`, "An Apply fails partway through").
+4. After North Central US recovers, the replica is now the newest copy.
+   Failing back means copying its state files back to the primary, then
+   re-creating the replication policy (`terraform apply` here).
 
-## Why this doesn't get its own remote state
+## Where this config's own state lives
 
-If it did, you'd need somewhere to store *that* state, and so on forever.
-The chain has to bottom out somewhere in a manual, human-run step — this
-is that step. It runs rarely (once per environment you ever create), so
-the operational cost of "state lives on this laptop" is low — but back up
-`terraform.tfstate` (e.g. copy it out of the repo somewhere safe) anyway.
-Losing it doesn't destroy the real resources, but Terraform forgets they
-exist; recovery means `terraform import`ing the resource group, storage
-account, and container back in by hand, not starting over.
+This config's state is stored **in the primary state container it
+creates**, as `bootstrap.tfstate` — so it's replicated to all three
+regions like every other state file. It got there in two steps: the
+first `apply` used local state (the account didn't exist yet), then
+`backend.tf` was added and `terraform init -migrate-state` moved the
+state in. Migration empties the local `terraform.tfstate`; a snapshot
+taken just before migrating is kept as `terraform.tfstate.pre-migration`
+(gitignored, only on the PC that ran it). It's a one-time fallback, not
+a live copy, and goes stale with every later apply. The real backups are
+the replicas.
+
+State files contain secrets (this one includes the storage accounts'
+access keys), which is why they're gitignored and why every state
+container is private.
+
+The one rule that follows: **never `terraform destroy` this config** —
+it would delete the storage holding its own state partway through. To
+retire or recreate the state account, first move this config's state
+back to local (remove `backend.tf`, run `terraform init
+-migrate-state`), then proceed.
+
+## Pipeline variables
+
+The pipeline's own `terraform init` finds the primary state account
+through two pipeline variables, `TFSTATE_RG=rg-iaclab-tfstate` and
+`TFSTATE_SA=stiaclabtfstated4zp8b` (**Pipelines → the pipeline → Edit →
+Variables**). Environments pass them as `-backend-config` values; see
+`azure-pipelines.yml`.

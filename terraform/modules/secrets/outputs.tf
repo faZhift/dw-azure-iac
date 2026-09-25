@@ -7,6 +7,6 @@ output "key_vault_name" {
 }
 
 output "key_vault_uri" {
-  description = "The vault's address, e.g. https://kv-iaclab-dev-ncus.vault.azure.net/ - what an app is configured with."
+  description = "The vault's address, e.g. https://kv-iaclab-dev-wus.vault.azure.net/ - what an app is configured with."
   value       = azurerm_key_vault.this.vault_uri
 }

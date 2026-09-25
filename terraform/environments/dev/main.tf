@@ -24,15 +24,37 @@ provider "azurerm" {
       purge_soft_delete_on_destroy    = true
       recover_soft_deleted_key_vaults = true
     }
+
+    # Traffic Analytics makes Azure create two resources of its own in
+    # this environment's resource group (a data collection endpoint and
+    # rule, named NWTA-...). Terraform doesn't manage them, and by default
+    # refuses to delete a resource group that still contains anything it
+    # doesn't manage - which would make every destroy (teardowns, region
+    # moves, DR drills) fail partway, leaving the environment half gone.
+    # The trade-off: anything hand-created in these resource groups is
+    # deleted with them. They're Terraform-owned - change them only
+    # through code.
+    resource_group {
+      prevent_deletion_if_contains_resources = false
+    }
   }
+}
+
+# Where this environment lives. Every resource name ends in
+# location_short, so moving regions is these two lines (plus the
+# flow-log storage account name below, which has to be spelled out).
+locals {
+  location       = "westus"
+  location_short = "wus"
 }
 
 module "workload" {
   source = "../../modules/workload"
 
-  workload_name = "iaclab"
-  environment   = "dev"
-  location      = "northcentralus"
+  workload_name  = "iaclab"
+  environment    = "dev"
+  location       = local.location
+  location_short = local.location_short
 }
 
 module "networking" {
@@ -40,7 +62,8 @@ module "networking" {
 
   workload_name       = "iaclab"
   environment         = "dev"
-  location            = "northcentralus"
+  location            = local.location
+  location_short      = local.location_short
   resource_group_name = module.workload.resource_group_name
   dmz_vnet_cidr       = "10.0.0.0/16"
   dmz_subnet_cidr     = "10.0.1.0/24"
@@ -54,9 +77,10 @@ module "monitoring" {
 
   workload_name                 = "iaclab"
   environment                   = "dev"
-  location                      = "northcentralus"
+  location                      = local.location
+  location_short                = local.location_short
   resource_group_name           = module.workload.resource_group_name
-  flow_log_storage_account_name = "stiaclabflowlogsdevncus"
+  flow_log_storage_account_name = "stiaclabflowlogsdevwus"
   flow_log_retention_days       = 7
 
   dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
@@ -69,7 +93,8 @@ module "secrets" {
 
   workload_name              = "iaclab"
   environment                = "dev"
-  location                   = "northcentralus"
+  location                   = local.location
+  location_short             = local.location_short
   resource_group_name        = module.workload.resource_group_name
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
 }

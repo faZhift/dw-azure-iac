@@ -24,8 +24,8 @@ gated by the tenant policy that blocks app registrations.
 2. Pick a name (e.g. `<yourname>-iac-lab`) — this becomes part of your org
    URL: `https://dev.azure.com/<org-name>`.
 3. Choose a region close to you for the org's own data (this is unrelated
-   to where your Azure *resources* live — North Central US stays the
-   resource region regardless).
+   to where your Azure *resources* live, which is set in Terraform —
+   West US for this project).
 
 **Why Azure DevOps and not GitHub Actions**, given you already chose Azure
 DevOps: it has first-class self-hosted agent pools with a simple
