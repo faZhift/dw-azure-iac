@@ -10,7 +10,7 @@
 
 | Module | Stage | Creates, per environment |
 |---|---|---|
-| [`workload`](modules/workload/) | 01 | Resource group `rg-iaclab-<env>-ncus`. |
+| [`workload`](modules/workload/) | 00–02 | Resource group `rg-iaclab-<env>-ncus`. |
 | [`networking`](modules/networking/README.md) | 03 | DMZ (Demilitarized Zone) and internal VNets (Virtual Networks), 3 subnets, peering, 3 NSGs (Network Security Groups). |
 | [`monitoring`](modules/monitoring/README.md) | 04 | Log Analytics workspace, NSG rule logs, VNet flow logs + Traffic Analytics, flow-log storage account. |
 | [`secrets`](modules/secrets/README.md) | 04 | Key Vault `kv-iaclab-<env>-ncus`, your "Key Vault Secrets Officer" role on it, its audit log. |
@@ -83,7 +83,7 @@ terraform destroy
 This is manual and deliberate on purpose, same reasoning as the `prod`
 approval gate - destruction should never happen silently.
 
-What an idle environment costs today (stages 01-04): effectively
+What an idle environment costs today (stages 00-04): effectively
 nothing. VNets, subnets, NSGs and peering are free; Log Analytics, flow
 logs, Traffic Analytics and Key Vault are all billed by volume, and
 empty networks generate almost none. That changes at the compute stage,

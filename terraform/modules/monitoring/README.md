@@ -66,6 +66,6 @@ Same code, different settings - see `terraform/environments/*/main.tf`.
 Everything here is billed by volume (per GB - gigabyte - ingested,
 recorded or processed), and volume tracks real traffic. With empty
 networks the realistic total is cents per month. It starts to matter once
-workloads (stage 06) generate real traffic - Traffic Analytics' per-GB
+workloads (stage 07, compute) generate real traffic - Traffic Analytics' per-GB
 processing charge is the largest piece, and switching its interval from
 60 to 10 minutes raises it.
