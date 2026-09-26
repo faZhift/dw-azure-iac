@@ -61,6 +61,13 @@ terraform init `
 terraform plan
 ```
 
+Each backend block sets `use_azuread_auth = true`, so this reads state
+**as you** (Microsoft Entra ID) rather than with the storage account's
+shared key - which needs the "Storage Blob Data Contributor" role on the
+`tfstate` container (granted by `terraform/bootstrap`). If `init`
+complains that the backend configuration changed, add `-reconfigure`;
+it accepts the new settings without moving any state.
+
 Since this uses the same remote state the pipeline does, a `plan` you run
 locally and a `plan` the pipeline runs will agree - there's exactly one
 source of truth for what's actually deployed. Swap `dev` for `test`/`prod`

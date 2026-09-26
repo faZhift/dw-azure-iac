@@ -13,5 +13,10 @@ terraform {
     storage_account_name = "stiaclabtfstated4zp8b"
     container_name       = "tfstate"
     key                  = "bootstrap.tfstate"
+
+    # Read and write state as the signed-in identity (Microsoft Entra
+    # ID), not the storage account's shared key - see the "State access
+    # by identity" section of main.tf.
+    use_azuread_auth = true
   }
 }

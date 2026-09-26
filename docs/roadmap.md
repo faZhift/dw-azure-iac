@@ -11,7 +11,7 @@ and approved before any stage is committed.
 | 04 | Secrets and monitoring: Key Vault, Log Analytics, NSG rule logs, VNet flow logs + Traffic Analytics | ✅ deployed |
 | 04b | Move all environments from North Central US to West US; Terraform state replicated to three regions | ✅ deployed |
 | 04c | Diagnostics baseline: audit-level logs from every resource to Log Analytics, subscription Activity Log to a platform workspace, retention and daily caps per environment | ✅ deployed |
-| 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | proposed |
+| 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | in progress (phase 1: identity access; phase 2: keys off) |
 | 05 | Data: Azure SQL Database in the data subnet behind a private endpoint, connection string in Key Vault | next |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, and a scheduled DR drill | planned |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |

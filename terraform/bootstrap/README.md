@@ -62,7 +62,9 @@ Replica containers are **read-only** while replication is active
 2. Point the pipeline at it: **Pipelines → the pipeline → Edit →
    Variables**, set `TFSTATE_RG=rg-iaclab-tfstate-wus` and
    `TFSTATE_SA=stiaclabtfstatewus`. Locally, pass the same values as
-   `-backend-config` to `terraform init -reconfigure`.
+   `-backend-config` to `terraform init -reconfigure`. The Storage Blob
+   Data Contributor role is already granted on each replica's `tfstate`
+   container, so Entra ID access works there too.
 3. Run a plan before any apply. Replication is asynchronous, so the
    replica may be missing the last few minutes of changes. A resource
    Azure has but the replica's state doesn't know about shows up as
@@ -134,18 +136,37 @@ StorageBlobLogs
 | order by TimeGenerated desc
 ```
 
-**Known gap: these logs show *where* a write came from, not *who*.**
-`AuthenticationType` is `AccountKey` and `RequesterUpn` is empty,
-because Terraform's `azurerm` backend authenticates to the state
-account with the storage account's shared key by default - and a key
-has no identity attached. Anyone holding the key looks the same. The
-fix is to have the backend use Entra ID instead (`use_azuread_auth =
-true` in each backend configuration), which needs the identity running
-Terraform to hold the "Storage Blob Data Contributor" role on the state
-account (subscription Owner covers management, not blob data). After
-that, `RequesterUpn` records the person, and shared-key access can
-eventually be switched off entirely. Tracked as a follow-up - see
-`docs/roadmap.md`.
+**Who, not just where (stage 04d).** Terraform's `azurerm` backend
+authenticates with the storage account's **shared key** by default, and
+a key has no identity attached - early entries in this log show
+`AuthenticationType = AccountKey` with an empty `RequesterUpn`. Every
+backend now sets `use_azuread_auth = true`, so state is read and written
+**as the signed-in identity** and entries show `AuthenticationType =
+OAuth` with `RequesterUpn` set to the person (or, for pipeline runs, the
+identity the agent is signed in as).
+
+That needs a data-plane role: being subscription Owner lets you manage
+the storage account but not read or write its blobs. This config grants
+whoever runs it **Storage Blob Data Contributor** on the `tfstate`
+container of the primary account and both replicas (container scope,
+least privilege). Anyone else who needs to run Terraform needs the same
+role.
+
+Who *ran* Terraform, even when nothing changed: every plan and apply
+takes a lease on the state file (the state lock) and releases it after,
+so lock events are a record of every run - and, since stage 04d, of
+the identity behind it:
+
+```kusto
+StorageBlobLogs
+| where AccountName == "stiaclabtfstated4zp8b"
+| where OperationName in ("AcquireBlobLease", "ReleaseBlobLease")
+| where Uri has "/tfstate/"
+| project TimeGenerated, OperationName,
+          StateFile = tostring(split(tostring(split(Uri, "?")[0]), "/tfstate/")[1]),
+          AuthenticationType, RequesterUpn
+| order by TimeGenerated desc
+```
 
 And the subscription-wide equivalent - who created, changed or deleted
 any resource:
