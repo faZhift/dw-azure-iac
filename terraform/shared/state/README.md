@@ -1,46 +1,29 @@
-# Bootstrap — shared, one-per-subscription infrastructure
+# terraform/shared/state — Terraform state storage
 
-Everything here exists once for the whole subscription, not once per
-environment. Like everything else in this project, it's changed **only
-through pull requests**: the pipeline plans it on every PR and merge,
-and applies it (after approval) before dev whenever the plan has
-changes:
+One of the four shared roots (see [../README.md](../README.md)). It holds
+the storage every Terraform state file lives in, including its own:
 
 | Resource | Name | Region | Why it's here |
 |---|---|---|---|
-| Terraform state (primary) | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` / container `tfstate` | North Central US | Where every environment's state lives. Can't be created by an environment, since environments need it to exist first. |
+| Terraform state (primary) | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` / container `tfstate` | North Central US | Where every root's state lives. Can't be created by an environment, since environments need it to exist first. |
 | State replica | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` / `tfstate` | West US | Read-only copy, kept up to date by object replication |
 | State replica | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` / `tfstate` | Canada Central | Read-only copy, kept up to date by object replication |
-| Network Watcher | `rg-iaclab-networkwatcher-wus` / `NetworkWatcher_westus` | West US | Shared by dev/test/prod; must exist before their first plan (see below) |
-| Network Watcher | `rg-iaclab-networkwatcher-cnc` / `NetworkWatcher_canadacentral` | Canada Central | For the pre-staged Disaster Recovery copy of prod (`environments/prod-dr`, stage 06); must exist before its first plan |
-| Cost budget | `budget-iaclab-monthly` ($100/month; emails at 50%, 80%, 90% of actual spend) | subscription-wide | Cost guard for the whole subscription (see below) |
-| Platform log workspace | `rg-iaclab-platform-wus` / `log-iaclab-platform-wus` (90-day retention, 1.5 GB/day cap) | West US | Subscription-wide audit logs that don't belong to any one environment (see below) |
+| Data-plane roles | Storage Blob Data Contributor on each `tfstate` container | - | Lets whoever runs Terraform read and write state as themselves (see below) |
+| Audit settings | `diag-to-log-iaclab-platform-wus` on each account's blob service | - | Who wrote or deleted state (see below) |
 
 The primary state account's random suffix (`d4zp8b`) predates the
 project's meaningful-names rule and is a deliberate exception; renaming
 it would mean recreating it and moving every state file.
 
+**This root spans all three regions** (replication is cross-region by
+nature), so it can only be planned while all three are reachable.
+Nothing else waits on it, and it rarely changes.
+
 ## Changing it
 
-1. Edit the code on a branch and open a pull request. The PR dry run
-   includes **Plan Bootstrap**, so the change is visible before merging.
-2. Merge. **Apply Bootstrap** runs first in the pipeline, pauses for
-   approval (the `production` Environment's check), and only when the
-   plan has changes - merges that don't touch the bootstrap skip it.
-3. Everything after it (dev, test, prod) waits until it's done.
-
-**Never `terraform apply` it from a PC** - every change goes through a
-PR (decided 2026-09-27). A local **plan** is fine for checking things
-(read-only; add `-lock=false` so it doesn't hold the state lock):
-
-```powershell
-terraform init
-terraform plan -lock=false
-```
-
-Until 2026-09-27 this folder was applied by hand from a PC, including
-its very first run (which had to be: it creates the storage its own
-state lives in).
+Through a pull request, like everything else. The pipeline plans it
+(**Plan Shared State**) only when this folder changes, and applies it
+after approval. Never from a PC.
 
 **Safety net:** the three state storage accounts and their `tfstate`
 containers have `prevent_destroy`. Terraform refuses any plan that
@@ -68,44 +51,15 @@ the same reason.
 
 ### Using a replica during a North Central US outage
 
-**The one documented exception to "every change through a PR".** This
-procedure is for when North Central US - where every state file,
-including the bootstrap's own, lives - is unreachable. Terraform can't
-make the change then: the replication policy it would delete is
-recorded in the bootstrap's state, which is exactly what's unreachable.
-Step 1 is therefore a CLI break-glass step; everything after it goes
-back through Terraform, and step 4 puts the replication policy back
-under Terraform's control.
+See [docs/02-break-glass.md](../../docs/02-break-glass.md), "North
+Central US is down". It's the one documented exception to "every change
+through a PR": making a replica writable needs one command-line step,
+because the replication policy's Terraform record lives in the state
+that's unreachable at that moment.
 
-Replica containers are **read-only** while replication is active
-(writes fail with 409 Conflict). To switch Terraform over:
+## Where this root's own state lives
 
-1. Make the replica writable by deleting its replication policy, **on
-   the replica account** (the source account may be unreachable):
-
-   ```powershell
-   az storage account or-policy list --account-name stiaclabtfstatewus --query "[].policyId" -o tsv
-   az storage account or-policy delete --account-name stiaclabtfstatewus --policy-id <policyId>
-   ```
-
-2. Point the pipeline at it: **Pipelines → the pipeline → Edit →
-   Variables**, set `TFSTATE_RG=rg-iaclab-tfstate-wus` and
-   `TFSTATE_SA=stiaclabtfstatewus`. Locally, pass the same values as
-   `-backend-config` to `terraform init -reconfigure`. The Storage Blob
-   Data Contributor role is already granted on each replica's `tfstate`
-   container, so Entra ID access works there too.
-3. Run a plan before any apply. Replication is asynchronous, so the
-   replica may be missing the last few minutes of changes. A resource
-   Azure has but the replica's state doesn't know about shows up as
-   "already exists" on apply — fix with an `import` block (see
-   `docs/01-cicd-setup.md`, "An Apply fails partway through").
-4. After North Central US recovers, the replica is now the newest copy.
-   Failing back means copying its state files back to the primary, then
-   re-creating the replication policy (`terraform apply` here).
-
-## Where this config's own state lives
-
-This config's state is stored **in the primary state container it
+This root's state is stored **in the primary state container it
 creates**, as `bootstrap.tfstate` — so it's replicated to all three
 regions like every other state file. It got there in two steps: the
 first `apply` used local state (the account didn't exist yet), then
@@ -126,22 +80,15 @@ retire or recreate the state account, first move this config's state
 back to local (remove `backend.tf`, run `terraform init
 -migrate-state`), then proceed.
 
-## Platform logging
+## Audit logs of state access
 
-Some logs belong to the whole subscription, not to dev, test or prod, so
-they go to `log-iaclab-platform-wus` - which also means they survive an
-environment being destroyed or rebuilt:
+The state accounts send audit logs to the platform workspace,
+`log-iaclab-platform-wus` (managed in [`../wus`](../wus/README.md)):
 
 | Source | Setting name | Categories sent | Left out, and why |
 |---|---|---|---|
-| Subscription **Activity Log** (every create/change/delete and role assignment, by whom) | `activity-log-to-log-iaclab-platform-wus` | Administrative, Security, Policy, ServiceHealth, Alert | Autoscale, Recommendation, ResourceHealth - low value here |
 | Primary state storage (blob service) | `diag-to-log-iaclab-platform-wus` | StorageWrite, StorageDelete | StorageRead - the pipeline reads state constantly |
 | Both state replicas (blob service) | `diag-to-log-iaclab-platform-wus` | StorageDelete | StorageWrite/Read - writes are object replication doing its job |
-
-Ingesting the Activity Log into Log Analytics is free; the rest is
-kilobytes to megabytes a month. The workspace keeps 90 days (an audit
-trail should outlive a month) and has a 1.5 GB/day ingestion cap as a
-cost guard.
 
 ### Querying: who changed Terraform state
 
@@ -230,30 +177,11 @@ AzureActivity
 KQL (Kusto Query Language) reads top to bottom: start from a table,
 narrow it with `where`, choose columns with `project`.
 
-## Cost budget
-
-`budget-iaclab-monthly` watches the whole subscription's **actual**
-spend against $100 per calendar month and emails when it reaches 50%,
-80% and 90% (no forecast alerts - a deliberate choice). It only alerts;
-it never stops or deletes anything. Azure evaluates spend about once a
-day, so an email can lag the spend by up to a day. Emails come from
-`azure-noreply@microsoft.com` - allow-list it so they don't land in
-spam.
-
-The recipient address is **not in the repo**: it's in
-the secret pipeline variable `BUDGET_ALERT_EMAILS` (**Pipelines → the
-pipeline → Edit → Variables**; value in Terraform list form, e.g.
-`["you@example.com"]`), which the pipeline passes in as
-`TF_VAR_budget_alert_emails`. For a local plan, `budget.auto.tfvars` in
-this folder does the same job: git ignores it (`*.tfvars`) and Terraform
-loads it automatically. On a fresh PC, copy `example.tfvars` to
-`budget.auto.tfvars` and fill in the address before running `plan` -
-without it, the plan stops with a message saying so.
-
 ## Pipeline variables
 
-The pipeline's own `terraform init` finds the primary state account
-through two pipeline variables, `TFSTATE_RG=rg-iaclab-tfstate` and
+Every root's `terraform init` finds the state account through two
+pipeline variables, `TFSTATE_RG=rg-iaclab-tfstate` and
 `TFSTATE_SA=stiaclabtfstated4zp8b` (**Pipelines → the pipeline → Edit →
-Variables**). Environments pass them as `-backend-config` values; see
-`azure-pipelines.yml`.
+Variables**), passed as `-backend-config` - this root included (key
+`bootstrap.tfstate`). Pointing them at a replica switches every root at
+once.

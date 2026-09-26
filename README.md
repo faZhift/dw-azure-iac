@@ -10,7 +10,7 @@ Azure for Students subscription can't create Azure SQL Database there —
 see [docs/roadmap.md](docs/roadmap.md#subscription-constraints-that-shape-every-stage).
 Terraform state lives in North Central US and is replicated to West US
 and Canada Central, so no single region outage can take it out — see
-[terraform/bootstrap/README.md](terraform/bootstrap/README.md).
+[terraform/shared/state/README.md](terraform/shared/state/README.md).
 
 ---
 
@@ -64,10 +64,10 @@ them implicitly rather than through app registration.
 
 | Path | Purpose |
 |------|---------|
-| `terraform/bootstrap/` | Config that creates the remote state storage account itself (the classic chicken-and-egg: you can't store a thing's state before the storage for state exists), plus its replicas and other one-per-subscription resources. First applied with local state, then its own state was moved into the storage it created. Changed only through pull requests - the pipeline plans and applies it first in every run. |
+| `terraform/shared/` | One-per-subscription infrastructure (Terraform state storage and its replicas, the budget, each region's Network Watcher, the platform log workspace), split into four roots by region so one region's outage never blocks changes elsewhere. Changed only through pull requests. See [terraform/shared/README.md](terraform/shared/README.md). |
 | `terraform/modules/` | The actual resource definitions, one module per concern: `workload` (resource group), `networking` (stage 03: VNets, subnets, NSGs), `monitoring` and `secrets` (stage 04: Log Analytics, flow logs, Key Vault), `database` (stage 05: Azure SQL). No backend, no provider block - both inherited from whichever environment calls them, which is what keeps dev/test/prod structurally identical. See [terraform/README.md](terraform/README.md). |
 | `terraform/environments/{dev,test,prod}/` | Thin, near-identical wrappers around the module, one per environment, each with its own remote state file. See [terraform/README.md](terraform/README.md#the-promotion-model) for the promotion model - one branch, not one branch per environment. |
-| `azure-pipelines.yml` | The pipeline: validate → bootstrap → (plan → apply) × dev, test, prod (and the Canada Central DR copy of prod), in order, with the bootstrap, prod and prod DR applies gated behind manual approval. |
+| `azure-pipelines.yml` | The pipeline: validate → detect which parts changed → independent chains per region (shared roots; West US: dev → test → prod; Canada Central: the DR copy of prod), each apply only when there are changes, and every non-dev/test apply behind manual approval. |
 | `docs/` | Setup and concept notes, in the order you need them. |
 
 ---
@@ -75,6 +75,7 @@ them implicitly rather than through app registration.
 ## Getting started
 
 1. [docs/01-cicd-setup.md](docs/01-cicd-setup.md) — tooling, Azure DevOps org/project, the self-hosted agent, the pipeline itself.
-2. [terraform/bootstrap/README.md](terraform/bootstrap/README.md) — the shared, one-per-subscription infrastructure (remote state storage and more), changed through PRs.
+2. [terraform/shared/README.md](terraform/shared/README.md) — the shared, one-per-subscription infrastructure (remote state storage and more), changed through PRs.
 3. [terraform/README.md](terraform/README.md) — the environment/module layout and promotion model.
 4. [docs/roadmap.md](docs/roadmap.md) — what's deployed, and what each upcoming stage (data, Disaster Recovery, compute) will add.
+5. [docs/02-break-glass.md](docs/02-break-glass.md) — what to do when a region, or Azure DevOps, is down.

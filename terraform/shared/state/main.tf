@@ -1,6 +1,12 @@
-# Shared, one-per-subscription infrastructure. Changed ONLY through pull
-# requests: the pipeline plans it on every PR and merge, and applies it
-# (after approval) when the plan has changes - see README.md here.
+# Terraform state storage: the primary account (North Central US), its
+# replicas (West US, Canada Central) and the replication between them.
+# One of four "shared" roots - see terraform/shared/README.md. Changed
+# ONLY through pull requests; the pipeline plans it when this folder
+# changes and applies it after approval.
+#
+# The one root that spans all three regions - replication is
+# cross-region by nature - so it can only be planned while all three are
+# reachable. Nothing else waits on it.
 
 terraform {
   required_version = ">= 1.9.0"
@@ -217,114 +223,20 @@ resource "azurerm_role_assignment" "state_replica_blob_contributor" {
 }
 
 # ---------------------------------------------------------------------
-# Network Watcher for West US. Azure only auto-creates one per region
-# AFTER the first VNet there exists, but the environments' monitoring
-# module looks it up at plan time - so it has to exist first. Azure's own
-# naming convention (NetworkWatcher_<region>) so Azure recognizes it and
-# never creates a duplicate; its own West US resource group for the same
-# region-metadata reason as the state replicas above. Shared by dev,
-# test and prod, so it lives here rather than in any one environment.
+# Audit logs of the state accounts, sent to the platform workspace
+# (log-iaclab-platform-wus, managed in terraform/shared/wus). Referenced
+# by its ID as a plain string, not a data source, so this root never
+# reads the workspace just to plan.
 # ---------------------------------------------------------------------
 
-resource "azurerm_resource_group" "network_watcher_wus" {
-  name     = "rg-iaclab-networkwatcher-wus"
-  location = "westus"
-
-  tags = {
-    workload  = "iaclab"
-    purpose   = "network-watcher"
-    managedBy = "terraform-bootstrap"
-  }
+locals {
+  platform_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus"
 }
 
-resource "azurerm_network_watcher" "wus" {
-  name                = "NetworkWatcher_westus"
-  resource_group_name = azurerm_resource_group.network_watcher_wus.name
-  location            = azurerm_resource_group.network_watcher_wus.location
-  tags                = azurerm_resource_group.network_watcher_wus.tags
-}
-
-# Canada Central, the Disaster Recovery (DR) region (stage 06): the
-# pre-staged prod copy there (terraform/environments/prod-dr) has flow
-# logs too, so it needs this region's watcher for the same reason. Free.
-resource "azurerm_resource_group" "network_watcher_cnc" {
-  name     = "rg-iaclab-networkwatcher-cnc"
-  location = "canadacentral"
-
-  tags = {
-    workload  = "iaclab"
-    purpose   = "network-watcher"
-    managedBy = "terraform-bootstrap"
-  }
-}
-
-resource "azurerm_network_watcher" "cnc" {
-  name                = "NetworkWatcher_canadacentral"
-  resource_group_name = azurerm_resource_group.network_watcher_cnc.name
-  location            = azurerm_resource_group.network_watcher_cnc.location
-  tags                = azurerm_resource_group.network_watcher_cnc.tags
-}
-
-# ---------------------------------------------------------------------
-# Platform logging: a Log Analytics workspace for things that belong to
-# the whole subscription rather than to dev, test or prod - the
-# subscription's Activity Log, and the Terraform state accounts' own
-# audit logs. It lives here, not in an environment, so it survives any
-# environment being destroyed or rebuilt (all three were, during the
-# West US move).
-#
-# Rule for everything in this project: send AUDIT-LEVEL logs (who did
-# what, deletions, security events), not exhaustive ones. Categories
-# below are chosen deliberately; noisy ones are left out on purpose.
-# ---------------------------------------------------------------------
-
-data "azurerm_subscription" "current" {}
-
-resource "azurerm_resource_group" "platform" {
-  name     = "rg-iaclab-platform-wus"
-  location = "westus"
-
-  tags = {
-    workload  = "iaclab"
-    purpose   = "platform-logging"
-    managedBy = "terraform-bootstrap"
-  }
-}
-
-resource "azurerm_log_analytics_workspace" "platform" {
-  name                = "log-iaclab-platform-wus"
-  resource_group_name = azurerm_resource_group.platform.name
-  location            = azurerm_resource_group.platform.location
-  sku                 = "PerGB2018"
-  retention_in_days   = 90  # audit trail: longer than the 30-day included window, costs cents at this volume
-  daily_quota_gb      = 1.5 # cost guard, same as prod's; ingestion stops for the day if reached
-  tags                = azurerm_resource_group.platform.tags
-}
-
-# The subscription's Activity Log: every control-plane action (create,
-# change, delete, role assignment) on every resource, by whom. Azure
-# keeps 90 days in the portal on its own; sending it here makes it
-# queryable next to everything else. Ingesting the Activity Log into
-# Log Analytics is free. Autoscale, Recommendation and ResourceHealth
-# are left out as low-value noise for this project.
-resource "azurerm_monitor_diagnostic_setting" "activity_log" {
-  name                       = "activity-log-to-log-iaclab-platform-wus"
-  target_resource_id         = data.azurerm_subscription.current.id
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
-
-  enabled_log { category = "Administrative" } # create/update/delete of resources, role assignments
-  enabled_log { category = "Security" }       # Microsoft Defender for Cloud alerts
-  enabled_log { category = "Policy" }         # Azure Policy decisions - e.g. the allowed-regions policy denying something
-  enabled_log { category = "ServiceHealth" }  # Azure incidents affecting this subscription
-  enabled_log { category = "Alert" }          # Azure Monitor alerts firing
-}
-
-# Who wrote or deleted Terraform state. Reads are left out - the
-# pipeline reads state constantly, which would be noise.
 resource "azurerm_monitor_diagnostic_setting" "state_blobs" {
   name                       = "diag-to-log-iaclab-platform-wus"
   target_resource_id         = "${azurerm_storage_account.state.id}/blobServices/default"
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+  log_analytics_workspace_id = local.platform_workspace_id
 
   enabled_log { category = "StorageWrite" }
   enabled_log { category = "StorageDelete" }
@@ -337,118 +249,77 @@ resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
 
   name                       = "diag-to-log-iaclab-platform-wus"
   target_resource_id         = "${azurerm_storage_account.state_replica[each.key].id}/blobServices/default"
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+  log_analytics_workspace_id = local.platform_workspace_id
 
   enabled_log { category = "StorageDelete" }
 }
 
 # ---------------------------------------------------------------------
-# Cost guard: a monthly budget for the whole subscription, with email
-# alerts as ACTUAL spend (not forecast) passes 50%, 80% and 90% of it.
-# A budget only alerts - it never stops or deletes anything. Azure
-# checks spend about once a day, so an alert can lag the spend by up to
-# a day or so. Emails come from azure-noreply@microsoft.com.
-#
-# The recipient address is kept out of the repo: it comes from
-# budget.auto.tfvars in this folder, which git ignores (*.tfvars) and
-# Terraform loads automatically. See example.tfvars for the format.
-#
-# No diagnostic setting: budgets don't offer any. Budget changes are in
-# the subscription Activity Log (platform workspace).
+# Moved out of this root (2026-09-27) so that one region being down can't
+# block changes anywhere else. `removed` with destroy = false makes
+# Terraform FORGET these here without touching them in Azure; the new
+# roots import them. See terraform/shared/README.md.
 # ---------------------------------------------------------------------
 
-variable "budget_alert_emails" {
-  description = "Who gets the budget alert emails. Set in budget.auto.tfvars (gitignored) - see example.tfvars."
-  type        = list(string)
-
-  validation {
-    condition     = length(var.budget_alert_emails) > 0
-    error_message = "Set at least one address in budget.auto.tfvars (see example.tfvars)."
-  }
-}
-
-locals {
-  budget_alert_thresholds = [50, 80, 90] # percent of the monthly amount
-}
-
-resource "azurerm_consumption_budget_subscription" "monthly" {
-  name            = "budget-iaclab-monthly"
-  subscription_id = data.azurerm_subscription.current.id
-  amount          = 100 # USD per calendar month
-  time_grain      = "Monthly"
-
-  time_period {
-    start_date = "2026-09-01T00:00:00Z" # budgets must start on the 1st of a month; no end date = runs on
-  }
-
-  dynamic "notification" {
-    for_each = local.budget_alert_thresholds
-
-    content {
-      enabled        = true
-      threshold      = notification.value
-      threshold_type = "Actual"
-      operator       = "GreaterThanOrEqualTo"
-      contact_emails = var.budget_alert_emails
-    }
-  }
-
-  # Azure fills in an end date 10 years out when none is given; without
-  # this, every plan would show it as a change.
+removed {
+  from = azurerm_resource_group.network_watcher_wus # now terraform/shared/wus
   lifecycle {
-    ignore_changes = [time_period[0].end_date]
+    destroy = false
   }
 }
 
-# ---------------------------------------------------------------------
-# Retiring resources made by hand, before this project - through
-# Terraform, like every change. dw-claude-mi was created for an app that
-# ETSU's tenant restrictions made impossible; the user asked for it to
-# be deleted (2026-09-27). Terraform can only delete what it manages, so
-# this change IMPORTS the resource group, the identity and its
-# subscription-wide Reader role (no changes to them), and the next pull
-# request removes these blocks - the pipeline then deletes all three.
-# ---------------------------------------------------------------------
-
-import {
-  to = azurerm_resource_group.retired_admin
-  id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/dw-admin-rg"
-}
-
-resource "azurerm_resource_group" "retired_admin" {
-  name     = "dw-admin-rg"
-  location = "northcentralus"
-  tags = {
-    Function = "Admin"
-    Purpose  = "Core Administration"
+removed {
+  from = azurerm_network_watcher.wus # now terraform/shared/wus
+  lifecycle {
+    destroy = false
   }
 }
 
-import {
-  to = azurerm_user_assigned_identity.retired_claude
-  id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/dw-admin-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/dw-claude-mi"
-}
-
-resource "azurerm_user_assigned_identity" "retired_claude" {
-  name                = "dw-claude-mi"
-  resource_group_name = azurerm_resource_group.retired_admin.name
-  location            = azurerm_resource_group.retired_admin.location
-  tags = {
-    Function = "Admin"
-    Purpose  = "Identity for Claude"
+removed {
+  from = azurerm_resource_group.platform # now terraform/shared/wus
+  lifecycle {
+    destroy = false
   }
 }
 
-import {
-  to = azurerm_role_assignment.retired_claude_reader
-  id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments/00000000-0000-0000-0000-000000000040"
+removed {
+  from = azurerm_log_analytics_workspace.platform # now terraform/shared/wus
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "azurerm_role_assignment" "retired_claude_reader" {
-  scope                = data.azurerm_subscription.current.id
-  role_definition_name = "Reader"
-  principal_id         = azurerm_user_assigned_identity.retired_claude.principal_id
+removed {
+  from = azurerm_resource_group.network_watcher_cnc # now terraform/shared/cnc
+  lifecycle {
+    destroy = false
+  }
 }
+
+removed {
+  from = azurerm_network_watcher.cnc # now terraform/shared/cnc
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_monitor_diagnostic_setting.activity_log # now terraform/shared/subscription
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_consumption_budget_subscription.monthly # now terraform/shared/subscription
+  lifecycle {
+    destroy = false
+  }
+}
+
+# dw-admin-rg, dw-claude-mi and its Reader role were imported here in
+# PR #25 so they could be deleted through Terraform (the user's request,
+# 2026-09-27). Their blocks are gone now, so this apply DELETES them.
 
 output "resource_group_name" {
   description = "Pass this to `terraform init -backend-config=` in terraform/environment."

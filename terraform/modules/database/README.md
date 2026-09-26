@@ -138,11 +138,14 @@ refuses every connection that isn't on one of its rules - before any
 login is attempted:
 
 - **`allow-admin-pc`**: your PC's public IP address, looked up on every
-  plan from `https://api.ipify.org` (a free service that returns only the
-  caller's IPv4 address) via Terraform's `http` data source. The pipeline
-  agent is your PC, so local and pipeline plans agree. When your home IP
-  changes, the next plan updates the rule in place. If ipify is
-  unreachable, the plan fails with a clear message instead of guessing.
+  plan by `scripts/admin-ip.ps1` (through Terraform's `external` data
+  source). It asks `api.ipify.org`, then `checkip.amazonaws.com`
+  (Amazon), then `icanhazip.com` (Cloudflare). If all three are down it
+  uses the last address it found, saved in
+  `%LOCALAPPDATA%\iaclab\last-admin-ip.txt`, so no single outside
+  website can block a plan, including a Disaster Recovery one. The
+  pipeline agent is your PC, so local and pipeline plans agree. When
+  your home IP changes, the next plan updates the rule in place.
 - **`allow-subnet-app`**: anything in `subnet-app`. The subnet has the
   `Microsoft.Sql` service endpoint, so its traffic reaches Azure SQL over
   Azure's own network carrying the subnet's identity, which this rule
