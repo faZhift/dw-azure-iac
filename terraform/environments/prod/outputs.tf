@@ -25,3 +25,11 @@ output "key_vault_name" {
 output "key_vault_uri" {
   value = module.secrets.key_vault_uri
 }
+
+output "sql_server_fqdn" {
+  value = module.database.sql_server_fqdn
+}
+
+output "sql_database_name" {
+  value = module.database.sql_database_name
+}

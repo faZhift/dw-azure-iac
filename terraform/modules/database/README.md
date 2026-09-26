@@ -1,0 +1,148 @@
+# modules/database
+
+One Azure SQL logical server and one database per environment (stage
+05). dev and test use Azure SQL's **free offer**; prod uses **Basic** with
+**geo-redundant backups**, so it can be geo-restored into another region
+(stage 06, Disaster Recovery).
+
+| Resource | Name (dev shown) | Why |
+|---|---|---|
+| SQL logical server | `sql-iaclab-dev-wus` | The address you connect to (`sql-iaclab-dev-wus.database.windows.net`), and where logins, the firewall and auditing are configured. Free in itself. |
+| Database | `sqldb-iaclab-dev-wus` | The database. Free offer in dev and test, Basic in prod (table below). |
+| Firewall rule | `allow-admin-pc` | Admits your PC's current public IP address. |
+| Virtual network rule | `allow-subnet-app` | Admits `subnet-app`, over its `Microsoft.Sql` service endpoint. |
+| Key Vault secret | `sql-connection-string` | In the environment's vault. No password in it. |
+| Diagnostic setting | `diag-to-log-iaclab-dev-wus` | On the server's hidden `master` database: sends `SQLSecurityAuditEvents` to the environment's Log Analytics workspace. |
+| Auditing policy | (server-level, no name) | Turns auditing on and points it at Azure Monitor (the diagnostic setting above). |
+
+All three server names were checked as available before first deploy.
+Like Key Vault names, they're global across **all of Azure**.
+
+## The two kinds of database
+
+| | dev and test | prod |
+|---|---|---|
+| Offer / tier | **Free offer**: serverless General Purpose (`GP_S_Gen5`) | **Basic** (5 DTUs - Database Transaction Units, a fixed bundle of CPU, memory and IO) |
+| Compute | 0.5 to 1 vCore (virtual CPU core), **pauses after 15 idle minutes**, resumes on the next login | Always on |
+| Size | 32 GB maximum | 2 GB maximum |
+| Backups | Locally redundant, 7 days (the free offer requires this) | **Geo-redundant**, 7 days (Basic's maximum) |
+| Geo-restore possible | No | **Yes** |
+| Cost | $0 - if the monthly allowance runs out, it pauses until the 1st rather than billing | About $5/month |
+
+**Why the free offer needs `azapi`.** Terraform's `azurerm` provider has
+no argument for the free offer, and a database can't be converted to it
+after creation - it has to be created that way. `azapi` is Microsoft's
+own Terraform provider for calling any Azure API directly, so it can set
+`useFreeLimit` and `freeLimitExhaustionBehavior = "AutoPause"`. It signs
+in the same way as `azurerm` (your `az login`). It creates only the
+free-offer databases; everything else stays on `azurerm`.
+
+**Free offer limits** (per database, per month, renewed on the 1st):
+100,000 vCore-seconds of compute, 32 GB of data, 32 GB of backup
+storage. Up to 10 free databases per subscription. The first one fixes
+the region for all of them (West US, here). Microsoft excludes "Azure
+for Students **Starter**" from the offer; this subscription is regular
+Azure for Students, which qualifies.
+
+**Pausing, and what it costs.** A paused database uses no compute. The
+first connection after a pause fails with error **40613** ("database
+unavailable") while it resumes, which takes about a minute - retry, and
+it works (apps need retry logic; the connection string's 60-second
+timeout gives room). While it's awake with nothing happening, it still
+burns the 0.5 vCore minimum until the idle timer runs out, so each
+wake-up costs at least 15 minutes × 0.5 vCore = 450 vCore-seconds (about
+220 wake-ups a month). Leaving SSMS (SQL Server Management Studio) or
+another tool connected keeps it awake, so disconnect when done. Viewing
+auditing records or the auditing policy in the portal also wakes it.
+
+**Why dev and test can't be geo-restored, and why that's fine.** Their
+backups exist only in West US. They hold no data that matters: if West
+US is lost, they're rebuilt from code in another region, empty. Prod is
+the one whose data has to survive, so prod pays for geo-redundant
+backups.
+
+**Changing `use_free_offer` replaces the database, data included** (the
+two kinds are different Terraform resources). Treat it as fixed.
+
+## Sign-in: Microsoft Entra ID only
+
+The server has **no SQL logins or passwords at all**
+(`azuread_authentication_only = true`). Whoever runs Terraform (you,
+object ID `299bc6e8-...`) is the server's Entra admin, shown inside SQL
+as `sqladmin-iaclab`. The label is just a display name; the object ID is
+what identifies you.
+
+Connect as yourself, for example:
+
+```powershell
+sqlcmd -S sql-iaclab-dev-wus.database.windows.net -d sqldb-iaclab-dev-wus --authentication-method ActiveDirectoryDefault
+```
+
+In SSMS: server `sql-iaclab-dev-wus.database.windows.net`,
+authentication "Microsoft Entra MFA" (multi-factor authentication), your
+ETSU account.
+
+Other people or apps get their own database user, created **inside** the
+database by the admin, not by Terraform - no Entra admin rights are
+needed for this:
+
+```sql
+CREATE USER [someone@etsu.edu] FROM EXTERNAL PROVIDER;
+ALTER ROLE db_datareader ADD MEMBER [someone@etsu.edu];
+```
+
+That script, for the app's managed identity, arrives in stage 07.
+
+## Network access: the SQL firewall, not a private endpoint (yet)
+
+The server has a public address, but Azure SQL's built-in firewall
+refuses every connection that isn't on one of its rules - before any
+login is attempted:
+
+- **`allow-admin-pc`**: your PC's public IP address, looked up on every
+  plan from `https://api.ipify.org` (a free service that returns only the
+  caller's IPv4 address) via Terraform's `http` data source. The pipeline
+  agent is your PC, so local and pipeline plans agree. When your home IP
+  changes, the next plan updates the rule in place. If ipify is
+  unreachable, the plan fails with a clear message instead of guessing.
+- **`allow-subnet-app`**: anything in `subnet-app`. The subnet has the
+  `Microsoft.Sql` service endpoint, so its traffic reaches Azure SQL over
+  Azure's own network carrying the subnet's identity, which this rule
+  checks. `nsg-app-<env>` allows it out with `AllowSqlServiceOutbound`
+  (to the `Sql.WestUS` service tag on port 1433) - see the networking
+  module.
+
+Nothing else gets in. **Prod moves to a private endpoint in stage 07**:
+a private IP address for the server inside `subnet-data`, so the app's
+traffic never uses the public address. It costs about $8/month and
+carries no traffic until there's an app, which is why it waits.
+
+## Connection string in Key Vault
+
+```
+Server=tcp:sql-iaclab-dev-wus.database.windows.net,1433;Database=sqldb-iaclab-dev-wus;Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60
+```
+
+`Active Directory Default` makes the client sign in as whatever identity
+it's running as - you via `az login`, later the app's managed identity -
+so there's no secret *in* the secret. It's still in Key Vault so every
+environment's app reads the same secret name, `sql-connection-string`,
+and gets its own environment's database without any code change.
+
+## Auditing
+
+Server-level auditing records every login (successful and failed) and
+every query batch on every database on the server, and sends it to the
+environment's Log Analytics workspace (table `AzureDiagnostics`, category
+`SQLSecurityAuditEvents`). It's the database equivalent of the Key Vault
+audit log. Azure's pattern for a Log Analytics destination is a
+diagnostic setting on the hidden `master` database plus the auditing
+policy; the setting is created first.
+
+```kusto
+AzureDiagnostics
+| where Category == "SQLSecurityAuditEvents"
+| project TimeGenerated, action_name_s, succeeded_s, server_principal_name_s,
+          database_name_s, client_ip_s, statement_s
+| order by TimeGenerated desc
+```

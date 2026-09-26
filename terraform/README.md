@@ -2,7 +2,7 @@
 
 | Folder | Run by | State | Purpose |
 |--------|--------|-------|---------|
-| `bootstrap/` | you, manually, once | local (gitignored) | Creates the storage account all remote state (including this folder's own bootstrap problem aside) lives in. See [bootstrap/README.md](bootstrap/README.md). |
+| `bootstrap/` | you, manually | remote (`bootstrap.tfstate`, in the storage it creates) | Creates the storage account all remote state lives in, its replicas, the shared Network Watcher and the platform log workspace. See [bootstrap/README.md](bootstrap/README.md). |
 | `modules/*` | nobody directly | none | The actual resource definitions. No backend and no provider block - both are inherited from whichever environment calls them. This is what makes dev/test/prod structurally identical instead of three hand-maintained copies. Each module has its own README with the design reasoning. |
 | `environments/dev/`, `environments/test/`, `environments/prod/` | the CI/CD pipeline, or you locally while iterating | remote, one state file per environment, same storage account | Thin wrappers: each calls every module with its own values (`environment`, address ranges, retention). All three live in West US (`location` / `location_short` locals at the top of each `main.tf`). |
 
@@ -14,6 +14,7 @@
 | [`networking`](modules/networking/README.md) | 03 | DMZ (Demilitarized Zone) and internal VNets (Virtual Networks), 3 subnets, peering, 3 NSGs (Network Security Groups). |
 | [`monitoring`](modules/monitoring/README.md) | 04 | Log Analytics workspace, NSG rule logs, VNet flow logs + Traffic Analytics, flow-log storage account. |
 | [`secrets`](modules/secrets/README.md) | 04 | Key Vault `kv-iaclab-<env>-wus`, your "Key Vault Secrets Officer" role on it, its audit log. |
+| [`database`](modules/database/README.md) | 05 | Azure SQL server `sql-iaclab-<env>-wus` and database `sqldb-iaclab-<env>-wus` (free offer in dev/test, Basic in prod), SQL firewall rules, `sql-connection-string` in the Key Vault, auditing. |
 
 Stage 04 also depends on one thing **no module owns**: the region's
 Network Watcher (`NetworkWatcher_westus` in `rg-iaclab-networkwatcher-wus`),
@@ -90,20 +91,21 @@ terraform destroy
 This is manual and deliberate on purpose, same reasoning as the `prod`
 approval gate - destruction should never happen silently.
 
-What an idle environment costs today (stages 00-04): effectively
-nothing. VNets, subnets, NSGs and peering are free; Log Analytics, flow
-logs, Traffic Analytics and Key Vault are all billed by volume, and
-empty networks generate almost none. That changes at the compute stage,
-when real traffic (and VMs - Virtual Machines - billed by the hour)
-arrive.
+What an idle environment costs today (stages 00-05): effectively
+nothing, except prod's Basic database (about $5/month). VNets, subnets,
+NSGs, peering and SQL logical servers are free; dev and test's databases
+use Azure SQL's free offer; Log Analytics, flow logs, Traffic Analytics
+and Key Vault are all billed by volume, and empty networks generate
+almost none. That changes at the compute stage, when real traffic (and
+VMs - Virtual Machines - billed by the hour) arrive.
 
 Two things to know before destroying:
 
 - **Always destroy through Terraform, not by deleting the resource group
   in the portal.** The Key Vault is soft-deleted and keeps its name
   reserved unless Terraform purges it (the provider is configured to),
-  and the flow logs live in `NetworkWatcherRG`, outside the environment's
-  resource group - a portal delete of `rg-iaclab-<env>-wus` would leave
+  and the flow logs live in `rg-iaclab-networkwatcher-wus`, outside the
+  environment's resource group - a portal delete of `rg-iaclab-<env>-wus` would leave
   them orphaned, still pointing at VNets that no longer exist.
 - The next merge to `main` recreates anything destroyed, since the code
   still describes it. To retire an environment for good, remove it from

@@ -71,6 +71,36 @@ it's blocked by two independent ones (DMZ's own outbound `DenyAll`,
 misconfigured NSG doesn't collapse the boundary — both would have to be
 wrong at once.
 
+## The data tier: Azure SQL (stage 05)
+
+`db_port` is **1433**, SQL Server's port (it was 5432, PostgreSQL's,
+before the database choice was made). Stage 05 added three things here
+for the SQL server in the database module:
+
+- **`Microsoft.Sql` service endpoint on `subnet-app`.** Traffic from the
+  subnet to Azure SQL travels over Azure's own network and carries the
+  subnet's identity, which the SQL server's `allow-subnet-app` rule
+  admits. Free.
+- **`AllowSqlServiceOutbound` on `nsg-app-<env>`** (outbound, priority
+  110): `subnet-app` → the `Sql.WestUS` service tag, port 1433. Without
+  it, App's `DenyAllOutbound` would block the database. A service tag is
+  Azure's own, automatically maintained list of a service's addresses in
+  a region, so the rule stays correct as those addresses change. Regional
+  tags spell the region differently from `location` (`WestUS`, not
+  `westus`), so `main.tf` maps them - only for regions this project uses
+  (West US, and Canada Central for stage 06); any other fails the plan
+  rather than producing a wrong tag.
+- **`private_endpoint_network_policies = "Enabled"` on `subnet-data`.**
+  By default Azure ignores NSGs for private endpoint traffic. This makes
+  `nsg-data` apply to the private endpoints that will live in
+  `subnet-data` (prod's SQL private endpoint, stage 07), so
+  `AllowFromAppOnDbPort` and `DenyAllInbound` keep meaning what they say.
+
+Until stage 07, App reaches the database through the public endpoint
+(`AllowSqlServiceOutbound`); `AllowDataTierOutbound` and
+`AllowFromAppOnDbPort` (App → `subnet-data` on 1433) are for the private
+endpoint that replaces it in prod.
+
 ## Adding a firewall/NVA later, without restructuring this
 
 1. Deploy the firewall/NVA into its own subnet.
