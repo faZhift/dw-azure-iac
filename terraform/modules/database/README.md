@@ -12,8 +12,10 @@ One Azure SQL logical server and one database per environment (stage
 | Firewall rule | `allow-admin-pc` | Admits your PC's current public IP address. |
 | Virtual network rule | `allow-subnet-app` | Admits `subnet-app`, over its `Microsoft.Sql` service endpoint. |
 | Key Vault secret | `sql-connection-string` | In the environment's vault. No password in it. |
-| Diagnostic setting | `diag-to-log-iaclab-dev-wus` | On the server's hidden `master` database: sends `SQLSecurityAuditEvents` to the environment's Log Analytics workspace. |
-| Auditing policy | (server-level, no name) | Turns auditing on and points it at Azure Monitor (the diagnostic setting above). |
+| Diagnostic setting (on `master`) | `diag-to-log-iaclab-dev-wus` | On the server's hidden `master` database: the audit log for **every** database on the server, plus Microsoft support's actions. See "Diagnostics" below. |
+| Diagnostic setting (on the database) | `diag-to-log-iaclab-dev-wus` | The database's own errors and deadlocks. |
+| Auditing policy | (server-level, no name) | Turns auditing on and points it at Azure Monitor (the `master` setting). |
+| Microsoft support auditing policy | (server-level, no name) | Records what Microsoft support engineers do on the server, if they ever do. |
 
 All three server names were checked as available before first deploy.
 Like Key Vault names, they're global across **all of Azure**.
@@ -137,6 +139,28 @@ it's running as - you via `az login`, later the app's managed identity -
 so there's no secret *in* the secret. It's still in Key Vault so every
 environment's app reads the same secret name, `sql-connection-string`,
 and gets its own environment's database without any code change.
+
+## Diagnostics: every resource, and why each category
+
+Categories were checked with `az monitor diagnostic-settings categories
+list`, and each one is either sent or left out for a stated reason
+(never `allLogs`). All go to the environment's workspace.
+
+| Resource | Sent | Left out, and why |
+|---|---|---|
+| `master` | `SQLSecurityAuditEvents` (audit of **all** databases - see below), `DevOpsOperationsAudit` (Microsoft support engineers' actions) | Everything else: `master` holds no application data |
+| `sqldb-iaclab-<env>-wus` | `Errors` (error number, severity, message - the audit only says a query *failed*, not why), `Deadlocks` (rare, always worth knowing) | `SQLSecurityAuditEvents`: already arrives through `master` - would duplicate. Query Store statistics, `SQLInsights`, `DatabaseWaitStatistics`, `Blocks`, `Timeouts`, `AutomaticTuning`: performance telemetry, not audit, and high volume |
+| `sql-iaclab-<env>-wus` (the server) | none possible | Azure offers only metrics on the server itself. Changes to it (firewall, admin, settings) are in the subscription Activity Log, in the platform workspace |
+
+**Why the database doesn't send its own audit events** - verified
+2026-09-26: a login to `sqldb-iaclab-dev-wus` from outside produced
+logins, queries and procedure calls all recorded with
+`database_name_s = sqldb-iaclab-dev-wus` but **emitted through
+`master`'s setting**. Server-level auditing routes every database's
+audit records through `master`, so a second `SQLSecurityAuditEvents` on
+the database would only risk duplicates.
+
+Diagnostic settings don't wake a paused free-offer database.
 
 ## Auditing
 
