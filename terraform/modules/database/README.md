@@ -23,7 +23,7 @@ Like Key Vault names, they're global across **all of Azure**.
 | | dev and test | prod |
 |---|---|---|
 | Offer / tier | **Free offer**: serverless General Purpose (`GP_S_Gen5`) | **Basic** (5 DTUs - Database Transaction Units, a fixed bundle of CPU, memory and IO) |
-| Compute | 0.5 to 1 vCore (virtual CPU core), **pauses after 15 idle minutes**, resumes on the next login | Always on |
+| Compute | 0.5 to 1 vCore (virtual CPU core), **pauses after 60 idle minutes** (fixed - see below), resumes on the next login | Always on |
 | Size | 32 GB maximum | 2 GB maximum |
 | Backups | Locally redundant, 7 days (the free offer requires this) | **Geo-redundant**, 7 days (Basic's maximum) |
 | Geo-restore possible | No | **Yes** |
@@ -50,8 +50,17 @@ unavailable") while it resumes, which takes about a minute - retry, and
 it works (apps need retry logic; the connection string's 60-second
 timeout gives room). While it's awake with nothing happening, it still
 burns the 0.5 vCore minimum until the idle timer runs out, so each
-wake-up costs at least 15 minutes × 0.5 vCore = 450 vCore-seconds (about
-220 wake-ups a month). Leaving SSMS (SQL Server Management Studio) or
+wake-up costs at least 60 minutes × 0.5 vCore = 1,800 vCore-seconds
+(about 55 wake-ups a month).
+
+**The 60-minute idle wait can't be shortened** on these databases.
+Azure only accepts its default auto-pause delay on a free-offer database
+set to pause when the allowance runs out; stage 05's first deploy tried
+15 minutes and Azure refused ("Only default value for auto pause delay
+is allowed for Free Limit database with auto pause exhaustion
+behavior"). The only way to change it is the other exhaustion
+behavior, "continue using database for additional charges" - which bills
+past the allowance and can never be switched back, so it's not used. Leaving SSMS (SQL Server Management Studio) or
 another tool connected keeps it awake, so disconnect when done. Viewing
 auditing records or the auditing policy in the portal also wakes it.
 
