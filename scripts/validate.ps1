@@ -10,7 +10,7 @@
     azure-pipelines.yml), so a failure here is a failure there too, before
     you ever push.
 
-    Root configs (terraform/bootstrap, terraform/environments/*) get the
+    Root configs (terraform/shared/*, terraform/environments/*) get the
     full treatment: fmt -check, init -backend=false, validate. Modules
     (terraform/modules/*) only get fmt -check - a bare module has no
     provider block of its own (it inherits one from whichever environment
@@ -35,8 +35,8 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $terraformRoot = Join-Path $repoRoot 'terraform'
 
 $rootDirs = @()
-if (Test-Path (Join-Path $terraformRoot 'bootstrap')) {
-    $rootDirs += Get-Item (Join-Path $terraformRoot 'bootstrap')
+if (Test-Path (Join-Path $terraformRoot 'shared')) {
+    $rootDirs += Get-ChildItem -Directory (Join-Path $terraformRoot 'shared')
 }
 if (Test-Path (Join-Path $terraformRoot 'environments')) {
     $rootDirs += Get-ChildItem -Path (Join-Path $terraformRoot 'environments') -Directory

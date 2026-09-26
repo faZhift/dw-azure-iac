@@ -14,8 +14,9 @@ terraform {
     azapi = {
       source = "Azure/azapi"
     }
-    http = {
-      source = "hashicorp/http"
+    # Runs scripts/admin-ip.ps1 to find this machine's public IP.
+    external = {
+      source = "hashicorp/external"
     }
   }
 }
@@ -27,18 +28,13 @@ data "azurerm_client_config" "current" {}
 # This machine's public IP address, for the `allow-admin-pc` firewall
 # rule. Looked up on every plan, locally and in the pipeline (the agent
 # is your PC, so it's the same address), so the rule follows your home IP
-# when it changes. api.ipify.org is a free service that returns only the
-# caller's IPv4 address as plain text. If it's unreachable, the plan
-# fails rather than guessing.
-data "http" "admin_ip" {
-  url = "https://api.ipify.org"
-
-  lifecycle {
-    postcondition {
-      condition     = can(regex("^\\d{1,3}(\\.\\d{1,3}){3}$", trimspace(self.response_body)))
-      error_message = "api.ipify.org didn't return an IPv4 address."
-    }
-  }
+# when it changes. scripts/admin-ip.ps1 asks three independent services
+# (ipify, Amazon, Cloudflare) and, if all three are down, falls back to
+# the last address it successfully found - so no single outside website
+# can block a plan, including a Disaster Recovery one. Windows only (the
+# agent and your PC both are).
+data "external" "admin_ip" {
+  program = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "${path.module}/scripts/admin-ip.ps1"]
 }
 
 resource "azurerm_mssql_server" "this" {
@@ -155,8 +151,8 @@ locals {
 resource "azurerm_mssql_firewall_rule" "admin_pc" {
   name             = "allow-admin-pc"
   server_id        = azurerm_mssql_server.this.id
-  start_ip_address = trimspace(data.http.admin_ip.response_body)
-  end_ip_address   = trimspace(data.http.admin_ip.response_body)
+  start_ip_address = data.external.admin_ip.result.ip
+  end_ip_address   = data.external.admin_ip.result.ip
 }
 
 # Traffic from subnet-app arrives over the Microsoft.Sql service endpoint

@@ -101,7 +101,7 @@ resource "azurerm_monitor_diagnostic_setting" "flow_log_storage" {
 }
 
 # The region's Network Watcher: one per region per subscription, shared
-# by dev/test/prod, so it's created by terraform/bootstrap (not by any
+# by dev/test/prod, so it's created by terraform/shared/<region> (not by any
 # environment) and only referenced here. It must already exist when this
 # plans - Azure would only auto-create one after the first VNet exists.
 # Name follows Azure's own convention; its resource group is in the same

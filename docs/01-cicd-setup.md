@@ -134,29 +134,38 @@ first thing to check.
 
 ## Step 6 — Understand what the pipeline will and won't need a login for
 
-`azure-pipelines.yml` (repo root) has eleven stages — one `Validate`,
-then `Plan`/`Apply` pairs for the bootstrap, dev, test, prod and the
-Disaster Recovery (DR) copy of prod, in that order (prod DR alongside
-prod). See
-[terraform/README.md](../terraform/README.md#the-promotion-model) for why
-it's shaped this way (one branch, environments as folders, not branches).
+`azure-pipelines.yml` (repo root) runs **independent chains, one per
+failure domain**, so that any single region being down never blocks
+changes anywhere else (see [docs/02-break-glass.md](02-break-glass.md)):
 
-| Stage | Runs on | Needs Azure auth? | Trigger |
-|-------|---------|--------------------|---------|
-| `Validate` | self-hosted (`local-pc`) — see below | No — `fmt`/`validate` only check syntax and internal consistency | every merge to `main`, every pull request (PR) |
-| `PlanBootstrap` | self-hosted (`local-pc`) | Yes | every merge to `main`, every PR |
-| `ApplyBootstrap` | self-hosted (`local-pc`) | Yes — writes to Azure | only on a merge, only **when the plan has changes**; **pauses for manual approval** |
-| `PlanDev` | self-hosted (`local-pc`) | Yes — reads real Azure state to compute a diff | every merge to `main`, every PR (this is the dry run a PR shows you) |
-| `ApplyDev` | self-hosted (`local-pc`) | Yes — writes to Azure | only on a merge to `main` (never on a PR); no approval needed |
-| `PlanTest` | self-hosted (`local-pc`) | Yes | after `ApplyDev` succeeds |
-| `ApplyTest` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanTest`; no approval needed |
-| `PlanProd` | self-hosted (`local-pc`) | Yes | after `ApplyTest` succeeds |
-| `ApplyProd` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanProd`; **pauses for manual approval** |
-| `PlanProdDR` / `ApplyProdDR` | self-hosted (`local-pc`) | Yes | after `ApplyTest`, alongside prod; the apply **pauses for its own approval**. The only stages on a DR-only run |
+| Chain | Stages, in order | Region(s) |
+|---|---|---|
+| Shared state | Plan / Apply Shared State | spans all three (state replication) |
+| Shared subscription | Plan / Apply Shared Subscription | none (budget, Activity Log) |
+| West US | Shared West US → Dev → Test → Prod | West US |
+| Canada Central | Shared Canada Central → Prod DR | Canada Central (prod DR also waits for Test when the West US chain ran) |
+
+See [terraform/README.md](../terraform/README.md#the-promotion-model) for
+why it's shaped this way (one branch, environments as folders, not
+branches).
+
+| Stage | Needs Azure auth? | When it runs |
+|-------|--------------------|--------------|
+| `Validate` | No: `fmt`/`validate` only, every root | every merge and every pull request (PR) |
+| `DetectChanges` | No: `git diff` of this commit against its parent | every run; sets the flags that decide which chains run |
+| `Plan<X>` (first of each chain: `PlanSharedState`, `PlanSharedSubscription`, `PlanSharedWus`, `PlanSharedCnc`, then `PlanDev`, `PlanProdDR`) | Yes, reads real Azure state | on merges **and PRs** (the PR's dry run), when the chain's flag is set |
+| `Plan<X>` (later in a chain: `PlanTest`, `PlanProd`) | Yes | merges only, after the previous stage |
+| `Apply<X>` | Yes, writes to Azure | merges only, and **only when its plan has changes**. `ApplyDev` / `ApplyTest`: no approval. Every other apply **pauses for manual approval** (the `production` Environment) |
+
+All run on the self-hosted agent (`local-pc`; see below). Manual runs
+(**Run pipeline**) have two switches: **Run all chains, whatever
+changed** (`runAll`) and **DR only** (`drOnly`, Canada Central chain
+only, for a West US outage).
 
 **What counts as a qualifying change:** only changes to Terraform code
 (`terraform/**/*.tf`), provider lock files
-(`terraform/**/.terraform.lock.hcl`), or `azure-pipelines.yml` itself
+(`terraform/**/.terraform.lock.hcl`), scripts Terraform runs
+(`terraform/**/*.ps1`), or `azure-pipelines.yml` itself
 start a run — see the `trigger.paths` block at the top of the
 YAML. Docs, READMEs, `.vscode/`, and `scripts/` (local-only helpers the
 pipeline never runs) are deliberately excluded, so a documentation fix
@@ -210,15 +219,18 @@ just re-running the pipeline.
 2. On the review screen, **don't run it yet** — click the dropdown next to
    **Run** and choose **Save** instead.
 3. **Edit → Variables → New variable**, add two (values are the outputs
-   from `terraform/bootstrap`'s `apply` — see
-   [terraform/bootstrap/README.md](../terraform/bootstrap/README.md)):
+   of `terraform/shared/state`, which creates the state storage - see
+   [terraform/shared/state/README.md](../terraform/shared/state/README.md)):
    - `TFSTATE_RG` = the resource group name (e.g. `rg-iaclab-tfstate`)
    - `TFSTATE_SA` = the storage account name (e.g. `stiaclabtfstateXXXXXX`)
 
    Neither is a secret — they're just names — but they're
-   environment-specific (regenerating `bootstrap` gives a new storage
+   environment-specific (recreating `shared/state` gives a new storage
    account name), so they live as pipeline variables, not hardcoded in
    the YAML that's shared across every clone of this repo.
+   Also add **`BUDGET_ALERT_EMAILS`**, marked **secret** (the padlock),
+   with the budget alert recipients in Terraform list form, e.g.
+   `["you@example.com"]` - see `terraform/shared/subscription/README.md`.
 4. **Now** run it. `Validate` should go green immediately. `PlanDev`
    onward will only go green once the agent (`.\run-clean.cmd`) is
    running and listening, and Step 5's `az login` is done.
@@ -399,20 +411,17 @@ half-built database behind, so the fix PR (#18) planned just "2 to add".
 
 ## Running only the Disaster Recovery stages (West US outage)
 
-Normally a merge runs dev → test → prod, and the **Prod DR** stages
-(the pre-staged copy of prod in Canada Central, `environments/prod-dr`)
-run after test, alongside prod, with their own approval. During a West
-US outage that path would stop at dev. Instead:
+A PR that changes only `terraform/environments/prod-dr/` already runs
+only the Canada Central chain, so during a West US outage the normal PR
+path works. To force a run without a new commit:
 
 1. **Pipelines → the pipeline → Run pipeline** (branch `main`).
-2. Tick **"DR only: skip dev, test and prod (West US outage)"**.
-3. Run. Only Validate, Plan Prod DR and Apply Prod DR run; approve the
-   apply as usual.
+2. Tick **"DR only: only the Canada Central chain (West US outage)"**.
+3. Run. Only Validate, Detect Changes, Shared Canada Central and Prod DR
+   run; approve the applies as usual.
 
-Nothing in `prod-dr` refers to West US, so its plan works with West US
-unreachable. Terraform state is fine too: it lives in North Central US,
-with copies in West US and Canada Central (see
-`terraform/bootstrap/README.md`).
+The full outage runbooks (West US, Canada Central, North Central US, and
+Azure DevOps itself) are in [docs/02-break-glass.md](02-break-glass.md).
 
 ## Operating the pipeline from the command line
 

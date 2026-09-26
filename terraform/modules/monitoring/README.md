@@ -23,7 +23,7 @@ noisy ones are left out with a stated reason; `allLogs` is never used.
 Check what a resource offers with
 `az monitor diagnostic-settings categories list --resource <id>`.
 Subscription-wide logs (the Activity Log, Terraform state storage) go to
-the platform workspace instead - see `terraform/bootstrap/README.md`.
+the platform workspace instead - see `terraform/shared/README.md`.
 
 The rule applies to **each resource on its own** - a setting on a parent
 (say, a SQL server's `master` database) doesn't count for its children,
@@ -49,7 +49,7 @@ Flow logs attach to a **Network Watcher**. Azure allows exactly one per
 region per subscription, and would create one automatically - but only
 *after* the first VNet exists in that region. This module looks the
 watcher up at plan time, before anything exists, so it has to be there
-first: `terraform/bootstrap` creates `NetworkWatcher_<region>` (Azure's
+first: `terraform/shared/wus` and `terraform/shared/cnc` create `NetworkWatcher_<region>` (Azure's
 own naming convention, so Azure never adds a duplicate) in
 `rg-iaclab-networkwatcher-<location_short>`.
 

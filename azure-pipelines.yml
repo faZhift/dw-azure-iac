@@ -1,35 +1,49 @@
-# See docs/01-cicd-setup.md for the full setup runbook and reasoning.
+# See docs/01-cicd-setup.md for the full setup runbook and reasoning, and
+# docs/02-break-glass.md for what to do when a region or Azure DevOps is
+# down.
 #
-# Promotion model: one branch (main) is the single source of truth, and
-# it only accepts changes through pull requests (a required branch
-# policy blocks direct pushes). A pull request gets a dry run (Validate +
-# Plan Dev, no Apply) as a required check before merge. A merge to main walks the SAME commit through every environment
-# in order - Plan then Apply, dev, then test, then prod - so what reaches
-# prod is provably the exact thing that was planned and applied to test,
-# never a re-merged or re-planned copy of it. Prod is the one stage gated
-# behind a human clicking approve (see the `production` Environment's
-# checks in Azure DevOps); dev and test apply automatically.
+# Every change to the environment goes through a pull request (PR) and
+# this pipeline - nothing is changed by hand.
 #
-# Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows). The
-# real fix for the PowerShell module conflict these steps used to hit is
-# starting the agent via run-clean.cmd, not run.cmd - see
-# docs/01-cicd-setup.md for the full root cause. Kept as cmd here anyway
-# since these steps only ever run `terraform ...` with flags, no real
-# scripting logic needed.
+# THE SHAPE: independent chains, one per failure domain, so that ANY
+# single region being down never blocks changes anywhere else:
+#
+#   Shared state         Plan -> Apply           (terraform/shared/state: spans all 3 regions)
+#   Shared subscription  Plan -> Apply           (terraform/shared/subscription: no region)
+#   West US              shared/wus -> dev -> test -> prod
+#   Canada Central (DR)  shared/cnc -> prod-dr   (prod-dr also waits for test,
+#                                                 when the West US chain ran)
+#
+# DETECT CHANGES decides which chains run: it compares this commit with
+# the one before it (for a PR, the PR's merge commit with main) and sets
+# a flag per chain. A change under terraform/modules/ or to this file
+# runs both regional chains; a change only under
+# terraform/environments/prod-dr/ runs only the Canada Central chain -
+# which is what lets the DR copy be changed through an ordinary PR while
+# West US is down. Manual runs have two switches: runAll (every chain)
+# and drOnly (only Canada Central, for a West US outage).
+#
+# Promotion: a merge walks the SAME commit through each chain in order,
+# Plan then Apply, so what reaches prod is exactly what was applied to
+# test. Every Apply runs only when its plan has changes (terraform plan
+# -detailed-exitcode: 0 = nothing to do, 2 = changes, 1 = error), so
+# merges that don't touch an environment don't ask for its approval.
+# Approvals come from the Azure DevOps Environments: `production` (every
+# shared root, prod, prod-dr) has an approval check; `dev` and `test`
+# don't.
+#
+# A PR's dry run: Validate, Detect Changes, and the FIRST plan(s) of each
+# chain the PR touches - never an apply.
+#
+# Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows); the
+# agent must be started with run-clean.cmd - see docs/01-cicd-setup.md.
+# Detect Changes uses `powershell:` because it has real logic.
 
 # Only changes that can affect what gets deployed start a run: Terraform
-# code (.tf), the provider lock files, and this pipeline definition
-# itself. Docs, READMEs (including module READMEs under terraform/),
-# editor config, and local-only helper scripts don't - a README typo
-# shouldn't walk dev -> test -> prod and ask for a prod approval.
-#
-# Include-only, on purpose. The first version was `include: terraform/**`
-# plus `exclude: terraform/**/*.md`, and README-only merges (PRs #4 and
-# #5) still started runs: Azure DevOps doesn't reliably let a wildcard
-# exclude carve files back out of an overlapping wildcard include (its
-# documented rule is that an excluded path can only be re-included by a
-# DEEPER folder - it decides by path specificity, not glob matching).
-# Listing only the file types that matter needs no exclude at all.
+# code (.tf), provider lock files, scripts Terraform runs (.ps1), and
+# this pipeline definition. Include-only on purpose - Azure DevOps
+# doesn't reliably let a wildcard exclude carve files back out of an
+# overlapping include (PRs #4 and #5 taught us that).
 trigger:
   branches:
     include:
@@ -38,40 +52,43 @@ trigger:
     include:
       - terraform/**/*.tf
       - terraform/**/.terraform.lock.hcl
+      - terraform/**/*.ps1
       - azure-pipelines.yml
 
-# No `pr:` block on purpose. YAML pr: triggers only work for GitHub and
-# Bitbucket repos - Azure Repos silently ignores them. Pull request (PR)
-# dry runs here come from a build-validation *branch policy* on main,
-# configured in Azure DevOps, not in this file - see
-# docs/01-cicd-setup.md Step 9. That policy's path filter
-# (/terraform/*;/azure-pipelines.yml;!*.md) is equivalent in effect to
-# trigger.paths above - the policy's `!` exclusion does work as written,
-# unlike YAML's exclude. Keep the two equivalent if either changes.
+# No `pr:` block on purpose: YAML pr: triggers only work for GitHub and
+# Bitbucket. PR dry runs come from a build-validation branch policy on
+# main (docs/01-cicd-setup.md Step 9), path filter
+# /terraform/*;/azure-pipelines.yml;!*.md.
 
-# Every `terraform init` against a backend uses -reconfigure. The
-# self-hosted agent keeps each environment's .terraform folder between
-# runs, and when the backend block changes (as it did when state access
-# moved to Entra ID, `use_azuread_auth`), plain `init` refuses to go on
-# until told to accept the new settings. -reconfigure does that without
-# moving any state - the state stays exactly where it is.
+# Every `terraform init` uses -reconfigure (the agent keeps .terraform
+# folders between runs; -reconfigure accepts changed backend settings
+# without moving any state) and takes the state location from the
+# TFSTATE_RG / TFSTATE_SA pipeline variables - so switching every root to
+# a state replica during a North Central US outage is a variable change
+# (docs/02-break-glass.md).
 
-# Outage mode. A manual run with this ticked skips every West US stage
-# (dev, test, prod) and runs only Validate and the Disaster Recovery (DR)
-# stages - so the pre-staged Canada Central copy can be deployed or
-# updated while West US is unreachable, when the normal path would stop
-# at dev. Pipelines -> the pipeline -> Run pipeline -> tick the box.
-# Merges never set it (parameters only exist on manual runs).
 parameters:
+  # West US outage: run only Validate, Detect Changes and the Canada
+  # Central chain (shared/cnc, prod-dr). Every West US stage is left out
+  # of the run entirely.
   - name: drOnly
-    displayName: "DR only: skip dev, test and prod (West US outage)"
+    displayName: "DR only: only the Canada Central chain (West US outage)"
+    type: boolean
+    default: false
+  # Run every chain regardless of what changed (e.g. to re-check
+  # everything after an outage). Ignored when drOnly is ticked.
+  - name: runAll
+    displayName: "Run all chains, whatever changed"
     type: boolean
     default: false
 
 variables:
   terraformVersion: "1.16.2"
-  bootstrapDir: "terraform/bootstrap"
   moduleDir: "terraform/modules"
+  sharedStateDir: "terraform/shared/state"
+  sharedSubscriptionDir: "terraform/shared/subscription"
+  sharedWusDir: "terraform/shared/wus"
+  sharedCncDir: "terraform/shared/cnc"
   devDir: "terraform/environments/dev"
   testDir: "terraform/environments/test"
   prodDir: "terraform/environments/prod"
@@ -79,16 +96,9 @@ variables:
 
 stages:
   # ---------------------------------------------------------------------
-  # Validate: syntax + internal consistency only. No Azure credentials
-  # needed - in principle this belongs on a free Microsoft-hosted agent
-  # instead of burning the self-hosted one's availability (that's still
-  # the right instinct for a mature org). It runs on local-pc here
-  # instead because a brand-new Azure DevOps org's Microsoft-hosted
-  # parallel jobs aren't enabled until Microsoft manually grants them,
-  # which isn't instant - see docs/01-cicd-setup.md. Once that grant
-  # comes through, switch `pool: { name: "local-pc" }` back to
-  # `pool: { vmImage: "ubuntu-latest" }` and the bash-on-Linux version
-  # of these steps (kept below, commented, for that day).
+  # Validate: syntax and internal consistency only, no Azure credentials,
+  # every root - so it passes even while a region is down. Runs on
+  # local-pc because this org has no Microsoft-hosted parallelism grant.
   # ---------------------------------------------------------------------
   - stage: Validate
     displayName: "Validate (fmt + validate, no Azure credentials)"
@@ -98,9 +108,18 @@ stages:
       - job: ValidateTerraform
         steps:
           - script: |
-              terraform -chdir="$(bootstrapDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(bootstrapDir)" init -backend=false -input=false || exit /b 1
-              terraform -chdir="$(bootstrapDir)" validate || exit /b 1
+              terraform -chdir="$(sharedStateDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(sharedStateDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedStateDir)" validate || exit /b 1
+              terraform -chdir="$(sharedSubscriptionDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(sharedSubscriptionDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedSubscriptionDir)" validate || exit /b 1
+              terraform -chdir="$(sharedWusDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(sharedWusDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedWusDir)" validate || exit /b 1
+              terraform -chdir="$(sharedCncDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(sharedCncDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedCncDir)" validate || exit /b 1
               terraform -chdir="$(devDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(devDir)" init -backend=false -input=false || exit /b 1
               terraform -chdir="$(devDir)" validate || exit /b 1
@@ -114,281 +133,477 @@ stages:
               terraform -chdir="$(prodDrDir)" init -backend=false -input=false || exit /b 1
               terraform -chdir="$(prodDrDir)" validate || exit /b 1
               terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1
-            displayName: "terraform fmt -check && terraform validate"
-          # Modules have no provider block of their own (inherited from
-          # the calling environment), so only fmt applies standalone -
-          # -recursive covers every module under $(moduleDir), so a new
-          # module can't silently skip the check. See scripts/validate.ps1
-          # for why modules aren't `validate`d standalone.
+            displayName: "terraform fmt -check && terraform validate (every root)"
 
-          # --- Microsoft-hosted version, once parallel jobs are granted ---
-          # pool: { vmImage: "ubuntu-latest" }
-          # steps:
-          #   - bash: |
-          #       set -euo pipefail
-          #       curl -sSLo terraform.zip "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip"
-          #       sudo unzip -o terraform.zip -d /usr/local/bin
-          #     displayName: "Install Terraform $(terraformVersion)"
-          #   - bash: |
-          #       set -euo pipefail
-          #       for dir in "$(bootstrapDir)" "$(devDir)" "$(testDir)" "$(prodDir)" "$(prodDrDir)"; do
-          #         terraform -chdir="$dir" fmt -check -diff
-          #         terraform -chdir="$dir" init -backend=false -input=false
-          #         terraform -chdir="$dir" validate
-          #       done
-          #       terraform -chdir="$(moduleDir)" fmt -check -diff -recursive
-          #     displayName: "terraform fmt -check && terraform validate"
+  # ---------------------------------------------------------------------
+  # Detect Changes: which chains does this commit touch? Sets four output
+  # flags (true/false): state, subscription, wus, cnc. Needs git history
+  # one commit deep (fetchDepth: 2) to compare with the parent.
+  # ---------------------------------------------------------------------
+  - stage: DetectChanges
+    displayName: "Detect Changes (which chains to run)"
+    dependsOn: []
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: Detect
+        steps:
+          - checkout: self
+            fetchDepth: 2
+          - powershell: |
+              $drOnly = '${{ parameters.drOnly }}' -eq 'True'
+              $runAll = '${{ parameters.runAll }}' -eq 'True'
+              $flags = [ordered]@{ state = $false; subscription = $false; wus = $false; cnc = $false }
 
-  # Everything in West US. Left out entirely on a DR-only run (see the
-  # drOnly parameter above).
+              if ($drOnly) {
+                  $flags.cnc = $true
+                  Write-Host "DR-only run: Canada Central chain only."
+              } elseif ($runAll) {
+                  foreach ($k in @($flags.Keys)) { $flags[$k] = $true }
+                  Write-Host "runAll: every chain."
+              } else {
+                  # HEAD~1 is the first parent: for a PR build, main as it is
+                  # now; for a merge to main, main before the merge.
+                  $files = @(git diff --name-only HEAD~1 HEAD)
+                  if ($LASTEXITCODE -ne 0) {
+                      Write-Host "##vso[task.logissue type=warning]git diff failed - running every chain to be safe."
+                      foreach ($k in @($flags.Keys)) { $flags[$k] = $true }
+                  }
+                  foreach ($f in $files) {
+                      Write-Host "changed: $f"
+                      if ($f -like '*.md') { continue }                 # docs never deploy anything
+                      if ($f -eq 'azure-pipelines.yml') { foreach ($k in @($flags.Keys)) { $flags[$k] = $true }; continue }
+                      if ($f -like 'terraform/modules/*')                { $flags.wus = $true; $flags.cnc = $true }
+                      if ($f -like 'terraform/environments/dev/*')       { $flags.wus = $true }
+                      if ($f -like 'terraform/environments/test/*')      { $flags.wus = $true }
+                      if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match
+                      if ($f -like 'terraform/environments/prod-dr/*')   { $flags.cnc = $true }
+                      if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
+                      if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
+                      if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
+                      if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
+                  }
+              }
+
+              foreach ($k in $flags.Keys) {
+                  $v = "$($flags[$k])".ToLower()
+                  Write-Host "$k = $v"
+                  Write-Host "##vso[task.setvariable variable=$k;isOutput=true]$v"
+              }
+            name: flags
+            displayName: "Decide which chains run"
+
+  # =====================================================================
+  # Everything below that touches West US or spans regions is left out of
+  # a DR-only run entirely.
+  # =====================================================================
   - ${{ if not(parameters.drOnly) }}:
-    # ---------------------------------------------------------------------
-    # Bootstrap: the shared, one-per-subscription infrastructure (state
-    # storage and its replicas, Network Watchers, platform logging, the
-    # cost budget) - see terraform/bootstrap/README.md. Changed only
-    # through pull requests like everything else: planned on every PR
-    # and merge, applied first (before dev) because the environments
-    # depend on it.
-    #
-    # Apply only runs when the plan actually has changes, so merges that
-    # don't touch the bootstrap don't ask for an extra approval. The plan
-    # step reports that with `terraform plan -detailed-exitcode`: exit
-    # code 0 = no changes, 2 = changes, 1 = error.
-    #
-    # Its state key is set in terraform/bootstrap/backend.tf itself, so
-    # `init` needs no -backend-config. The cost budget's recipient comes
-    # from the secret pipeline variable BUDGET_ALERT_EMAILS (Pipelines ->
-    # the pipeline -> Edit -> Variables), passed in as a Terraform
-    # variable; secret variables must be mapped into `env:` explicitly.
-    # ---------------------------------------------------------------------
-    - stage: PlanBootstrap
-      displayName: "Plan Bootstrap (dry run)"
-      dependsOn: Validate
-      condition: succeeded()
+    # -------------------------------------------------------------------
+    # Shared state: the Terraform state accounts and their replication
+    # (spans all three regions - planned only when this folder changes).
+    # -------------------------------------------------------------------
+    - stage: PlanSharedState
+      displayName: "Shared State (dry run)"
+      dependsOn:
+        - Validate
+        - DetectChanges
+      condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.state'], 'true'))
       pool:
         name: "local-pc"
       jobs:
-        - job: TerraformPlanBootstrap
+        - job: TerraformPlan
           steps:
             - script: |
-                cd /d "$(bootstrapDir)"
-                terraform init -reconfigure -input=false || exit /b 1
+                cd /d "$(sharedStateDir)"
+                terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=bootstrap.tfstate" || exit /b 1
                 terraform plan -input=false -detailed-exitcode -out=tfplan
                 set rc=%ERRORLEVEL%
                 if "%rc%"=="1" exit /b 1
                 if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
                 exit /b 0
               name: plan
-              displayName: "terraform init + plan (bootstrap)"
-              env:
-                TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+              displayName: "terraform init + plan (shared state)"
 
-            - publish: "$(bootstrapDir)/tfplan"
-              artifact: tfplan-bootstrap
+            - publish: "$(sharedStateDir)/tfplan"
+              artifact: tfplan-SharedState
 
-    - stage: ApplyBootstrap
-      displayName: "Apply Bootstrap (manual approval gate)"
-      dependsOn: PlanBootstrap
+    - stage: ApplySharedState
+      displayName: "Apply Shared State (manual approval gate)"
+      dependsOn: PlanSharedState
       # Real merges only, and only when the plan has something to change.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanBootstrap.outputs['TerraformPlanBootstrap.plan.hasChanges'], 'true'))
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedState.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
-        - deployment: TerraformApplyBootstrap
+        - deployment: TerraformApply
           environment: production
           strategy:
             runOnce:
               deploy:
                 steps:
                   - download: current
-                    artifact: tfplan-bootstrap
+                    artifact: tfplan-SharedState
                   - script: |
-                      cd /d "$(bootstrapDir)"
-                      terraform init -reconfigure -input=false || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-bootstrap/tfplan" || exit /b 1
-                    displayName: "terraform apply (bootstrap, from saved plan)"
-                    env:
-                      TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+                      cd /d "$(sharedStateDir)"
+                      terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=bootstrap.tfstate" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedState/tfplan" || exit /b 1
+                    displayName: "terraform apply (shared state, from saved plan)"
 
-    # ---------------------------------------------------------------------
-    # Dev: fast feedback, no approval gate. Plan runs on every PR too, as
-    # the dry run you see before merging. Waits for the bootstrap: runs
-    # when it applied, or when there was nothing to apply (skipped).
-    # ---------------------------------------------------------------------
-    - stage: PlanDev
-      displayName: "Plan Dev (dry run)"
+    # -------------------------------------------------------------------
+    # Shared subscription: budget, Activity Log setting (no region). The
+    # budget's recipient is the secret pipeline variable
+    # BUDGET_ALERT_EMAILS - secret variables must be mapped into env: by hand.
+    # -------------------------------------------------------------------
+    - stage: PlanSharedSubscription
+      displayName: "Shared Subscription (dry run)"
       dependsOn:
-        - PlanBootstrap
-        - ApplyBootstrap
-      condition: and(succeeded('PlanBootstrap'), in(dependencies.ApplyBootstrap.result, 'Succeeded', 'Skipped'))
+        - Validate
+        - DetectChanges
+      condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.subscription'], 'true'))
       pool:
         name: "local-pc"
       jobs:
-        - job: TerraformPlanDev
+        - job: TerraformPlan
+          steps:
+            - script: |
+                cd /d "$(sharedSubscriptionDir)"
+                terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-subscription.tfstate" || exit /b 1
+                terraform plan -input=false -detailed-exitcode -out=tfplan
+                set rc=%ERRORLEVEL%
+                if "%rc%"=="1" exit /b 1
+                if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+                exit /b 0
+              name: plan
+              displayName: "terraform init + plan (shared subscription)"
+              env:
+                TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+
+            - publish: "$(sharedSubscriptionDir)/tfplan"
+              artifact: tfplan-SharedSubscription
+
+    - stage: ApplySharedSubscription
+      displayName: "Apply Shared Subscription (manual approval gate)"
+      dependsOn: PlanSharedSubscription
+      # Real merges only, and only when the plan has something to change.
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedSubscription.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: TerraformApply
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: current
+                    artifact: tfplan-SharedSubscription
+                  - script: |
+                      cd /d "$(sharedSubscriptionDir)"
+                      terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-subscription.tfstate" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedSubscription/tfplan" || exit /b 1
+                    displayName: "terraform apply (shared subscription, from saved plan)"
+                    env:
+                      TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+
+    # -------------------------------------------------------------------
+    # West US chain: shared/wus (Network Watcher, platform workspace), then
+    # dev -> test -> prod. A PR's dry run plans shared/wus and dev only.
+    # -------------------------------------------------------------------
+    - stage: PlanSharedWus
+      displayName: "Shared West US (dry run)"
+      dependsOn:
+        - Validate
+        - DetectChanges
+      condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.wus'], 'true'))
+      pool:
+        name: "local-pc"
+      jobs:
+        - job: TerraformPlan
+          steps:
+            - script: |
+                cd /d "$(sharedWusDir)"
+                terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-wus.tfstate" || exit /b 1
+                terraform plan -input=false -detailed-exitcode -out=tfplan
+                set rc=%ERRORLEVEL%
+                if "%rc%"=="1" exit /b 1
+                if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+                exit /b 0
+              name: plan
+              displayName: "terraform init + plan (shared west us)"
+
+            - publish: "$(sharedWusDir)/tfplan"
+              artifact: tfplan-SharedWus
+
+    - stage: ApplySharedWus
+      displayName: "Apply Shared West US (manual approval gate)"
+      dependsOn: PlanSharedWus
+      # Real merges only, and only when the plan has something to change.
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedWus.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: TerraformApply
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: current
+                    artifact: tfplan-SharedWus
+                  - script: |
+                      cd /d "$(sharedWusDir)"
+                      terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-wus.tfstate" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedWus/tfplan" || exit /b 1
+                    displayName: "terraform apply (shared west us, from saved plan)"
+
+    - stage: PlanDev
+      displayName: "Dev (dry run)"
+      dependsOn:
+        - PlanSharedWus
+        - ApplySharedWus
+      condition: and(succeeded('PlanSharedWus'), in(dependencies.ApplySharedWus.result, 'Succeeded', 'Skipped'))
+      pool:
+        name: "local-pc"
+      jobs:
+        - job: TerraformPlan
           steps:
             - script: |
                 cd /d "$(devDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
-                terraform plan -input=false -out=tfplan || exit /b 1
+                terraform plan -input=false -detailed-exitcode -out=tfplan
+                set rc=%ERRORLEVEL%
+                if "%rc%"=="1" exit /b 1
+                if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+                exit /b 0
+              name: plan
               displayName: "terraform init + plan (dev)"
 
             - publish: "$(devDir)/tfplan"
-              artifact: tfplan-dev
+              artifact: tfplan-Dev
 
     - stage: ApplyDev
       displayName: "Apply Dev (auto)"
       dependsOn: PlanDev
-      # Only real merges to main go further than a dry run - a PR stops here.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+      # Real merges only, and only when the plan has something to change.
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanDev.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
-        - deployment: TerraformApplyDev
+        - deployment: TerraformApply
           environment: dev
           strategy:
             runOnce:
               deploy:
                 steps:
                   - download: current
-                    artifact: tfplan-dev
+                    artifact: tfplan-Dev
                   - script: |
                       cd /d "$(devDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Dev/tfplan" || exit /b 1
                     displayName: "terraform apply (dev, from saved plan)"
 
-    # ---------------------------------------------------------------------
-    # Test: same shape as dev, one rung up. Still no approval gate.
-    # ---------------------------------------------------------------------
     - stage: PlanTest
-      displayName: "Plan Test (dry run)"
-      dependsOn: ApplyDev
-      condition: succeeded()
+      displayName: "Test (dry run)"
+      dependsOn:
+        - PlanDev
+        - ApplyDev
+      condition: and(succeeded('PlanDev'), in(dependencies.ApplyDev.result, 'Succeeded', 'Skipped'), ne(variables['Build.Reason'], 'PullRequest'))
       pool:
         name: "local-pc"
       jobs:
-        - job: TerraformPlanTest
+        - job: TerraformPlan
           steps:
             - script: |
                 cd /d "$(testDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
-                terraform plan -input=false -out=tfplan || exit /b 1
+                terraform plan -input=false -detailed-exitcode -out=tfplan
+                set rc=%ERRORLEVEL%
+                if "%rc%"=="1" exit /b 1
+                if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+                exit /b 0
+              name: plan
               displayName: "terraform init + plan (test)"
 
             - publish: "$(testDir)/tfplan"
-              artifact: tfplan-test
+              artifact: tfplan-Test
 
     - stage: ApplyTest
       displayName: "Apply Test (auto)"
       dependsOn: PlanTest
-      condition: succeeded()
+      # Real merges only, and only when the plan has something to change.
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanTest.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
-        - deployment: TerraformApplyTest
+        - deployment: TerraformApply
           environment: test
           strategy:
             runOnce:
               deploy:
                 steps:
                   - download: current
-                    artifact: tfplan-test
+                    artifact: tfplan-Test
                   - script: |
                       cd /d "$(testDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Test/tfplan" || exit /b 1
                     displayName: "terraform apply (test, from saved plan)"
 
-    # ---------------------------------------------------------------------
-    # Prod: the one stage a human has to approve. See docs/01-cicd-setup.md
-    # for creating the `production` Environment's approval check - that
-    # check is what actually pauses this stage, not anything in this file.
-    # ---------------------------------------------------------------------
     - stage: PlanProd
-      displayName: "Plan Prod (dry run)"
-      dependsOn: ApplyTest
-      condition: succeeded()
+      displayName: "Prod (dry run)"
+      dependsOn:
+        - PlanTest
+        - ApplyTest
+      condition: and(succeeded('PlanTest'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'), ne(variables['Build.Reason'], 'PullRequest'))
       pool:
         name: "local-pc"
       jobs:
-        - job: TerraformPlanProd
+        - job: TerraformPlan
           steps:
             - script: |
                 cd /d "$(prodDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
-                terraform plan -input=false -out=tfplan || exit /b 1
+                terraform plan -input=false -detailed-exitcode -out=tfplan
+                set rc=%ERRORLEVEL%
+                if "%rc%"=="1" exit /b 1
+                if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+                exit /b 0
+              name: plan
               displayName: "terraform init + plan (prod)"
 
             - publish: "$(prodDir)/tfplan"
-              artifact: tfplan-prod
+              artifact: tfplan-Prod
 
     - stage: ApplyProd
       displayName: "Apply Prod (manual approval gate)"
       dependsOn: PlanProd
-      condition: succeeded()
+      # Real merges only, and only when the plan has something to change.
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProd.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
-        - deployment: TerraformApplyProd
+        - deployment: TerraformApply
           environment: production
           strategy:
             runOnce:
               deploy:
                 steps:
                   - download: current
-                    artifact: tfplan-prod
+                    artifact: tfplan-Prod
                   - script: |
                       cd /d "$(prodDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Prod/tfplan" || exit /b 1
                     displayName: "terraform apply (prod, from saved plan)"
 
   # ---------------------------------------------------------------------
-  # Prod DR: the pre-staged copy of prod in Canada Central (stage 06).
-  # Runs after test, alongside prod - deliberately NOT after prod, so a
-  # West US failure in the prod stages never blocks it. Its apply has
-  # its own approval (same `production` Environment check), so its plan
-  # is reviewed separately. On a DR-only run it follows Validate
-  # directly.
+  # Canada Central chain: shared/cnc (Network Watcher), then prod-dr, the
+  # pre-staged Disaster Recovery copy of prod. Independent of West US:
+  # on a normal merge that also ran the West US chain, prod-dr waits for
+  # test to succeed (so it only gets changes test has already taken), but
+  # when West US wasn't touched - or on a DR-only run - it doesn't wait.
   # ---------------------------------------------------------------------
-  - stage: PlanProdDR
-    displayName: "Plan Prod DR (dry run)"
+  - stage: PlanSharedCnc
+    displayName: "Shared Canada Central (dry run)"
     dependsOn:
       - Validate
-      - ${{ if not(parameters.drOnly) }}:
-          - ApplyTest
-    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+      - DetectChanges
+    condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.cnc'], 'true'))
     pool:
       name: "local-pc"
     jobs:
-      - job: TerraformPlanProdDR
+      - job: TerraformPlan
         steps:
           - script: |
-              cd /d "$(prodDrDir)"
-              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod-dr.tfstate" || exit /b 1
-              terraform plan -input=false -out=tfplan || exit /b 1
-            displayName: "terraform init + plan (prod-dr)"
+              cd /d "$(sharedCncDir)"
+              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-cnc.tfstate" || exit /b 1
+              terraform plan -input=false -detailed-exitcode -out=tfplan
+              set rc=%ERRORLEVEL%
+              if "%rc%"=="1" exit /b 1
+              if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+              exit /b 0
+            name: plan
+            displayName: "terraform init + plan (shared canada central)"
 
-          - publish: "$(prodDrDir)/tfplan"
-            artifact: tfplan-prod-dr
+          - publish: "$(sharedCncDir)/tfplan"
+            artifact: tfplan-SharedCnc
 
-  - stage: ApplyProdDR
-    displayName: "Apply Prod DR (manual approval gate)"
-    dependsOn: PlanProdDR
-    condition: succeeded()
+  - stage: ApplySharedCnc
+    displayName: "Apply Shared Canada Central (manual approval gate)"
+    dependsOn: PlanSharedCnc
+    # Real merges only, and only when the plan has something to change.
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'))
     pool:
       name: "local-pc"
     jobs:
-      - deployment: TerraformApplyProdDR
+      - deployment: TerraformApply
         environment: production
         strategy:
           runOnce:
             deploy:
               steps:
                 - download: current
-                  artifact: tfplan-prod-dr
+                  artifact: tfplan-SharedCnc
+                - script: |
+                    cd /d "$(sharedCncDir)"
+                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-cnc.tfstate" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedCnc/tfplan" || exit /b 1
+                  displayName: "terraform apply (shared canada central, from saved plan)"
+
+  - stage: PlanProdDR
+    displayName: "Plan Prod DR (dry run)"
+    dependsOn:
+      - DetectChanges
+      - PlanSharedCnc
+      - ApplySharedCnc
+      - ${{ if not(parameters.drOnly) }}:
+          - PlanTest
+          - ApplyTest
+    # Shared Canada Central succeeded (or had nothing to apply), AND the
+    # West US chain is either not part of this run, or this is a PR (dry
+    # run: no waiting), or test was planned and applied successfully.
+    ${{ if parameters.drOnly }}:
+      condition: and(succeeded('PlanSharedCnc'), in(dependencies.ApplySharedCnc.result, 'Succeeded', 'Skipped'))
+    ${{ else }}:
+      condition: and(and(succeeded('PlanSharedCnc'), in(dependencies.ApplySharedCnc.result, 'Succeeded', 'Skipped')), or(ne(dependencies.DetectChanges.outputs['Detect.flags.wus'], 'true'), eq(variables['Build.Reason'], 'PullRequest'), and(eq(dependencies.PlanTest.result, 'Succeeded'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'))))
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: TerraformPlan
+        steps:
+          - script: |
+              cd /d "$(prodDrDir)"
+              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod-dr.tfstate" || exit /b 1
+              terraform plan -input=false -detailed-exitcode -out=tfplan
+              set rc=%ERRORLEVEL%
+              if "%rc%"=="1" exit /b 1
+              if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+              exit /b 0
+            name: plan
+            displayName: "terraform init + plan (prod dr)"
+
+          - publish: "$(prodDrDir)/tfplan"
+            artifact: tfplan-ProdDR
+
+  - stage: ApplyProdDR
+    displayName: "Apply Prod DR (manual approval gate)"
+    dependsOn: PlanProdDR
+    # Real merges only, and only when the plan has something to change.
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProdDR.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    pool:
+      name: "local-pc"
+    jobs:
+      - deployment: TerraformApply
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: tfplan-ProdDR
                 - script: |
                     cd /d "$(prodDrDir)"
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod-dr.tfstate" || exit /b 1
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod-dr/tfplan" || exit /b 1
-                  displayName: "terraform apply (prod-dr, from saved plan)"
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-ProdDR/tfplan" || exit /b 1
+                  displayName: "terraform apply (prod dr, from saved plan)"

@@ -1,0 +1,132 @@
+# Break-glass: when a region or Azure DevOps is down
+
+The rule for this project is that **every change goes through Terraform, in
+a pull request (PR), applied by the pipeline**. The architecture is
+built so that **any single region** can be down without breaking that
+process, or the ability to fail over. This page covers what to do in
+each case, including the two situations where something outside the
+normal path is unavoidable.
+
+## The three regions, and what lives where
+
+| Region | What's there | If it's down |
+|---|---|---|
+| **West US** | dev, test, prod; `shared/wus` (Network Watcher, platform log workspace); a state replica | Prod is down → fail over to Canada Central (below) |
+| **Canada Central** | prod-dr (the pre-staged Disaster Recovery copy of prod); `shared/cnc`; a state replica | Nothing to do: prod is unaffected, and the West US chain keeps working |
+| **North Central US** | The **primary** Terraform state (every root's state file) | Nothing is broken in Azure, but Terraform can't read state → switch to a replica (below) |
+
+Two dependencies are **outside these three regions**:
+
+- **East US**, West US's official pair. Prod's geo-redundant backups
+  live there, so a geo-restore needs it.
+- **Azure DevOps**, your **PC** (it runs the only pipeline agent) and the
+  internet services the pipeline uses. Terraform's provider downloads
+  are cached on the agent. The admin-IP lookup falls back across three
+  services and then a saved address (see
+  `terraform/modules/database/scripts/admin-ip.ps1`).
+
+## West US is down: fail over to Canada Central
+
+Everything here still goes through a PR:
+
+1. **Open a PR that changes only `terraform/environments/prod-dr/`**, for
+   example switching on `restore_prod_database_from_geo_backup` (a
+   geo-restore of prod's database onto `sql-iaclab-prod-cnc`).
+   Because the PR touches only the Canada Central chain, its dry run
+   plans only `shared/cnc` and `prod-dr`, **nothing in West US**, so it
+   can pass.
+2. **Merge it.** The merge run's **Detect Changes** stage sees a
+   Canada-Central-only change and runs only that chain; approve **Apply
+   Prod DR**.
+3. If a run needs to be forced without a new commit: **Pipelines → the
+   pipeline → Run pipeline**, tick **"DR only"**. It runs Validate,
+   Detect Changes and the Canada Central chain only.
+
+A PR that changes a **module** (`terraform/modules/`) or the pipeline
+file affects both regions. Its dry run plans West US too and fails while
+West US is down. Keep failover PRs to `prod-dr/` only.
+
+## Canada Central is down
+
+Nothing to do for prod. PRs and merges that touch only West US run only
+the West US chain. A change to a module plans both regions, so its
+Canada Central stages fail. Merge only West US-only changes until Canada
+Central is back, or complete the PR with a **policy bypass** (Azure
+DevOps: *Complete → Override branch policies*, reason recorded). The
+West US stages still run on the merge; the Canada Central ones fail
+harmlessly and catch up on the next run (**Run pipeline → Run all
+chains**).
+
+## North Central US is down: switch Terraform state to a replica
+
+Every root keeps its state in North Central US, so every Terraform run
+fails until state points somewhere else. The replicas in West US and
+Canada Central are complete copies, a few minutes behind at most.
+
+**Step 1 is the one command-line (CLI) exception to "every change
+through a PR"**: replicas are read-only while replication is active, and
+the replication policy's Terraform record lives in the very state that's
+unreachable. Only do this on the project owner's explicit decision.
+
+1. **Make the replica writable** (pick the replica in the region that's
+   still up; `stiaclabtfstatewus` shown). Delete its replication policy
+   **on the replica account**; the source may be unreachable:
+
+   ```powershell
+   az storage account or-policy list --account-name stiaclabtfstatewus --query "[].policyId" -o tsv
+   az storage account or-policy delete --account-name stiaclabtfstatewus --policy-id <policyId>
+   ```
+
+2. **Point every root at it.** Azure DevOps: **Pipelines → the pipeline
+   → Edit → Variables**, set `TFSTATE_RG=rg-iaclab-tfstate-wus` and
+   `TFSTATE_SA=stiaclabtfstatewus`. Every root (all four shared roots and
+   all environments) takes its state location from these two variables.
+   Your Storage Blob Data Contributor role already covers each replica.
+3. **Run a plan before any apply** (**Run pipeline → Run all chains**).
+   Replication is asynchronous, so the replica may be missing the last
+   few minutes. Something Azure has but the replica's state doesn't know
+   about shows up as "already exists" on apply. Fix it with an `import`
+   block, through a PR.
+4. **After North Central US recovers:** the replica is now the newest
+   copy. Copy its state files back to the primary, set the two variables
+   back, and re-create the replication policy with a PR to
+   `terraform/shared/state` (a normal plan/apply puts it back).
+
+While North Central US is down, `terraform/shared/state` itself can't be
+planned, because it holds resources there. It rarely needs to change;
+leave it until the region is back.
+
+## Azure DevOps is down
+
+No PRs, no pipeline. Your local git clone and Azure itself are fine.
+
+- **Wait if you can.** Nothing in Azure depends on Azure DevOps being up.
+- **If a change can't wait** (for example, a failover during a
+  simultaneous West US outage), the break-glass is to run the same
+  Terraform **from your PC**, only on the project owner's explicit
+  decision:
+
+  ```powershell
+  cd terraform/environments/prod-dr      # the root being changed
+  terraform init -reconfigure `
+    -backend-config="resource_group_name=rg-iaclab-tfstate" `
+    -backend-config="storage_account_name=stiaclabtfstated4zp8b" `
+    -backend-config="container_name=tfstate" `
+    -backend-config="key=prod-dr.tfstate"
+  terraform plan -out=breakglass.tfplan   # read it carefully
+  terraform apply breakglass.tfplan
+  ```
+
+  Then, once Azure DevOps is back, **commit the exact change in a PR**
+  so `main` matches what's deployed. The merge run's plan should show
+  "No changes".
+
+## The admin-IP lookup
+
+Every plan with a SQL server needs this machine's public IP for the
+`allow-admin-pc` firewall rule. `admin-ip.ps1` tries `api.ipify.org`,
+then `checkip.amazonaws.com` (Amazon), then `icanhazip.com`
+(Cloudflare). If all three fail, it uses the last address it found,
+saved in `%LOCALAPPDATA%\iaclab\last-admin-ip.txt`. A plan only fails
+here if all three services are down **and** that machine has never
+successfully looked up its IP.

@@ -153,6 +153,7 @@ there's real data worth protecting.
 | Phase | Scope | Status |
 |---|---|---|
 | **06a** | **Pre-stage everything that costs nothing** in Canada Central (decided 2026-09-27): `environments/prod-dr` - prod's modules in `cnc` (`rg-iaclab-prod-cnc`, VNets 10.8/10.9, NSGs, `log-iaclab-prod-cnc`, flow logs + `stiaclabflowlogsprodcnc`, `kv-iaclab-prod-cnc`, `sql-iaclab-prod-cnc` with **no database**); `NetworkWatcher_canadacentral` via bootstrap; pipeline DR stages with their own approval, plus a `drOnly` run for a West US outage; database names made region-neutral (`sqldb-iaclab-<env>`) | in progress |
+| **06r** | **Region resilience** (decided 2026-09-27): any single region down must not break the architecture or the ability to change it. The one-per-subscription config split into `terraform/shared/{state,subscription,wus,cnc}`; the pipeline's **Detect Changes** stage runs only the chains a change touches, and every apply only when it has changes; every root's state location switchable (`TFSTATE_RG`/`TFSTATE_SA`); the admin-IP lookup falls back across three services, then the last known IP; break-glass runbooks in `docs/02-break-glass.md` | in progress |
 | **06a test** | One real geo-restore of prod's database onto `sql-iaclab-prod-cnc`, then delete it. Needed because listing prod's geo-restorable backups fails with "subscription does not have the server" - probably because SQL is restricted in East US, the paired region holding the geo-backups. The outcome decides the data strategy below | next |
 | 06b | Data strategy per the test: geo-restore + DNS alias (as below), or - if geo-restore is blocked - active geo-replication / a failover group (about +$5/month) or scheduled BACPAC exports to Canada Central | planned |
 | 06c | Drill pipeline and failover runbook | planned |
@@ -257,8 +258,8 @@ stage 06 plan - for example `sqlalias-iaclab-prod` and
 | Change | Status |
 |---|---|
 | Region is a variable: every name ends in `location_short`, set once per environment | ✅ done in stage 04b (`wus`; DR will use `cnc`) |
-| Network Watcher name and resource group come from the region | ✅ done in stage 04b; stage 06 adds `NetworkWatcher_canadacentral` in `rg-iaclab-networkwatcher-cnc` via bootstrap |
-| Terraform state survives a regional outage | ✅ done in stage 04b: primary in North Central US (a third region, separate from both prod and DR), replicated to West US and Canada Central. See `terraform/bootstrap/README.md` |
+| Network Watcher name and resource group come from the region | ✅ done in stage 04b; stage 06 adds `NetworkWatcher_canadacentral` in `rg-iaclab-networkwatcher-cnc` (now in `terraform/shared/cnc`) |
+| Terraform state survives a regional outage | ✅ done in stage 04b: primary in North Central US (a third region, separate from both prod and DR), replicated to West US and Canada Central. See `terraform/shared/state/README.md` |
 
 ### What gets built
 

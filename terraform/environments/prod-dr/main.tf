@@ -11,10 +11,11 @@ terraform {
       source  = "Azure/azapi"
       version = "~> 2.0"
     }
-    # Looks up this machine's public IP for the SQL firewall.
-    http = {
-      source  = "hashicorp/http"
-      version = "~> 3.4"
+    # Runs the database module's admin-ip.ps1 (this machine's public IP
+    # for the SQL firewall, with fallbacks).
+    external = {
+      source  = "hashicorp/external"
+      version = "~> 2.3"
     }
   }
 }

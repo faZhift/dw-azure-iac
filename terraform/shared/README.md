@@ -1,0 +1,62 @@
+# terraform/shared — one-per-subscription infrastructure, split by region
+
+Everything here exists once for the whole subscription, not once per
+environment. It used to be a single folder, `terraform/bootstrap`. On
+2026-09-27 it was split into four **roots** (folders, each with its own
+state file) so that **any single region being down never blocks changes
+anywhere else**. A root that holds resources in a region can't be
+planned while that region is down, because Terraform has to read every
+resource in the root.
+
+| Root | State key | Holds | Regions it touches |
+|---|---|---|---|
+| [`state/`](state/README.md) | `bootstrap.tfstate` (the name from its bootstrap days) | Terraform state storage: primary account, two replicas, object replication, data-plane roles, their audit settings | **All three** (North Central US, West US, Canada Central): replication is cross-region by nature |
+| [`subscription/`](subscription/README.md) | `shared-subscription.tfstate` | Cost budget, the subscription Activity Log setting | None; subscription-wide |
+| [`wus/`](wus/README.md) | `shared-wus.tfstate` | `NetworkWatcher_westus`, the platform log workspace `log-iaclab-platform-wus` | West US only |
+| [`cnc/`](cnc/README.md) | `shared-cnc.tfstate` | `NetworkWatcher_canadacentral` | Canada Central only |
+
+## How the pipeline uses them
+
+Each root is its own **Plan / Apply** pair in `azure-pipelines.yml`, and
+belongs to a chain:
+
+- **West US chain:** `shared/wus` → dev → test → prod.
+- **Canada Central chain:** `shared/cnc` → prod-dr.
+- **`shared/state`** and **`shared/subscription`:** on their own; nothing
+  waits for them.
+
+The **Detect Changes** stage only runs the chains a change touches. The
+Apply stages only run (and only ask for approval) when their plan has
+changes.
+
+## Changing any of them
+
+Like everything in this project: **only through a pull request**. The
+PR's dry run plans the roots it touches; merging applies them after
+approval. Never `terraform apply` from a PC. A local **plan** is fine
+for checking (read-only):
+
+```powershell
+cd terraform/shared/wus     # or state, subscription, cnc
+terraform init -reconfigure `
+  -backend-config="resource_group_name=rg-iaclab-tfstate" `
+  -backend-config="storage_account_name=stiaclabtfstated4zp8b" `
+  -backend-config="container_name=tfstate" `
+  -backend-config="key=shared-wus.tfstate"   # state/ uses key=bootstrap.tfstate
+terraform plan -lock=false
+```
+
+## Referencing each other without depending on each other
+
+`state/` and `subscription/` send logs to the platform workspace in
+`wus/`. They refer to it by its **resource ID written out as a string**,
+not a data source, so planning them never reads West US. A data source
+would make an unrelated region's outage fail their plans.
+
+## The one root that can't escape its regions
+
+`state/` holds the replication **between** North Central US, West US and
+Canada Central. So it can only be planned while all three are
+reachable. It rarely changes and nothing waits on it. During an outage,
+leave it alone; see [docs/02-break-glass.md](../../docs/02-break-glass.md)
+for what to do if North Central US itself is down.

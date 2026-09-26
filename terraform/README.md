@@ -2,7 +2,7 @@
 
 | Folder | Run by | State | Purpose |
 |--------|--------|-------|---------|
-| `bootstrap/` | the CI/CD pipeline (Plan/Apply Bootstrap), first in every run | remote (`bootstrap.tfstate`, in the storage it creates) | Creates the storage account all remote state lives in, its replicas, the shared Network Watcher and the platform log workspace. See [bootstrap/README.md](bootstrap/README.md). |
+| `shared/state/`, `shared/subscription/`, `shared/wus/`, `shared/cnc/` | the CI/CD pipeline, each as its own Plan/Apply pair | remote, one state file each (`bootstrap.tfstate`, `shared-subscription.tfstate`, `shared-wus.tfstate`, `shared-cnc.tfstate`) | One-per-subscription infrastructure, **split by region** so one region's outage never blocks changes elsewhere: state storage and its replicas, the budget and Activity Log, each region's Network Watcher, the platform workspace. See [shared/README.md](shared/README.md). |
 | `modules/*` | nobody directly | none | The actual resource definitions. No backend and no provider block - both are inherited from whichever environment calls them. This is what makes dev/test/prod structurally identical instead of three hand-maintained copies. Each module has its own README with the design reasoning. |
 | `environments/dev/`, `environments/test/`, `environments/prod/` | the CI/CD pipeline, or you locally while iterating | remote, one state file per environment, same storage account | Thin wrappers: each calls every module with its own values (`environment`, address ranges, retention). All three live in West US (`location` / `location_short` locals at the top of each `main.tf`). |
 | `environments/prod-dr/` | the CI/CD pipeline | remote, `prod-dr.tfstate` | The pre-staged Disaster Recovery (DR) copy of prod in **Canada Central** (stage 06): same modules, environment `prod`, so names end in `-prod-cnc`. Everything that costs nothing while idle - network, NSGs, workspace, flow logs, Key Vault, SQL server - but **no database** until one is restored there. Self-contained: references nothing in West US. |
@@ -19,7 +19,7 @@
 
 Stage 04 also depends on one thing **no module owns**: the region's
 Network Watcher (`NetworkWatcher_westus` in `rg-iaclab-networkwatcher-wus`),
-shared by dev/test/prod and created by [`bootstrap`](bootstrap/README.md).
+shared by dev/test/prod and created by [`shared/wus`](shared/wus/README.md).
 See the monitoring README.
 
 ## The promotion model
@@ -32,14 +32,18 @@ exact commit that got planned and applied to `test` is what reaches
 drifted.
 
 ```
-PR opened  → Validate + Plan Bootstrap + Plan Dev run as checks (dry run, nothing applied)
-PR merged  → Validate → Plan Bootstrap → Apply Bootstrap (approval; only if it has changes)
-             → Plan Dev → Apply Dev → Plan Test → Apply Test
-             → Plan Prod    → Apply Prod    (paused for manual approval)
-             → Plan Prod DR → Apply Prod DR (paused for its own approval)
+PR opened  → Validate + Detect Changes + the FIRST plan of each chain the PR touches
+             (dry run, nothing applied)
+PR merged  → Validate → Detect Changes, then only the chains the change touches:
+               Shared state          Plan → Apply (approval)
+               Shared subscription   Plan → Apply (approval)
+               West US               Shared West US → Dev → Test → Prod (approval)
+               Canada Central        Shared Canada Central → Prod DR (approval;
+                                     waits for Test when West US also ran)
+             Every Apply runs only when its plan has changes.
 
 DR-only run (manual, `drOnly` ticked - a West US outage):
-             → Validate → Plan Prod DR → Apply Prod DR (approval)
+             → Validate → Detect Changes → Shared Canada Central → Prod DR
 ```
 
 `main` only accepts changes through pull requests (PRs) — a required
@@ -56,7 +60,7 @@ not in the YAML itself - see [docs/01-cicd-setup.md](../docs/01-cicd-setup.md)).
 ## Working on an environment locally
 
 Same backend the pipeline uses for that environment - initialize it the
-same way, with `bootstrap`'s outputs and that environment's own state key:
+same way, with the state storage's names and that environment's own state key:
 
 ```powershell
 cd terraform/environments/dev
@@ -71,7 +75,7 @@ terraform plan
 Each backend block sets `use_azuread_auth = true`, so this reads state
 **as you** (Microsoft Entra ID) rather than with the storage account's
 shared key - which needs the "Storage Blob Data Contributor" role on the
-`tfstate` container (granted by `terraform/bootstrap`). If `init`
+`tfstate` container (granted by `terraform/shared/state`). If `init`
 complains that the backend configuration changed, add `-reconfigure`;
 it accepts the new settings without moving any state.
 
@@ -80,7 +84,7 @@ locally and a `plan` the pipeline runs will agree - there's exactly one
 source of truth for what's actually deployed. Swap `dev` for `test`/`prod`
 (and the matching `key=`) to work against those instead.
 
-Current bootstrap values (from `terraform/bootstrap`'s last `apply`):
+Current values (the state storage, created by `terraform/shared/state`):
 `resource_group_name=rg-iaclab-tfstate`, `storage_account_name=stiaclabtfstated4zp8b`,
 `container_name=tfstate`.
 
