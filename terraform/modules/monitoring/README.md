@@ -10,6 +10,19 @@ the networking module's deny-by-default design observable.
 | Flow-log storage account | `stiaclabflowlogsdevwus` | Azure requires raw flow logs to land in a storage account. Standard LRS (Locally Redundant Storage), HTTPS only, TLS (Transport Layer Security) 1.2 minimum, no anonymous access. |
 | VNet (Virtual Network) flow logs | `flowlog-vnet-iaclab-dmz-dev-wus`, `flowlog-vnet-iaclab-internal-dev-wus` | **Every individual connection**: source, destination, port, allowed or denied, bytes. |
 | Traffic Analytics (setting on each flow log) | - | Processes raw flow logs (JSON - JavaScript Object Notation - blobs, unreadable by eye) into the workspace every 60 minutes, so they can be queried and mapped. |
+| Workspace diagnostic setting | `diag-to-log-iaclab-dev-wus` on the workspace itself | `Audit`: who queried the logs. Reading the audit trail is itself worth auditing. |
+| Flow-log storage diagnostic setting | `diag-to-log-iaclab-dev-wus` on the storage account's blob service | `StorageDelete` only: Network Watcher writes constantly (reads/writes would be noise); a delete means someone removing network evidence. |
+
+## The diagnostics rule
+
+Every resource in this project sends its **audit-level** logs (who did
+what, security events, deletions) to its environment's workspace - not
+exhaustive ones. Each resource's categories are chosen deliberately and
+noisy ones are left out with a stated reason; `allLogs` is never used.
+Check what a resource offers with
+`az monitor diagnostic-settings categories list --resource <id>`.
+Subscription-wide logs (the Activity Log, Terraform state storage) go to
+the platform workspace instead - see `terraform/bootstrap/README.md`.
 
 ## NSG logs vs flow logs - why both
 
@@ -66,7 +79,14 @@ its name explicitly, and the variable validates the format.
 | | dev | test | prod |
 |---|---|---|---|
 | Flow-log retention (raw, in storage) | 7 days | 7 days | 30 days |
-| Workspace retention | 30 days | 30 days | 30 days |
+| Workspace retention | 30 days | 30 days | 90 days |
+| Workspace daily ingestion cap | 0.5 GB | 0.5 GB | 1.5 GB |
+
+The daily cap is a cost guard: if a misconfigured resource floods the
+workspace, ingestion stops for the rest of that day instead of running up
+the bill. The trade-off is that logs after the cap is hit that day are
+lost, so the caps sit far above this project's normal volume (megabytes
+per day).
 
 Same code, different settings - see `terraform/environments/*/main.tf`.
 

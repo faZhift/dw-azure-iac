@@ -10,6 +10,7 @@ pipeline:
 | State replica | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` / `tfstate` | West US | Read-only copy, kept up to date by object replication |
 | State replica | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` / `tfstate` | Canada Central | Read-only copy, kept up to date by object replication |
 | Network Watcher | `rg-iaclab-networkwatcher-wus` / `NetworkWatcher_westus` | West US | Shared by dev/test/prod; must exist before their first plan (see below) |
+| Platform log workspace | `rg-iaclab-platform-wus` / `log-iaclab-platform-wus` (90-day retention, 1.5 GB/day cap) | West US | Subscription-wide audit logs that don't belong to any one environment (see below) |
 
 The primary state account's random suffix (`d4zp8b`) predates the
 project's meaningful-names rule and is a deliberate exception; renaming
@@ -93,6 +94,23 @@ it would delete the storage holding its own state partway through. To
 retire or recreate the state account, first move this config's state
 back to local (remove `backend.tf`, run `terraform init
 -migrate-state`), then proceed.
+
+## Platform logging
+
+Some logs belong to the whole subscription, not to dev, test or prod, so
+they go to `log-iaclab-platform-wus` - which also means they survive an
+environment being destroyed or rebuilt:
+
+| Source | Setting name | Categories sent | Left out, and why |
+|---|---|---|---|
+| Subscription **Activity Log** (every create/change/delete and role assignment, by whom) | `activity-log-to-log-iaclab-platform-wus` | Administrative, Security, Policy, ServiceHealth, Alert | Autoscale, Recommendation, ResourceHealth - low value here |
+| Primary state storage (blob service) | `diag-to-log-iaclab-platform-wus` | StorageWrite, StorageDelete | StorageRead - the pipeline reads state constantly |
+| Both state replicas (blob service) | `diag-to-log-iaclab-platform-wus` | StorageDelete | StorageWrite/Read - writes are object replication doing its job |
+
+Ingesting the Activity Log into Log Analytics is free; the rest is
+kilobytes to megabytes a month. The workspace keeps 90 days (an audit
+trail should outlive a month) and has a 1.5 GB/day ingestion cap as a
+cost guard.
 
 ## Pipeline variables
 

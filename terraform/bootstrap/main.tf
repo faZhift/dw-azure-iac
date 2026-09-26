@@ -178,6 +178,83 @@ resource "azurerm_network_watcher" "wus" {
   tags                = azurerm_resource_group.network_watcher_wus.tags
 }
 
+# ---------------------------------------------------------------------
+# Platform logging: a Log Analytics workspace for things that belong to
+# the whole subscription rather than to dev, test or prod - the
+# subscription's Activity Log, and the Terraform state accounts' own
+# audit logs. It lives here, not in an environment, so it survives any
+# environment being destroyed or rebuilt (all three were, during the
+# West US move).
+#
+# Rule for everything in this project: send AUDIT-LEVEL logs (who did
+# what, deletions, security events), not exhaustive ones. Categories
+# below are chosen deliberately; noisy ones are left out on purpose.
+# ---------------------------------------------------------------------
+
+data "azurerm_subscription" "current" {}
+
+resource "azurerm_resource_group" "platform" {
+  name     = "rg-iaclab-platform-wus"
+  location = "westus"
+
+  tags = {
+    workload  = "iaclab"
+    purpose   = "platform-logging"
+    managedBy = "terraform-bootstrap"
+  }
+}
+
+resource "azurerm_log_analytics_workspace" "platform" {
+  name                = "log-iaclab-platform-wus"
+  resource_group_name = azurerm_resource_group.platform.name
+  location            = azurerm_resource_group.platform.location
+  sku                 = "PerGB2018"
+  retention_in_days   = 90  # audit trail: longer than the 30-day included window, costs cents at this volume
+  daily_quota_gb      = 1.5 # cost guard, same as prod's; ingestion stops for the day if reached
+  tags                = azurerm_resource_group.platform.tags
+}
+
+# The subscription's Activity Log: every control-plane action (create,
+# change, delete, role assignment) on every resource, by whom. Azure
+# keeps 90 days in the portal on its own; sending it here makes it
+# queryable next to everything else. Ingesting the Activity Log into
+# Log Analytics is free. Autoscale, Recommendation and ResourceHealth
+# are left out as low-value noise for this project.
+resource "azurerm_monitor_diagnostic_setting" "activity_log" {
+  name                       = "activity-log-to-log-iaclab-platform-wus"
+  target_resource_id         = data.azurerm_subscription.current.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+
+  enabled_log { category = "Administrative" } # create/update/delete of resources, role assignments
+  enabled_log { category = "Security" }       # Microsoft Defender for Cloud alerts
+  enabled_log { category = "Policy" }         # Azure Policy decisions - e.g. the allowed-regions policy denying something
+  enabled_log { category = "ServiceHealth" }  # Azure incidents affecting this subscription
+  enabled_log { category = "Alert" }          # Azure Monitor alerts firing
+}
+
+# Who wrote or deleted Terraform state. Reads are left out - the
+# pipeline reads state constantly, which would be noise.
+resource "azurerm_monitor_diagnostic_setting" "state_blobs" {
+  name                       = "diag-to-log-iaclab-platform-wus"
+  target_resource_id         = "${azurerm_storage_account.state.id}/blobServices/default"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+
+  enabled_log { category = "StorageWrite" }
+  enabled_log { category = "StorageDelete" }
+}
+
+# Replicas: only deletes. Writes there are object replication doing its
+# job; a delete would mean someone tampering with a backup copy.
+resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
+  for_each = local.state_replicas
+
+  name                       = "diag-to-log-iaclab-platform-wus"
+  target_resource_id         = "${azurerm_storage_account.state_replica[each.key].id}/blobServices/default"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+
+  enabled_log { category = "StorageDelete" }
+}
+
 output "resource_group_name" {
   description = "Pass this to `terraform init -backend-config=` in terraform/environment."
   value       = azurerm_resource_group.state.name

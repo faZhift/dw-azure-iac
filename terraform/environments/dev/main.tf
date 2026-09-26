@@ -82,6 +82,8 @@ module "monitoring" {
   resource_group_name           = module.workload.resource_group_name
   flow_log_storage_account_name = "stiaclabflowlogsdevwus"
   flow_log_retention_days       = 7
+  log_retention_days            = 30
+  log_daily_quota_gb            = 0.5
 
   dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
   internal_vnet = { id = module.networking.internal_vnet_id, name = module.networking.internal_vnet_name }

@@ -10,7 +10,20 @@ resource "azurerm_log_analytics_workspace" "this" {
   location            = var.location
   sku                 = "PerGB2018" # pay-per-GB (gigabyte) ingested - the only current SKU for new workspaces
   retention_in_days   = var.log_retention_days
+  daily_quota_gb      = var.log_daily_quota_gb
   tags                = local.common_tags
+}
+
+# Who queried this workspace. Reading the audit trail is itself worth
+# auditing. SummaryLogs and Jobs are workspace housekeeping - left out.
+resource "azurerm_monitor_diagnostic_setting" "workspace" {
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
+  target_resource_id         = azurerm_log_analytics_workspace.this.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+
+  enabled_log {
+    category = "Audit"
+  }
 }
 
 # ---------------------------------------------------------------------
@@ -53,6 +66,19 @@ resource "azurerm_storage_account" "flow_logs" {
   allow_nested_items_to_be_public = false    # no anonymous blob access, ever
 
   tags = local.common_tags
+}
+
+# Only deletes. Network Watcher writes flow logs here continuously, so
+# reads and writes would be pure noise; a delete means someone removing
+# network evidence.
+resource "azurerm_monitor_diagnostic_setting" "flow_log_storage" {
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
+  target_resource_id         = "${azurerm_storage_account.flow_logs.id}/blobServices/default"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+
+  enabled_log {
+    category = "StorageDelete"
+  }
 }
 
 # The region's Network Watcher: one per region per subscription, shared

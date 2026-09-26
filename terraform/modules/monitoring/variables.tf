@@ -61,9 +61,18 @@ variable "flow_log_retention_days" {
 }
 
 variable "log_retention_days" {
-  description = "Log Analytics workspace retention. 30 is the minimum, and inside the free retention window."
+  description = "Log Analytics workspace retention in days. 30 is the minimum and inside the included (free) retention window; longer costs cents per GB per month at this project's volume."
   type        = number
-  default     = 30
+}
+
+variable "log_daily_quota_gb" {
+  description = <<-EOT
+    Daily ingestion cap for the workspace, in GB (gigabytes) - a cost
+    guard so a misconfigured resource can't flood the bill. If the cap is
+    reached, ingestion stops until the next daily reset and that day's
+    later logs are lost, so it's set well above normal volume.
+  EOT
+  type        = number
 }
 
 variable "dmz_vnet" {
