@@ -112,6 +112,55 @@ kilobytes to megabytes a month. The workspace keeps 90 days (an audit
 trail should outlive a month) and has a 1.5 GB/day ingestion cap as a
 cost guard.
 
+### Querying: who changed Terraform state
+
+`StorageWrite` on the primary state account also records Azure's own
+bookkeeping, not just Terraform: object replication marking which blobs
+it has copied (`SetBlobOrsProperties`), and the change feed writing its
+own log files into hidden `$blobchangefeed` containers (`AppendBlock`,
+`PutBlob`). A diagnostic setting can't filter by operation, so filter
+when querying instead - by operation *and* by the `tfstate` container.
+In the Azure portal: **log-iaclab-platform-wus → Logs**, then:
+
+```kusto
+// Every write or delete of a Terraform state file, and from where.
+StorageBlobLogs
+| where AccountName == "stiaclabtfstated4zp8b"
+| where OperationName in ("PutBlob", "PutBlockList", "DeleteBlob")
+| where Uri has "/tfstate/"
+| project TimeGenerated, OperationName,
+          StateFile = tostring(split(tostring(split(Uri, "?")[0]), "/tfstate/")[1]),
+          AuthenticationType, RequesterUpn, CallerIpAddress
+| order by TimeGenerated desc
+```
+
+**Known gap: these logs show *where* a write came from, not *who*.**
+`AuthenticationType` is `AccountKey` and `RequesterUpn` is empty,
+because Terraform's `azurerm` backend authenticates to the state
+account with the storage account's shared key by default - and a key
+has no identity attached. Anyone holding the key looks the same. The
+fix is to have the backend use Entra ID instead (`use_azuread_auth =
+true` in each backend configuration), which needs the identity running
+Terraform to hold the "Storage Blob Data Contributor" role on the state
+account (subscription Owner covers management, not blob data). After
+that, `RequesterUpn` records the person, and shared-key access can
+eventually be switched off entirely. Tracked as a follow-up - see
+`docs/roadmap.md`.
+
+And the subscription-wide equivalent - who created, changed or deleted
+any resource:
+
+```kusto
+AzureActivity
+| where CategoryValue == "Administrative"
+| where ActivityStatusValue == "Success"
+| project TimeGenerated, OperationNameValue, ResourceGroup, _ResourceId, Caller
+| order by TimeGenerated desc
+```
+
+KQL (Kusto Query Language) reads top to bottom: start from a table,
+narrow it with `where`, choose columns with `project`.
+
 ## Pipeline variables
 
 The pipeline's own `terraform init` finds the primary state account
