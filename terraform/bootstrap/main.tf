@@ -322,6 +322,64 @@ resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
   enabled_log { category = "StorageDelete" }
 }
 
+# ---------------------------------------------------------------------
+# Cost guard: a monthly budget for the whole subscription, with email
+# alerts as ACTUAL spend (not forecast) passes 50%, 80% and 90% of it.
+# A budget only alerts - it never stops or deletes anything. Azure
+# checks spend about once a day, so an alert can lag the spend by up to
+# a day or so. Emails come from azure-noreply@microsoft.com.
+#
+# The recipient address is kept out of the repo: it comes from
+# budget.auto.tfvars in this folder, which git ignores (*.tfvars) and
+# Terraform loads automatically. See example.tfvars for the format.
+#
+# No diagnostic setting: budgets don't offer any. Budget changes are in
+# the subscription Activity Log (platform workspace).
+# ---------------------------------------------------------------------
+
+variable "budget_alert_emails" {
+  description = "Who gets the budget alert emails. Set in budget.auto.tfvars (gitignored) - see example.tfvars."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.budget_alert_emails) > 0
+    error_message = "Set at least one address in budget.auto.tfvars (see example.tfvars)."
+  }
+}
+
+locals {
+  budget_alert_thresholds = [50, 80, 90] # percent of the monthly amount
+}
+
+resource "azurerm_consumption_budget_subscription" "monthly" {
+  name            = "budget-iaclab-monthly"
+  subscription_id = data.azurerm_subscription.current.id
+  amount          = 100 # USD per calendar month
+  time_grain      = "Monthly"
+
+  time_period {
+    start_date = "2026-09-01T00:00:00Z" # budgets must start on the 1st of a month; no end date = runs on
+  }
+
+  dynamic "notification" {
+    for_each = local.budget_alert_thresholds
+
+    content {
+      enabled        = true
+      threshold      = notification.value
+      threshold_type = "Actual"
+      operator       = "GreaterThanOrEqualTo"
+      contact_emails = var.budget_alert_emails
+    }
+  }
+
+  # Azure fills in an end date 10 years out when none is given; without
+  # this, every plan would show it as a change.
+  lifecycle {
+    ignore_changes = [time_period[0].end_date]
+  }
+}
+
 output "resource_group_name" {
   description = "Pass this to `terraform init -backend-config=` in terraform/environment."
   value       = azurerm_resource_group.state.name

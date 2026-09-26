@@ -11,6 +11,7 @@ pipeline:
 | State replica | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` / `tfstate` | Canada Central | Read-only copy, kept up to date by object replication |
 | Network Watcher | `rg-iaclab-networkwatcher-wus` / `NetworkWatcher_westus` | West US | Shared by dev/test/prod; must exist before their first plan (see below) |
 | Network Watcher | `rg-iaclab-networkwatcher-cnc` / `NetworkWatcher_canadacentral` | Canada Central | For the pre-staged Disaster Recovery copy of prod (`environments/prod-dr`, stage 06); must exist before its first plan |
+| Cost budget | `budget-iaclab-monthly` ($100/month; emails at 50%, 80%, 90% of actual spend) | subscription-wide | Cost guard for the whole subscription (see below) |
 | Platform log workspace | `rg-iaclab-platform-wus` / `log-iaclab-platform-wus` (90-day retention, 1.5 GB/day cap) | West US | Subscription-wide audit logs that don't belong to any one environment (see below) |
 
 The primary state account's random suffix (`d4zp8b`) predates the
@@ -201,6 +202,22 @@ AzureActivity
 
 KQL (Kusto Query Language) reads top to bottom: start from a table,
 narrow it with `where`, choose columns with `project`.
+
+## Cost budget
+
+`budget-iaclab-monthly` watches the whole subscription's **actual**
+spend against $100 per calendar month and emails when it reaches 50%,
+80% and 90% (no forecast alerts - a deliberate choice). It only alerts;
+it never stops or deletes anything. Azure evaluates spend about once a
+day, so an email can lag the spend by up to a day. Emails come from
+`azure-noreply@microsoft.com` - allow-list it so they don't land in
+spam.
+
+The recipient address is **not in the repo**: it's in
+`budget.auto.tfvars` in this folder, which git ignores (`*.tfvars`) and
+Terraform loads automatically. On a fresh PC, copy `example.tfvars` to
+`budget.auto.tfvars` and fill in the address before running `plan` -
+without it, the plan stops with a message saying so.
 
 ## Pipeline variables
 
