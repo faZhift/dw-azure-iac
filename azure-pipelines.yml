@@ -231,7 +231,11 @@ stages:
       displayName: "Apply Shared State (manual approval gate)"
       dependsOn: PlanSharedState
       # Real merges only, and only when the plan has something to change.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedState.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      # succeeded('PlanSharedState'), NOT a bare succeeded(): with no arguments it
+      # checks EVERY earlier stage in the dependency graph, and an earlier
+      # apply that skipped itself (nothing to change) counts as not
+      # succeeded - which silently skipped this apply in build 55.
+      condition: and(succeeded('PlanSharedState'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedState.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -285,7 +289,11 @@ stages:
       displayName: "Apply Shared Subscription (manual approval gate)"
       dependsOn: PlanSharedSubscription
       # Real merges only, and only when the plan has something to change.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedSubscription.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      # succeeded('PlanSharedSubscription'), NOT a bare succeeded(): with no arguments it
+      # checks EVERY earlier stage in the dependency graph, and an earlier
+      # apply that skipped itself (nothing to change) counts as not
+      # succeeded - which silently skipped this apply in build 55.
+      condition: and(succeeded('PlanSharedSubscription'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedSubscription.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -338,7 +346,11 @@ stages:
       displayName: "Apply Shared West US (manual approval gate)"
       dependsOn: PlanSharedWus
       # Real merges only, and only when the plan has something to change.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedWus.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      # succeeded('PlanSharedWus'), NOT a bare succeeded(): with no arguments it
+      # checks EVERY earlier stage in the dependency graph, and an earlier
+      # apply that skipped itself (nothing to change) counts as not
+      # succeeded - which silently skipped this apply in build 55.
+      condition: and(succeeded('PlanSharedWus'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedWus.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -385,7 +397,11 @@ stages:
       displayName: "Apply Dev (auto)"
       dependsOn: PlanDev
       # Real merges only, and only when the plan has something to change.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanDev.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      # succeeded('PlanDev'), NOT a bare succeeded(): with no arguments it
+      # checks EVERY earlier stage in the dependency graph, and an earlier
+      # apply that skipped itself (nothing to change) counts as not
+      # succeeded - which silently skipped this apply in build 55.
+      condition: and(succeeded('PlanDev'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanDev.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -432,7 +448,11 @@ stages:
       displayName: "Apply Test (auto)"
       dependsOn: PlanTest
       # Real merges only, and only when the plan has something to change.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanTest.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      # succeeded('PlanTest'), NOT a bare succeeded(): with no arguments it
+      # checks EVERY earlier stage in the dependency graph, and an earlier
+      # apply that skipped itself (nothing to change) counts as not
+      # succeeded - which silently skipped this apply in build 55.
+      condition: and(succeeded('PlanTest'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanTest.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -479,7 +499,11 @@ stages:
       displayName: "Apply Prod (manual approval gate)"
       dependsOn: PlanProd
       # Real merges only, and only when the plan has something to change.
-      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProd.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      # succeeded('PlanProd'), NOT a bare succeeded(): with no arguments it
+      # checks EVERY earlier stage in the dependency graph, and an earlier
+      # apply that skipped itself (nothing to change) counts as not
+      # succeeded - which silently skipped this apply in build 55.
+      condition: and(succeeded('PlanProd'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProd.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -533,7 +557,11 @@ stages:
     displayName: "Apply Shared Canada Central (manual approval gate)"
     dependsOn: PlanSharedCnc
     # Real merges only, and only when the plan has something to change.
-    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    # succeeded('PlanSharedCnc'), NOT a bare succeeded(): with no arguments it
+    # checks EVERY earlier stage in the dependency graph, and an earlier
+    # apply that skipped itself (nothing to change) counts as not
+    # succeeded - which silently skipped this apply in build 55.
+    condition: and(succeeded('PlanSharedCnc'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'))
     pool:
       name: "local-pc"
     jobs:
@@ -590,7 +618,11 @@ stages:
     displayName: "Apply Prod DR (manual approval gate)"
     dependsOn: PlanProdDR
     # Real merges only, and only when the plan has something to change.
-    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProdDR.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    # succeeded('PlanProdDR'), NOT a bare succeeded(): with no arguments it
+    # checks EVERY earlier stage in the dependency graph, and an earlier
+    # apply that skipped itself (nothing to change) counts as not
+    # succeeded - which silently skipped this apply in build 55.
+    condition: and(succeeded('PlanProdDR'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProdDR.outputs['TerraformPlan.plan.hasChanges'], 'true'))
     pool:
       name: "local-pc"
     jobs:
