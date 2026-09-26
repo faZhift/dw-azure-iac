@@ -53,6 +53,17 @@ variable "use_free_offer" {
   type        = bool
 }
 
+variable "create_database" {
+  description = <<-EOT
+    false: the server, its firewall, auditing and connection-string secret
+    only - no database. For the pre-staged Disaster Recovery copy of prod
+    (environments/prod-dr), whose database only ever arrives by restoring
+    prod's backups there.
+  EOT
+  type        = bool
+  default     = true
+}
+
 variable "admin_login_label" {
   description = "Display name of the Entra admin inside SQL. Only a label - the admin is identified by object ID (whoever runs Terraform)."
   type        = string

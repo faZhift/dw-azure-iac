@@ -12,6 +12,6 @@ output "sql_database_name" {
 }
 
 output "sql_database_id" {
-  description = "Resource ID of the database, whichever kind (free offer or Basic) this environment has."
-  value       = var.use_free_offer ? azapi_resource.database_free[0].id : azurerm_mssql_database.basic[0].id
+  description = "Resource ID of the database, whichever kind (free offer or Basic) this environment has; null when create_database = false."
+  value       = local.database_id
 }

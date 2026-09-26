@@ -8,7 +8,7 @@ One Azure SQL logical server and one database per environment (stage
 | Resource | Name (dev shown) | Why |
 |---|---|---|
 | SQL logical server | `sql-iaclab-dev-wus` | The address you connect to (`sql-iaclab-dev-wus.database.windows.net`), and where logins, the firewall and auditing are configured. Free in itself. |
-| Database | `sqldb-iaclab-dev-wus` | The database. Free offer in dev and test, Basic in prod (table below). |
+| Database | `sqldb-iaclab-dev` | The database. Free offer in dev and test, Basic in prod (table below). **No region in the name** - see below. None at all on the pre-staged Disaster Recovery server (`create_database = false`). |
 | Firewall rule | `allow-admin-pc` | Admits your PC's current public IP address. |
 | Virtual network rule | `allow-subnet-app` | Admits `subnet-app`, over its `Microsoft.Sql` service endpoint. |
 | Key Vault secret | `sql-connection-string` | In the environment's vault. No password in it. |
@@ -19,6 +19,26 @@ One Azure SQL logical server and one database per environment (stage
 
 All three server names were checked as available before first deploy.
 Like Key Vault names, they're global across **all of Azure**.
+
+## Database names have no region in them
+
+Servers are named per region (`sql-iaclab-prod-wus`), databases are not
+(`sqldb-iaclab-prod`). The database name is part of every client's
+connection string, and in a failover prod's database is restored onto
+the Canada Central server (`sql-iaclab-prod-cnc`) under the **same**
+name - so, with the DNS alias planned in stage 06 standing in for the
+server name, clients never change their connection string. Renamed from
+`sqldb-iaclab-<env>-wus` on 2026-09-27, while the databases were still
+empty (a rename replaces the database).
+
+## The pre-staged Disaster Recovery server
+
+`environments/prod-dr` calls this module with `create_database = false`:
+it gets the server `sql-iaclab-prod-cnc` with the same Entra-only admin,
+firewall rules, auditing and `sql-connection-string` secret as prod, but
+**no database** - a server alone costs nothing. The database only ever
+arrives by restoring prod's backups onto it (a drill or a real
+failover). See `docs/roadmap.md`, stage 06.
 
 ## The two kinds of database
 
@@ -93,7 +113,7 @@ what identifies you.
 Connect as yourself, for example:
 
 ```powershell
-sqlcmd -S sql-iaclab-dev-wus.database.windows.net -d sqldb-iaclab-dev-wus --authentication-method ActiveDirectoryDefault
+sqlcmd -S sql-iaclab-dev-wus.database.windows.net -d sqldb-iaclab-dev --authentication-method ActiveDirectoryDefault
 ```
 
 In SSMS: server `sql-iaclab-dev-wus.database.windows.net`,
@@ -138,7 +158,7 @@ carries no traffic until there's an app, which is why it waits.
 ## Connection string in Key Vault
 
 ```
-Server=tcp:sql-iaclab-dev-wus.database.windows.net,1433;Database=sqldb-iaclab-dev-wus;Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60
+Server=tcp:sql-iaclab-dev-wus.database.windows.net,1433;Database=sqldb-iaclab-dev;Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60
 ```
 
 `Active Directory Default` makes the client sign in as whatever identity
@@ -156,11 +176,12 @@ list`, and each one is either sent or left out for a stated reason
 | Resource | Sent | Left out, and why |
 |---|---|---|
 | `master` | `SQLSecurityAuditEvents` (audit of **all** databases - see below), `DevOpsOperationsAudit` (Microsoft support engineers' actions) | Everything else: `master` holds no application data |
-| `sqldb-iaclab-<env>-wus` | `Errors` (error number, severity, message - the audit only says a query *failed*, not why), `Deadlocks` (rare, always worth knowing) | `SQLSecurityAuditEvents`: already arrives through `master` - would duplicate. Query Store statistics, `SQLInsights`, `DatabaseWaitStatistics`, `Blocks`, `Timeouts`, `AutomaticTuning`: performance telemetry, not audit, and high volume |
+| `sqldb-iaclab-<env>` | `Errors` (error number, severity, message - the audit only says a query *failed*, not why), `Deadlocks` (rare, always worth knowing) | `SQLSecurityAuditEvents`: already arrives through `master` - would duplicate. Query Store statistics, `SQLInsights`, `DatabaseWaitStatistics`, `Blocks`, `Timeouts`, `AutomaticTuning`: performance telemetry, not audit, and high volume |
 | `sql-iaclab-<env>-wus` (the server) | none possible | Azure offers only metrics on the server itself. Changes to it (firewall, admin, settings) are in the subscription Activity Log, in the platform workspace |
 
 **Why the database doesn't send its own audit events** - verified
-2026-09-26: a login to `sqldb-iaclab-dev-wus` from outside produced
+2026-09-26: a login to `sqldb-iaclab-dev-wus` (the database's name
+at the time) from outside produced
 logins, queries and procedure calls all recorded with
 `database_name_s = sqldb-iaclab-dev-wus` but **emitted through
 `master`'s setting**. Server-level auditing routes every database's

@@ -56,6 +56,18 @@ trigger:
 # until told to accept the new settings. -reconfigure does that without
 # moving any state - the state stays exactly where it is.
 
+# Outage mode. A manual run with this ticked skips every West US stage
+# (dev, test, prod) and runs only Validate and the Disaster Recovery (DR)
+# stages - so the pre-staged Canada Central copy can be deployed or
+# updated while West US is unreachable, when the normal path would stop
+# at dev. Pipelines -> the pipeline -> Run pipeline -> tick the box.
+# Merges never set it (parameters only exist on manual runs).
+parameters:
+  - name: drOnly
+    displayName: "DR only: skip dev, test and prod (West US outage)"
+    type: boolean
+    default: false
+
 variables:
   terraformVersion: "1.16.2"
   bootstrapDir: "terraform/bootstrap"
@@ -63,6 +75,7 @@ variables:
   devDir: "terraform/environments/dev"
   testDir: "terraform/environments/test"
   prodDir: "terraform/environments/prod"
+  prodDrDir: "terraform/environments/prod-dr"
 
 stages:
   # ---------------------------------------------------------------------
@@ -97,6 +110,9 @@ stages:
               terraform -chdir="$(prodDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(prodDir)" init -backend=false -input=false || exit /b 1
               terraform -chdir="$(prodDir)" validate || exit /b 1
+              terraform -chdir="$(prodDrDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(prodDrDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(prodDrDir)" validate || exit /b 1
               terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1
             displayName: "terraform fmt -check && terraform validate"
           # Modules have no provider block of their own (inherited from
@@ -115,7 +131,7 @@ stages:
           #     displayName: "Install Terraform $(terraformVersion)"
           #   - bash: |
           #       set -euo pipefail
-          #       for dir in "$(bootstrapDir)" "$(devDir)" "$(testDir)" "$(prodDir)"; do
+          #       for dir in "$(bootstrapDir)" "$(devDir)" "$(testDir)" "$(prodDir)" "$(prodDrDir)"; do
           #         terraform -chdir="$dir" fmt -check -diff
           #         terraform -chdir="$dir" init -backend=false -input=false
           #         terraform -chdir="$dir" validate
@@ -123,132 +139,185 @@ stages:
           #       terraform -chdir="$(moduleDir)" fmt -check -diff -recursive
           #     displayName: "terraform fmt -check && terraform validate"
 
-  # ---------------------------------------------------------------------
-  # Dev: fast feedback, no approval gate. Plan runs on every PR too, as
-  # the dry run you see before merging.
-  # ---------------------------------------------------------------------
-  - stage: PlanDev
-    displayName: "Plan Dev (dry run)"
-    dependsOn: Validate
-    condition: succeeded()
-    pool:
-      name: "local-pc"
-    jobs:
-      - job: TerraformPlanDev
-        steps:
-          - script: |
-              cd /d "$(devDir)"
-              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
-              terraform plan -input=false -out=tfplan || exit /b 1
-            displayName: "terraform init + plan (dev)"
+  # Everything in West US. Left out entirely on a DR-only run (see the
+  # drOnly parameter above).
+  - ${{ if not(parameters.drOnly) }}:
+    # ---------------------------------------------------------------------
+    # Dev: fast feedback, no approval gate. Plan runs on every PR too, as
+    # the dry run you see before merging.
+    # ---------------------------------------------------------------------
+    - stage: PlanDev
+      displayName: "Plan Dev (dry run)"
+      dependsOn: Validate
+      condition: succeeded()
+      pool:
+        name: "local-pc"
+      jobs:
+        - job: TerraformPlanDev
+          steps:
+            - script: |
+                cd /d "$(devDir)"
+                terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
+                terraform plan -input=false -out=tfplan || exit /b 1
+              displayName: "terraform init + plan (dev)"
 
-          - publish: "$(devDir)/tfplan"
-            artifact: tfplan-dev
+            - publish: "$(devDir)/tfplan"
+              artifact: tfplan-dev
 
-  - stage: ApplyDev
-    displayName: "Apply Dev (auto)"
-    dependsOn: PlanDev
-    # Only real merges to main go further than a dry run - a PR stops here.
+    - stage: ApplyDev
+      displayName: "Apply Dev (auto)"
+      dependsOn: PlanDev
+      # Only real merges to main go further than a dry run - a PR stops here.
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: TerraformApplyDev
+          environment: dev
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: current
+                    artifact: tfplan-dev
+                  - script: |
+                      cd /d "$(devDir)"
+                      terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan" || exit /b 1
+                    displayName: "terraform apply (dev, from saved plan)"
+
+    # ---------------------------------------------------------------------
+    # Test: same shape as dev, one rung up. Still no approval gate.
+    # ---------------------------------------------------------------------
+    - stage: PlanTest
+      displayName: "Plan Test (dry run)"
+      dependsOn: ApplyDev
+      condition: succeeded()
+      pool:
+        name: "local-pc"
+      jobs:
+        - job: TerraformPlanTest
+          steps:
+            - script: |
+                cd /d "$(testDir)"
+                terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
+                terraform plan -input=false -out=tfplan || exit /b 1
+              displayName: "terraform init + plan (test)"
+
+            - publish: "$(testDir)/tfplan"
+              artifact: tfplan-test
+
+    - stage: ApplyTest
+      displayName: "Apply Test (auto)"
+      dependsOn: PlanTest
+      condition: succeeded()
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: TerraformApplyTest
+          environment: test
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: current
+                    artifact: tfplan-test
+                  - script: |
+                      cd /d "$(testDir)"
+                      terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan" || exit /b 1
+                    displayName: "terraform apply (test, from saved plan)"
+
+    # ---------------------------------------------------------------------
+    # Prod: the one stage a human has to approve. See docs/01-cicd-setup.md
+    # for creating the `production` Environment's approval check - that
+    # check is what actually pauses this stage, not anything in this file.
+    # ---------------------------------------------------------------------
+    - stage: PlanProd
+      displayName: "Plan Prod (dry run)"
+      dependsOn: ApplyTest
+      condition: succeeded()
+      pool:
+        name: "local-pc"
+      jobs:
+        - job: TerraformPlanProd
+          steps:
+            - script: |
+                cd /d "$(prodDir)"
+                terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
+                terraform plan -input=false -out=tfplan || exit /b 1
+              displayName: "terraform init + plan (prod)"
+
+            - publish: "$(prodDir)/tfplan"
+              artifact: tfplan-prod
+
+    - stage: ApplyProd
+      displayName: "Apply Prod (manual approval gate)"
+      dependsOn: PlanProd
+      condition: succeeded()
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: TerraformApplyProd
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: current
+                    artifact: tfplan-prod
+                  - script: |
+                      cd /d "$(prodDir)"
+                      terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan" || exit /b 1
+                    displayName: "terraform apply (prod, from saved plan)"
+
+  # ---------------------------------------------------------------------
+  # Prod DR: the pre-staged copy of prod in Canada Central (stage 06).
+  # Runs after test, alongside prod - deliberately NOT after prod, so a
+  # West US failure in the prod stages never blocks it. Its apply has
+  # its own approval (same `production` Environment check), so its plan
+  # is reviewed separately. On a DR-only run it follows Validate
+  # directly.
+  # ---------------------------------------------------------------------
+  - stage: PlanProdDR
+    displayName: "Plan Prod DR (dry run)"
+    dependsOn:
+      - Validate
+      - ${{ if not(parameters.drOnly) }}:
+          - ApplyTest
     condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
     pool:
       name: "local-pc"
     jobs:
-      - deployment: TerraformApplyDev
-        environment: dev
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                - download: current
-                  artifact: tfplan-dev
-                - script: |
-                    cd /d "$(devDir)"
-                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan" || exit /b 1
-                  displayName: "terraform apply (dev, from saved plan)"
-
-  # ---------------------------------------------------------------------
-  # Test: same shape as dev, one rung up. Still no approval gate.
-  # ---------------------------------------------------------------------
-  - stage: PlanTest
-    displayName: "Plan Test (dry run)"
-    dependsOn: ApplyDev
-    condition: succeeded()
-    pool:
-      name: "local-pc"
-    jobs:
-      - job: TerraformPlanTest
+      - job: TerraformPlanProdDR
         steps:
           - script: |
-              cd /d "$(testDir)"
-              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
+              cd /d "$(prodDrDir)"
+              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod-dr.tfstate" || exit /b 1
               terraform plan -input=false -out=tfplan || exit /b 1
-            displayName: "terraform init + plan (test)"
+            displayName: "terraform init + plan (prod-dr)"
 
-          - publish: "$(testDir)/tfplan"
-            artifact: tfplan-test
+          - publish: "$(prodDrDir)/tfplan"
+            artifact: tfplan-prod-dr
 
-  - stage: ApplyTest
-    displayName: "Apply Test (auto)"
-    dependsOn: PlanTest
+  - stage: ApplyProdDR
+    displayName: "Apply Prod DR (manual approval gate)"
+    dependsOn: PlanProdDR
     condition: succeeded()
     pool:
       name: "local-pc"
     jobs:
-      - deployment: TerraformApplyTest
-        environment: test
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                - download: current
-                  artifact: tfplan-test
-                - script: |
-                    cd /d "$(testDir)"
-                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan" || exit /b 1
-                  displayName: "terraform apply (test, from saved plan)"
-
-  # ---------------------------------------------------------------------
-  # Prod: the one stage a human has to approve. See docs/01-cicd-setup.md
-  # for creating the `production` Environment's approval check - that
-  # check is what actually pauses this stage, not anything in this file.
-  # ---------------------------------------------------------------------
-  - stage: PlanProd
-    displayName: "Plan Prod (dry run)"
-    dependsOn: ApplyTest
-    condition: succeeded()
-    pool:
-      name: "local-pc"
-    jobs:
-      - job: TerraformPlanProd
-        steps:
-          - script: |
-              cd /d "$(prodDir)"
-              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
-              terraform plan -input=false -out=tfplan || exit /b 1
-            displayName: "terraform init + plan (prod)"
-
-          - publish: "$(prodDir)/tfplan"
-            artifact: tfplan-prod
-
-  - stage: ApplyProd
-    displayName: "Apply Prod (manual approval gate)"
-    dependsOn: PlanProd
-    condition: succeeded()
-    pool:
-      name: "local-pc"
-    jobs:
-      - deployment: TerraformApplyProd
+      - deployment: TerraformApplyProdDR
         environment: production
         strategy:
           runOnce:
             deploy:
               steps:
                 - download: current
-                  artifact: tfplan-prod
+                  artifact: tfplan-prod-dr
                 - script: |
-                    cd /d "$(prodDir)"
-                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan" || exit /b 1
-                  displayName: "terraform apply (prod, from saved plan)"
+                    cd /d "$(prodDrDir)"
+                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod-dr.tfstate" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod-dr/tfplan" || exit /b 1
+                  displayName: "terraform apply (prod-dr, from saved plan)"

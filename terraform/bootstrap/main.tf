@@ -224,6 +224,27 @@ resource "azurerm_network_watcher" "wus" {
   tags                = azurerm_resource_group.network_watcher_wus.tags
 }
 
+# Canada Central, the Disaster Recovery (DR) region (stage 06): the
+# pre-staged prod copy there (terraform/environments/prod-dr) has flow
+# logs too, so it needs this region's watcher for the same reason. Free.
+resource "azurerm_resource_group" "network_watcher_cnc" {
+  name     = "rg-iaclab-networkwatcher-cnc"
+  location = "canadacentral"
+
+  tags = {
+    workload  = "iaclab"
+    purpose   = "network-watcher"
+    managedBy = "terraform-bootstrap"
+  }
+}
+
+resource "azurerm_network_watcher" "cnc" {
+  name                = "NetworkWatcher_canadacentral"
+  resource_group_name = azurerm_resource_group.network_watcher_cnc.name
+  location            = azurerm_resource_group.network_watcher_cnc.location
+  tags                = azurerm_resource_group.network_watcher_cnc.tags
+}
+
 # ---------------------------------------------------------------------
 # Platform logging: a Log Analytics workspace for things that belong to
 # the whole subscription rather than to dev, test or prod - the

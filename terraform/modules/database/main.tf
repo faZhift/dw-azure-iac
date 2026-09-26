@@ -69,7 +69,13 @@ resource "azurerm_mssql_server" "this" {
 }
 
 # ---------------------------------------------------------------------
-# The database. Exactly one of these two exists per environment.
+# The database. At most one of these two exists per environment - none
+# at all when create_database = false (the pre-staged Disaster Recovery
+# server, whose database only arrives by restore).
+#
+# The name has NO region in it (sqldb-iaclab-prod, not ...-prod-wus): it
+# is part of every client's connection string, and a copy restored into
+# another region must keep the same name so those strings still work.
 # ---------------------------------------------------------------------
 
 # dev and test: the free offer. 100,000 vCore-seconds, 32 GB of data and
@@ -81,10 +87,10 @@ resource "azurerm_mssql_server" "this" {
 # only (the offer requires it), so these can't be geo-restored - dev and
 # test are rebuilt from code, not restored.
 resource "azapi_resource" "database_free" {
-  count = var.use_free_offer ? 1 : 0
+  count = var.create_database && var.use_free_offer ? 1 : 0
 
   type      = "Microsoft.Sql/servers/databases@2023-08-01"
-  name      = "sqldb-${var.workload_name}-${var.environment}-${var.location_short}"
+  name      = local.database_name
   parent_id = azurerm_mssql_server.this.id
   location  = var.location
 
@@ -119,9 +125,9 @@ resource "azapi_resource" "database_free" {
 # rebuild the database from them in any region (stage 06 targets Canada
 # Central).
 resource "azurerm_mssql_database" "basic" {
-  count = var.use_free_offer ? 0 : 1
+  count = var.create_database && !var.use_free_offer ? 1 : 0
 
-  name                 = "sqldb-${var.workload_name}-${var.environment}-${var.location_short}"
+  name                 = local.database_name
   server_id            = azurerm_mssql_server.this.id
   sku_name             = "Basic"
   max_size_gb          = 2 # Basic's maximum
@@ -135,7 +141,10 @@ resource "azurerm_mssql_database" "basic" {
 }
 
 locals {
-  database_name = "sqldb-${var.workload_name}-${var.environment}-${var.location_short}"
+  database_name = "sqldb-${var.workload_name}-${var.environment}"
+  database_id = (
+    var.create_database ? (var.use_free_offer ? azapi_resource.database_free[0].id : azurerm_mssql_database.basic[0].id) : null
+  )
 }
 
 # ---------------------------------------------------------------------
@@ -230,8 +239,10 @@ resource "azurerm_mssql_server_microsoft_support_auditing_policy" "this" {
 # Left out as performance telemetry, not audit: Query Store statistics,
 # SQLInsights, DatabaseWaitStatistics, Blocks, Timeouts, AutomaticTuning.
 resource "azurerm_monitor_diagnostic_setting" "database" {
+  count = var.create_database ? 1 : 0
+
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
-  target_resource_id         = var.use_free_offer ? azapi_resource.database_free[0].id : azurerm_mssql_database.basic[0].id
+  target_resource_id         = local.database_id
   log_analytics_workspace_id = var.log_analytics_workspace_id
 
   enabled_log {
