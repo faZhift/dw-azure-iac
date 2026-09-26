@@ -1,8 +1,10 @@
 # Bootstrap — shared, one-per-subscription infrastructure
 
 Everything here exists once for the whole subscription, not once per
-environment, and is run **manually by a human** — never from the
-pipeline:
+environment. Like everything else in this project, it's changed **only
+through pull requests**: the pipeline plans it on every PR and merge,
+and applies it (after approval) before dev whenever the plan has
+changes:
 
 | Resource | Name | Region | Why it's here |
 |---|---|---|---|
@@ -18,15 +20,31 @@ The primary state account's random suffix (`d4zp8b`) predates the
 project's meaningful-names rule and is a deliberate exception; renaming
 it would mean recreating it and moving every state file.
 
-## Run it
+## Changing it
 
-From this directory, using your already-authenticated `az login` session:
+1. Edit the code on a branch and open a pull request. The PR dry run
+   includes **Plan Bootstrap**, so the change is visible before merging.
+2. Merge. **Apply Bootstrap** runs first in the pipeline, pauses for
+   approval (the `production` Environment's check), and only when the
+   plan has changes - merges that don't touch the bootstrap skip it.
+3. Everything after it (dev, test, prod) waits until it's done.
+
+**Never `terraform apply` it from a PC** - every change goes through a
+PR (decided 2026-09-27). A local **plan** is fine for checking things
+(read-only; add `-lock=false` so it doesn't hold the state lock):
 
 ```powershell
 terraform init
-terraform plan -out=bootstrap.tfplan
-terraform apply bootstrap.tfplan
+terraform plan -lock=false
 ```
+
+Until 2026-09-27 this folder was applied by hand from a PC, including
+its very first run (which had to be: it creates the storage its own
+state lives in).
+
+**Safety net:** the three state storage accounts and their `tfstate`
+containers have `prevent_destroy`. Terraform refuses any plan that
+would delete them, even an approved one.
 
 ## State in three regions
 
@@ -49,6 +67,15 @@ exists for. The Network Watcher gets its own West US resource group for
 the same reason.
 
 ### Using a replica during a North Central US outage
+
+**The one documented exception to "every change through a PR".** This
+procedure is for when North Central US - where every state file,
+including the bootstrap's own, lives - is unreachable. Terraform can't
+make the change then: the replication policy it would delete is
+recorded in the bootstrap's state, which is exactly what's unreachable.
+Step 1 is therefore a CLI break-glass step; everything after it goes
+back through Terraform, and step 4 puts the replication policy back
+under Terraform's control.
 
 Replica containers are **read-only** while replication is active
 (writes fail with 409 Conflict). To switch Terraform over:
@@ -170,8 +197,8 @@ in - a key, even a leaked one, is refused with
 - Object replication and diagnostic settings are unaffected; they work
   at the management level, not with keys.
 - Rollback, if ever needed, doesn't require a key (it's a
-  management-level setting): `az storage account update -n <name>
-  --allow-shared-key-access true`.
+  management-level setting): set `shared_access_key_enabled = true` in
+  `main.tf` and merge it through a PR like any other change.
 
 Who *ran* Terraform, even when nothing changed: every plan and apply
 takes a lease on the state file (the state lock) and releases it after,
@@ -214,8 +241,12 @@ day, so an email can lag the spend by up to a day. Emails come from
 spam.
 
 The recipient address is **not in the repo**: it's in
-`budget.auto.tfvars` in this folder, which git ignores (`*.tfvars`) and
-Terraform loads automatically. On a fresh PC, copy `example.tfvars` to
+the secret pipeline variable `BUDGET_ALERT_EMAILS` (**Pipelines → the
+pipeline → Edit → Variables**; value in Terraform list form, e.g.
+`["you@example.com"]`), which the pipeline passes in as
+`TF_VAR_budget_alert_emails`. For a local plan, `budget.auto.tfvars` in
+this folder does the same job: git ignores it (`*.tfvars`) and Terraform
+loads it automatically. On a fresh PC, copy `example.tfvars` to
 `budget.auto.tfvars` and fill in the address before running `plan` -
 without it, the plan stops with a message saying so.
 

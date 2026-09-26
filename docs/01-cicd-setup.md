@@ -134,20 +134,25 @@ first thing to check.
 
 ## Step 6 — Understand what the pipeline will and won't need a login for
 
-`azure-pipelines.yml` (repo root) has seven stages — one `Validate`, then
-`Plan`/`Apply` pairs for each of dev, test, prod in order. See
+`azure-pipelines.yml` (repo root) has eleven stages — one `Validate`,
+then `Plan`/`Apply` pairs for the bootstrap, dev, test, prod and the
+Disaster Recovery (DR) copy of prod, in that order (prod DR alongside
+prod). See
 [terraform/README.md](../terraform/README.md#the-promotion-model) for why
 it's shaped this way (one branch, environments as folders, not branches).
 
 | Stage | Runs on | Needs Azure auth? | Trigger |
 |-------|---------|--------------------|---------|
 | `Validate` | self-hosted (`local-pc`) — see below | No — `fmt`/`validate` only check syntax and internal consistency | every merge to `main`, every pull request (PR) |
+| `PlanBootstrap` | self-hosted (`local-pc`) | Yes | every merge to `main`, every PR |
+| `ApplyBootstrap` | self-hosted (`local-pc`) | Yes — writes to Azure | only on a merge, only **when the plan has changes**; **pauses for manual approval** |
 | `PlanDev` | self-hosted (`local-pc`) | Yes — reads real Azure state to compute a diff | every merge to `main`, every PR (this is the dry run a PR shows you) |
 | `ApplyDev` | self-hosted (`local-pc`) | Yes — writes to Azure | only on a merge to `main` (never on a PR); no approval needed |
 | `PlanTest` | self-hosted (`local-pc`) | Yes | after `ApplyDev` succeeds |
 | `ApplyTest` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanTest`; no approval needed |
 | `PlanProd` | self-hosted (`local-pc`) | Yes | after `ApplyTest` succeeds |
 | `ApplyProd` | self-hosted (`local-pc`) | Yes — writes to Azure | after `PlanProd`; **pauses for manual approval** |
+| `PlanProdDR` / `ApplyProdDR` | self-hosted (`local-pc`) | Yes | after `ApplyTest`, alongside prod; the apply **pauses for its own approval**. The only stages on a DR-only run |
 
 **What counts as a qualifying change:** only changes to Terraform code
 (`terraform/**/*.tf`), provider lock files
