@@ -198,7 +198,11 @@ resource "azurerm_monitor_diagnostic_setting" "sql_audit" {
   log_analytics_workspace_id = var.log_analytics_workspace_id
 
   enabled_log {
-    category = "SQLSecurityAuditEvents" # the audit records themselves
+    category = "SQLSecurityAuditEvents" # the audit records - for EVERY database on the server, not just master
+  }
+
+  enabled_log {
+    category = "DevOpsOperationsAudit" # actions Microsoft support engineers take on this server (policy below)
   }
 }
 
@@ -207,6 +211,36 @@ resource "azurerm_mssql_server_extended_auditing_policy" "this" {
   log_monitoring_enabled = true # send to Azure Monitor (the diagnostic setting above), no storage account
 
   depends_on = [azurerm_monitor_diagnostic_setting.sql_audit]
+}
+
+# Microsoft support operations auditing: if a Microsoft support engineer
+# ever works on this server (during a support case), what they did is
+# recorded under DevOpsOperationsAudit on master's setting above. Free.
+resource "azurerm_mssql_server_microsoft_support_auditing_policy" "this" {
+  server_id              = azurerm_mssql_server.this.id
+  log_monitoring_enabled = true
+
+  depends_on = [azurerm_monitor_diagnostic_setting.sql_audit]
+}
+
+# The database's own setting. NOT SQLSecurityAuditEvents: the server-level
+# audit above already records this database's logins and queries through
+# master's setting (verified 2026-09-26 - a login to sqldb-iaclab-dev-wus
+# showed up there), so adding it here would only risk duplicates.
+# Left out as performance telemetry, not audit: Query Store statistics,
+# SQLInsights, DatabaseWaitStatistics, Blocks, Timeouts, AutomaticTuning.
+resource "azurerm_monitor_diagnostic_setting" "database" {
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
+  target_resource_id         = var.use_free_offer ? azapi_resource.database_free[0].id : azurerm_mssql_database.basic[0].id
+  log_analytics_workspace_id = var.log_analytics_workspace_id
+
+  enabled_log {
+    category = "Errors" # error number, severity and message - the audit only says a query failed, not why
+  }
+
+  enabled_log {
+    category = "Deadlocks" # two sessions blocking each other until SQL kills one; rare, and always worth knowing
+  }
 }
 
 locals {

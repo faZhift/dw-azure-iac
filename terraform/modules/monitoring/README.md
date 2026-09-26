@@ -11,6 +11,7 @@ the networking module's deny-by-default design observable.
 | VNet (Virtual Network) flow logs | `flowlog-vnet-iaclab-dmz-dev-wus`, `flowlog-vnet-iaclab-internal-dev-wus` | **Every individual connection**: source, destination, port, allowed or denied, bytes. |
 | Traffic Analytics (setting on each flow log) | - | Processes raw flow logs (JSON - JavaScript Object Notation - blobs, unreadable by eye) into the workspace every 60 minutes, so they can be queried and mapped. |
 | Workspace diagnostic setting | `diag-to-log-iaclab-dev-wus` on the workspace itself | `Audit`: who queried the logs. Reading the audit trail is itself worth auditing. |
+| VNet diagnostic settings | `diag-to-log-iaclab-dev-wus` on each of the 2 VNets | `VMProtectionAlerts`, the only category VNets offer: DDoS (Distributed Denial of Service) attack alerts for public IP addresses in the VNet. Silent until something has a public IP. |
 | Flow-log storage diagnostic setting | `diag-to-log-iaclab-dev-wus` on the storage account's blob service | `StorageDelete` only: Network Watcher writes constantly (reads/writes would be noise); a delete means someone removing network evidence. |
 
 ## The diagnostics rule
@@ -23,6 +24,18 @@ Check what a resource offers with
 `az monitor diagnostic-settings categories list --resource <id>`.
 Subscription-wide logs (the Activity Log, Terraform state storage) go to
 the platform workspace instead - see `terraform/bootstrap/README.md`.
+
+The rule applies to **each resource on its own** - a setting on a parent
+(say, a SQL server's `master` database) doesn't count for its children,
+and every resource is either covered or listed with a reason. New
+settings are proposed and agreed before they're added: useful
+information, not duplicates or noise. Current exceptions, on purpose:
+
+| Resource | Why no setting |
+|---|---|
+| SQL logical servers | Offer metrics only, no log categories (see the database module README) |
+| `NWTA-...` data collection endpoint and rule | Created and managed by Azure for Traffic Analytics, not by Terraform |
+| Flow-log storage account (the account itself) | Covered on its blob service, where the logs are; the account level offers only metrics |
 
 ## NSG logs vs flow logs - why both
 

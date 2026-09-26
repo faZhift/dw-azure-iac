@@ -47,6 +47,25 @@ resource "azurerm_monitor_diagnostic_setting" "nsg" {
   }
 }
 
+# VNets offer one log category: VMProtectionAlerts - DDoS (Distributed
+# Denial of Service) attack alerts for public IP addresses inside the
+# VNet (start, mitigation, end). Security events, rare by nature; silent
+# until something in the VNet has a public IP (stage 07 at the earliest).
+resource "azurerm_monitor_diagnostic_setting" "vnet" {
+  for_each = {
+    dmz      = var.dmz_vnet.id
+    internal = var.internal_vnet.id
+  }
+
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
+  target_resource_id         = each.value
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+
+  enabled_log {
+    category = "VMProtectionAlerts"
+  }
+}
+
 # ---------------------------------------------------------------------
 # VNet flow logs. Raw records go to a storage account (Azure requires
 # one); Traffic Analytics then processes them into the workspace above
