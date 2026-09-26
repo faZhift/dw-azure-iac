@@ -152,6 +152,25 @@ container of the primary account and both replicas (container scope,
 least privilege). Anyone else who needs to run Terraform needs the same
 role.
 
+**Shared keys are switched off** on all three state accounts
+(`shared_access_key_enabled = false`), so identity is the *only* way
+in - a key, even a leaked one, is refused with
+`KeyBasedAuthenticationNotPermitted`. Practical consequences:
+
+- This config's provider block sets `storage_use_azuread = true`, so
+  Terraform itself uses Entra ID for the accounts' data (otherwise it
+  would try the key and fail).
+- `az storage blob ...` commands against these accounts need
+  `--auth-mode login`.
+- The Azure portal's blob browser defaults to "Access key" - switch the
+  container page's authentication method to "Microsoft Entra user
+  account".
+- Object replication and diagnostic settings are unaffected; they work
+  at the management level, not with keys.
+- Rollback, if ever needed, doesn't require a key (it's a
+  management-level setting): `az storage account update -n <name>
+  --allow-shared-key-access true`.
+
 Who *ran* Terraform, even when nothing changed: every plan and apply
 takes a lease on the state file (the state lock) and releases it after,
 so lock events are a record of every run - and, since stage 04d, of

@@ -20,6 +20,12 @@ terraform {
 # the CI/CD auth explanation in docs/01-cicd-setup.md.
 provider "azurerm" {
   features {}
+
+  # The state accounts below have shared-key access switched off, so
+  # anything Terraform does inside them (their blob/container data plane)
+  # must use Microsoft Entra ID too - by default the provider would use
+  # the account key and fail. See "State access by identity" below.
+  storage_use_azuread = true
 }
 
 # Storage account names must be globally unique across all of Azure, so a
@@ -50,6 +56,12 @@ resource "azurerm_storage_account" "state" {
   account_tier             = "Standard"
   account_replication_type = "LRS" # local-only redundancy is fine for a lab's state file
   min_tls_version          = "TLS1_2"
+
+  # No shared-key access: every request must carry a Microsoft Entra ID
+  # identity, so every state read/write is attributable to someone (stage
+  # 04d). Rollback, if ever needed, doesn't require a key:
+  #   az storage account update -n <name> --allow-shared-key-access true
+  shared_access_key_enabled = false
 
   # Blob versioning means an accidental `terraform apply` that corrupts
   # state isn't unrecoverable — previous blob versions are still there.
@@ -119,6 +131,7 @@ resource "azurerm_storage_account" "state_replica" {
   account_tier                    = "Standard"
   account_replication_type        = "LRS" # redundancy comes from having three regions, not from each copy
   min_tls_version                 = "TLS1_2"
+  shared_access_key_enabled       = false # same as the primary - identity-only access
   allow_nested_items_to_be_public = false
 
   # Required on every destination of an object replication policy.
