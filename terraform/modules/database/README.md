@@ -66,6 +66,13 @@ past the allowance and can never be switched back, so it's not used. Leaving SSM
 another tool connected keeps it awake, so disconnect when done. Viewing
 auditing records or the auditing policy in the portal also wakes it.
 
+**The pipeline doesn't wake it** (checked 2026-09-26): dev and test
+stayed paused through a PR dry run and a full deploy that even added a
+diagnostic setting to each database - no "Resume" events in the
+Activity Log. Terraform only reads and changes the database's Azure
+settings, never logs in to it. In practice both paused well within the
+hour after the last activity.
+
 **Why dev and test can't be geo-restored, and why that's fine.** Their
 backups exist only in West US. They hold no data that matters: if West
 US is lost, they're rebuilt from code in another region, empty. Prod is
