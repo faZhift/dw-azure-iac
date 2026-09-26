@@ -95,6 +95,16 @@ Changes from the design notes below, all decided 2026-09-25/26:
 - **Key Vault stays public** (RBAC still required on every request).
 - **In-database users** (`CREATE USER ... FROM EXTERNAL PROVIDER`) come
   with the app's managed identity in stage 07.
+- **Diagnostics completed afterwards (PR #21, build 44):** each database
+  sends `Errors` and `Deadlocks`; `master` adds `DevOpsOperationsAudit`
+  (Microsoft support engineers' actions); both VNets send
+  `VMProtectionAlerts` (missed since stage 03). The databases' own audit
+  events already arrive through `master` (verified), so they aren't sent
+  twice.
+- **Deploy history:** build 40 failed in dev (the free offer rejects any
+  idle wait but 60 minutes - see `docs/01-cicd-setup.md`, "an Apply fails
+  partway through"); PR #18 fixed it and build 42 deployed all three
+  environments.
 
 ### Design notes (2026-09-25)
 

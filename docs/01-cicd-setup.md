@@ -381,6 +381,17 @@ For a large teardown or region move where it keeps recurring, add
 slower, but the collision becomes impossible), then take it back out.
 Terraform's default is 10.
 
+**A third real example (stage 05, build 40): a setting only Azure can
+reject.** The plan and the PR dry run both passed, but creating
+`sqldb-iaclab-dev-wus` failed with *"Only default value for auto pause
+delay is allowed for Free Limit database with auto pause exhaustion
+behavior"* - the free offer accepts only the default 60-minute idle
+wait, and the code asked for 15. A plan checks the code's shape, not
+every rule the Azure service enforces, so some mistakes only surface at
+apply time - which is exactly why dev applies first. The server,
+firewall rules and auditing had been created and stayed; Azure left no
+half-built database behind, so the fix PR (#18) planned just "2 to add".
+
 ## Operating the pipeline from the command line
 
 Useful once you don't want to click through the UI for every run:
