@@ -13,7 +13,7 @@ and approved before any stage is committed.
 | 04c | Diagnostics baseline: audit-level logs from every resource to Log Analytics, subscription Activity Log to a platform workspace, retention and daily caps per environment | ✅ deployed |
 | 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | ✅ deployed |
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
-| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, and a scheduled DR drill | next |
+| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and a scheduled DR drill | next |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
 
 ---
@@ -150,7 +150,8 @@ geo-replicated backups lag the live database; RTO (Recovery Time
 Objective) in hours, dominated by the restore itself. The drill
 measures the real values.
 
-**Faster alternative, to revisit at stage 05:** a **failover group** - a
+**Faster alternative, not chosen (prod went Basic with geo-redundant
+backups in stage 05):** a **failover group** - a
 continuously replicated secondary database in the DR region, one
 connection address that follows the primary, RPO of seconds and failover
 in seconds to a minute. Unlike geo-restore's backup copies, it works with
@@ -176,6 +177,54 @@ $0.02/GB).
 The whole DR environment (network, Key Vault, monitoring, later compute)
 goes to Canada Central together, next to the restored database.
 
+### A fixed database address: DNS alias (decided 2026-09-26)
+
+Clients shouldn't need a new address after a failover. Azure SQL's
+**DNS alias** gives a server a second name that can be re-pointed to
+another server in **any** region - and Microsoft documents exactly this
+use: after a geo-restore into another region, point the existing alias
+at the new server and clients reconnect to the same name.
+
+```
+normal:    clients ──► <alias>.database.windows.net ──► sql-iaclab-prod-wus  (West US)
+failover:  1. geo-restore prod's database onto the DR server           (Canada Central)
+           2. re-point the alias to the DR server (up to 2 minutes)
+           3. clients reconnect to the SAME name
+```
+
+- **Prod only.** An alias blocks serverless auto-pause, so none on the
+  free-offer dev and test databases (prod is Basic, which never pauses).
+- **Free**, and it fits geo-restore: nothing runs in the DR region until
+  it's needed. A failover group's listener address would do the same
+  job, but needs a live second database (see above).
+- **It keeps the TLS certificate valid**: the alias ends in
+  `.database.windows.net`, which Azure SQL's certificate covers. A
+  custom domain name pointed at the server would fail the certificate
+  check.
+- **Prod's `sql-connection-string` switches to the alias**, so the app
+  (stage 07) never has to change its connection string during a
+  failover.
+- **Terraform can create an alias but not move it.** The move is a
+  one-off failover command (`Set-AzSqlServerDnsAlias`, or the REST API
+  "acquire" call). After a move, prod's Terraform would see the alias
+  missing and try to recreate it - so the design has to keep the alias
+  out of the way of prod's normal plans (for example, managed outside
+  prod's state). Decided in the stage 06 plan.
+- **Deleting a server deletes aliases that point at it** - one more reason
+  a drill never re-points the real alias.
+- **Unknown until tested:** whether the alias can be moved while West US
+  is unreachable (the move is requested against the *new* server, but
+  Microsoft doesn't say). The drill is where we find out, as far as a
+  drill can without a real outage.
+- **A drill never moves the real alias** - that would send real clients
+  to the drill's copy. The drill creates its own **drill alias**, points
+  it at the restored database, and tests through that; only a real
+  failover moves the real one.
+
+Alias names (global across Azure, like server names) are proposed in the
+stage 06 plan - for example `sqlalias-iaclab-prod` and
+`sqlalias-iaclab-drill`.
+
 ### Prerequisites
 
 | Change | Status |
@@ -196,6 +245,10 @@ goes to Canada Central together, next to the restored database.
 - **Data layer:** geo-restore. Geo-restore can create the restored
   database in **any** region where a SQL server can be created, so the
   restore target just has to be one of the allowed regions.
+- **The prod DNS alias**, on `sql-iaclab-prod-wus`, and prod's
+  connection string switched to it (see above).
+- **A failover runbook**: geo-restore, re-point the alias, check the
+  app's connection - the real-outage version of the drill.
 - **A `dr_test_mode` variable** that switches off real-world side effects
   (outbound emails, payments, partner APIs) and keeps scheduled jobs
   disabled, so a drill can never act on real customers.
@@ -208,10 +261,11 @@ A separate pipeline, run on demand or monthly, that never touches prod:
 deploy prod-dr (dr_test_mode = true)
   → geo-restore the latest geo-redundant backup into a NEW database
     in the DR region (prod's database is never touched)
-  → run smoke tests against the DR region directly, not via prod's front door
+  → point the DRILL alias (never the real one) at the restored database
+  → run smoke tests through the drill alias, not via prod's addresses
   → record: time from start to serving (measured RTO - Recovery Time Objective)
             and replication lag (measured RPO - Recovery Point Objective)
-  → terraform destroy
+  → remove the drill alias, terraform destroy
 ```
 
 **Out of scope for now:** a global front door (Azure Front Door or
