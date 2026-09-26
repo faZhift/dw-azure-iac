@@ -143,13 +143,84 @@ stages:
   # drOnly parameter above).
   - ${{ if not(parameters.drOnly) }}:
     # ---------------------------------------------------------------------
+    # Bootstrap: the shared, one-per-subscription infrastructure (state
+    # storage and its replicas, Network Watchers, platform logging, the
+    # cost budget) - see terraform/bootstrap/README.md. Changed only
+    # through pull requests like everything else: planned on every PR
+    # and merge, applied first (before dev) because the environments
+    # depend on it.
+    #
+    # Apply only runs when the plan actually has changes, so merges that
+    # don't touch the bootstrap don't ask for an extra approval. The plan
+    # step reports that with `terraform plan -detailed-exitcode`: exit
+    # code 0 = no changes, 2 = changes, 1 = error.
+    #
+    # Its state key is set in terraform/bootstrap/backend.tf itself, so
+    # `init` needs no -backend-config. The cost budget's recipient comes
+    # from the secret pipeline variable BUDGET_ALERT_EMAILS (Pipelines ->
+    # the pipeline -> Edit -> Variables), passed in as a Terraform
+    # variable; secret variables must be mapped into `env:` explicitly.
+    # ---------------------------------------------------------------------
+    - stage: PlanBootstrap
+      displayName: "Plan Bootstrap (dry run)"
+      dependsOn: Validate
+      condition: succeeded()
+      pool:
+        name: "local-pc"
+      jobs:
+        - job: TerraformPlanBootstrap
+          steps:
+            - script: |
+                cd /d "$(bootstrapDir)"
+                terraform init -reconfigure -input=false || exit /b 1
+                terraform plan -input=false -detailed-exitcode -out=tfplan
+                set rc=%ERRORLEVEL%
+                if "%rc%"=="1" exit /b 1
+                if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+                exit /b 0
+              name: plan
+              displayName: "terraform init + plan (bootstrap)"
+              env:
+                TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+
+            - publish: "$(bootstrapDir)/tfplan"
+              artifact: tfplan-bootstrap
+
+    - stage: ApplyBootstrap
+      displayName: "Apply Bootstrap (manual approval gate)"
+      dependsOn: PlanBootstrap
+      # Real merges only, and only when the plan has something to change.
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanBootstrap.outputs['TerraformPlanBootstrap.plan.hasChanges'], 'true'))
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: TerraformApplyBootstrap
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: current
+                    artifact: tfplan-bootstrap
+                  - script: |
+                      cd /d "$(bootstrapDir)"
+                      terraform init -reconfigure -input=false || exit /b 1
+                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-bootstrap/tfplan" || exit /b 1
+                    displayName: "terraform apply (bootstrap, from saved plan)"
+                    env:
+                      TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+
+    # ---------------------------------------------------------------------
     # Dev: fast feedback, no approval gate. Plan runs on every PR too, as
-    # the dry run you see before merging.
+    # the dry run you see before merging. Waits for the bootstrap: runs
+    # when it applied, or when there was nothing to apply (skipped).
     # ---------------------------------------------------------------------
     - stage: PlanDev
       displayName: "Plan Dev (dry run)"
-      dependsOn: Validate
-      condition: succeeded()
+      dependsOn:
+        - PlanBootstrap
+        - ApplyBootstrap
+      condition: and(succeeded('PlanBootstrap'), in(dependencies.ApplyBootstrap.result, 'Succeeded', 'Skipped'))
       pool:
         name: "local-pc"
       jobs:

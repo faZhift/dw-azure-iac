@@ -64,10 +64,10 @@ them implicitly rather than through app registration.
 
 | Path | Purpose |
 |------|---------|
-| `terraform/bootstrap/` | Config that creates the remote state storage account itself (the classic chicken-and-egg: you can't store a thing's state before the storage for state exists), plus its replicas and other one-per-subscription resources. First applied with local state, then its own state was moved into the storage it created. Run manually, never from the pipeline. |
+| `terraform/bootstrap/` | Config that creates the remote state storage account itself (the classic chicken-and-egg: you can't store a thing's state before the storage for state exists), plus its replicas and other one-per-subscription resources. First applied with local state, then its own state was moved into the storage it created. Changed only through pull requests - the pipeline plans and applies it first in every run. |
 | `terraform/modules/` | The actual resource definitions, one module per concern: `workload` (resource group), `networking` (stage 03: VNets, subnets, NSGs), `monitoring` and `secrets` (stage 04: Log Analytics, flow logs, Key Vault), `database` (stage 05: Azure SQL). No backend, no provider block - both inherited from whichever environment calls them, which is what keeps dev/test/prod structurally identical. See [terraform/README.md](terraform/README.md). |
 | `terraform/environments/{dev,test,prod}/` | Thin, near-identical wrappers around the module, one per environment, each with its own remote state file. See [terraform/README.md](terraform/README.md#the-promotion-model) for the promotion model - one branch, not one branch per environment. |
-| `azure-pipelines.yml` | The pipeline: validate → (plan → apply) × dev, test, prod, in order, with `prod` gated behind manual approval. |
+| `azure-pipelines.yml` | The pipeline: validate → bootstrap → (plan → apply) × dev, test, prod (and the Canada Central DR copy of prod), in order, with the bootstrap, prod and prod DR applies gated behind manual approval. |
 | `docs/` | Setup and concept notes, in the order you need them. |
 
 ---
@@ -75,6 +75,6 @@ them implicitly rather than through app registration.
 ## Getting started
 
 1. [docs/01-cicd-setup.md](docs/01-cicd-setup.md) — tooling, Azure DevOps org/project, the self-hosted agent, the pipeline itself.
-2. [terraform/bootstrap/README.md](terraform/bootstrap/README.md) — create remote state storage (manual, one-time).
+2. [terraform/bootstrap/README.md](terraform/bootstrap/README.md) — the shared, one-per-subscription infrastructure (remote state storage and more), changed through PRs.
 3. [terraform/README.md](terraform/README.md) — the environment/module layout and promotion model.
 4. [docs/roadmap.md](docs/roadmap.md) — what's deployed, and what each upcoming stage (data, Disaster Recovery, compute) will add.

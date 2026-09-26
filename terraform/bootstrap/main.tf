@@ -1,4 +1,6 @@
-# Local state, by design — see README.md in this folder.
+# Shared, one-per-subscription infrastructure. Changed ONLY through pull
+# requests: the pipeline plans it on every PR and merge, and applies it
+# (after approval) when the plan has changes - see README.md here.
 
 terraform {
   required_version = ">= 1.9.0"
@@ -53,6 +55,12 @@ resource "azurerm_storage_account" "state" {
   resource_group_name = azurerm_resource_group.state.name
   location            = azurerm_resource_group.state.location
 
+  # Every environment's state - including this config's own - lives here.
+  # Terraform refuses any plan that would delete it.
+  lifecycle {
+    prevent_destroy = true
+  }
+
   account_tier             = "Standard"
   account_replication_type = "LRS" # local-only redundancy is fine for a lab's state file
   min_tls_version          = "TLS1_2"
@@ -79,6 +87,10 @@ resource "azurerm_storage_container" "tfstate" {
   name                  = "tfstate"
   storage_account_id    = azurerm_storage_account.state.id
   container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # ---------------------------------------------------------------------
@@ -128,6 +140,10 @@ resource "azurerm_storage_account" "state_replica" {
   resource_group_name = azurerm_resource_group.state_replica[each.key].name
   location            = each.value
 
+  lifecycle {
+    prevent_destroy = true # the state backups
+  }
+
   account_tier                    = "Standard"
   account_replication_type        = "LRS" # redundancy comes from having three regions, not from each copy
   min_tls_version                 = "TLS1_2"
@@ -148,6 +164,10 @@ resource "azurerm_storage_container" "tfstate_replica" {
   name                  = "tfstate"
   storage_account_id    = azurerm_storage_account.state_replica[each.key].id
   container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_storage_object_replication" "state" {
@@ -378,6 +398,56 @@ resource "azurerm_consumption_budget_subscription" "monthly" {
   lifecycle {
     ignore_changes = [time_period[0].end_date]
   }
+}
+
+# ---------------------------------------------------------------------
+# Retiring resources made by hand, before this project - through
+# Terraform, like every change. dw-claude-mi was created for an app that
+# ETSU's tenant restrictions made impossible; the user asked for it to
+# be deleted (2026-09-27). Terraform can only delete what it manages, so
+# this change IMPORTS the resource group, the identity and its
+# subscription-wide Reader role (no changes to them), and the next pull
+# request removes these blocks - the pipeline then deletes all three.
+# ---------------------------------------------------------------------
+
+import {
+  to = azurerm_resource_group.retired_admin
+  id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/dw-admin-rg"
+}
+
+resource "azurerm_resource_group" "retired_admin" {
+  name     = "dw-admin-rg"
+  location = "northcentralus"
+  tags = {
+    Function = "Admin"
+    Purpose  = "Core Administration"
+  }
+}
+
+import {
+  to = azurerm_user_assigned_identity.retired_claude
+  id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/dw-admin-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/dw-claude-mi"
+}
+
+resource "azurerm_user_assigned_identity" "retired_claude" {
+  name                = "dw-claude-mi"
+  resource_group_name = azurerm_resource_group.retired_admin.name
+  location            = azurerm_resource_group.retired_admin.location
+  tags = {
+    Function = "Admin"
+    Purpose  = "Identity for Claude"
+  }
+}
+
+import {
+  to = azurerm_role_assignment.retired_claude_reader
+  id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments/00000000-0000-0000-0000-000000000040"
+}
+
+resource "azurerm_role_assignment" "retired_claude_reader" {
+  scope                = data.azurerm_subscription.current.id
+  role_definition_name = "Reader"
+  principal_id         = azurerm_user_assigned_identity.retired_claude.principal_id
 }
 
 output "resource_group_name" {

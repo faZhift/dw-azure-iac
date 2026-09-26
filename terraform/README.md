@@ -2,7 +2,7 @@
 
 | Folder | Run by | State | Purpose |
 |--------|--------|-------|---------|
-| `bootstrap/` | you, manually | remote (`bootstrap.tfstate`, in the storage it creates) | Creates the storage account all remote state lives in, its replicas, the shared Network Watcher and the platform log workspace. See [bootstrap/README.md](bootstrap/README.md). |
+| `bootstrap/` | the CI/CD pipeline (Plan/Apply Bootstrap), first in every run | remote (`bootstrap.tfstate`, in the storage it creates) | Creates the storage account all remote state lives in, its replicas, the shared Network Watcher and the platform log workspace. See [bootstrap/README.md](bootstrap/README.md). |
 | `modules/*` | nobody directly | none | The actual resource definitions. No backend and no provider block - both are inherited from whichever environment calls them. This is what makes dev/test/prod structurally identical instead of three hand-maintained copies. Each module has its own README with the design reasoning. |
 | `environments/dev/`, `environments/test/`, `environments/prod/` | the CI/CD pipeline, or you locally while iterating | remote, one state file per environment, same storage account | Thin wrappers: each calls every module with its own values (`environment`, address ranges, retention). All three live in West US (`location` / `location_short` locals at the top of each `main.tf`). |
 | `environments/prod-dr/` | the CI/CD pipeline | remote, `prod-dr.tfstate` | The pre-staged Disaster Recovery (DR) copy of prod in **Canada Central** (stage 06): same modules, environment `prod`, so names end in `-prod-cnc`. Everything that costs nothing while idle - network, NSGs, workspace, flow logs, Key Vault, SQL server - but **no database** until one is restored there. Self-contained: references nothing in West US. |
@@ -32,8 +32,9 @@ exact commit that got planned and applied to `test` is what reaches
 drifted.
 
 ```
-PR opened  → Validate + Plan Dev run as checks (dry run, nothing applied)
-PR merged  → Validate → Plan Dev → Apply Dev → Plan Test → Apply Test
+PR opened  → Validate + Plan Bootstrap + Plan Dev run as checks (dry run, nothing applied)
+PR merged  → Validate → Plan Bootstrap → Apply Bootstrap (approval; only if it has changes)
+             → Plan Dev → Apply Dev → Plan Test → Apply Test
              → Plan Prod    → Apply Prod    (paused for manual approval)
              → Plan Prod DR → Apply Prod DR (paused for its own approval)
 
