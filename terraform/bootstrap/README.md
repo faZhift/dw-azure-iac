@@ -152,6 +152,22 @@ container of the primary account and both replicas (container scope,
 least privilege). Anyone else who needs to run Terraform needs the same
 role.
 
+Who *ran* Terraform, even when nothing changed: every plan and apply
+takes a lease on the state file (the state lock) and releases it after,
+so lock events are a record of every run - and, since stage 04d, of
+the identity behind it:
+
+```kusto
+StorageBlobLogs
+| where AccountName == "stiaclabtfstated4zp8b"
+| where OperationName in ("AcquireBlobLease", "ReleaseBlobLease")
+| where Uri has "/tfstate/"
+| project TimeGenerated, OperationName,
+          StateFile = tostring(split(tostring(split(Uri, "?")[0]), "/tfstate/")[1]),
+          AuthenticationType, RequesterUpn
+| order by TimeGenerated desc
+```
+
 And the subscription-wide equivalent - who created, changed or deleted
 any resource:
 
