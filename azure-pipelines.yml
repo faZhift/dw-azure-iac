@@ -49,6 +49,13 @@ trigger:
 # trigger.paths above - the policy's `!` exclusion does work as written,
 # unlike YAML's exclude. Keep the two equivalent if either changes.
 
+# Every `terraform init` against a backend uses -reconfigure. The
+# self-hosted agent keeps each environment's .terraform folder between
+# runs, and when the backend block changes (as it did when state access
+# moved to Entra ID, `use_azuread_auth`), plain `init` refuses to go on
+# until told to accept the new settings. -reconfigure does that without
+# moving any state - the state stays exactly where it is.
+
 variables:
   terraformVersion: "1.16.2"
   bootstrapDir: "terraform/bootstrap"
@@ -131,7 +138,7 @@ stages:
         steps:
           - script: |
               cd /d "$(devDir)"
-              terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
+              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
               terraform plan -input=false -out=tfplan || exit /b 1
             displayName: "terraform init + plan (dev)"
 
@@ -156,7 +163,7 @@ stages:
                   artifact: tfplan-dev
                 - script: |
                     cd /d "$(devDir)"
-                    terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
+                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=dev.tfstate" || exit /b 1
                     terraform apply -input=false "$(Pipeline.Workspace)/tfplan-dev/tfplan" || exit /b 1
                   displayName: "terraform apply (dev, from saved plan)"
 
@@ -174,7 +181,7 @@ stages:
         steps:
           - script: |
               cd /d "$(testDir)"
-              terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
+              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
               terraform plan -input=false -out=tfplan || exit /b 1
             displayName: "terraform init + plan (test)"
 
@@ -198,7 +205,7 @@ stages:
                   artifact: tfplan-test
                 - script: |
                     cd /d "$(testDir)"
-                    terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
+                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=test.tfstate" || exit /b 1
                     terraform apply -input=false "$(Pipeline.Workspace)/tfplan-test/tfplan" || exit /b 1
                   displayName: "terraform apply (test, from saved plan)"
 
@@ -218,7 +225,7 @@ stages:
         steps:
           - script: |
               cd /d "$(prodDir)"
-              terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
+              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
               terraform plan -input=false -out=tfplan || exit /b 1
             displayName: "terraform init + plan (prod)"
 
@@ -242,6 +249,6 @@ stages:
                   artifact: tfplan-prod
                 - script: |
                     cd /d "$(prodDir)"
-                    terraform init -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
+                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod.tfstate" || exit /b 1
                     terraform apply -input=false "$(Pipeline.Workspace)/tfplan-prod/tfplan" || exit /b 1
                   displayName: "terraform apply (prod, from saved plan)"

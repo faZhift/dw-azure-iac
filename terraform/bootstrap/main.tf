@@ -151,6 +151,39 @@ resource "azurerm_storage_object_replication" "state" {
 }
 
 # ---------------------------------------------------------------------
+# State access by identity (stage 04d). Terraform's backends read and
+# write state with Microsoft Entra ID (`use_azuread_auth = true`) instead
+# of the storage account's shared key, so every state write is logged
+# with WHO made it, not just the IP address it came from.
+#
+# Being subscription Owner covers managing the storage accounts (the
+# control plane) but not reading or writing blob data (the data plane),
+# so the identity running Terraform - you, locally, or the pipeline,
+# which runs as you - needs this data role. Scoped to the `tfstate`
+# container only (least privilege, as HashiCorp recommends). Granted on
+# the replicas too, so the outage procedure (make a replica writable,
+# point the pipeline at it) works without an extra permission step.
+# Role assignment names are GUIDs Azure requires; Terraform generates
+# them.
+# ---------------------------------------------------------------------
+
+data "azurerm_client_config" "current" {}
+
+resource "azurerm_role_assignment" "state_blob_contributor" {
+  scope                = azurerm_storage_container.tfstate.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+resource "azurerm_role_assignment" "state_replica_blob_contributor" {
+  for_each = local.state_replicas
+
+  scope                = azurerm_storage_container.tfstate_replica[each.key].id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# ---------------------------------------------------------------------
 # Network Watcher for West US. Azure only auto-creates one per region
 # AFTER the first VNet there exists, but the environments' monitoring
 # module looks it up at plan time - so it has to exist first. Azure's own
