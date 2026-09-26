@@ -6,6 +6,16 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    # Only for the free-offer SQL databases - see modules/database.
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
+    # Looks up this machine's public IP for the SQL firewall.
+    http = {
+      source  = "hashicorp/http"
+      version = "~> 3.4"
+    }
   }
 }
 
@@ -39,6 +49,9 @@ provider "azurerm" {
     }
   }
 }
+
+# Same sign-in as azurerm: whatever `az login` is using.
+provider "azapi" {}
 
 # Where this environment lives. Every resource name ends in
 # location_short, so moving regions is these two lines (plus the
@@ -99,4 +112,22 @@ module "secrets" {
   location_short             = local.location_short
   resource_group_name        = module.workload.resource_group_name
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+}
+
+module "database" {
+  source = "../../modules/database"
+
+  workload_name              = "iaclab"
+  environment                = "dev"
+  location                   = local.location
+  location_short             = local.location_short
+  resource_group_name        = module.workload.resource_group_name
+  app_subnet_id              = module.networking.app_subnet_id
+  key_vault_id               = module.secrets.key_vault_id
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+
+  # Azure SQL free offer: $0, pauses when idle, locally redundant
+  # backups only (no geo-restore - rebuilt from code instead). Changing
+  # use_free_offer replaces the database, data included.
+  use_free_offer = true
 }

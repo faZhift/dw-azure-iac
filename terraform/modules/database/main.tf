@@ -1,0 +1,214 @@
+# Database: one Azure SQL logical server and one database per
+# environment. dev and test use Azure SQL's free offer; prod uses Basic
+# with geo-redundant backups, so it can be geo-restored to Canada Central
+# (stage 06). See terraform/modules/database/README.md.
+
+terraform {
+  required_providers {
+    azurerm = {
+      source = "hashicorp/azurerm"
+    }
+    # Microsoft's provider for calling any Azure API directly. Needed only
+    # for the free-offer database: azurerm has no argument for it, and a
+    # database can't be converted to the free offer after it's created.
+    azapi = {
+      source = "Azure/azapi"
+    }
+    http = {
+      source = "hashicorp/http"
+    }
+  }
+}
+
+# Whoever is running Terraform right now - you locally, or the pipeline,
+# which runs as you via `az login`. Becomes the server's Entra admin.
+data "azurerm_client_config" "current" {}
+
+# This machine's public IP address, for the `allow-admin-pc` firewall
+# rule. Looked up on every plan, locally and in the pipeline (the agent
+# is your PC, so it's the same address), so the rule follows your home IP
+# when it changes. api.ipify.org is a free service that returns only the
+# caller's IPv4 address as plain text. If it's unreachable, the plan
+# fails rather than guessing.
+data "http" "admin_ip" {
+  url = "https://api.ipify.org"
+
+  lifecycle {
+    postcondition {
+      condition     = can(regex("^\\d{1,3}(\\.\\d{1,3}){3}$", trimspace(self.response_body)))
+      error_message = "api.ipify.org didn't return an IPv4 address."
+    }
+  }
+}
+
+resource "azurerm_mssql_server" "this" {
+  # Globally unique across ALL of Azure (it becomes
+  # <name>.database.windows.net).
+  name                = "sql-${var.workload_name}-${var.environment}-${var.location_short}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  version             = "12.0" # the only version Azure SQL Database offers - not the SQL Server release
+  minimum_tls_version = "1.2"
+
+  # Reachable over the internet, but the server firewall below admits only
+  # your PC and subnet-app, and every login still needs Entra ID. Prod
+  # moves to a private endpoint in stage 07, when there's an app to use it.
+  public_network_access_enabled = true
+
+  # Entra-only: no SQL logins or passwords exist on this server at all.
+  # login_username is just the admin's display name inside SQL; object_id
+  # is what actually identifies the admin (you).
+  azuread_administrator {
+    login_username              = var.admin_login_label
+    object_id                   = data.azurerm_client_config.current.object_id
+    tenant_id                   = data.azurerm_client_config.current.tenant_id
+    azuread_authentication_only = true
+  }
+
+  tags = local.common_tags
+}
+
+# ---------------------------------------------------------------------
+# The database. Exactly one of these two exists per environment.
+# ---------------------------------------------------------------------
+
+# dev and test: the free offer. 100,000 vCore-seconds, 32 GB of data and
+# 32 GB of backups free per database per month, up to 10 per
+# subscription. Serverless: pauses after 15 idle minutes (no compute
+# used), resumes on the next login (the first connection gets error 40613
+# for about a minute - apps retry). If the monthly allowance runs out it
+# pauses until the 1st rather than billing. Backups are locally redundant
+# only (the offer requires it), so these can't be geo-restored - dev and
+# test are rebuilt from code, not restored.
+resource "azapi_resource" "database_free" {
+  count = var.use_free_offer ? 1 : 0
+
+  type      = "Microsoft.Sql/servers/databases@2023-08-01"
+  name      = "sqldb-${var.workload_name}-${var.environment}-${var.location_short}"
+  parent_id = azurerm_mssql_server.this.id
+  location  = var.location
+
+  body = {
+    sku = {
+      name     = "GP_S_Gen5" # General Purpose, Serverless, standard-series (Gen5) hardware
+      tier     = "GeneralPurpose"
+      family   = "Gen5"
+      capacity = 1 # max vCores; lower max = the free seconds last longer
+    }
+    properties = {
+      useFreeLimit                     = true
+      freeLimitExhaustionBehavior      = "AutoPause" # never bill; the alternative can't be switched back
+      minCapacity                      = 0.5
+      autoPauseDelay                   = 15          # minutes idle before pausing; Azure's minimum
+      maxSizeBytes                     = 34359738368 # 32 GB, the free offer's limit
+      requestedBackupStorageRedundancy = "Local"
+    }
+  }
+
+  tags = local.common_tags
+}
+
+# prod: Basic (5 DTU - Database Transaction Units), about $5/month.
+# Geo-redundant backups are what make geo-restore possible: Azure copies
+# every backup to the paired region's storage, and a geo-restore can
+# rebuild the database from them in any region (stage 06 targets Canada
+# Central).
+resource "azurerm_mssql_database" "basic" {
+  count = var.use_free_offer ? 0 : 1
+
+  name                 = "sqldb-${var.workload_name}-${var.environment}-${var.location_short}"
+  server_id            = azurerm_mssql_server.this.id
+  sku_name             = "Basic"
+  max_size_gb          = 2 # Basic's maximum
+  storage_account_type = "Geo"
+
+  short_term_retention_policy {
+    retention_days = 7 # point-in-time restore window; Basic's maximum
+  }
+
+  tags = local.common_tags
+}
+
+locals {
+  database_name = "sqldb-${var.workload_name}-${var.environment}-${var.location_short}"
+}
+
+# ---------------------------------------------------------------------
+# Server firewall. Azure SQL's built-in firewall, checked before any
+# login: requests from anywhere else are refused at the door.
+# ---------------------------------------------------------------------
+
+resource "azurerm_mssql_firewall_rule" "admin_pc" {
+  name             = "allow-admin-pc"
+  server_id        = azurerm_mssql_server.this.id
+  start_ip_address = trimspace(data.http.admin_ip.response_body)
+  end_ip_address   = trimspace(data.http.admin_ip.response_body)
+}
+
+# Traffic from subnet-app arrives over the Microsoft.Sql service endpoint
+# (enabled on the subnet by the networking module), which carries the
+# subnet's identity - this rule admits it.
+resource "azurerm_mssql_virtual_network_rule" "app_subnet" {
+  name      = "allow-subnet-app"
+  server_id = azurerm_mssql_server.this.id
+  subnet_id = var.app_subnet_id
+}
+
+# ---------------------------------------------------------------------
+# Connection string, in the environment's Key Vault. No password in it:
+# "Active Directory Default" makes the client sign in as whatever
+# identity it's running as (you via `az login`; later the app's managed
+# identity). The same secret name in every environment means the app's
+# code never changes between them.
+# ---------------------------------------------------------------------
+
+resource "azurerm_key_vault_secret" "connection_string" {
+  name         = "sql-connection-string"
+  key_vault_id = var.key_vault_id
+  content_type = "ADO.NET connection string (Entra ID auth, no password)"
+  value = join(";", [
+    "Server=tcp:${azurerm_mssql_server.this.fully_qualified_domain_name},1433",
+    "Database=${local.database_name}",
+    "Authentication=Active Directory Default",
+    "Encrypt=True",
+    "TrustServerCertificate=False",
+    "Connection Timeout=60", # room for a paused free-offer database to resume
+  ])
+  tags = local.common_tags
+
+  depends_on = [azapi_resource.database_free, azurerm_mssql_database.basic]
+}
+
+# ---------------------------------------------------------------------
+# Auditing to Log Analytics. Server-level auditing covers every database
+# on the server: logins (successful and failed) and every query batch.
+# Azure's pattern for a Log Analytics destination is a diagnostic setting
+# on the server's hidden `master` database, plus the auditing policy
+# pointing at "Azure Monitor". The setting must exist first.
+# ---------------------------------------------------------------------
+
+resource "azurerm_monitor_diagnostic_setting" "sql_audit" {
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
+  target_resource_id         = "${azurerm_mssql_server.this.id}/databases/master"
+  log_analytics_workspace_id = var.log_analytics_workspace_id
+
+  enabled_log {
+    category = "SQLSecurityAuditEvents" # the audit records themselves
+  }
+}
+
+resource "azurerm_mssql_server_extended_auditing_policy" "this" {
+  server_id              = azurerm_mssql_server.this.id
+  log_monitoring_enabled = true # send to Azure Monitor (the diagnostic setting above), no storage account
+
+  depends_on = [azurerm_monitor_diagnostic_setting.sql_audit]
+}
+
+locals {
+  common_tags = {
+    workload    = var.workload_name
+    environment = var.environment
+    managedBy   = "terraform"
+    repo        = "azure-iac-lab"
+  }
+}

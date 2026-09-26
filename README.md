@@ -64,8 +64,8 @@ them implicitly rather than through app registration.
 
 | Path | Purpose |
 |------|---------|
-| `terraform/bootstrap/` | One-time, locally-stated config that creates the remote state storage account itself (the classic chicken-and-egg: you can't store a thing's state before the storage for state exists). Run manually, once, not from the pipeline. |
-| `terraform/modules/` | The actual resource definitions, one module per concern: `workload` (resource group), `networking` (stage 03: VNets, subnets, NSGs), `monitoring` and `secrets` (stage 04: Log Analytics, flow logs, Key Vault). No backend, no provider block - both inherited from whichever environment calls them, which is what keeps dev/test/prod structurally identical. See [terraform/README.md](terraform/README.md). |
+| `terraform/bootstrap/` | Config that creates the remote state storage account itself (the classic chicken-and-egg: you can't store a thing's state before the storage for state exists), plus its replicas and other one-per-subscription resources. First applied with local state, then its own state was moved into the storage it created. Run manually, never from the pipeline. |
+| `terraform/modules/` | The actual resource definitions, one module per concern: `workload` (resource group), `networking` (stage 03: VNets, subnets, NSGs), `monitoring` and `secrets` (stage 04: Log Analytics, flow logs, Key Vault), `database` (stage 05: Azure SQL). No backend, no provider block - both inherited from whichever environment calls them, which is what keeps dev/test/prod structurally identical. See [terraform/README.md](terraform/README.md). |
 | `terraform/environments/{dev,test,prod}/` | Thin, near-identical wrappers around the module, one per environment, each with its own remote state file. See [terraform/README.md](terraform/README.md#the-promotion-model) for the promotion model - one branch, not one branch per environment. |
 | `azure-pipelines.yml` | The pipeline: validate → (plan → apply) × dev, test, prod, in order, with `prod` gated behind manual approval. |
 | `docs/` | Setup and concept notes, in the order you need them. |

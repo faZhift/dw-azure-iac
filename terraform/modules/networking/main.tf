@@ -35,6 +35,11 @@ resource "azurerm_subnet" "app" {
   resource_group_name  = var.resource_group_name
   virtual_network_name = azurerm_virtual_network.internal.name
   address_prefixes     = [var.app_subnet_cidr]
+
+  # Service endpoint: traffic from this subnet to Azure SQL travels over
+  # Azure's backbone and carries the subnet's identity, which the SQL
+  # server's virtual network rule (allow-subnet-app) admits. Free.
+  service_endpoints = ["Microsoft.Sql"]
 }
 
 resource "azurerm_subnet" "data" {
@@ -42,6 +47,12 @@ resource "azurerm_subnet" "data" {
   resource_group_name  = var.resource_group_name
   virtual_network_name = azurerm_virtual_network.internal.name
   address_prefixes     = [var.data_subnet_cidr]
+
+  # By default Azure ignores NSGs for private endpoint traffic. "Enabled"
+  # makes nsg-data apply to the private endpoints that will live here
+  # (prod's SQL private endpoint, stage 07), so AllowFromAppOnDbPort and
+  # DenyAllInbound keep meaning what they say.
+  private_endpoint_network_policies = "Enabled"
 }
 
 # ---------------------------------------------------------------------
@@ -183,6 +194,22 @@ resource "azurerm_network_security_group" "app" {
     destination_address_prefix = var.data_subnet_cidr
   }
 
+  # Azure SQL's public endpoint, reached over subnet-app's Microsoft.Sql
+  # service endpoint. The destination is a service tag - Azure's own,
+  # automatically maintained list of Azure SQL's addresses in this
+  # region - so the rule stays correct as those addresses change.
+  security_rule {
+    name                       = "AllowSqlServiceOutbound"
+    priority                   = 110
+    direction                  = "Outbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = tostring(var.db_port)
+    source_address_prefix      = var.app_subnet_cidr
+    destination_address_prefix = "Sql.${local.service_tag_region}"
+  }
+
   security_rule {
     name                       = "DenyAllOutbound"
     priority                   = 4096
@@ -260,6 +287,15 @@ resource "azurerm_subnet_network_security_group_association" "data" {
 }
 
 locals {
+  # Regional service tags spell the region differently from `location`
+  # ("Sql.WestUS", not "Sql.westus"). Only regions this project uses; any
+  # other fails the plan with an "invalid key" error, prompting an entry
+  # here rather than silently producing a wrong tag.
+  service_tag_region = {
+    westus        = "WestUS"
+    canadacentral = "CanadaCentral"
+  }[var.location]
+
   common_tags = {
     workload    = var.workload_name
     environment = var.environment

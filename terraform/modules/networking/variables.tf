@@ -75,7 +75,7 @@ variable "app_port" {
 }
 
 variable "db_port" {
-  description = "Port the Data tier listens on. App may reach Data only on this port."
+  description = "Port the Data tier listens on (1433, SQL Server / Azure SQL). App may reach Data only on this port."
   type        = number
-  default     = 5432
+  default     = 1433
 }

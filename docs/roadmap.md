@@ -12,7 +12,7 @@ and approved before any stage is committed.
 | 04b | Move all environments from North Central US to West US; Terraform state replicated to three regions | ✅ deployed |
 | 04c | Diagnostics baseline: audit-level logs from every resource to Log Analytics, subscription Activity Log to a platform workspace, retention and daily caps per environment | ✅ deployed |
 | 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | ✅ deployed |
-| 05 | Data: Azure SQL Database in the data subnet behind a private endpoint, connection string in Key Vault | next |
+| 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | in progress |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, and a scheduled DR drill | planned |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
 
@@ -71,6 +71,32 @@ unavailable in North Central US for this subscription (see stage 05).
 ---
 
 ## 05 — Data
+
+**As built (2026-09-26)** - see `terraform/modules/database/README.md`:
+
+| | dev and test | prod |
+|---|---|---|
+| Server | `sql-iaclab-<env>-wus`, Entra-only (admin label `sqladmin-iaclab`), TLS 1.2 | same |
+| Database | `sqldb-iaclab-<env>-wus`, **free offer** (serverless, 0.5-1 vCore, pauses after 15 idle minutes, pauses instead of billing when the allowance runs out), created with the `azapi` provider | `sqldb-iaclab-prod-wus`, **Basic**, 2 GB, **geo-redundant backups**, 7 days |
+| Network | SQL firewall: `allow-admin-pc` (your IP, looked up each plan) and `allow-subnet-app` (service endpoint) | same **until stage 07**, when prod gets a private endpoint |
+| Other | `sql-connection-string` in Key Vault (no password), auditing to Log Analytics | same |
+| Cost | $0 | about $5/month |
+
+Changes from the design notes below, all decided 2026-09-25/26:
+
+- **Private endpoint deferred to stage 07** for prod: it only carries the
+  app's traffic, and there's no app yet - about $8/month for nothing.
+  Planned names: `pe-sql-iaclab-prod-wus`, `nic-pe-sql-iaclab-prod-wus`,
+  `psc-sql-iaclab-prod-wus`, zone `privatelink.database.windows.net`,
+  link `link-vnet-iaclab-internal-prod-wus`.
+- **Free offer for dev and test, Basic for prod.** The free offer's
+  backups are locally redundant only, so only prod can be geo-restored;
+  dev and test are rebuilt from code instead.
+- **Key Vault stays public** (RBAC still required on every request).
+- **In-database users** (`CREATE USER ... FROM EXTERNAL PROVIDER`) come
+  with the app's managed identity in stage 07.
+
+### Design notes (2026-09-25)
 
 - **Azure SQL Database**, chosen 2026-09-25 over SQL Managed Instance: no
   instance-level features (Agent jobs, linked servers) are needed, it
@@ -194,6 +220,8 @@ stage 07 gives prod something that serves requests.
 
 ## 07 — Compute / app
 
+- **Prod's SQL private endpoint** (deferred from stage 05, names above),
+  and the in-database `CREATE USER` for the app's managed identity.
 - A workload in `subnet-app`: a small VM (Virtual Machine), container, or
   App Service. Decided at the time.
 - **The egress gap:** the NSGs deny all internet-bound traffic, so a VM
