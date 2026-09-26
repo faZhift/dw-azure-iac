@@ -392,6 +392,23 @@ apply time - which is exactly why dev applies first. The server,
 firewall rules and auditing had been created and stayed; Azure left no
 half-built database behind, so the fix PR (#18) planned just "2 to add".
 
+## Running only the Disaster Recovery stages (West US outage)
+
+Normally a merge runs dev → test → prod, and the **Prod DR** stages
+(the pre-staged copy of prod in Canada Central, `environments/prod-dr`)
+run after test, alongside prod, with their own approval. During a West
+US outage that path would stop at dev. Instead:
+
+1. **Pipelines → the pipeline → Run pipeline** (branch `main`).
+2. Tick **"DR only: skip dev, test and prod (West US outage)"**.
+3. Run. Only Validate, Plan Prod DR and Apply Prod DR run; approve the
+   apply as usual.
+
+Nothing in `prod-dr` refers to West US, so its plan works with West US
+unreachable. Terraform state is fine too: it lives in North Central US,
+with copies in West US and Canada Central (see
+`terraform/bootstrap/README.md`).
+
 ## Operating the pipeline from the command line
 
 Useful once you don't want to click through the UI for every run:

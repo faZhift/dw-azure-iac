@@ -13,7 +13,7 @@ and approved before any stage is committed.
 | 04c | Diagnostics baseline: audit-level logs from every resource to Log Analytics, subscription Activity Log to a platform workspace, retention and daily caps per environment | ✅ deployed |
 | 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | ✅ deployed |
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
-| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and a scheduled DR drill | next |
+| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and a scheduled DR drill | in progress (06a) |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
 
 ---
@@ -77,7 +77,7 @@ unavailable in North Central US for this subscription (see stage 05).
 | | dev and test | prod |
 |---|---|---|
 | Server | `sql-iaclab-<env>-wus`, Entra-only (admin label `sqladmin-iaclab`), TLS 1.2 | same |
-| Database | `sqldb-iaclab-<env>-wus`, **free offer** (serverless, 0.5-1 vCore, pauses after 60 idle minutes (Azure allows no other value here), pauses instead of billing when the allowance runs out), created with the `azapi` provider | `sqldb-iaclab-prod-wus`, **Basic**, 2 GB, **geo-redundant backups**, 7 days |
+| Database | `sqldb-iaclab-<env>` (renamed from `...-<env>-wus` in stage 06a - no region, so a restored copy keeps the same name), **free offer** (serverless, 0.5-1 vCore, pauses after 60 idle minutes (Azure allows no other value here), pauses instead of billing when the allowance runs out), created with the `azapi` provider | `sqldb-iaclab-prod-wus`, **Basic**, 2 GB, **geo-redundant backups**, 7 days |
 | Network | SQL firewall: `allow-admin-pc` (your IP, looked up each plan) and `allow-subnet-app` (service endpoint) | same **until stage 07**, when prod gets a private endpoint |
 | Other | `sql-connection-string` in Key Vault (no password), auditing to Log Analytics | same |
 | Cost | $0 | about $5/month |
@@ -147,6 +147,23 @@ Changes from the design notes below, all decided 2026-09-25/26:
 if West US became unavailable, without ever interrupting
 prod to test it. Comes directly after stage 05, because that's when
 there's real data worth protecting.
+
+### Phases
+
+| Phase | Scope | Status |
+|---|---|---|
+| **06a** | **Pre-stage everything that costs nothing** in Canada Central (decided 2026-09-27): `environments/prod-dr` - prod's modules in `cnc` (`rg-iaclab-prod-cnc`, VNets 10.8/10.9, NSGs, `log-iaclab-prod-cnc`, flow logs + `stiaclabflowlogsprodcnc`, `kv-iaclab-prod-cnc`, `sql-iaclab-prod-cnc` with **no database**); `NetworkWatcher_canadacentral` via bootstrap; pipeline DR stages with their own approval, plus a `drOnly` run for a West US outage; database names made region-neutral (`sqldb-iaclab-<env>`) | in progress |
+| **06a test** | One real geo-restore of prod's database onto `sql-iaclab-prod-cnc`, then delete it. Needed because listing prod's geo-restorable backups fails with "subscription does not have the server" - probably because SQL is restricted in East US, the paired region holding the geo-backups. The outcome decides the data strategy below | next |
+| 06b | Data strategy per the test: geo-restore + DNS alias (as below), or - if geo-restore is blocked - active geo-replication / a failover group (about +$5/month) or scheduled BACPAC exports to Canada Central | planned |
+| 06c | Drill pipeline and failover runbook | planned |
+
+Measured before deciding 06a: idle VNets, NSGs, Key Vaults, Log
+Analytics workspaces, SQL servers (no database), flow logs and empty
+storage accounts cost **$0.00**; only the always-free Microsoft Defender
+plans are on, so a new server or vault adds no security-plan cost. Not
+pre-staged: the database (about $5/month standing), private endpoints
+and DNS zones, a second platform workspace (it would duplicate the
+Activity Log), and anything compute.
 
 **Pattern: backup and restore.** Nothing runs in the DR region between
 drills. Data comes back via **geo-restore** from Azure SQL's

@@ -1,0 +1,149 @@
+terraform {
+  required_version = ">= 1.9.0"
+
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.0"
+    }
+    # Only for the free-offer SQL databases - see modules/database.
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
+    # Looks up this machine's public IP for the SQL firewall.
+    http = {
+      source  = "hashicorp/http"
+      version = "~> 3.4"
+    }
+  }
+}
+
+# No explicit credentials: relies on `az login` on whichever machine runs
+# this - your PC locally, or the self-hosted agent in CI. See
+# docs/01-cicd-setup.md for why.
+provider "azurerm" {
+  features {
+    # Stated explicitly (these are also the provider defaults) because
+    # they're what makes Key Vault soft-delete a non-issue for Terraform:
+    # `destroy` purges the vault so its name is freed immediately, and a
+    # create that finds a soft-deleted vault of the same name recovers it
+    # instead of failing. Both only work while purge protection is off -
+    # see terraform/modules/secrets/main.tf.
+    key_vault {
+      purge_soft_delete_on_destroy    = true
+      recover_soft_deleted_key_vaults = true
+    }
+
+    # Traffic Analytics makes Azure create two resources of its own in
+    # this environment's resource group (a data collection endpoint and
+    # rule, named NWTA-...). Terraform doesn't manage them, and by default
+    # refuses to delete a resource group that still contains anything it
+    # doesn't manage - which would make every destroy (teardowns, region
+    # moves, DR drills) fail partway, leaving the environment half gone.
+    # The trade-off: anything hand-created in these resource groups is
+    # deleted with them. They're Terraform-owned - change them only
+    # through code.
+    resource_group {
+      prevent_deletion_if_contains_resources = false
+    }
+  }
+}
+
+# Same sign-in as azurerm: whatever `az login` is using.
+provider "azapi" {}
+
+# Where this environment lives. Every resource name ends in
+# location_short, so moving regions is these two lines (plus the
+# flow-log storage account name below, which has to be spelled out).
+# ---------------------------------------------------------------------
+# Disaster Recovery (DR): a pre-staged copy of prod in Canada Central
+# (stage 06). Same modules and same environment name ("prod") as
+# environments/prod - so every name reads "...-prod-cnc" - holding
+# everything that costs nothing while idle. The one thing missing is the
+# database: create_database = false below. In a failover (or a drill),
+# prod's database is restored onto this server; nothing else has to be
+# built. See docs/roadmap.md, stage 06.
+#
+# Must stay SELF-CONTAINED: no reference of any kind to West US
+# resources (no data sources, no remote state, no peering to prod's
+# VNets). It has to deploy at the one moment West US is unreachable.
+# ---------------------------------------------------------------------
+locals {
+  location       = "canadacentral"
+  location_short = "cnc"
+}
+
+module "workload" {
+  source = "../../modules/workload"
+
+  workload_name  = "iaclab"
+  environment    = "prod"
+  location       = local.location
+  location_short = local.location_short
+}
+
+module "networking" {
+  source = "../../modules/networking"
+
+  workload_name       = "iaclab"
+  environment         = "prod"
+  location            = local.location
+  location_short      = local.location_short
+  resource_group_name = module.workload.resource_group_name
+  # Never overlaps prod's 10.4/10.5, so the two can be connected later
+  # (peering, VPN) without renumbering.
+  dmz_vnet_cidr      = "10.8.0.0/16"
+  dmz_subnet_cidr    = "10.8.1.0/24"
+  internal_vnet_cidr = "10.9.0.0/16"
+  app_subnet_cidr    = "10.9.1.0/24"
+  data_subnet_cidr   = "10.9.2.0/24"
+}
+
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  workload_name                 = "iaclab"
+  environment                   = "prod"
+  location                      = local.location
+  location_short                = local.location_short
+  resource_group_name           = module.workload.resource_group_name
+  flow_log_storage_account_name = "stiaclabflowlogsprodcnc"
+  flow_log_retention_days       = 30
+  log_retention_days            = 90
+  log_daily_quota_gb            = 1.5
+
+  dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
+  internal_vnet = { id = module.networking.internal_vnet_id, name = module.networking.internal_vnet_name }
+  nsg_ids       = module.networking.nsg_ids
+}
+
+module "secrets" {
+  source = "../../modules/secrets"
+
+  workload_name              = "iaclab"
+  environment                = "prod"
+  location                   = local.location
+  location_short             = local.location_short
+  resource_group_name        = module.workload.resource_group_name
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+}
+
+module "database" {
+  source = "../../modules/database"
+
+  workload_name              = "iaclab"
+  environment                = "prod"
+  location                   = local.location
+  location_short             = local.location_short
+  resource_group_name        = module.workload.resource_group_name
+  app_subnet_id              = module.networking.app_subnet_id
+  key_vault_id               = module.secrets.key_vault_id
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+
+  # Server only - no database (and so no cost). A failover or drill
+  # restores prod's database onto this server. use_free_offer only
+  # matters when a database is created; false matches prod.
+  create_database = false
+  use_free_offer  = false
+}

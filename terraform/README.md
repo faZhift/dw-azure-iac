@@ -5,6 +5,7 @@
 | `bootstrap/` | you, manually | remote (`bootstrap.tfstate`, in the storage it creates) | Creates the storage account all remote state lives in, its replicas, the shared Network Watcher and the platform log workspace. See [bootstrap/README.md](bootstrap/README.md). |
 | `modules/*` | nobody directly | none | The actual resource definitions. No backend and no provider block - both are inherited from whichever environment calls them. This is what makes dev/test/prod structurally identical instead of three hand-maintained copies. Each module has its own README with the design reasoning. |
 | `environments/dev/`, `environments/test/`, `environments/prod/` | the CI/CD pipeline, or you locally while iterating | remote, one state file per environment, same storage account | Thin wrappers: each calls every module with its own values (`environment`, address ranges, retention). All three live in West US (`location` / `location_short` locals at the top of each `main.tf`). |
+| `environments/prod-dr/` | the CI/CD pipeline | remote, `prod-dr.tfstate` | The pre-staged Disaster Recovery (DR) copy of prod in **Canada Central** (stage 06): same modules, environment `prod`, so names end in `-prod-cnc`. Everything that costs nothing while idle - network, NSGs, workspace, flow logs, Key Vault, SQL server - but **no database** until one is restored there. Self-contained: references nothing in West US. |
 
 ### Modules (in dependency order)
 
@@ -14,7 +15,7 @@
 | [`networking`](modules/networking/README.md) | 03 | DMZ (Demilitarized Zone) and internal VNets (Virtual Networks), 3 subnets, peering, 3 NSGs (Network Security Groups). |
 | [`monitoring`](modules/monitoring/README.md) | 04 | Log Analytics workspace, NSG rule logs, VNet flow logs + Traffic Analytics, flow-log storage account. |
 | [`secrets`](modules/secrets/README.md) | 04 | Key Vault `kv-iaclab-<env>-wus`, your "Key Vault Secrets Officer" role on it, its audit log. |
-| [`database`](modules/database/README.md) | 05 | Azure SQL server `sql-iaclab-<env>-wus` and database `sqldb-iaclab-<env>-wus` (free offer in dev/test, Basic in prod), SQL firewall rules, `sql-connection-string` in the Key Vault, auditing. |
+| [`database`](modules/database/README.md) | 05 | Azure SQL server `sql-iaclab-<env>-wus` and database `sqldb-iaclab-<env>` (free offer in dev/test, Basic in prod), SQL firewall rules, `sql-connection-string` in the Key Vault, auditing. |
 
 Stage 04 also depends on one thing **no module owns**: the region's
 Network Watcher (`NetworkWatcher_westus` in `rg-iaclab-networkwatcher-wus`),
@@ -33,7 +34,11 @@ drifted.
 ```
 PR opened  → Validate + Plan Dev run as checks (dry run, nothing applied)
 PR merged  → Validate → Plan Dev → Apply Dev → Plan Test → Apply Test
-             → Plan Prod → Apply Prod (paused for manual approval)
+             → Plan Prod    → Apply Prod    (paused for manual approval)
+             → Plan Prod DR → Apply Prod DR (paused for its own approval)
+
+DR-only run (manual, `drOnly` ticked - a West US outage):
+             → Validate → Plan Prod DR → Apply Prod DR (approval)
 ```
 
 `main` only accepts changes through pull requests (PRs) — a required

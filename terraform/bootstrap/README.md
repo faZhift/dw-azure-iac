@@ -10,6 +10,7 @@ pipeline:
 | State replica | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` / `tfstate` | West US | Read-only copy, kept up to date by object replication |
 | State replica | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` / `tfstate` | Canada Central | Read-only copy, kept up to date by object replication |
 | Network Watcher | `rg-iaclab-networkwatcher-wus` / `NetworkWatcher_westus` | West US | Shared by dev/test/prod; must exist before their first plan (see below) |
+| Network Watcher | `rg-iaclab-networkwatcher-cnc` / `NetworkWatcher_canadacentral` | Canada Central | For the pre-staged Disaster Recovery copy of prod (`environments/prod-dr`, stage 06); must exist before its first plan |
 | Platform log workspace | `rg-iaclab-platform-wus` / `log-iaclab-platform-wus` (90-day retention, 1.5 GB/day cap) | West US | Subscription-wide audit logs that don't belong to any one environment (see below) |
 
 The primary state account's random suffix (`d4zp8b`) predates the
