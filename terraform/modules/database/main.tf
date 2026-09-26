@@ -123,11 +123,20 @@ resource "azapi_resource" "database_free" {
 resource "azurerm_mssql_database" "basic" {
   count = var.create_database && !var.use_free_offer ? 1 : 0
 
-  name                 = local.database_name
-  server_id            = azurerm_mssql_server.this.id
+  name      = local.database_name
+  server_id = azurerm_mssql_server.this.id
+
+  # Normally a new, empty database. With restore_from_recoverable_database_id
+  # set, it's instead built by GEO-RESTORE from another server's
+  # geo-redundant backups - how the Disaster Recovery copy of prod gets
+  # its data (stage 06). Only read at creation; changing it later replaces
+  # the database.
+  create_mode         = var.restore_from_recoverable_database_id == null ? "Default" : "Recovery"
+  recover_database_id = var.restore_from_recoverable_database_id
+
   sku_name             = "Basic"
   max_size_gb          = 2 # Basic's maximum
-  storage_account_type = "Geo"
+  storage_account_type = var.backup_storage_redundancy
 
   short_term_retention_policy {
     retention_days = 7 # point-in-time restore window; Basic's maximum

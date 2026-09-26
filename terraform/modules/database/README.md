@@ -40,6 +40,17 @@ firewall rules, auditing and `sql-connection-string` secret as prod, but
 arrives by restoring prod's backups onto it (a drill or a real
 failover). See `docs/roadmap.md`, stage 06.
 
+**The DR switch.** `environments/prod-dr` has
+`restore_prod_database_from_geo_backup` in its `locals`. Set to `true`
+(through a PR), it passes `restore_from_recoverable_database_id` to this
+module: the database is then created with `create_mode = "Recovery"`,
+i.e. **geo-restored** from prod's geo-redundant backups, under the same
+name, `sqldb-iaclab-prod`. Setting it back to `false` deletes the copy.
+The copy's own backups are `Local` (`backup_storage_redundancy`),
+because Canada Central's official pair, Canada East, is blocked for
+this subscription. Terraform's provider only accepts the source ID with
+the segment spelled `recoverabledatabases` (lowercase).
+
 ## The two kinds of database
 
 | | dev and test | prod |

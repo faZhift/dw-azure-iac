@@ -64,6 +64,40 @@ variable "create_database" {
   default     = true
 }
 
+variable "restore_from_recoverable_database_id" {
+  description = <<-EOT
+    Geo-restore instead of creating an empty database: the ID of another
+    server's geo-restorable database, e.g.
+    /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Sql/servers/<server>/recoverabledatabases/<db>
+    ("recoverabledatabases" in lowercase - the azurerm provider rejects
+    other spellings).
+    Basic (use_free_offer = false) only - free-offer databases have no
+    geo-backups. null (the default) = a new, empty database.
+  EOT
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.restore_from_recoverable_database_id == null || !var.use_free_offer
+    error_message = "Geo-restore needs use_free_offer = false: free-offer databases can't be geo-restored."
+  }
+}
+
+variable "backup_storage_redundancy" {
+  description = <<-EOT
+    Where a Basic database's backups are kept: "Geo" (copied to the
+    region's official pair - what makes geo-restore possible) or "Local".
+    Ignored for free-offer databases, which are always Local.
+  EOT
+  type        = string
+  default     = "Geo"
+
+  validation {
+    condition     = contains(["Geo", "Local"], var.backup_storage_redundancy)
+    error_message = "backup_storage_redundancy must be Geo or Local."
+  }
+}
+
 variable "admin_login_label" {
   description = "Display name of the Entra admin inside SQL. Only a label - the admin is identified by object ID (whoever runs Terraform)."
   type        = string

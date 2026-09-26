@@ -73,6 +73,20 @@ provider "azapi" {}
 locals {
   location       = "canadacentral"
   location_short = "cnc"
+
+  # THE DR SWITCH. false: this region holds no database (normal - costs
+  # nothing). true: the pipeline geo-restores prod's database from its
+  # geo-redundant backups onto sql-iaclab-prod-cnc, under the same name,
+  # sqldb-iaclab-prod (Basic, about $5/month while it exists). Flipped
+  # only by pull request - for a drill or test (then flipped back, which
+  # deletes the copy), or in a real failover. Setting it back to false
+  # DELETES the restored database.
+  restore_prod_database_from_geo_backup = true
+
+  # Where the geo-backups come from: prod's database in West US. Just an
+  # ID string - nothing here contacts West US at plan time, so this
+  # environment still deploys while West US is down.
+  prod_recoverable_database_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Sql/servers/sql-iaclab-prod-wus/recoverabledatabases/sqldb-iaclab-prod" # "recoverabledatabases" lowercase: the azurerm provider rejects any other spelling
 }
 
 module "workload" {
@@ -142,9 +156,13 @@ module "database" {
   key_vault_id               = module.secrets.key_vault_id
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
 
-  # Server only - no database (and so no cost). A failover or drill
-  # restores prod's database onto this server. use_free_offer only
-  # matters when a database is created; false matches prod.
-  create_database = false
+  # No database unless the DR switch above is on - then it's built by
+  # geo-restore from prod's backups (Basic, like prod).
+  create_database = local.restore_prod_database_from_geo_backup
   use_free_offer  = false
+  # Local, not Geo: Canada Central's official pair is Canada East, which
+  # this subscription's allowed-regions policy blocks. Geo backups exist
+  # to survive a region loss - prod's (West US -> East US) do that job.
+  backup_storage_redundancy            = "Local"
+  restore_from_recoverable_database_id = local.restore_prod_database_from_geo_backup ? local.prod_recoverable_database_id : null
 }
