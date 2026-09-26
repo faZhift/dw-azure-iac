@@ -77,7 +77,7 @@ unavailable in North Central US for this subscription (see stage 05).
 | | dev and test | prod |
 |---|---|---|
 | Server | `sql-iaclab-<env>-wus`, Entra-only (admin label `sqladmin-iaclab`), TLS 1.2 | same |
-| Database | `sqldb-iaclab-<env>-wus`, **free offer** (serverless, 0.5-1 vCore, pauses after 15 idle minutes, pauses instead of billing when the allowance runs out), created with the `azapi` provider | `sqldb-iaclab-prod-wus`, **Basic**, 2 GB, **geo-redundant backups**, 7 days |
+| Database | `sqldb-iaclab-<env>-wus`, **free offer** (serverless, 0.5-1 vCore, pauses after 60 idle minutes (Azure allows no other value here), pauses instead of billing when the allowance runs out), created with the `azapi` provider | `sqldb-iaclab-prod-wus`, **Basic**, 2 GB, **geo-redundant backups**, 7 days |
 | Network | SQL firewall: `allow-admin-pc` (your IP, looked up each plan) and `allow-subnet-app` (service endpoint) | same **until stage 07**, when prod gets a private endpoint |
 | Other | `sql-connection-string` in Key Vault (no password), auditing to Log Analytics | same |
 | Cost | $0 | about $5/month |

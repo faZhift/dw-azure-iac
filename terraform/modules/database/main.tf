@@ -74,7 +74,7 @@ resource "azurerm_mssql_server" "this" {
 
 # dev and test: the free offer. 100,000 vCore-seconds, 32 GB of data and
 # 32 GB of backups free per database per month, up to 10 per
-# subscription. Serverless: pauses after 15 idle minutes (no compute
+# subscription. Serverless: pauses after 60 idle minutes (no compute
 # used), resumes on the next login (the first connection gets error 40613
 # for about a minute - apps retry). If the monthly allowance runs out it
 # pauses until the 1st rather than billing. Backups are locally redundant
@@ -96,10 +96,15 @@ resource "azapi_resource" "database_free" {
       capacity = 1 # max vCores; lower max = the free seconds last longer
     }
     properties = {
-      useFreeLimit                     = true
-      freeLimitExhaustionBehavior      = "AutoPause" # never bill; the alternative can't be switched back
-      minCapacity                      = 0.5
-      autoPauseDelay                   = 15          # minutes idle before pausing; Azure's minimum
+      useFreeLimit                = true
+      freeLimitExhaustionBehavior = "AutoPause" # never bill; the alternative can't be switched back
+      minCapacity                 = 0.5
+      # Minutes idle before pausing. Must stay at Azure's default of 60:
+      # with freeLimitExhaustionBehavior = "AutoPause", Azure refuses any
+      # other value ("Only default value for auto pause delay is allowed
+      # for Free Limit database with auto pause exhaustion behavior") -
+      # 15 was tried in stage 05's first deploy and failed.
+      autoPauseDelay                   = 60
       maxSizeBytes                     = 34359738368 # 32 GB, the free offer's limit
       requestedBackupStorageRedundancy = "Local"
     }
