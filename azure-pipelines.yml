@@ -203,7 +203,7 @@ stages:
     # (spans all three regions - planned only when this folder changes).
     # -------------------------------------------------------------------
     - stage: PlanSharedState
-      displayName: "Shared State (dry run)"
+      displayName: "Plan Shared State (dry run)"
       dependsOn:
         - Validate
         - DetectChanges
@@ -255,7 +255,7 @@ stages:
     # BUDGET_ALERT_EMAILS - secret variables must be mapped into env: by hand.
     # -------------------------------------------------------------------
     - stage: PlanSharedSubscription
-      displayName: "Shared Subscription (dry run)"
+      displayName: "Plan Shared Subscription (dry run)"
       dependsOn:
         - Validate
         - DetectChanges
@@ -310,7 +310,7 @@ stages:
     # dev -> test -> prod. A PR's dry run plans shared/wus and dev only.
     # -------------------------------------------------------------------
     - stage: PlanSharedWus
-      displayName: "Shared West US (dry run)"
+      displayName: "Plan Shared West US (dry run)"
       dependsOn:
         - Validate
         - DetectChanges
@@ -357,7 +357,7 @@ stages:
                     displayName: "terraform apply (shared west us, from saved plan)"
 
     - stage: PlanDev
-      displayName: "Dev (dry run)"
+      displayName: "Plan Dev (dry run)"
       dependsOn:
         - PlanSharedWus
         - ApplySharedWus
@@ -404,7 +404,7 @@ stages:
                     displayName: "terraform apply (dev, from saved plan)"
 
     - stage: PlanTest
-      displayName: "Test (dry run)"
+      displayName: "Plan Test (dry run)"
       dependsOn:
         - PlanDev
         - ApplyDev
@@ -451,7 +451,7 @@ stages:
                     displayName: "terraform apply (test, from saved plan)"
 
     - stage: PlanProd
-      displayName: "Prod (dry run)"
+      displayName: "Plan Prod (dry run)"
       dependsOn:
         - PlanTest
         - ApplyTest
@@ -505,7 +505,7 @@ stages:
   # when West US wasn't touched - or on a DR-only run - it doesn't wait.
   # ---------------------------------------------------------------------
   - stage: PlanSharedCnc
-    displayName: "Shared Canada Central (dry run)"
+    displayName: "Plan Shared Canada Central (dry run)"
     dependsOn:
       - Validate
       - DetectChanges
