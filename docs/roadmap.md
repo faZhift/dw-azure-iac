@@ -12,8 +12,8 @@ and approved before any stage is committed.
 | 04b | Move all environments from North Central US to West US; Terraform state replicated to three regions | ✅ deployed |
 | 04c | Diagnostics baseline: audit-level logs from every resource to Log Analytics, subscription Activity Log to a platform workspace, retention and daily caps per environment | ✅ deployed |
 | 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | ✅ deployed |
-| 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | in progress |
-| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, and a scheduled DR drill | planned |
+| 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
+| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, and a scheduled DR drill | next |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
 
 ---
@@ -72,7 +72,7 @@ unavailable in North Central US for this subscription (see stage 05).
 
 ## 05 — Data
 
-**As built (2026-09-26)** - see `terraform/modules/database/README.md`:
+**As built (deployed 2026-09-26, build 42)** - see `terraform/modules/database/README.md`:
 
 | | dev and test | prod |
 |---|---|---|
