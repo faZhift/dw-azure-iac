@@ -87,6 +87,10 @@ parameters:
     default: false
 
 variables:
+  # The ONE Terraform version this project runs. Validate fails if the
+  # agent's terraform.exe (whatever is first on the PC's PATH - installed
+  # with winget) is anything else. To upgrade: winget upgrade
+  # Hashicorp.Terraform on the PC, then a PR changing this value.
   terraformVersion: "1.16.2"
   moduleDir: "terraform/modules"
   sharedStateDir: "terraform/shared/state"
@@ -101,8 +105,10 @@ variables:
 
 stages:
   # ---------------------------------------------------------------------
-  # Validate: syntax and internal consistency only, no Azure credentials,
-  # every root - so it passes even while a region is down. Runs on
+  # Validate: the agent's Terraform version, then syntax and internal
+  # consistency only, no Azure credentials, every root - so it passes even
+  # while a region is down. Every plan waits for it, so a version
+  # mismatch stops the run before anything touches Azure. Runs on
   # local-pc because this org has no Microsoft-hosted parallelism grant.
   # ---------------------------------------------------------------------
   - stage: Validate
@@ -112,6 +118,19 @@ stages:
     jobs:
       - job: ValidateTerraform
         steps:
+          # A newer terraform.exe writes its version into every state file it
+          # applies, and older versions may then refuse that state - so the
+          # version only changes on purpose, through a PR.
+          - powershell: |
+              $expected = '$(terraformVersion)'
+              $actual = (terraform version -json | ConvertFrom-Json).terraform_version
+              if ($actual -ne $expected) {
+                  Write-Host "##vso[task.logissue type=error]The agent runs Terraform $actual, but the pipeline expects $expected (variable terraformVersion). Upgrade the PC with winget, or change terraformVersion in a PR - they must match."
+                  exit 1
+              }
+              Write-Host "Terraform $actual - matches terraformVersion."
+            displayName: "Check the agent's Terraform version is $(terraformVersion)"
+
           - script: |
               terraform -chdir="$(sharedStateDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(sharedStateDir)" init -backend=false -input=false || exit /b 1

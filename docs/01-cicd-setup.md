@@ -152,7 +152,7 @@ branches).
 
 | Stage | Needs Azure auth? | When it runs |
 |-------|--------------------|--------------|
-| `Validate` | No: `fmt`/`validate` only, every root | every merge and every pull request (PR) |
+| `Validate` | No: checks the agent's Terraform version matches `terraformVersion`, then `fmt`/`validate` of every root | every merge and every pull request (PR) |
 | `DetectChanges` | No: `git diff` of this commit against its parent | every run; sets the flags that decide which chains run |
 | `Plan<X>` (first of each chain: `PlanSharedState`, `PlanSharedSubscription`, `PlanSharedWus`, `PlanSharedCnc`, `PlanSharedSqlAlias`, then `PlanDev`, `PlanProdDR`) | Yes, reads real Azure state | on merges **and PRs** (the PR's dry run), when the chain's flag is set |
 | `Plan<X>` (later in a chain: `PlanTest`, `PlanProd`) | Yes | merges only, after the previous stage |
@@ -456,6 +456,27 @@ Approving the `production` gate still has to happen in the UI —
 deliberately not scripted, same reasoning as the approval gate itself.
 
 ---
+
+## Upgrading Terraform
+
+The pipeline runs whatever `terraform.exe` is first on the PC's PATH
+(installed with winget), and **Validate fails the whole run** if that
+isn't the version in the pipeline variable `terraformVersion` (top of
+`azure-pipelines.yml`). The version only changes on purpose: a newer
+Terraform writes its version into every state file it applies, and
+older versions may then refuse that state.
+
+1. Check the release notes for breaking changes
+   (https://github.com/hashicorp/terraform/releases).
+2. On the PC, when the pipeline is idle: `winget upgrade --id
+   Hashicorp.Terraform --exact`. The winget catalog can lag HashiCorp's
+   release by days (1.16.4, released 2026-09-23, still wasn't there on
+   2026-09-27) - wait for it rather than mixing install methods.
+3. From here until step 4 merges, every run fails at Validate - by
+   design. Open a PR changing `terraformVersion`; its dry run passes
+   once the PC matches.
+4. Merge. The pipeline file changed, so every chain plans with the new
+   version; expect "No changes" everywhere (no approvals needed).
 
 ## Troubleshooting: every self-hosted step fails immediately with a PowerShell module error
 
