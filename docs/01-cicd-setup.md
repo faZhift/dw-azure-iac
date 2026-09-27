@@ -354,6 +354,16 @@ two prod approvals to deal with). Check **Pipelines → Runs** again after
 a few minutes; only if nothing appears after ~20 minutes is something
 actually wrong (check the agent is online first).
 
+**From the command line, sort by queue time.** `az pipelines runs list`
+(and `az pipelines build list`) sort by *finish* time by default, so a
+run that's still going - which has no finish time yet - doesn't show up
+in `--top N`. That made a running merge run (build 59) look missing on
+2026-09-27, and a duplicate got queued (build 60, cancelled). Use:
+
+```powershell
+az pipelines runs list --top 3 --query-order QueueTimeDesc -o table
+```
+
 ## Troubleshooting: an Apply fails partway through
 
 Terraform is not all-or-nothing. If an Apply creates 9 of 10 resources
@@ -433,6 +443,9 @@ az devops configure --defaults organization=https://dev.azure.com/ETSU-WATSOND4 
 
 # Trigger a run on main
 az pipelines run --id 1 --branch main
+
+# Newest runs, including ones still running (the default order hides them)
+az pipelines runs list --top 3 --query-order QueueTimeDesc -o table
 
 # Check a run's stage-level status (replace <buildId> with the id printed above)
 az devops invoke --area build --resource timeline --route-parameters project=dw-azure-iac buildId=<buildId> --org https://dev.azure.com/ETSU-WATSOND4 --query "records[?type=='Stage'].{name:name, state:state, result:result}" -o table
