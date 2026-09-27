@@ -144,6 +144,7 @@ changes anywhere else (see [docs/02-break-glass.md](02-break-glass.md)):
 | Shared subscription | Plan / Apply Shared Subscription | none (budget, Activity Log) |
 | West US | Shared West US → Dev → Test → Prod | West US |
 | Canada Central | Shared Canada Central → Prod DR | Canada Central (prod DR also waits for Test when the West US chain ran) |
+| SQL alias | Plan / Apply Shared SQL Alias | none at plan time (moves prod's DNS alias between West US and Canada Central) |
 
 See [terraform/README.md](../terraform/README.md#the-promotion-model) for
 why it's shaped this way (one branch, environments as folders, not
@@ -153,14 +154,14 @@ branches).
 |-------|--------------------|--------------|
 | `Validate` | No: `fmt`/`validate` only, every root | every merge and every pull request (PR) |
 | `DetectChanges` | No: `git diff` of this commit against its parent | every run; sets the flags that decide which chains run |
-| `Plan<X>` (first of each chain: `PlanSharedState`, `PlanSharedSubscription`, `PlanSharedWus`, `PlanSharedCnc`, then `PlanDev`, `PlanProdDR`) | Yes, reads real Azure state | on merges **and PRs** (the PR's dry run), when the chain's flag is set |
+| `Plan<X>` (first of each chain: `PlanSharedState`, `PlanSharedSubscription`, `PlanSharedWus`, `PlanSharedCnc`, `PlanSharedSqlAlias`, then `PlanDev`, `PlanProdDR`) | Yes, reads real Azure state | on merges **and PRs** (the PR's dry run), when the chain's flag is set |
 | `Plan<X>` (later in a chain: `PlanTest`, `PlanProd`) | Yes | merges only, after the previous stage |
 | `Apply<X>` | Yes, writes to Azure | merges only, and **only when its plan has changes**. `ApplyDev` / `ApplyTest`: no approval. Every other apply **pauses for manual approval** (the `production` Environment) |
 
 All run on the self-hosted agent (`local-pc`; see below). Manual runs
 (**Run pipeline**) have two switches: **Run all chains, whatever
-changed** (`runAll`) and **DR only** (`drOnly`, Canada Central chain
-only, for a West US outage).
+changed** (`runAll`) and **DR only** (`drOnly`, the Canada Central and
+SQL alias chains only, for a West US outage).
 
 **What counts as a qualifying change:** only changes to Terraform code
 (`terraform/**/*.tf`), provider lock files
@@ -426,9 +427,9 @@ only the Canada Central chain, so during a West US outage the normal PR
 path works. To force a run without a new commit:
 
 1. **Pipelines → the pipeline → Run pipeline** (branch `main`).
-2. Tick **"DR only: only the Canada Central chain (West US outage)"**.
-3. Run. Only Validate, Detect Changes, Shared Canada Central and Prod DR
-   run; approve the applies as usual.
+2. Tick **"DR only: Canada Central + SQL alias chains (West US outage)"**.
+3. Run. Only Validate, Detect Changes, Shared Canada Central, Prod DR
+   and Shared SQL Alias run; approve the applies as usual.
 
 The full outage runbooks (West US, Canada Central, North Central US, and
 Azure DevOps itself) are in [docs/02-break-glass.md](02-break-glass.md).

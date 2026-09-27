@@ -11,7 +11,7 @@ normal path is unavoidable.
 
 | Region | What's there | If it's down |
 |---|---|---|
-| **West US** | dev, test, prod; `shared/wus` (Network Watcher, platform log workspace); a state replica | Prod is down → fail over to Canada Central (below) |
+| **West US** | dev, test, prod; `shared/wus` (Network Watcher, platform log workspace); a state replica; normally the target of prod's DNS alias | Prod is down → fail over to Canada Central (below) |
 | **Canada Central** | prod-dr (the pre-staged Disaster Recovery copy of prod); `shared/cnc`; a state replica | Nothing to do: prod is unaffected, and the West US chain keeps working |
 | **North Central US** | The **primary** Terraform state (every root's state file) | Nothing is broken in Azure, but Terraform can't read state → switch to a replica (below) |
 
@@ -29,18 +29,34 @@ Two dependencies are **outside these three regions**:
 
 Everything here still goes through a PR:
 
-1. **Open a PR that changes only `terraform/environments/prod-dr/`**, for
-   example switching on `restore_prod_database_from_geo_backup` (a
-   geo-restore of prod's database onto `sql-iaclab-prod-cnc`).
-   Because the PR touches only the Canada Central chain, its dry run
-   plans only `shared/cnc` and `prod-dr`, **nothing in West US**, so it
-   can pass.
-2. **Merge it.** The merge run's **Detect Changes** stage sees a
-   Canada-Central-only change and runs only that chain; approve **Apply
-   Prod DR**.
+1. **Open one PR that changes two switches, and nothing else:**
+   - `restore_prod_database_from_geo_backup = true` in
+     `terraform/environments/prod-dr/main.tf`: geo-restores prod's
+     database onto `sql-iaclab-prod-cnc`.
+   - `point_prod_alias_at_dr_server = true` in
+     `terraform/shared/sqlalias/main.tf`: moves prod's fixed address,
+     `sqlalias-iaclab-prod.database.windows.net`, to the Canada Central
+     server. Clients (and prod DR's `sql-connection-string`, which
+     already uses the alias) reconnect to the same name.
+
+   The PR touches only the Canada Central and SQL alias chains, so its
+   dry run plans only `shared/cnc`, `prod-dr` and `shared/sqlalias`,
+   **nothing in West US**, so it can pass.
+2. **Merge it.** Detect Changes runs only those two chains; approve
+   **Apply Prod DR** and **Apply Shared SQL Alias**. They run in
+   parallel: the alias moves in about 2 minutes, the restore takes about
+   49 minutes. Until the restore finishes, clients reach the Canada
+   Central server but not the database yet - no worse than the dead West
+   US server.
 3. If a run needs to be forced without a new commit: **Pipelines → the
    pipeline → Run pipeline**, tick **"DR only"**. It runs Validate,
-   Detect Changes and the Canada Central chain only.
+   Detect Changes, the Canada Central chain and the SQL alias chain.
+4. **Check where the alias points:** `nslookup
+   sqlalias-iaclab-prod.database.windows.net` - the "Aliases" line
+   should list `sql-iaclab-prod-cnc`. If the alias move failed while West
+   US is down (untested: Microsoft doesn't say whether "acquire" needs
+   the old server's region), clients can still connect directly to
+   `sql-iaclab-prod-cnc.database.windows.net` until West US is back.
 
 **What to expect (from the 2026-09-27 test, build 57):** the restore
 itself took **about 49 minutes** for a nearly empty 2 GB (gigabyte)
@@ -54,13 +70,15 @@ The restore reads the backup copies Microsoft keeps in the paired region
 doesn't block it.
 
 When West US is back, fail back the same way: a PR, never by hand.
-Switching the flag back to `false` **deletes** the Canada Central copy,
-so first make sure nothing written there during the outage is still
-needed.
+Switching `point_prod_alias_at_dr_server` back to `false` moves the
+alias back to West US. Switching `restore_prod_database_from_geo_backup`
+back to `false` **deletes** the Canada Central copy, so first make sure
+nothing written there during the outage is still needed (the full
+failback procedure is stage 06c).
 
 A PR that changes a **module** (`terraform/modules/`) or the pipeline
 file affects both regions. Its dry run plans West US too and fails while
-West US is down. Keep failover PRs to `prod-dr/` only.
+West US is down. Keep failover PRs to `prod-dr/` and `shared/sqlalias/` only.
 
 ## Canada Central is down
 
@@ -95,7 +113,7 @@ unreachable. Only do this on the project owner's explicit decision.
 
 2. **Point every root at it.** Azure DevOps: **Pipelines → the pipeline
    → Edit → Variables**, set `TFSTATE_RG=rg-iaclab-tfstate-wus` and
-   `TFSTATE_SA=stiaclabtfstatewus`. Every root (all four shared roots and
+   `TFSTATE_SA=stiaclabtfstatewus`. Every root (all the shared roots and
    all environments) takes its state location from these two variables.
    Your Storage Blob Data Contributor role already covers each replica.
 3. **Run a plan before any apply** (**Run pipeline → Run all chains**).

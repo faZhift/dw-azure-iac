@@ -13,7 +13,7 @@ and approved before any stage is committed.
 | 04c | Diagnostics baseline: audit-level logs from every resource to Log Analytics, subscription Activity Log to a platform workspace, retention and daily caps per environment | ✅ deployed |
 | 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | ✅ deployed |
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
-| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and a scheduled DR drill | in progress (06a, 06r and the geo-restore test done; 06b next) |
+| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and a scheduled DR drill | in progress (06a, 06r and the geo-restore test done; 06b built) |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
 
 ---
@@ -155,7 +155,7 @@ there's real data worth protecting.
 | **06a** | **Pre-stage everything that costs nothing** in Canada Central (decided 2026-09-27): `environments/prod-dr` - prod's modules in `cnc` (`rg-iaclab-prod-cnc`, VNets 10.8/10.9, NSGs, `log-iaclab-prod-cnc`, flow logs + `stiaclabflowlogsprodcnc`, `kv-iaclab-prod-cnc`, `sql-iaclab-prod-cnc` with **no database**); `NetworkWatcher_canadacentral` via bootstrap; pipeline DR stages with their own approval, plus a `drOnly` run for a West US outage; database names made region-neutral (`sqldb-iaclab-<env>`) | ✅ deployed (build 46) |
 | **06r** | **Region resilience** (decided 2026-09-27): any single region down must not break the architecture or the ability to change it. The one-per-subscription config split into `terraform/shared/{state,subscription,wus,cnc}`; the pipeline's **Detect Changes** stage runs only the chains a change touches, and every apply only when it has changes; every root's state location switchable (`TFSTATE_RG`/`TFSTATE_SA`); the admin-IP lookup falls back across three services, then the last known IP; break-glass runbooks in `docs/02-break-glass.md` | ✅ deployed (PR #26, build 53; apply-condition fix PR #28) |
 | **06a test** | One real geo-restore of prod's database onto `sql-iaclab-prod-cnc`, then delete it. Needed because listing prod's geo-restorable backups fails with "subscription does not have the server" (SQL is restricted in East US, the paired region holding the geo-backups) | ✅ **passed** 2026-09-27 (build 57): restore took 48m42s; copy deleted by PR #29 (build 59; the delete took about 1 minute) |
-| **06b** | **Geo-restore + DNS alias** (decided 2026-09-27, after the test passed) - see "A fixed database address: DNS alias" below | next |
+| **06b** | **Geo-restore + DNS alias** (decided 2026-09-27, after the test passed) - see "A fixed database address: DNS alias" below. Built as `terraform/shared/sqlalias` (alias `sqlalias-iaclab-prod`, its own pipeline chain, a failover/failback switch via `azapi` actions); prod's and prod DR's `sql-connection-string` use the alias | in progress (PR open) |
 | 06c | Drill pipeline and failover runbook, including **failing back** to West US (switching the DR flag off deletes the Canada Central copy, so anything written there during an outage has to be brought back first) | planned |
 
 ### Geo-restore test result (2026-09-27)
@@ -257,6 +257,11 @@ failover:  1. geo-restore prod's database onto the DR server           (Canada C
 - **Prod's `sql-connection-string` switches to the alias**, so the app
   (stage 07) never has to change its connection string during a
   failover.
+- **As built (06b):** `terraform/shared/sqlalias` - its own root and
+  pipeline chain. `azapi_resource_action` calls create the alias (PUT)
+  and move it ("acquire"; the failback is a `when = "destroy"` action),
+  and never read it back, so planning contacts no region. See that
+  folder's README. The notes below are the design reasoning.
 - **Terraform can create an alias but not move it.** The move is a
   one-off failover command (`Set-AzSqlServerDnsAlias`, or the REST API
   "acquire" call). After a move, prod's Terraform would see the alias

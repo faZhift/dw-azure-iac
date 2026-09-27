@@ -104,6 +104,17 @@ variable "admin_login_label" {
   default     = "sqladmin-iaclab"
 }
 
+variable "connection_address" {
+  description = "Address written into the sql-connection-string secret instead of the server's own name - prod and prod-dr pass the DNS alias sqlalias-iaclab-prod.database.windows.net (terraform/shared/sqlalias). null: the server's own name."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.connection_address == null || endswith(coalesce(var.connection_address, "x"), ".database.windows.net")
+    error_message = "connection_address must end in .database.windows.net - Azure SQL's TLS certificate only covers that domain."
+  }
+}
+
 variable "app_subnet_id" {
   description = "subnet-app's ID. Must have the Microsoft.Sql service endpoint; the server's virtual network rule admits it."
   type        = string

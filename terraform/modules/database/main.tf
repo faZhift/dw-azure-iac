@@ -178,7 +178,10 @@ resource "azurerm_mssql_virtual_network_rule" "app_subnet" {
 # "Active Directory Default" makes the client sign in as whatever
 # identity it's running as (you via `az login`; later the app's managed
 # identity). The same secret name in every environment means the app's
-# code never changes between them.
+# code never changes between them. The address is the server's own
+# name, or - for prod and its DR copy - the DNS alias from
+# terraform/shared/sqlalias (connection_address), which follows prod's
+# database through a failover.
 # ---------------------------------------------------------------------
 
 resource "azurerm_key_vault_secret" "connection_string" {
@@ -186,7 +189,7 @@ resource "azurerm_key_vault_secret" "connection_string" {
   key_vault_id = var.key_vault_id
   content_type = "ADO.NET connection string (Entra ID auth, no password)"
   value = join(";", [
-    "Server=tcp:${azurerm_mssql_server.this.fully_qualified_domain_name},1433",
+    "Server=tcp:${coalesce(var.connection_address, azurerm_mssql_server.this.fully_qualified_domain_name)},1433",
     "Database=${local.database_name}",
     "Authentication=Active Directory Default",
     "Encrypt=True",

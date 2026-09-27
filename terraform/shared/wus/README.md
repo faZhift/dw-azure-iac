@@ -1,6 +1,6 @@
 # terraform/shared/wus — West US shared infrastructure
 
-One of the four shared roots (see [../README.md](../README.md)). Touches
+One of the shared roots (see [../README.md](../README.md)). Touches
 **only West US**, so an outage elsewhere never blocks it, and it never
 blocks anything outside West US. First in the West US chain: the
 pipeline applies it (when it has changes) before dev, test and prod.

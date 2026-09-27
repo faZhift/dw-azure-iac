@@ -1,6 +1,6 @@
 # terraform/shared/state — Terraform state storage
 
-One of the four shared roots (see [../README.md](../README.md)). It holds
+One of the shared roots (see [../README.md](../README.md)). It holds
 the storage every Terraform state file lives in, including its own:
 
 | Resource | Name | Region | Why it's here |
