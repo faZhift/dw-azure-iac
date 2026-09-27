@@ -11,7 +11,7 @@ One Azure SQL logical server and one database per environment (stage
 | Database | `sqldb-iaclab-dev` | The database. Free offer in dev and test, Basic in prod (table below). **No region in the name** - see below. None at all on the pre-staged Disaster Recovery server (`create_database = false`). |
 | Firewall rule | `allow-admin-pc` | Admits your PC's current public IP address. |
 | Virtual network rule | `allow-subnet-app` | Admits `subnet-app`, over its `Microsoft.Sql` service endpoint. |
-| Key Vault secret | `sql-connection-string` | In the environment's vault. No password in it. |
+| Key Vault secret | `sql-connection-string` | In the environment's vault. No password in it. The address is the server's own name, or for prod and prod DR the DNS alias `sqlalias-iaclab-prod.database.windows.net` (input `connection_address`; see `terraform/shared/sqlalias`). |
 | Diagnostic setting (on `master`) | `diag-to-log-iaclab-dev-wus` | On the server's hidden `master` database: the audit log for **every** database on the server, plus Microsoft support's actions. See "Diagnostics" below. |
 | Diagnostic setting (on the database) | `diag-to-log-iaclab-dev-wus` | The database's own errors and deadlocks. |
 | Auditing policy | (server-level, no name) | Turns auditing on and points it at Azure Monitor (the `master` setting). |

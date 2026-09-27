@@ -127,6 +127,10 @@ module "database" {
   key_vault_id               = module.secrets.key_vault_id
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
 
+  # Prod's fixed address (DNS alias, terraform/shared/sqlalias): the same
+  # connection string works before and after a failover.
+  connection_address = "sqlalias-iaclab-prod.database.windows.net"
+
   # Basic with geo-redundant backups (about $5/month): the one database
   # that can be geo-restored to another region (stage 06). Changing
   # use_free_offer replaces the database, data included.

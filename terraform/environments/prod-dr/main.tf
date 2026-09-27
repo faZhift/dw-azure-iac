@@ -156,6 +156,10 @@ module "database" {
   key_vault_id               = module.secrets.key_vault_id
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
 
+  # Prod's fixed address (DNS alias, terraform/shared/sqlalias): the same
+  # connection string works before and after a failover.
+  connection_address = "sqlalias-iaclab-prod.database.windows.net"
+
   # No database unless the DR switch above is on - then it's built by
   # geo-restore from prod's backups (Basic, like prod).
   create_database = local.restore_prod_database_from_geo_backup

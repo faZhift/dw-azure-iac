@@ -6,7 +6,8 @@ environment. It used to be a single folder, `terraform/bootstrap`. On
 state file) so that **any single region being down never blocks changes
 anywhere else**. A root that holds resources in a region can't be
 planned while that region is down, because Terraform has to read every
-resource in the root.
+resource in the root. A fifth root, `sqlalias/`, came with stage 06b (prod's database
+DNS alias).
 
 | Root | State key | Holds | Regions it touches |
 |---|---|---|---|
@@ -14,6 +15,7 @@ resource in the root.
 | [`subscription/`](subscription/README.md) | `shared-subscription.tfstate` | Cost budget, the subscription Activity Log setting | None; subscription-wide |
 | [`wus/`](wus/README.md) | `shared-wus.tfstate` | `NetworkWatcher_westus`, the platform log workspace `log-iaclab-platform-wus` | West US only |
 | [`cnc/`](cnc/README.md) | `shared-cnc.tfstate` | `NetworkWatcher_canadacentral` | Canada Central only |
+| [`sqlalias/`](sqlalias/README.md) | `shared-sqlalias.tfstate` | Prod's fixed database address, the DNS alias `sqlalias-iaclab-prod`, and which server it points at (added in stage 06b) | None at plan time: `azapi` actions, never read back |
 
 ## How the pipeline uses them
 
@@ -22,6 +24,8 @@ belongs to a chain:
 
 - **West US chain:** `shared/wus` → dev → test → prod.
 - **Canada Central chain:** `shared/cnc` → prod-dr.
+- **SQL alias chain:** `shared/sqlalias` on its own; nothing waits for
+  it. Also part of **DR only** runs, because a failover moves the alias.
 - **`shared/state`** and **`shared/subscription`:** on their own; nothing
   waits for them.
 

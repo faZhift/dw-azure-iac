@@ -1,6 +1,6 @@
 # terraform/shared/subscription — subscription-wide settings
 
-One of the four shared roots (see [../README.md](../README.md)).
+One of the shared roots (see [../README.md](../README.md)).
 Subscription-wide settings that belong to **no region**, so no single
 region's outage blocks changing them:
 

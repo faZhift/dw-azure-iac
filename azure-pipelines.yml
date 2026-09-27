@@ -13,6 +13,9 @@
 #   West US              shared/wus -> dev -> test -> prod
 #   Canada Central (DR)  shared/cnc -> prod-dr   (prod-dr also waits for test,
 #                                                 when the West US chain ran)
+#   SQL alias            Plan -> Apply           (terraform/shared/sqlalias: which
+#                                                 server prod's fixed database
+#                                                 address points at; no region)
 #
 # DETECT CHANGES decides which chains run: it compares this commit with
 # the one before it (for a PR, the PR's merge commit with main) and sets
@@ -21,7 +24,8 @@
 # terraform/environments/prod-dr/ runs only the Canada Central chain -
 # which is what lets the DR copy be changed through an ordinary PR while
 # West US is down. Manual runs have two switches: runAll (every chain)
-# and drOnly (only Canada Central, for a West US outage).
+# and drOnly (only Canada Central and the SQL alias, for a West US
+# outage).
 #
 # Promotion: a merge walks the SAME commit through each chain in order,
 # Plan then Apply, so what reaches prod is exactly what was applied to
@@ -68,11 +72,11 @@ trigger:
 # (docs/02-break-glass.md).
 
 parameters:
-  # West US outage: run only Validate, Detect Changes and the Canada
-  # Central chain (shared/cnc, prod-dr). Every West US stage is left out
-  # of the run entirely.
+  # West US outage: run only Validate, Detect Changes, the Canada
+  # Central chain (shared/cnc, prod-dr) and the SQL alias chain. Every
+  # West US stage is left out of the run entirely.
   - name: drOnly
-    displayName: "DR only: only the Canada Central chain (West US outage)"
+    displayName: "DR only: Canada Central + SQL alias chains (West US outage)"
     type: boolean
     default: false
   # Run every chain regardless of what changed (e.g. to re-check
@@ -89,6 +93,7 @@ variables:
   sharedSubscriptionDir: "terraform/shared/subscription"
   sharedWusDir: "terraform/shared/wus"
   sharedCncDir: "terraform/shared/cnc"
+  sharedSqlAliasDir: "terraform/shared/sqlalias"
   devDir: "terraform/environments/dev"
   testDir: "terraform/environments/test"
   prodDir: "terraform/environments/prod"
@@ -120,6 +125,9 @@ stages:
               terraform -chdir="$(sharedCncDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(sharedCncDir)" init -backend=false -input=false || exit /b 1
               terraform -chdir="$(sharedCncDir)" validate || exit /b 1
+              terraform -chdir="$(sharedSqlAliasDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(sharedSqlAliasDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedSqlAliasDir)" validate || exit /b 1
               terraform -chdir="$(devDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(devDir)" init -backend=false -input=false || exit /b 1
               terraform -chdir="$(devDir)" validate || exit /b 1
@@ -136,8 +144,8 @@ stages:
             displayName: "terraform fmt -check && terraform validate (every root)"
 
   # ---------------------------------------------------------------------
-  # Detect Changes: which chains does this commit touch? Sets four output
-  # flags (true/false): state, subscription, wus, cnc. Needs git history
+  # Detect Changes: which chains does this commit touch? Sets five output
+  # flags (true/false): state, subscription, wus, cnc, sqlalias. Needs git history
   # one commit deep (fetchDepth: 2) to compare with the parent.
   # ---------------------------------------------------------------------
   - stage: DetectChanges
@@ -153,11 +161,12 @@ stages:
           - powershell: |
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
-              $flags = [ordered]@{ state = $false; subscription = $false; wus = $false; cnc = $false }
+              $flags = [ordered]@{ state = $false; subscription = $false; wus = $false; cnc = $false; sqlalias = $false }
 
               if ($drOnly) {
                   $flags.cnc = $true
-                  Write-Host "DR-only run: Canada Central chain only."
+                  $flags.sqlalias = $true
+                  Write-Host "DR-only run: Canada Central and SQL alias chains only."
               } elseif ($runAll) {
                   foreach ($k in @($flags.Keys)) { $flags[$k] = $true }
                   Write-Host "runAll: every chain."
@@ -182,6 +191,7 @@ stages:
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
                       if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
+                      if ($f -like 'terraform/shared/sqlalias/*')        { $flags.sqlalias = $true }
                   }
               }
 
@@ -639,3 +649,61 @@ stages:
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=prod-dr.tfstate" || exit /b 1
                     terraform apply -input=false "$(Pipeline.Workspace)/tfplan-ProdDR/tfplan" || exit /b 1
                   displayName: "terraform apply (prod dr, from saved plan)"
+
+  # ---------------------------------------------------------------------
+  # SQL alias: which server prod's fixed database address
+  # (sqlalias-iaclab-prod.database.windows.net) points at. Its own chain,
+  # waiting for nothing: planning it reads no region, so a failover PR
+  # that moves the alias to Canada Central runs while West US is down,
+  # and vice versa.
+  # ---------------------------------------------------------------------
+  - stage: PlanSharedSqlAlias
+    displayName: "Plan Shared SQL Alias (dry run)"
+    dependsOn:
+      - Validate
+      - DetectChanges
+    condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.sqlalias'], 'true'))
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: TerraformPlan
+        steps:
+          - script: |
+              cd /d "$(sharedSqlAliasDir)"
+              terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-sqlalias.tfstate" || exit /b 1
+              terraform plan -input=false -detailed-exitcode -out=tfplan
+              set rc=%ERRORLEVEL%
+              if "%rc%"=="1" exit /b 1
+              if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+              exit /b 0
+            name: plan
+            displayName: "terraform init + plan (shared sql alias)"
+
+          - publish: "$(sharedSqlAliasDir)/tfplan"
+            artifact: tfplan-SharedSqlAlias
+
+  - stage: ApplySharedSqlAlias
+    displayName: "Apply Shared SQL Alias (manual approval gate)"
+    dependsOn: PlanSharedSqlAlias
+    # Real merges only, and only when the plan has something to change.
+    # succeeded('PlanSharedSqlAlias'), NOT a bare succeeded(): with no arguments it
+    # checks EVERY earlier stage in the dependency graph, and an earlier
+    # apply that skipped itself (nothing to change) counts as not
+    # succeeded - which silently skipped this apply in build 55.
+    condition: and(succeeded('PlanSharedSqlAlias'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedSqlAlias.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    pool:
+      name: "local-pc"
+    jobs:
+      - deployment: TerraformApply
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: tfplan-SharedSqlAlias
+                - script: |
+                    cd /d "$(sharedSqlAliasDir)"
+                    terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-sqlalias.tfstate" || exit /b 1
+                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedSqlAlias/tfplan" || exit /b 1
+                  displayName: "terraform apply (shared sql alias, from saved plan)"
