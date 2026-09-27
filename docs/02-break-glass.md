@@ -42,6 +42,22 @@ Everything here still goes through a PR:
    pipeline → Run pipeline**, tick **"DR only"**. It runs Validate,
    Detect Changes and the Canada Central chain only.
 
+**What to expect (from the 2026-09-27 test, build 57):** the restore
+itself took **about 49 minutes** for a nearly empty 2 GB (gigabyte)
+database, and will take longer as the data grows. The restored data can
+be up to about **1 hour** old (geo-backups lag behind the live
+database). Don't use the Azure API that lists geo-restorable backups
+(`recoverableDatabases`) as a pre-check: for this subscription it always
+answers `SubscriptionDoesNotHaveServer`, even though the restore works.
+The restore reads the backup copies Microsoft keeps in the paired region
+(East US) and never contacts the West US server, so a West US outage
+doesn't block it.
+
+When West US is back, fail back the same way: a PR, never by hand.
+Switching the flag back to `false` **deletes** the Canada Central copy,
+so first make sure nothing written there during the outage is still
+needed.
+
 A PR that changes a **module** (`terraform/modules/`) or the pipeline
 file affects both regions. Its dry run plans West US too and fails while
 West US is down. Keep failover PRs to `prod-dr/` only.
