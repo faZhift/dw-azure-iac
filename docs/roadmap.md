@@ -13,7 +13,7 @@ and approved before any stage is committed.
 | 04c | Diagnostics baseline: audit-level logs from every resource to Log Analytics, subscription Activity Log to a platform workspace, retention and daily caps per environment | ✅ deployed |
 | 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | ✅ deployed |
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
-| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and a scheduled DR drill | in progress (06a) |
+| 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and a scheduled DR drill | in progress (06a, 06r and the geo-restore test done; 06b next) |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
 
 ---
@@ -152,11 +152,36 @@ there's real data worth protecting.
 
 | Phase | Scope | Status |
 |---|---|---|
-| **06a** | **Pre-stage everything that costs nothing** in Canada Central (decided 2026-09-27): `environments/prod-dr` - prod's modules in `cnc` (`rg-iaclab-prod-cnc`, VNets 10.8/10.9, NSGs, `log-iaclab-prod-cnc`, flow logs + `stiaclabflowlogsprodcnc`, `kv-iaclab-prod-cnc`, `sql-iaclab-prod-cnc` with **no database**); `NetworkWatcher_canadacentral` via bootstrap; pipeline DR stages with their own approval, plus a `drOnly` run for a West US outage; database names made region-neutral (`sqldb-iaclab-<env>`) | in progress |
-| **06r** | **Region resilience** (decided 2026-09-27): any single region down must not break the architecture or the ability to change it. The one-per-subscription config split into `terraform/shared/{state,subscription,wus,cnc}`; the pipeline's **Detect Changes** stage runs only the chains a change touches, and every apply only when it has changes; every root's state location switchable (`TFSTATE_RG`/`TFSTATE_SA`); the admin-IP lookup falls back across three services, then the last known IP; break-glass runbooks in `docs/02-break-glass.md` | in progress |
-| **06a test** | One real geo-restore of prod's database onto `sql-iaclab-prod-cnc`, then delete it. Needed because listing prod's geo-restorable backups fails with "subscription does not have the server" - probably because SQL is restricted in East US, the paired region holding the geo-backups. The outcome decides the data strategy below | next |
-| 06b | Data strategy per the test: geo-restore + DNS alias (as below), or - if geo-restore is blocked - active geo-replication / a failover group (about +$5/month) or scheduled BACPAC exports to Canada Central | planned |
+| **06a** | **Pre-stage everything that costs nothing** in Canada Central (decided 2026-09-27): `environments/prod-dr` - prod's modules in `cnc` (`rg-iaclab-prod-cnc`, VNets 10.8/10.9, NSGs, `log-iaclab-prod-cnc`, flow logs + `stiaclabflowlogsprodcnc`, `kv-iaclab-prod-cnc`, `sql-iaclab-prod-cnc` with **no database**); `NetworkWatcher_canadacentral` via bootstrap; pipeline DR stages with their own approval, plus a `drOnly` run for a West US outage; database names made region-neutral (`sqldb-iaclab-<env>`) | ✅ deployed (build 46) |
+| **06r** | **Region resilience** (decided 2026-09-27): any single region down must not break the architecture or the ability to change it. The one-per-subscription config split into `terraform/shared/{state,subscription,wus,cnc}`; the pipeline's **Detect Changes** stage runs only the chains a change touches, and every apply only when it has changes; every root's state location switchable (`TFSTATE_RG`/`TFSTATE_SA`); the admin-IP lookup falls back across three services, then the last known IP; break-glass runbooks in `docs/02-break-glass.md` | ✅ deployed (PR #26, build 53; apply-condition fix PR #28) |
+| **06a test** | One real geo-restore of prod's database onto `sql-iaclab-prod-cnc`, then delete it. Needed because listing prod's geo-restorable backups fails with "subscription does not have the server" (SQL is restricted in East US, the paired region holding the geo-backups) | ✅ **passed** 2026-09-27 (build 57): restore took 48m42s; copy deleted by the follow-up PR |
+| **06b** | **Geo-restore + DNS alias** (decided 2026-09-27, after the test passed) - see "A fixed database address: DNS alias" below | next |
 | 06c | Drill pipeline and failover runbook | planned |
+
+### Geo-restore test result (2026-09-27)
+
+- **It works.** PR #27 turned on the DR switch
+  (`restore_prod_database_from_geo_backup` in
+  `terraform/environments/prod-dr/main.tf`). Build 55 skipped the apply
+  because of a pipeline condition bug (a bare `succeeded()` counts skipped
+  stages as failures; fixed in PR #28). Build 57 then restored
+  `sqldb-iaclab-prod` onto `sql-iaclab-prod-cnc` from prod's geo-backup.
+- **Recovery Time Objective (RTO, how long you're down):** 48 minutes 42
+  seconds for the restore itself (about 50 minutes from approval), for a
+  nearly empty 2 GB Basic database. Expect it to grow with data size.
+- **Recovery Point Objective (RPO, how much data you lose):** not
+  measurable here (no data yet, and the API that reports the backup time
+  fails). Microsoft documents geo-backups as up to about 1 hour behind.
+- **The pre-check is unreliable:** listing recoverable databases
+  (`recoverableDatabases`) still returns `SubscriptionDoesNotHaveServer`
+  after the restore worked. Only a real restore (a drill) proves it.
+- **Why East US's restriction doesn't matter:** the geo-backups sit in
+  Microsoft-managed storage in the paired region, not in this
+  subscription, and the restore reads them without contacting the West
+  US server.
+- **Decision:** 06b uses geo-restore + a DNS alias (about $0 extra, about
+  1 hour RTO and RPO). A failover group (about +$5/month, seconds) stays
+  the upgrade path if that becomes too slow.
 
 Measured before deciding 06a: idle VNets, NSGs, Key Vaults, Log
 Analytics workspaces, SQL servers (no database), flow logs and empty

@@ -81,7 +81,7 @@ locals {
   # only by pull request - for a drill or test (then flipped back, which
   # deletes the copy), or in a real failover. Setting it back to false
   # DELETES the restored database.
-  restore_prod_database_from_geo_backup = true
+  restore_prod_database_from_geo_backup = false
 
   # Where the geo-backups come from: prod's database in West US. Just an
   # ID string - nothing here contacts West US at plan time, so this
