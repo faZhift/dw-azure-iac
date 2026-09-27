@@ -83,6 +83,45 @@ variable "restore_from_recoverable_database_id" {
   }
 }
 
+variable "copy_from_database_id" {
+  description = <<-EOT
+    Build this database as a DATABASE COPY of a live database on another
+    server (any region), e.g.
+    /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Sql/servers/<server>/databases/<db>
+    The planned failback path: exact as of when the copy finishes, but the
+    source's region has to be up. Setting it on an existing database
+    REPLACES that database. null (the default) = not a copy.
+  EOT
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.copy_from_database_id == null || var.restore_from_recoverable_database_id == null
+    error_message = "Set copy_from_database_id OR restore_from_recoverable_database_id, not both."
+  }
+}
+
+variable "restore_test_database" {
+  description = <<-EOT
+    Optional TEMPORARY second database for a failback drill, built from
+    another server's data: { name, method, source_id }.
+    method "georestore": source_id is a .../recoverabledatabases/<db> ID
+    (works even with the source's region down). method "copy": source_id
+    is a live .../databases/<db> ID. null (the default) = none.
+  EOT
+  type = object({
+    name      = string
+    method    = string
+    source_id = string
+  })
+  default = null
+
+  validation {
+    condition     = var.restore_test_database == null || contains(["georestore", "copy"], try(var.restore_test_database.method, ""))
+    error_message = "restore_test_database.method must be \"georestore\" or \"copy\"."
+  }
+}
+
 variable "backup_storage_redundancy" {
   description = <<-EOT
     Where a Basic database's backups are kept: "Geo" (copied to the

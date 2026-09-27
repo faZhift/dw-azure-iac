@@ -30,6 +30,20 @@ output "sql_server_fqdn" {
   value = module.database.sql_server_fqdn
 }
 
+output "sql_server_name" {
+  value = module.database.sql_server_name
+}
+
 output "sql_database_name" {
   value = module.database.sql_database_name
+}
+
+# Read by the pipeline after Apply Prod, to decide whether to run the
+# failback drill's login check (docs/03-dr-runbook.md).
+output "failback_drill" {
+  value = local.failback_drill
+}
+
+output "failback_drill_database_name" {
+  value = module.database.restore_test_database_name == null ? "" : module.database.restore_test_database_name
 }

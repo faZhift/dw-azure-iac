@@ -40,16 +40,30 @@ firewall rules, auditing and `sql-connection-string` secret as prod, but
 arrives by restoring prod's backups onto it (a drill or a real
 failover). See `docs/roadmap.md`, stage 06.
 
-**The DR switch.** `environments/prod-dr` has
-`restore_prod_database_from_geo_backup` in its `locals`. Set to `true`
-(through a PR), it passes `restore_from_recoverable_database_id` to this
-module: the database is then created with `create_mode = "Recovery"`,
-i.e. **geo-restored** from prod's geo-redundant backups, under the same
-name, `sqldb-iaclab-prod`. Setting it back to `false` deletes the copy.
-The copy's own backups are `Local` (`backup_storage_redundancy`),
-because Canada Central's official pair, Canada East, is blocked for
-this subscription. Terraform's provider only accepts the source ID with
-the segment spelled `recoverabledatabases` (lowercase).
+**The DR switch.** `environments/prod-dr` has `dr_mode` in its
+`locals` (`"off"` / `"drill"` / `"failover"`, see
+[docs/03-dr-runbook.md](../../../docs/03-dr-runbook.md)). Anything but
+`"off"` passes `restore_from_recoverable_database_id` to this module:
+the database is then created with `create_mode = "Recovery"`, i.e.
+**geo-restored** from prod's geo-redundant backups, under the same name,
+`sqldb-iaclab-prod`. Back to `"off"` deletes the copy. The copy's own
+backups are **Geo**, in Canada East. That region is outside the allowed
+list, but so is East US, where prod's geo-backups live and restore from
+fine: the backup copies are Microsoft-managed, not resources the region
+policy checks. Terraform's provider only accepts the source ID with the
+segment spelled `recoverabledatabases` (lowercase).
+
+**Building from another server's data** (stage 06c):
+
+| Input | create_mode | Use |
+|---|---|---|
+| `restore_from_recoverable_database_id` | `Recovery` (geo-restore) | The DR copy; unplanned failback when Canada Central is down |
+| `copy_from_database_id` | `Copy` (database copy) | Planned failback: exact, but the source must be reachable |
+| `restore_test_database` | either | A **temporary second** database for the failback drill (`sqldb-iaclab-prod-failback-drill`, Local backups, Errors/Deadlocks diagnostic setting); never touches the real one |
+
+Setting or clearing either of the first two on an existing database
+**replaces** it; that's how a failback overwrites prod's stale copy,
+and why the runbook says to leave the value set afterwards.
 
 ## The two kinds of database
 

@@ -29,8 +29,11 @@ Two dependencies are **outside these three regions**:
 
 Everything here still goes through a PR:
 
+The step-by-step version, including failback and drills, is
+[03-dr-runbook.md](03-dr-runbook.md). In short:
+
 1. **Open one PR that changes two switches, and nothing else:**
-   - `restore_prod_database_from_geo_backup = true` in
+   - `dr_mode = "failover"` in
      `terraform/environments/prod-dr/main.tf`: geo-restores prod's
      database onto `sql-iaclab-prod-cnc`.
    - `point_prod_alias_at_dr_server = true` in
@@ -69,12 +72,10 @@ The restore reads the backup copies Microsoft keeps in the paired region
 (East US) and never contacts the West US server, so a West US outage
 doesn't block it.
 
-When West US is back, fail back the same way: a PR, never by hand.
-Switching `point_prod_alias_at_dr_server` back to `false` moves the
-alias back to West US. Switching `restore_prod_database_from_geo_backup`
-back to `false` **deletes** the Canada Central copy, so first make sure
-nothing written there during the outage is still needed (the full
-failback procedure is stage 06c).
+When West US is back, fail back the same way, by PR, in the order in
+[03-dr-runbook.md](03-dr-runbook.md): copy the data back into West US
+first, then move the alias, and only then set `dr_mode = "off"` (which
+**deletes** the Canada Central copy).
 
 A PR that changes a **module** (`terraform/modules/`) or the pipeline
 file affects both regions. Its dry run plans West US too and fails while

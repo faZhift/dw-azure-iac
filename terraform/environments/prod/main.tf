@@ -135,4 +135,37 @@ module "database" {
   # that can be geo-restored to another region (stage 06). Changing
   # use_free_offer replaces the database, data included.
   use_free_offer = false
+
+  # A real FAILBACK sets copy_from_database_id (planned, both regions up)
+  # or restore_from_recoverable_database_id (Canada Central down) here -
+  # which REPLACES this database. See docs/03-dr-runbook.md; never
+  # without it.
+
+  # The failback DRILL: a temporary second database, rebuilt from the
+  # Disaster Recovery server's data. Off unless failback_drill says so.
+  restore_test_database = local.failback_drill == "off" ? null : {
+    name      = "sqldb-iaclab-prod-failback-drill"
+    method    = local.failback_drill
+    source_id = local.failback_drill == "copy" ? local.dr_database_id : local.dr_recoverable_database_id
+  }
+}
+
+locals {
+  # THE FAILBACK DRILL, changed only by pull request
+  # (docs/03-dr-runbook.md), while prod-dr's dr_mode is "drill" and its
+  # copy has existed long enough to have a geo-backup (about an hour):
+  #   "off"        - nothing (normal).
+  #   "georestore" - build sqldb-iaclab-prod-failback-drill on this server
+  #                  by geo-restore from the DR copy's geo-backups (the
+  #                  path that works with Canada Central down).
+  #   "copy"       - build it as a database copy of the live DR copy (the
+  #                  planned-failback path).
+  # The pipeline then logs in to it to prove it's usable. Back to "off"
+  # deletes it. It never touches sqldb-iaclab-prod.
+  failback_drill = "off"
+
+  # The Disaster Recovery copy of prod, as plain ID strings - nothing here
+  # contacts Canada Central at plan time.
+  dr_database_id             = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Sql/servers/sql-iaclab-prod-cnc/databases/sqldb-iaclab-prod"
+  dr_recoverable_database_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Sql/servers/sql-iaclab-prod-cnc/recoverabledatabases/sqldb-iaclab-prod" # "recoverabledatabases" lowercase: the azurerm provider rejects any other spelling
 }

@@ -79,3 +79,4 @@ them implicitly rather than through app registration.
 3. [terraform/README.md](terraform/README.md) — the environment/module layout and promotion model.
 4. [docs/roadmap.md](docs/roadmap.md) — what's deployed, and what each upcoming stage (data, Disaster Recovery, compute) will add.
 5. [docs/02-break-glass.md](docs/02-break-glass.md) — what to do when a region, or Azure DevOps, is down.
+6. [docs/03-dr-runbook.md](docs/03-dr-runbook.md) — Disaster Recovery drills, failover and failback, each a pull request that flips one switch.

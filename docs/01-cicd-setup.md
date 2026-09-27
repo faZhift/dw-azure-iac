@@ -157,6 +157,7 @@ branches).
 | `Plan<X>` (first of each chain: `PlanSharedState`, `PlanSharedSubscription`, `PlanSharedWus`, `PlanSharedCnc`, `PlanSharedSqlAlias`, then `PlanDev`, `PlanProdDR`) | Yes, reads real Azure state | on merges **and PRs** (the PR's dry run), when the chain's flag is set |
 | `Plan<X>` (later in a chain: `PlanTest`, `PlanProd`) | Yes | merges only, after the previous stage |
 | `Apply<X>` | Yes, writes to Azure | merges only, and **only when its plan has changes**. `ApplyDev` / `ApplyTest`: no approval. Every other apply **pauses for manual approval** (the `production` Environment) |
+| Post-apply checks (in `ApplyProdDR`, `ApplyProd`, `ApplySharedSqlAlias`) | Yes: Entra ID login / DNS lookup | after those applies; each is a no-op unless its Disaster Recovery switch is on (see [03-dr-runbook.md](03-dr-runbook.md)) |
 
 All run on the self-hosted agent (`local-pc`; see below). Manual runs
 (**Run pipeline**) have two switches: **Run all chains, whatever

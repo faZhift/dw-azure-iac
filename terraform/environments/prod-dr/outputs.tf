@@ -33,3 +33,17 @@ output "sql_server_fqdn" {
 output "sql_database_name" {
   value = module.database.sql_database_name
 }
+
+output "sql_server_name" {
+  value = module.database.sql_server_name
+}
+
+# Read by the pipeline after Apply Prod DR, to decide which login check
+# to run (docs/03-dr-runbook.md).
+output "dr_mode" {
+  value = local.dr_mode
+}
+
+output "drill_alias_fqdn" {
+  value = local.create_drill_alias ? "${azurerm_mssql_server_dns_alias.drill[0].name}.database.windows.net" : ""
+}

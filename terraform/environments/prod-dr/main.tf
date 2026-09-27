@@ -74,14 +74,24 @@ locals {
   location       = "canadacentral"
   location_short = "cnc"
 
-  # THE DR SWITCH. false: this region holds no database (normal - costs
-  # nothing). true: the pipeline geo-restores prod's database from its
-  # geo-redundant backups onto sql-iaclab-prod-cnc, under the same name,
-  # sqldb-iaclab-prod (Basic, about $5/month while it exists). Flipped
-  # only by pull request - for a drill or test (then flipped back, which
-  # deletes the copy), or in a real failover. Setting it back to false
-  # DELETES the restored database.
-  restore_prod_database_from_geo_backup = false
+  # THE DR MODE, changed only by pull request (docs/03-dr-runbook.md):
+  #   "off"      - no database here (normal; costs nothing).
+  #   "drill"    - geo-restore prod's database onto sql-iaclab-prod-cnc as
+  #                sqldb-iaclab-prod, plus the DRILL alias
+  #                sqlalias-iaclab-drill pointing at this server. Real
+  #                clients are untouched: prod's own alias doesn't move.
+  #                The pipeline then logs in through the drill alias to
+  #                prove the copy is usable.
+  #   "failover" - the same restore, no drill alias. In the SAME PR, set
+  #                point_prod_alias_at_dr_server = true in
+  #                terraform/shared/sqlalias to send clients here.
+  # Back to "off" DELETES the restored database - in a real failover, only
+  # after failing back (the runbook's order matters).
+  dr_mode = "off"
+
+  # Anything other than the three modes above fails the plan here.
+  restore_prod_database = { off = false, drill = true, failover = true }[local.dr_mode]
+  create_drill_alias    = local.dr_mode == "drill"
 
   # Where the geo-backups come from: prod's database in West US. Just an
   # ID string - nothing here contacts West US at plan time, so this
@@ -160,13 +170,27 @@ module "database" {
   # connection string works before and after a failover.
   connection_address = "sqlalias-iaclab-prod.database.windows.net"
 
-  # No database unless the DR switch above is on - then it's built by
-  # geo-restore from prod's backups (Basic, like prod).
-  create_database = local.restore_prod_database_from_geo_backup
+  # No database unless dr_mode is "drill" or "failover" - then it's built
+  # by geo-restore from prod's backups (Basic, like prod).
+  create_database = local.restore_prod_database
   use_free_offer  = false
-  # Local, not Geo: Canada Central's official pair is Canada East, which
-  # this subscription's allowed-regions policy blocks. Geo backups exist
-  # to survive a region loss - prod's (West US -> East US) do that job.
-  backup_storage_redundancy            = "Local"
-  restore_from_recoverable_database_id = local.restore_prod_database_from_geo_backup ? local.prod_recoverable_database_id : null
+  # Geo backups (the module's default), copied to Canada East. Canada
+  # East is outside the allowed regions, but so is East US, where prod's
+  # geo-backups live - and restoring from those worked (build 57): the
+  # backup copies are Microsoft-managed, not resources the region policy
+  # checks. They matter here: if Canada Central fails WHILE prod runs on
+  # this copy, the outage-time data can still be geo-restored back into
+  # West US. The 06c drill proves both halves.
+  restore_from_recoverable_database_id = local.restore_prod_database ? local.prod_recoverable_database_id : null
+}
+
+# The drill's own address - never prod's alias, so a drill can't send real
+# clients to the drill's copy. Lives only on this server (Canada Central),
+# so a normal resource is fine here. No diagnostic setting: an alias has
+# no log categories (creating one appears in the Activity Log).
+resource "azurerm_mssql_server_dns_alias" "drill" {
+  count = local.create_drill_alias ? 1 : 0
+
+  name            = "sqlalias-iaclab-drill"
+  mssql_server_id = module.database.sql_server_id
 }
