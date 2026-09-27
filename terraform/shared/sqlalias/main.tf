@@ -44,9 +44,9 @@ locals {
 
   # THE ADDRESS SWITCH. false: the alias points at prod's server in West
   # US (normal). true: it points at the Disaster Recovery server in Canada
-  # Central - set this in a real failover, AFTER (or in the same PR as)
-  # turning on restore_prod_database_from_geo_backup in
-  # environments/prod-dr. Setting it back to false moves the alias back to
+  # Central - set this in a real failover, in the same PR as dr_mode =
+  # "failover" in environments/prod-dr (docs/03-dr-runbook.md). Setting
+  # it back to false moves the alias back to
   # West US (failback). Never set it for a drill - that would send real
   # clients to the drill's copy. Clients see the change within about 2
   # minutes.
@@ -103,4 +103,10 @@ output "prod_alias_fqdn" {
 output "prod_alias_points_at" {
   description = "Which server the alias should point at, per this configuration."
   value       = local.point_prod_alias_at_dr_server ? "sql-iaclab-prod-cnc (Canada Central, DR)" : "sql-iaclab-prod-wus (West US, prod)"
+}
+
+# Read by the pipeline after Apply Shared SQL Alias, to check the alias
+# really points there (docs/03-dr-runbook.md).
+output "prod_alias_target_server" {
+  value = local.point_prod_alias_at_dr_server ? "sql-iaclab-prod-cnc" : "sql-iaclab-prod-wus"
 }

@@ -126,13 +126,22 @@ resource "azurerm_mssql_database" "basic" {
   name      = local.database_name
   server_id = azurerm_mssql_server.this.id
 
-  # Normally a new, empty database. With restore_from_recoverable_database_id
-  # set, it's instead built by GEO-RESTORE from another server's
-  # geo-redundant backups - how the Disaster Recovery copy of prod gets
-  # its data (stage 06). Only read at creation; changing it later replaces
-  # the database.
-  create_mode         = var.restore_from_recoverable_database_id == null ? "Default" : "Recovery"
-  recover_database_id = var.restore_from_recoverable_database_id
+  # Normally a new, empty database. Instead, it can be built from another
+  # server's data (stage 06):
+  # - restore_from_recoverable_database_id: GEO-RESTORE from that server's
+  #   geo-redundant backups - how the Disaster Recovery copy gets its data,
+  #   and the failback path when the DR region itself is down.
+  # - copy_from_database_id: a DATABASE COPY of a live database, exact as
+  #   of when the copy finishes - the planned failback path.
+  # Changing either on an existing database REPLACES it (deletes, then
+  # rebuilds from the source) - exactly what a failback needs, and the
+  # plan's "1 to destroy" is what the approval gate shows.
+  create_mode = (
+    var.copy_from_database_id != null ? "Copy" :
+    var.restore_from_recoverable_database_id != null ? "Recovery" : "Default"
+  )
+  recover_database_id         = var.restore_from_recoverable_database_id
+  creation_source_database_id = var.copy_from_database_id
 
   sku_name             = "Basic"
   max_size_gb          = 2 # Basic's maximum
@@ -140,6 +149,32 @@ resource "azurerm_mssql_database" "basic" {
 
   short_term_retention_policy {
     retention_days = 7 # point-in-time restore window; Basic's maximum
+  }
+
+  tags = local.common_tags
+}
+
+# A second, TEMPORARY database built from another server's data - the
+# failback drill (stage 06c): proves prod's data can come back from the
+# Disaster Recovery server into this one, without touching the real
+# database. Exists only while restore_test_database is set; removing it
+# deletes this copy. Local backups: it's thrown away after the drill.
+resource "azurerm_mssql_database" "restore_test" {
+  count = var.restore_test_database == null ? 0 : 1
+
+  name      = var.restore_test_database.name
+  server_id = azurerm_mssql_server.this.id
+
+  create_mode                 = var.restore_test_database.method == "copy" ? "Copy" : "Recovery"
+  recover_database_id         = var.restore_test_database.method == "georestore" ? var.restore_test_database.source_id : null
+  creation_source_database_id = var.restore_test_database.method == "copy" ? var.restore_test_database.source_id : null
+
+  sku_name             = "Basic"
+  max_size_gb          = 2
+  storage_account_type = "Local"
+
+  short_term_retention_policy {
+    retention_days = 7
   }
 
   tags = local.common_tags
@@ -259,6 +294,24 @@ resource "azurerm_monitor_diagnostic_setting" "database" {
 
   enabled_log {
     category = "Deadlocks" # two sessions blocking each other until SQL kills one; rare, and always worth knowing
+  }
+}
+
+# The failback drill's database gets the same setting, for as long as it
+# exists (same name is fine: setting names are unique per resource).
+resource "azurerm_monitor_diagnostic_setting" "restore_test" {
+  count = var.restore_test_database == null ? 0 : 1
+
+  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
+  target_resource_id         = azurerm_mssql_database.restore_test[0].id
+  log_analytics_workspace_id = var.log_analytics_workspace_id
+
+  enabled_log {
+    category = "Errors"
+  }
+
+  enabled_log {
+    category = "Deadlocks"
   }
 }
 

@@ -550,6 +550,16 @@ stages:
                       terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Prod/tfplan" || exit /b 1
                     displayName: "terraform apply (prod, from saved plan)"
 
+                  # Stage 06c: during a failback drill, prove the database rebuilt
+                  # from the Disaster Recovery copy is usable.
+                  - powershell: |
+                      Set-Location "$(prodDir)"
+                      $drill = terraform output -raw failback_drill
+                      if ($drill -eq 'off') { Write-Host "failback_drill is off - nothing to check."; exit 0 }
+                      & "$(System.DefaultWorkingDirectory)\terraform\scripts\test-sql-login.ps1" -Address (terraform output -raw sql_server_fqdn) -Database (terraform output -raw failback_drill_database_name) -ExpectedServer (terraform output -raw sql_server_name)
+                      exit $LASTEXITCODE
+                    displayName: "Check the failback drill's database is usable (failback drill only)"
+
   # ---------------------------------------------------------------------
   # Canada Central chain: shared/cnc (Network Watcher), then prod-dr, the
   # pre-staged Disaster Recovery copy of prod. Independent of West US:
@@ -669,6 +679,21 @@ stages:
                     terraform apply -input=false "$(Pipeline.Workspace)/tfplan-ProdDR/tfplan" || exit /b 1
                   displayName: "terraform apply (prod dr, from saved plan)"
 
+                # Stage 06c: in "drill" or "failover" mode, prove the restored
+                # database is usable - an Entra ID login with full certificate
+                # checking - not just that Terraform created it.
+                - powershell: |
+                    Set-Location "$(prodDrDir)"
+                    $mode = terraform output -raw dr_mode
+                    switch ($mode) {
+                        'drill'    { $address = terraform output -raw drill_alias_fqdn }
+                        'failover' { $address = terraform output -raw sql_server_fqdn }
+                        default    { Write-Host "dr_mode is '$mode' - no restored database to check."; exit 0 }
+                    }
+                    & "$(System.DefaultWorkingDirectory)\terraform\scripts\test-sql-login.ps1" -Address $address -Database (terraform output -raw sql_database_name) -ExpectedServer (terraform output -raw sql_server_name)
+                    exit $LASTEXITCODE
+                  displayName: "Check the restored database is usable (drill / failover only)"
+
   # ---------------------------------------------------------------------
   # SQL alias: which server prod's fixed database address
   # (sqlalias-iaclab-prod.database.windows.net) points at. Its own chain,
@@ -726,3 +751,24 @@ stages:
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-sqlalias.tfstate" || exit /b 1
                     terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedSqlAlias/tfplan" || exit /b 1
                   displayName: "terraform apply (shared sql alias, from saved plan)"
+
+                # Stage 06c: prove the alias really points where the switch says.
+                # DNS only - after a failover the restored database may still be
+                # an hour away, so a login can't be the test here. The records
+                # have a 10-second lifetime; allow 5 minutes.
+                - powershell: |
+                    Set-Location "$(sharedSqlAliasDir)"
+                    $target = (terraform output -raw prod_alias_target_server) + '.database.windows.net'
+                    $alias = 'sqlalias-iaclab-prod.database.windows.net'
+                    $deadline = (Get-Date).AddMinutes(5)
+                    while ($true) {
+                        $chain = @((Resolve-DnsName -Name $alias -Server 8.8.8.8 -DnsOnly -ErrorAction SilentlyContinue | Where-Object { $_.Type -eq 'CNAME' }).NameHost)
+                        if ($chain -contains $target) { Write-Host "OK: $alias -> $target"; exit 0 }
+                        if ((Get-Date) -gt $deadline) {
+                            Write-Host "##vso[task.logissue type=error]$alias does not point at $target (DNS says: $($chain -join ' -> '))."
+                            exit 1
+                        }
+                        Write-Host "Not yet ($($chain -join ' -> ')); retrying in 20 seconds."
+                        Start-Sleep -Seconds 20
+                    }
+                  displayName: "Check where prod's alias points"
