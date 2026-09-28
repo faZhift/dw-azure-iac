@@ -162,7 +162,7 @@ locals {
   #                  planned-failback path).
   # The pipeline then logs in to it to prove it's usable. Back to "off"
   # deletes it. It never touches sqldb-iaclab-prod.
-  failback_drill = "copy"
+  failback_drill = "off"
 
   # The Disaster Recovery copy of prod, as plain ID strings - nothing here
   # contacts Canada Central at plan time.
