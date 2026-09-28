@@ -309,9 +309,20 @@ stage 06 plan - for example `sqlalias-iaclab-prod` and
   app's connection - the real-outage version of the drill.
 - **A `dr_test_mode` variable** that switches off real-world side effects
   (outbound emails, payments, partner APIs) and keeps scheduled jobs
-  disabled, so a drill can never act on real customers.
+  disabled, so a drill can never act on real customers. *(Not needed
+  yet - there's no app. Moved to stage 07: `dr_mode = "drill"` should
+  imply it.)*
 
-### The DR drill (the actual deliverable)
+### The DR drill: original plan (superseded)
+
+> **Superseded by stage 06c (2026-09-27).** As built, a drill is **not** a
+> separate or scheduled pipeline: it's a series of PRs flipping `dr_mode`
+> and `failback_drill` (the owner's decision: no schedule), run through
+> the normal pipeline, with automatic login/DNS checks after each apply.
+> It also proves the way *back* (failback), which this plan didn't cover.
+> The procedure and the results of each drill are in
+> [03-dr-runbook.md](03-dr-runbook.md). The original sketch is kept below
+> for the reasoning.
 
 A separate pipeline, run on demand or monthly, that never touches prod:
 
@@ -342,3 +353,17 @@ stage 07 gives prod something that serves requests.
   rules to specific Azure service tags.
 - The app gets added to `prod-dr` and the DR drill, and the drill's smoke
   tests start exercising a real request path.
+- **Drill safety for the app:** `dr_mode = "drill"` must switch off the
+  app's real-world side effects (outbound email, scheduled jobs) in the
+  Canada Central copy - the old `dr_test_mode` idea from stage 06.
+
+## Backlog (not scheduled; each needs the owner's go-ahead)
+
+| Item | Why | Notes |
+|---|---|---|
+| Terraform 1.16.2 → 1.16.4 | Bug fixes, two touching features we use (`removed` blocks, `import`) | Waiting for the winget catalog (still 1.16.2 on 2026-09-28). Then: winget upgrade on the PC, and a PR changing `terraformVersion` - see `docs/01-cicd-setup.md`, "Upgrading Terraform" |
+| Nightly drift detection | A scheduled, read-only `terraform plan` of every root that flags any difference from the code - enforces "only Terraform changes things" before the portal is locked down | Discussed 2026-09-28 |
+| A second pipeline agent (or a cloud-hosted fallback) | This PC is the only agent - the one piece that doesn't survive a single failure | Deferred since 06r |
+| Pipeline identity: a managed identity instead of the owner's `az login` | Future state; the owner stays owner/creator of everything for now | Deferred by the owner |
+| Logic Apps (Consumption) | A possible future integration/automation layer | Discussed 2026-09-28, nothing decided: managed identity and HTTP actions keep it Terraform-only; OAuth-consent connectors wouldn't; SQL access would need a firewall rule for shared Logic Apps IPs |
+| Flow-log storage accounts: shared keys off | Hardening | Candidate |
