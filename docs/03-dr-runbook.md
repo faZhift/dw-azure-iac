@@ -130,9 +130,17 @@ still be rebuilt in West US (data loss up to about 1 hour).
 
 | Path | Proven? |
 |---|---|
-| Geo-restore West US → Canada Central | ✅ build 57 (2026-09-27): 48m42s |
-| Login through prod's alias | ✅ 2026-09-27 (06b) |
-| Geo backups on a Canada Central database | first 06c drill |
-| Geo-restore Canada Central → West US (Canada East backups) | first 06c drill, step 3 |
-| Database copy Canada Central → West US | first 06c drill, step 4 |
-| Alias move while the old region is down | can't be drilled; only a real outage |
+| Geo-restore West US → Canada Central | ✅ build 57 (2026-09-27): 48m42s; drill 1, build 69 (2026-09-28): 47m46s |
+| Login through prod's alias | ✅ 2026-09-27 (06b); the pipeline's DNS check since build 67 |
+| Login through the drill alias (pipeline check) | ✅ drill 1, build 69 |
+| Geo backups on a Canada Central database (stored in Canada East, outside the allowed regions) | ✅ drill 1, build 69: requested and current `Geo` |
+| Geo-restore Canada Central → West US from those backups | ✅ drill 1, build 71: 4m36s, about 1h10m after the copy came online |
+| Database copy Canada Central → West US | ✅ drill 1, build 73: 2m56s |
+| Changing `create_mode` replaces a database (what a real failback relies on) | ✅ drill 1, build 73, on the drill database |
+| Alias move while the old region is down | ⚠️ can't be drilled; only a real outage |
+
+**Drill history**
+
+| Date | PRs / builds | Result |
+|---|---|---|
+| 2026-09-27/28 | #34/69, #35/71, #36/73, cleanup #37 | All steps passed. Restore times varied a lot (47m46s West US → Canada Central vs 4m36s the other way, both nearly empty); keep planning on about 50 minutes or more. |

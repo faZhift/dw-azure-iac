@@ -87,7 +87,7 @@ locals {
   #                terraform/shared/sqlalias to send clients here.
   # Back to "off" DELETES the restored database - in a real failover, only
   # after failing back (the runbook's order matters).
-  dr_mode = "drill"
+  dr_mode = "off"
 
   # Anything other than the three modes above fails the plan here.
   restore_prod_database = { off = false, drill = true, failover = true }[local.dr_mode]
