@@ -1,0 +1,254 @@
+# Builds the audit site from the compliance registries: one self-contained
+# index.html (pick a framework -> glossary of its documents -> links) and
+# one self-contained page per document under docs/. Nothing here is edited
+# by hand: authored documents come from compliance/documents (changed by
+# PR), everything else is generated from the catalog, the Terraform code,
+# git history and (in the pipeline) Terraform state.
+#
+# Every page appends its own query string to every relative link, so an
+# auditor given ONE time-limited link to index.html (a SAS - shared access
+# signature - for the container) can open every document from it.
+#
+#   pwsh -NoProfile -File compliance/tools/Build-ComplianceSite.ps1 [-OutDir out/compliance-site]
+
+[CmdletBinding()]
+param(
+    [string] $OutDir,
+    [string] $InventoryPath,  # optional JSON from the pipeline: [{ root, address, type, name, location }]
+    [string] $RepoUrl = 'https://dev.azure.com/ETSU-WATSOND4/dw-azure-iac/_git/dw-azure-iac',
+    [string] $BuildUrl = 'https://dev.azure.com/ETSU-WATSOND4/dw-azure-iac/_build/results?buildId='
+)
+
+$ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'Compliance.psm1') -Force
+$data = Import-ComplianceData
+$root = $data.RepoRoot
+if (-not $OutDir) { $OutDir = Join-Path $root 'out' 'compliance-site' }
+$commit = (git -C $root rev-parse HEAD 2>$null) ?? 'unknown'
+$stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
+$docById = @{}; foreach ($d in $data.Documents) { $docById[$d.Id] = $d }
+$ctlById = @{}; foreach ($c in $data.Controls) { $ctlById[$c.Id] = $c }
+$gaps = @(Get-ComplianceGaps $data)
+
+# ---- Helpers ----------------------------------------------------------------
+function Cell([string] $s) { ($s -replace '\|', '\|' -replace "`r?`n", ' ').Trim() }
+function DocLink([string] $id) { "[$(Cell $docById[$id].Title)]($id.html)" }
+function CtlLink([string] $id) { "[$id](GEN-SSP.html#$($id.ToLower()))" }
+function EvidenceLink([string] $ev) {
+    $kind, $ref = $ev -split ':', 2
+    switch ($kind) {
+        'repo'  { "[$ref]($RepoUrl`?path=/$ref&version=GC$commit)" }
+        'doc'   { DocLink $ref }
+        'pr'    { "[PR #$ref]($RepoUrl/pullrequest/$ref)" }
+        'build' { "[build $ref]($BuildUrl$ref)" }
+        default { "$kind`: $ref" }
+    }
+}
+function RollUp($statuses) {
+    $s = @($statuses)
+    if ($s.Count -eq 0) { return 'Mapping pending' }
+    if (@($s | Where-Object { $_ -notin 'Implemented', 'Inherited' }).Count -eq 0) { return 'Implemented' }
+    if (@($s | Where-Object { $_ -in 'Implemented', 'Inherited', 'Partially implemented' }).Count -gt 0) { return 'Partially implemented' }
+    if ($s -contains 'Risk accepted') { return 'Risk accepted' }
+    return 'Planned'
+}
+function ControlBlock($c) {
+    "**$($c.Id) - $($c.Title)** ($(CtlLink $c.Id)) - *Status:* $($c.Status) - *Responsibility:* $($c.Responsibility)`n`n$($c.Implementation)"
+}
+function GapsTable($list) {
+    if (-not @($list).Count) { return '_No open gaps._' }
+    $t = "| Gap | Control | Weakness | Blocker | Cost | Required by | Planned action / what would be done |`n|---|---|---|---|---|---|---|`n"
+    foreach ($g in $list) { $t += "| $($g.Id) | $(CtlLink $g.Control) | $(Cell $g.Description) | $($g.Blocker) | $(Cell $g.Cost) | $($g.RequiredBy -join ', ') | $(Cell $g.Remediation) |`n" }
+    $t
+}
+function FrameworkRows([string] $fw) {
+    # framework control id -> hub controls that map to it
+    $map = [ordered]@{}
+    foreach ($c in $data.Controls) {
+        if ($c.Mappings.ContainsKey($fw)) { foreach ($x in $c.Mappings[$fw]) { if (-not $map.Contains($x)) { $map[$x] = @() }; $map[$x] += $c } }
+    }
+    $keys = $map.Keys | Sort-Object { [regex]::Replace($_, '\d+', { $args[0].Value.PadLeft(4, '0') }) }
+    foreach ($k in $keys) { [pscustomobject]@{ Id = $k; Controls = $map[$k]; Status = (RollUp $map[$k].Status) } }
+}
+
+# ---- Generated documents (return Markdown) -----------------------------------
+function Gen-FrameworkMatrix([string] $fw) {
+    $f = $data.Frameworks | Where-Object Id -eq $fw
+    $rows = @(FrameworkRows $fw)
+    $md = "Framework: **$($f.Name)**. Each $($f.Publisher) control is met by one or more controls in this environment's catalog (keyed by NIST SP 800-53 Rev. 5; details in $(DocLink 'GEN-SSP')). $($f.License).`n`n"
+    if ($rows.Count) {
+        $md += "| $($f.Id) control | Status | Met by |`n|---|---|---|`n"
+        foreach ($r in $rows) { $md += "| $($r.Id) | $($r.Status) | $((($r.Controls | ForEach-Object { "$(CtlLink $_.Id) $($_.Status)" }) -join '<br>')) |`n" }
+    } else {
+        $md += "> **Mapping pending.** This framework's controls are mapped to the catalog from an official crosswalk in phase C1c. Until then, the gaps below are already tracked against it.`n"
+    }
+    $md += "`n## Open gaps that this framework requires`n`n" + (GapsTable ($gaps | Where-Object { $_.RequiredBy -contains $fw }))
+    $md
+}
+function Gen-SoA {
+    $rows = @(FrameworkRows 'ISO27001')
+    "ISO/IEC 27001:2022 Annex A has 93 controls. **$($rows.Count) are mapped so far**; the full list, with an applicability decision and justification for each, is completed in phase C1b/C1c. Control text is ISO's and is not reproduced; the implementation descriptions are this environment's own.`n`n" +
+    "| Annex A | Applicable | Status | Implemented by | Justification |`n|---|---|---|---|---|`n" +
+    (($rows | ForEach-Object { "| $($_.Id) | Yes | $($_.Status) | $((($_.Controls | ForEach-Object { CtlLink $_.Id }) -join ', ')) | $(Cell $_.Controls[0].Implementation) |" }) -join "`n") + "`n"
+}
+function Gen-CsfProfile {
+    $rows = @(FrameworkRows 'NIST-CSF')
+    $names = @{ GV = 'Govern'; ID = 'Identify'; PR = 'Protect'; DE = 'Detect'; RS = 'Respond'; RC = 'Recover' }
+    $md = "Current profile: the state of each NIST CSF 2.0 subcategory in this environment. Target profile: every mapped subcategory **Implemented** (the environment is held to the standard of a certified system).`n"
+    foreach ($fn in 'GV', 'ID', 'PR', 'DE', 'RS', 'RC') {
+        $sub = @($rows | Where-Object { $_.Id -like "$fn.*" })
+        $md += "`n## $($names[$fn]) ($fn)`n`n"
+        if (-not $sub.Count) { $md += "_No subcategories mapped yet._`n"; continue }
+        $md += "| Subcategory | Current | Target | Met by |`n|---|---|---|---|`n"
+        foreach ($r in $sub) { $md += "| $($r.Id) | $($r.Status) | Implemented | $((($r.Controls | ForEach-Object { CtlLink $_.Id }) -join ', ')) |`n" }
+    }
+    $md
+}
+function Gen-Ssp {
+    $md = "System security plan for the system described in $(DocLink 'SYS-DESCRIPTION'). One section per NIST SP 800-53 Rev. 5 control; NIST SP 800-171 Rev. 3 requirements are listed where they correspond.`n"
+    $sorted = $data.Controls | Sort-Object { $_.Id -replace '-(\d)$', '-0$1' }
+    foreach ($c in $sorted) {
+        $md += "`n<h2 id=`"$($c.Id.ToLower())`">$($c.Id) - $($c.Title)</h2>`n`n"
+        $md += "| | |`n|---|---|`n| Status | $($c.Status) |`n| Responsibility | $($c.Responsibility) |`n"
+        foreach ($k in ($c.Mappings.Keys | Sort-Object)) { $md += "| $k | $($c.Mappings[$k] -join ', ') |`n" }
+        $md += "| Mapping source | $(Cell $c.MappingSource) |`n`n**Implementation.** $($c.Implementation)`n`n**Evidence.** $((@($c.Evidence) | ForEach-Object { EvidenceLink $_ }) -join ' - ')`n"
+        if ($c.ContainsKey('Gaps')) { $md += "`n**Open gaps.**`n`n" + (GapsTable ($gaps | Where-Object Control -eq $c.Id)) }
+    }
+    $md
+}
+function Gen-Poam {
+    "Every known weakness, from the control catalog. Blockers: **Planned** (scheduled phase work, no cost), **Budget** (considered and priced; the planned action says what would be done), **Organizational** (needs a person or an agreement), **Technical**.`n`n" +
+    (GapsTable ($gaps | Sort-Object Blocker, Id))
+}
+function Gen-Evidence {
+    "| Control | Status | Evidence |`n|---|---|---|`n" +
+    (($data.Controls | Sort-Object Id | ForEach-Object { "| $(CtlLink $_.Id) $(Cell $_.Title) | $($_.Status) | $((@($_.Evidence) | ForEach-Object { EvidenceLink $_ }) -join '<br>') |" }) -join "`n") + "`n"
+}
+function Gen-Inventory {
+    if ($InventoryPath -and (Test-Path $InventoryPath)) {
+        $items = Get-Content $InventoryPath -Raw | ConvertFrom-Json
+        "Live inventory from Terraform state at commit ``$($commit.Substring(0,7))``: **$(@($items).Count) resources**.`n`n| Root | Type | Name | Location | Address |`n|---|---|---|---|---|`n" +
+        (($items | Sort-Object root, type, name | ForEach-Object { "| $($_.root) | $($_.type) | $(Cell $_.name) | $($_.location) | ``$($_.address)`` |" }) -join "`n") + "`n"
+    } else {
+        $rows = foreach ($f in Get-ChildItem (Join-Path $root 'terraform') -Recurse -Filter *.tf | Where-Object { $_.FullName -notmatch '[\\/]\.terraform[\\/]' }) {
+            foreach ($m in Select-String -Path $f.FullName -Pattern '^\s*resource\s+"([a-z0-9_]+)"\s+"([A-Za-z0-9_-]+)"') {
+                [pscustomobject]@{ File = [IO.Path]::GetRelativePath($root, $f.FullName) -replace '\\', '/'; Type = $m.Matches[0].Groups[1].Value; Name = $m.Matches[0].Groups[2].Value }
+            }
+        }
+        "> Built from the Terraform code (no state available to this build). The pipeline build adds each resource's real name and region from Terraform state.`n`n| Resource type | Terraform name | Defined in | Controls |`n|---|---|---|---|`n" +
+        (($rows | Sort-Object File, Type | ForEach-Object { $t = $_.Type; "| $t | $($_.Name) | $($_.File) | $((($data.ResourceTypes | Where-Object Type -eq $t).Controls | ForEach-Object { CtlLink $_ }) -join ', ') |" }) -join "`n") + "`n"
+    }
+}
+function Gen-Changelog {
+    $lines = git -C $root log --first-parent --merges --format='%H|%cs|%s|%P' -n 300 2>$null
+    if (-not $lines) { return '> Git history is not available to this build.' }
+    $md = "Every change merged to ``main`` through a pull request (newest first). Each links to its PR (description, diff, dry run) in Azure DevOps.`n`n| Date | PR | Change | Commit |`n|---|---|---|---|`n"
+    foreach ($l in $lines) {
+        $h, $date, $subj, $parents = $l -split '\|', 4
+        if ($subj -notmatch '^Merge pull request (\d+)') { continue }
+        $n = $Matches[1]; $p2 = ($parents -split ' ')[1]
+        $title = if ($p2) { git -C $root log -1 --format=%s $p2 2>$null } else { $subj }
+        $md += "| $date | [#$n]($RepoUrl/pullrequest/$n) | $(Cell $title) | ``$($h.Substring(0,7))`` |`n"
+    }
+    $md
+}
+function Gen-Cis {
+    "Results of the Azure Policy initiative **CIS Microsoft Azure Foundations Benchmark v2.0.0** appear here once phase C2 assigns it (audit-only). Until then, known CIS-relevant gaps:`n`n" +
+    (GapsTable ($gaps | Where-Object { $_.RequiredBy -contains 'CIS-AZURE' }))
+}
+
+# ---- Authored documents: expand tokens ---------------------------------------
+function Expand-Tokens([string] $md) {
+    $md = [regex]::Replace($md, '\{\{link:([A-Za-z0-9.\-]+)\}\}', { param($m) DocLink $m.Groups[1].Value })
+    $md = [regex]::Replace($md, '\{\{control:([A-Za-z0-9.\-]+)\}\}', { param($m) ControlBlock $ctlById[$m.Groups[1].Value] })
+    $md = $md.Replace('{{gaps-table}}', (GapsTable $gaps))
+    $md.Replace('{{accepted-risks}}', (GapsTable ($gaps | Where-Object { $_.Blocker -in 'Budget', 'Organizational' } | Sort-Object Blocker, Id)))
+}
+
+# ---- HTML shell ----------------------------------------------------------------
+$css = @'
+:root{--bg:#fbfbf9;--fg:#1d2126;--muted:#5d6670;--line:#dfe2e6;--card:#fff;--accent:#1f5fa8;--ok:#1e7a46;--part:#9a6a00;--no:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e6e8eb;--muted:#9aa3ad;--line:#2c3137;--card:#1c2025;--accent:#7fb1ea;--ok:#6fcf97;--part:#e2b04a;--no:#f28b82}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}main,header{max-width:1100px;margin:0 auto;padding:16px}header{border-bottom:1px solid var(--line)}
+h1{font-size:1.6rem;margin:.2em 0}h2{font-size:1.2rem;margin-top:1.6em;border-bottom:1px solid var(--line);padding-bottom:.2em}
+.meta{color:var(--muted);font-size:.85rem}table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.88rem;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--card)}
+blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid var(--accent);background:var(--card)}code{font-size:.9em}
+.grid{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:16px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.fw{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer;font:inherit}
+.fw[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.fw small{display:block;color:var(--muted)}
+.pill{display:inline-block;font-size:.75rem;padding:1px 7px;border-radius:99px;border:1px solid var(--line);margin-right:4px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.doclist li{margin:.25em 0}
+'@
+$passthrough = @'
+<script>
+// Pass the page's own query string (the auditor's time-limited access token) on to every relative link, once.
+window.passToken=function(scope){var q=location.search;if(!q)return;(scope||document).querySelectorAll('a[href]:not([data-pt])').forEach(function(a){var h=a.getAttribute('href');a.setAttribute('data-pt','');if(/^(https?:|mailto:|#)/.test(h))return;var p=h.split('#');a.setAttribute('href',p[0]+(p[0].indexOf('?')<0?q:'&'+q.slice(1))+(p[1]?'#'+p[1]:''))})};
+document.addEventListener('DOMContentLoaded',function(){passToken()});
+</script>
+'@
+function Page([string] $title, [string] $bodyHtml, [string] $back) {
+    "<!doctype html><html lang=`"en`"><head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width,initial-scale=1`"><title>$([Net.WebUtility]::HtmlEncode($title))</title><style>$css</style>$passthrough</head><body>" +
+    "<header>$back<div class=`"meta`">azure-iac-lab compliance evidence - commit $($commit.Substring(0, [Math]::Min(7, $commit.Length))) - generated $stamp</div></header><main>$bodyHtml</main></body></html>"
+}
+
+# ---- Build -------------------------------------------------------------------
+if (Test-Path $OutDir) { Get-ChildItem $OutDir -Force | Remove-Item -Recurse -Force }  # empty it (the folder itself may be in use)
+New-Item -ItemType Directory -Force -Path (Join-Path $OutDir 'docs') | Out-Null
+
+foreach ($doc in $data.Documents) {
+    switch ($doc.Type) {
+        'Generated' {
+            $g, $arg = $doc.Source -split ':', 2
+            $md = switch ($g) {
+                'SoA' { Gen-SoA }; 'Inventory' { Gen-Inventory }; 'Poam' { Gen-Poam }; 'Changelog' { Gen-Changelog }
+                'Evidence' { Gen-Evidence }; 'Ssp' { Gen-Ssp }; 'CsfProfile' { Gen-CsfProfile }; 'Cis' { Gen-Cis }
+                'FrameworkMatrix' { Gen-FrameworkMatrix $arg }
+            }
+            $md = "# $($doc.Title)`n`n> **Generated** on every merge from the control catalog, the Terraform code and git history. Never edited by hand.`n`n" + $md
+        }
+        'Reference' { $md = Get-Content (Join-Path $root $doc.Source) -Raw }
+        default     { $md = Expand-Tokens (Get-Content (Join-Path $root 'compliance' 'documents' $doc.Source) -Raw) }
+    }
+    $usedBy = @($data.Frameworks | Where-Object { $_.Documents -contains $doc.Id } | ForEach-Object { $_.Id })
+    $meta = "<p class=`"meta`"><b>$($doc.Id)</b> - $($doc.Type) - owner: $($doc.Owner) - review: $($doc.Review)" +
+            $(if ($usedBy) { " - used by: $($usedBy -join ', ')" } else { '' }) + '</p>'
+    $html = $meta + (ConvertFrom-Markdown -InputObject $md).Html
+    Set-Content -Path (Join-Path $OutDir 'docs' "$($doc.Id).html") -Value (Page "$($doc.Id) - $($doc.Title)" $html '<a href="../index.html">&larr; All frameworks</a>') -Encoding utf8
+}
+
+# Index: all data inline, rendered client-side; #<framework id> deep-links.
+$fwData = foreach ($fw in $data.Frameworks) {
+    $rows = if ($fw.Id -eq 'NIST-800-53') { @($data.Controls | ForEach-Object { [pscustomobject]@{ Status = $_.Status } }) } else { @(FrameworkRows $fw.Id) }
+    [ordered]@{
+        id = $fw.Id; name = $fw.Name; kind = $fw.Kind; publisher = $fw.Publisher; license = $fw.License; policy = $fw.Policy
+        mapped = $rows.Count
+        implemented = @($rows | Where-Object Status -in 'Implemented', 'Inherited').Count
+        gaps = @($gaps | Where-Object { $_.RequiredBy -contains $fw.Id }).Count
+        docs = @($fw.Documents | ForEach-Object { [ordered]@{ id = $_; title = $docById[$_].Title; type = $docById[$_].Type } })
+    }
+}
+$json = @{ frameworks = @($fwData); commit = $commit; stamp = $stamp; docs = @($data.Documents | ForEach-Object { [ordered]@{ id = $_.Id; title = $_.Title; type = $_.Type } }) } | ConvertTo-Json -Depth 6 -Compress
+$json = $json -replace '</', '<\/'
+$indexBody = @"
+<h1>Compliance evidence</h1>
+<p>Choose the framework being audited to see every document that supports it. Everything here is generated from the environment's source repository on each merged pull request; nothing is maintained by hand.</p>
+<div class="grid"><nav id="fws" aria-label="Frameworks"></nav><section class="panel" id="panel" aria-live="polite"></section></div>
+<script>
+var D=$json;
+var nav=document.getElementById('fws'),panel=document.getElementById('panel');
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function show(id){var f=D.frameworks.filter(function(x){return x.id===id})[0]||D.frameworks[0];
+ Array.prototype.forEach.call(nav.children,function(b){b.setAttribute('aria-pressed',b.dataset.id===f.id)});
+ var byType={};f.docs.forEach(function(d){(byType[d.type]=byType[d.type]||[]).push(d)});
+ var h='<h2 style="margin-top:0">'+esc(f.name)+'</h2><p class="meta">'+esc(f.kind)+' - '+esc(f.publisher)+' - '+esc(f.license)+(f.policy?' - measured by Azure Policy: '+esc(f.policy):'')+'</p>'+
+  '<p><span class="pill">'+f.mapped+' controls mapped</span><span class="pill">'+f.implemented+' implemented or inherited</span><span class="pill">'+f.gaps+' open gaps</span></p>';
+ Object.keys(byType).forEach(function(t){h+='<h3>'+esc(t)+'</h3><ul class="doclist">'+byType[t].map(function(d){return '<li><a href="docs/'+esc(d.id)+'.html">'+esc(d.title)+'</a> <span class="meta">'+esc(d.id)+'</span></li>'}).join('')+'</ul>'});
+ panel.innerHTML=h;passToken(panel);if(location.hash!=='#'+f.id)history.replaceState(null,'',location.search+'#'+f.id)}
+D.frameworks.forEach(function(f){var b=document.createElement('button');b.className='fw';b.dataset.id=f.id;b.innerHTML=esc(f.name)+'<small>'+esc(f.kind)+' - '+f.gaps+' open gaps</small>';b.onclick=function(){show(f.id)};nav.appendChild(b)});
+show(decodeURIComponent(location.hash.slice(1)));
+</script>
+"@
+Set-Content -Path (Join-Path $OutDir 'index.html') -Value (Page 'Compliance evidence - azure-iac-lab' $indexBody '') -Encoding utf8
+Write-Host "Built $(@($data.Documents).Count) documents + index.html in $OutDir"

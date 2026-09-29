@@ -15,6 +15,7 @@ and approved before any stage is committed.
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and DR drills toggled by PR | ✅ done (06a, 06r, 06b, 06c; first full drill passed 2026-09-28) |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
+| C | **Compliance program** (decided 2026-09-28): audit-ready evidence for ISO/IEC 27001 (+27017/27018/27701), CIS Azure, NIST CSF 2.0, 800-53, 800-171, SOC 2, PCI DSS, HIPAA, FERPA, MCSB - see `compliance/README.md` | in progress (C1a) |
 
 ---
 
@@ -356,6 +357,26 @@ stage 07 gives prod something that serves requests.
 - **Drill safety for the app:** `dr_mode = "drill"` must switch off the
   app's real-world side effects (outbound email, scheduled jobs) in the
   Canada Central copy - the old `dr_test_mode` idea from stage 06.
+
+## C - Compliance program
+
+Decided 2026-09-28 (owner): **alignment with evidence** for every framework
+above, within the $100/month budget, as if the system held education, health
+and card data. Built into every change from now on: a PR that changes the
+environment also updates its controls and documents; the pipeline refuses
+unmapped resources. Budget-blocked controls are priced and documented with
+what would be done. Separation of duties: accepted risk (one person).
+Evidence reaches auditors as one private, time-limited link.
+
+| Phase | Scope | Status |
+|---|---|---|
+| C1a | Catalog structure, first 51 controls (ISO 27001 / CSF 2.0 / 800-171 mappings), all documents as wireframes, completeness check, evidence site | in progress |
+| C1b | Full control lists per framework (from Azure Policy built-in initiatives) | planned |
+| C1c | Official crosswalks replace author-judgement mappings (downloads, owner approval first) | planned |
+| C2 | Built-in initiatives assigned audit-only via Terraform | planned |
+| C3 | Private evidence storage + publishing | planned |
+| C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | planned |
+| C5 | Organizational documents with the owner | planned |
 
 ## Backlog (not scheduled; each needs the owner's go-ahead)
 

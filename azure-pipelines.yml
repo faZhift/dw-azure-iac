@@ -43,9 +43,13 @@
 # agent must be started with run-clean.cmd - see docs/01-cicd-setup.md.
 # Detect Changes uses `powershell:` because it has real logic.
 
-# Only changes that can affect what gets deployed start a run: Terraform
-# code (.tf), provider lock files, scripts Terraform runs (.ps1), and
-# this pipeline definition. Include-only on purpose - Azure DevOps
+# Only changes that can affect what gets deployed - or the compliance
+# evidence published about it - start a run: Terraform code (.tf),
+# provider lock files, scripts Terraform runs (.ps1), this pipeline
+# definition, the compliance catalog and documents (compliance/), and
+# the runbooks the evidence links to (docs/). A docs-only change runs
+# Validate (which rebuilds the evidence) but no Terraform chain.
+# Include-only on purpose - Azure DevOps
 # doesn't reliably let a wildcard exclude carve files back out of an
 # overlapping include (PRs #4 and #5 taught us that).
 trigger:
@@ -58,11 +62,13 @@ trigger:
       - terraform/**/.terraform.lock.hcl
       - terraform/**/*.ps1
       - azure-pipelines.yml
+      - compliance/**
+      - docs/**
 
 # No `pr:` block on purpose: YAML pr: triggers only work for GitHub and
 # Bitbucket. PR dry runs come from a build-validation branch policy on
 # main (docs/01-cicd-setup.md Step 9), path filter
-# /terraform/*;/azure-pipelines.yml;!*.md.
+# /terraform/*;/azure-pipelines.yml;/compliance/*;/docs/*.
 
 # Every `terraform init` uses -reconfigure (the agent keeps .terraform
 # folders between runs; -reconfigure accepts changed backend settings
@@ -161,6 +167,26 @@ stages:
               terraform -chdir="$(prodDrDir)" validate || exit /b 1
               terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1
             displayName: "terraform fmt -check && terraform validate (every root)"
+
+      # The compliance catalog must be complete and consistent (every new
+      # resource type mapped to controls, every evidence link valid), and
+      # the audit evidence site is rebuilt from this exact commit. Full git
+      # history (fetchDepth: 0) for the change log. PowerShell 7 (pwsh).
+      - job: Compliance
+        displayName: "Compliance check + evidence site"
+        steps:
+          - checkout: self
+            fetchDepth: 0
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-Compliance.ps1"
+              exit $LASTEXITCODE
+            displayName: "Compliance completeness check"
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir "$(Build.ArtifactStagingDirectory)/compliance-site"
+            displayName: "Build the compliance evidence site"
+          - publish: "$(Build.ArtifactStagingDirectory)/compliance-site"
+            artifact: compliance-site
+            displayName: "Publish the site as a pipeline artifact (download to review)"
 
   # ---------------------------------------------------------------------
   # Detect Changes: which chains does this commit touch? Sets five output
