@@ -24,3 +24,6 @@ Thumbs.db
 # Saved plans (terraform plan -out=...) can contain sensitive values - never commit them.
 *.tfplan
 tfplan
+
+# Generated compliance site (built locally or in the pipeline; never committed)
+out/

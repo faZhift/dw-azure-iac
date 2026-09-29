@@ -1,0 +1,42 @@
+# Business continuity and disaster recovery plan
+
+> **Status: populated** from the deployed system. It changes only through pull requests, in the same PR as the change it describes.
+
+## 1. Objectives
+
+| | Target | Measured |
+|---|---|---|
+| Recovery time objective (RTO: how long until service is back) | 2 hours (approved by the system owner, 2026-09-28) | Geo-restore about 48 minutes (builds 57 and 69) plus approvals |
+| Recovery point objective (RPO: how much data can be lost) | 1 hour (approved by the system owner, 2026-09-28) | Geo-backups lag up to about 1 hour (Microsoft) |
+
+## 2. Strategy
+
+- **Primary** West US; **pre-staged recovery site** in Canada Central (no
+  database until needed, so it costs nothing idle).
+- **Data:** geo-redundant backups; geo-restore into Canada Central; failback
+  by database copy (planned) or geo-restore (if Canada Central is down).
+- **Address:** prod's DNS alias moves with the database, so clients keep the
+  same connection string.
+- **Control plane:** the pipeline can deploy with any single region down;
+  Terraform state is replicated to three regions.
+
+## 3. Procedures
+
+- Failover, failback and drills: {{link:REF-DR-RUNBOOK}}
+- Region, state-storage and Azure DevOps outages: {{link:REF-BREAK-GLASS}}
+
+## 4. Testing
+
+Full drill 2026-09-27/28, all paths passed (see the runbook's drill history).
+☐ Drill after every significant change to the data layer, and at least
+annually (owner decides when; no fixed schedule).
+
+## 5. Related controls
+
+{{control:CP-2}}
+
+{{control:CP-4}}
+
+{{control:CP-9}}
+
+{{control:CP-10}}

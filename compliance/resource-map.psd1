@@ -1,0 +1,36 @@
+# Every Terraform resource type used in terraform/, and the controls
+# (compliance/controls) it helps implement. The completeness check fails
+# a pull request that introduces a resource type missing from this list -
+# so nothing new is deployed without someone deciding what it means for
+# compliance (and whether it needs its own diagnostic setting).
+@{
+    ResourceTypes = @(
+        @{ Type = 'azurerm_resource_group';                       Controls = @('CM-8', 'CM-12');          Note = 'Tagged containers per environment and region' }
+        @{ Type = 'azurerm_virtual_network';                      Controls = @('SC-7');                   Note = 'DMZ and internal networks, non-overlapping ranges' }
+        @{ Type = 'azurerm_subnet';                               Controls = @('SC-7', 'CM-7');           Note = 'App and data tiers separated' }
+        @{ Type = 'azurerm_network_security_group';               Controls = @('SC-7', 'CM-7');           Note = 'Deny-by-default rules' }
+        @{ Type = 'azurerm_subnet_network_security_group_association'; Controls = @('SC-7');            Note = 'Every subnet has an NSG' }
+        @{ Type = 'azurerm_virtual_network_peering';              Controls = @('SC-7');                   Note = 'DMZ-internal connectivity, filtered by NSGs' }
+        @{ Type = 'azurerm_network_watcher';                      Controls = @('SI-4');                   Note = 'Required for flow logs' }
+        @{ Type = 'azurerm_network_watcher_flow_log';             Controls = @('SI-4', 'AU-2', 'AU-12');  Note = 'Network traffic records + traffic analytics' }
+        @{ Type = 'azurerm_log_analytics_workspace';              Controls = @('AU-2', 'AU-9', 'AU-11');  Note = 'Central log store, retention and caps' }
+        @{ Type = 'azurerm_monitor_diagnostic_setting';           Controls = @('AU-2', 'AU-12');          Note = 'Per-resource audit logging (owner rule: every resource its own setting)' }
+        @{ Type = 'azurerm_storage_account';                      Controls = @('SC-8', 'SC-28', 'CP-6', 'CP-9'); Note = 'State storage and replicas; flow-log storage' }
+        @{ Type = 'azurerm_storage_container';                    Controls = @('CP-9', 'AC-3');           Note = 'Private containers' }
+        @{ Type = 'azurerm_storage_object_replication';           Controls = @('CP-6');                   Note = 'State replicated to two other regions' }
+        @{ Type = 'azurerm_role_assignment';                      Controls = @('AC-2', 'AC-3', 'AC-6');   Note = 'All access granted as code' }
+        @{ Type = 'azurerm_key_vault';                            Controls = @('SC-12', 'AC-3');          Note = 'Secrets store, RBAC authorization' }
+        @{ Type = 'azurerm_key_vault_secret';                     Controls = @('SC-12', 'IA-5');          Note = 'Password-free connection string' }
+        @{ Type = 'azurerm_mssql_server';                         Controls = @('IA-2', 'SC-8', 'AC-3');   Note = 'Entra-only authentication, TLS 1.2' }
+        @{ Type = 'azurerm_mssql_database';                       Controls = @('CP-9', 'SC-28', 'CP-10'); Note = 'Backups, TDE, geo-restore / copy for DR' }
+        @{ Type = 'azapi_resource';                               Controls = @('CP-9', 'SC-28');          Note = 'Free-offer databases (dev, test)' }
+        @{ Type = 'azurerm_mssql_firewall_rule';                  Controls = @('SC-7');                   Note = 'Admin IP only' }
+        @{ Type = 'azurerm_mssql_virtual_network_rule';           Controls = @('SC-7');                   Note = 'App subnet only' }
+        @{ Type = 'azurerm_mssql_server_extended_auditing_policy'; Controls = @('AU-2', 'AU-12');         Note = 'Server-wide audit of logins and queries' }
+        @{ Type = 'azurerm_mssql_server_microsoft_support_auditing_policy'; Controls = @('AU-2', 'SA-9'); Note = 'Audits Microsoft support engineers'' actions' }
+        @{ Type = 'azurerm_mssql_server_dns_alias';               Controls = @('CP-7', 'CP-10');          Note = 'Drill alias' }
+        @{ Type = 'azapi_resource_action';                        Controls = @('CP-7', 'CP-10');          Note = 'Prod DNS alias create / failover / failback' }
+        @{ Type = 'azurerm_consumption_budget_subscription';      Controls = @('CA-7');                   Note = 'Cost anomaly detection (availability / capacity)' }
+        @{ Type = 'random_string';                                Controls = @('CM-8');                   Note = 'Unique storage account name suffix' }
+    )
+}

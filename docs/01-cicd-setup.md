@@ -152,7 +152,7 @@ branches).
 
 | Stage | Needs Azure auth? | When it runs |
 |-------|--------------------|--------------|
-| `Validate` | No: checks the agent's Terraform version matches `terraformVersion`, then `fmt`/`validate` of every root | every merge and every pull request (PR) |
+| `Validate` | No: checks the agent's Terraform version matches `terraformVersion`, then `fmt`/`validate` of every root; its **Compliance** job runs the compliance completeness check and builds the evidence site (artifact `compliance-site`) | every merge and every pull request (PR) |
 | `DetectChanges` | No: `git diff` of this commit against its parent | every run; sets the flags that decide which chains run |
 | `Plan<X>` (first of each chain: `PlanSharedState`, `PlanSharedSubscription`, `PlanSharedWus`, `PlanSharedCnc`, `PlanSharedSqlAlias`, then `PlanDev`, `PlanProdDR`) | Yes, reads real Azure state | on merges **and PRs** (the PR's dry run), when the chain's flag is set |
 | `Plan<X>` (later in a chain: `PlanTest`, `PlanProd`) | Yes | merges only, after the previous stage |
@@ -264,8 +264,12 @@ az repos policy build create `
   --manual-queue-only false `
   --queue-on-source-update-only false `
   --valid-duration 0 `
-  --path-filter "/terraform/*;/azure-pipelines.yml;!*.md"
+  --path-filter "/terraform/*;/azure-pipelines.yml;!/terraform/*.md;/compliance/*;/docs/*"
 ```
+
+(Since the compliance program, 2026-09-28: `compliance/` and `docs/`
+are included so a PR that changes only audit documents or runbooks still
+gets its compliance check; Terraform READMEs stay excluded.)
 
 (`az repos show --repository dw-azure-iac --query id` gives the repo
 ID. `--valid-duration` has to be `0` when
