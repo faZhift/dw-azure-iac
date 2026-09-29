@@ -41,7 +41,7 @@
             Status         = 'Implemented'
             Responsibility = 'Customer'
             Implementation = 'Security settings are declared in code and reviewed per PR: TLS 1.2 minimum on SQL and storage, HTTPS-only storage, no anonymous blob access, Entra-only SQL, RBAC-authorized Key Vault, identity-only state storage, deny-by-default NSGs.'
-            Evidence       = @('repo:terraform/modules', 'doc:PLAN-CONFIG')
+            Evidence       = @('repo:terraform/modules', 'doc:PLAN-CONFIG', 'policy:pa-iaclab-audit-cis-azure-2-0-0')
             Mappings       = @{ 'ISO27001' = @('A.8.9'); 'NIST-CSF' = @('PR.PS-01'); 'NIST-800-171' = @('03.04.02') }
             MappingSource  = 'Author judgement; to verify against official crosswalks (C1c)'
         }

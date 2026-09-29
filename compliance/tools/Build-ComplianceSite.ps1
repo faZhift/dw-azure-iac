@@ -153,7 +153,7 @@ function Gen-Changelog {
     $md
 }
 function Gen-Cis {
-    "Results of the Azure Policy initiative **CIS Microsoft Azure Foundations Benchmark v2.0.0** appear here once phase C2 assigns it (audit-only). Until then, known CIS-relevant gaps:`n`n" +
+    "The CIS Microsoft Azure Foundations Benchmark v2.0.0 is measured continuously by the report-only Azure Policy assignment ``pa-iaclab-audit-cis-azure-2-0-0`` (subscription scope; in the Azure portal: Policy > Compliance). Per-recommendation results are copied into this page by the publishing stage (phase C3). Known CIS-relevant gaps:`n`n" +
     (GapsTable ($gaps | Where-Object { $_.RequiredBy -contains 'CIS-AZURE' }))
 }
 

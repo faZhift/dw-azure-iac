@@ -370,10 +370,10 @@ Evidence reaches auditors as one private, time-limited link.
 
 | Phase | Scope | Status |
 |---|---|---|
-| C1a | Catalog structure, first 51 controls (ISO 27001 / CSF 2.0 / 800-171 mappings), all documents as wireframes, completeness check, evidence site | in progress |
+| C1a | Catalog structure, first 51 controls (ISO 27001 / CSF 2.0 / 800-171 mappings), all documents as wireframes, completeness check, evidence site | ✅ done (PR #39) |
 | C1b | Full control lists per framework (from Azure Policy built-in initiatives) | planned |
 | C1c | Official crosswalks replace author-judgement mappings (downloads, owner approval first) | planned |
-| C2 | Built-in initiatives assigned audit-only via Terraform | planned |
+| C2 | Built-in initiatives assigned audit-only via Terraform: 10 assignments `pa-iaclab-audit-*` in `shared/subscription` | in progress (PR open) |
 | C3 | Private evidence storage + publishing | planned |
 | C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | planned |
 | C5 | Organizational documents with the owner | planned |

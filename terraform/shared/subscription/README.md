@@ -8,6 +8,7 @@ region's outage blocks changing them:
 |---|---|---|
 | Cost budget | `budget-iaclab-monthly` | Emails at 50%, 80%, 90% of $100/month actual spend |
 | Activity Log diagnostic setting | `activity-log-to-log-iaclab-platform-wus` | Sends the subscription's Activity Log (every create, change, delete and role assignment, by whom) to the platform workspace |
+| 10 report-only policy assignments | `pa-iaclab-audit-*` | Measure the subscription against CIS Azure, NIST CSF, ISO 27001/27002/27017, NIST 800-53/800-171, SOC 2, PCI DSS and HITRUST/HIPAA (see below) |
 
 The Activity Log setting refers to the workspace (in [`../wus`](../wus/README.md))
 by its resource ID as a string, so planning this root never reads West US.
@@ -39,3 +40,34 @@ loads it automatically. On a fresh PC, copy `example.tfvars` to
 `budget.auto.tfvars` and fill in the address before running `plan` -
 without it, the plan stops with a message saying so.
 
+
+## Compliance measurement (report-only policy assignments)
+
+Ten of Microsoft's built-in regulatory-compliance initiatives are assigned
+to the subscription with **enforcement off** (`enforce = false`, i.e.
+`DoNotEnforce`). They evaluate every resource continuously and report per
+framework control. They never deny, deploy or modify anything, and cost
+nothing for Azure resources. Results: Azure portal → Policy → Compliance, and
+(from phase C3) the published compliance evidence.
+
+| Assignment | Framework | Managed identity |
+|---|---|---|
+| `pa-iaclab-audit-cis-azure-2-0-0` | CIS Microsoft Azure Foundations Benchmark v2.0.0 | - |
+| `pa-iaclab-audit-nist-csf-2-0` | NIST CSF 2.0 | - |
+| `pa-iaclab-audit-iso27001-2022` | ISO/IEC 27001:2022 | - |
+| `pa-iaclab-audit-iso27002-2022` | ISO/IEC 27002:2022 | - |
+| `pa-iaclab-audit-iso27017-2015` | ISO/IEC 27017:2015 | - |
+| `pa-iaclab-audit-nist-800-53-r5` | NIST SP 800-53 Rev. 5 | yes, no roles |
+| `pa-iaclab-audit-nist-800-171-r3` | NIST SP 800-171 Rev. 3 | - |
+| `pa-iaclab-audit-soc2-type2` | SOC 2 Type 2 | - |
+| `pa-iaclab-audit-pci-dss-4-0-1` | PCI DSS v4.0.1 | yes, no roles |
+| `pa-iaclab-audit-hipaa-hitrust` | HITRUST/HIPAA | yes, no roles |
+
+Three initiatives contain a few deploy/modify policies, so Azure requires
+their assignments to have a managed identity. It is given **no roles**, so
+with enforcement off it can't change anything. Its location (`westus`) is
+metadata only; policy evaluation is global and survives any region outage.
+
+To make a rule *enforcing* later: only after the environment passes it, by
+PR, one rule at a time (for example, a separate assignment of that single
+policy with enforcement on).
