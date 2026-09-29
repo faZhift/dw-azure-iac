@@ -113,3 +113,74 @@ import {
   to = azurerm_consumption_budget_subscription.monthly
   id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Consumption/budgets/budget-iaclab-monthly"
 }
+
+# ---------------------------------------------------------------------
+# Compliance measurement (phase C2, approved 2026-09-28): Microsoft's
+# built-in regulatory-compliance initiatives, assigned to the whole
+# subscription in REPORT-ONLY mode (enforce = false, i.e. enforcement
+# mode DoNotEnforce). They evaluate every resource and report compliant
+# / non-compliant per framework control; they never deny, deploy or
+# modify anything. Evaluation is free for Azure resources.
+#
+# Three initiatives (NIST SP 800-53, PCI DSS, HITRUST/HIPAA) contain a
+# few deploy/modify policies, so Azure requires those assignments to
+# have a managed identity. It gets NO role assignments: with enforcement
+# off and no permissions, it can't change anything even if a
+# remediation were started. Its location is metadata only - policy
+# evaluation is global, so no region outage affects it.
+#
+# No diagnostic settings: assignments have no log categories. Policy
+# decisions reach the platform workspace through the Activity Log's
+# "Policy" category (above). See compliance/README.md.
+# ---------------------------------------------------------------------
+locals {
+  audit_initiatives = {
+    "cis-azure-2-0-0" = { display = "CIS Microsoft Azure Foundations Benchmark v2.0.0", id = "06f19060-9e68-4070-92ca-f15cc126059e", identity = false }
+    "nist-csf-2-0"    = { display = "NIST CSF v2.0", id = "184a0e05-7b06-4a68-bbbe-13b8353bc613", identity = false }
+    "iso27001-2022"   = { display = "ISO/IEC 27001:2022", id = "5e4ff661-23bf-42fa-8e3a-309a55091cc7", identity = false }
+    "iso27002-2022"   = { display = "ISO/IEC 27002:2022", id = "e3030e83-88d5-4f23-8734-6577a2c97a32", identity = false }
+    "iso27017-2015"   = { display = "ISO/IEC 27017:2015", id = "f48ecfa6-581c-43f9-8141-cd4adc72cf26", identity = false }
+    "nist-800-53-r5"  = { display = "NIST SP 800-53 Rev. 5", id = "179d1daa-458f-4e47-8086-2a68d0d6c38f", identity = true }
+    "nist-800-171-r3" = { display = "NIST SP 800-171 Rev. 3", id = "38916c43-6876-4971-a4b1-806aa7e55ccc", identity = false }
+    "soc2-type2"      = { display = "SOC 2 Type 2", id = "4054785f-702b-4a98-9215-009cbd58b141", identity = false }
+    "pci-dss-4-0-1"   = { display = "PCI DSS v4.0.1", id = "a06d5deb-24aa-4991-9d58-fa7563154e31", identity = true }
+    "hipaa-hitrust"   = { display = "HITRUST/HIPAA", id = "a169a624-5599-4385-a696-c8d643089fab", identity = true }
+  }
+
+  # SOC 2 Type 2 has three required parameters, all for Kubernetes
+  # containers. No Kubernetes exists here, so they never evaluate
+  # anything; the values are Microsoft's own examples.
+  audit_initiative_parameters = {
+    "soc2-type2" = {
+      "allowedContainerImagesRegex-febd0533-8e55-448f-b837-bd0e06f16469" = { value = "^.+azurecr.io/.+$" }
+      "cpuLimit-e345eecc-fa47-480f-9e88-67dcc122b164"                    = { value = "200m" }
+      "memoryLimit-e345eecc-fa47-480f-9e88-67dcc122b164"                 = { value = "1Gi" }
+    }
+  }
+}
+
+resource "azurerm_subscription_policy_assignment" "audit" {
+  for_each = local.audit_initiatives
+
+  name                 = "pa-iaclab-audit-${each.key}"
+  display_name         = "Audit only: ${each.value.display}"
+  description          = "Report-only measurement of ${each.value.display} (compliance phase C2). Enforcement is off: nothing is denied, deployed or modified. Managed by Terraform (terraform/shared/subscription)."
+  subscription_id      = data.azurerm_subscription.current.id
+  policy_definition_id = "/providers/Microsoft.Authorization/policySetDefinitions/${each.value.id}"
+  enforce              = false
+
+  location = each.value.identity ? "westus" : null
+  dynamic "identity" {
+    for_each = each.value.identity ? [1] : []
+    content {
+      type = "SystemAssigned"
+    }
+  }
+
+  parameters = contains(keys(local.audit_initiative_parameters), each.key) ? jsonencode(local.audit_initiative_parameters[each.key]) : null
+}
+
+output "audit_policy_assignment_ids" {
+  description = "The report-only compliance initiative assignments (compliance evidence)."
+  value       = { for k, a in azurerm_subscription_policy_assignment.audit : k => a.id }
+}

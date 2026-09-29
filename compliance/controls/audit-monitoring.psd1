@@ -102,10 +102,10 @@
             Title          = 'Continuous monitoring'
             Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Every merge re-plans the affected Terraform roots (showing any drift in what it touches) and regenerates this compliance evidence; the Microsoft Cloud Security Benchmark is assessed continuously by Defender for Cloud (free tier).'
-            Evidence       = @('repo:azure-pipelines.yml', 'doc:GEN-EVIDENCE')
+            Implementation = 'Ten Microsoft built-in regulatory-compliance initiatives are assigned to the subscription in report-only mode (CIS Azure v2.0.0, NIST CSF 2.0, ISO/IEC 27001:2022, 27002:2022, 27017:2015, NIST SP 800-53 Rev. 5, 800-171 Rev. 3, SOC 2 Type 2, PCI DSS v4.0.1, HITRUST/HIPAA): Azure Policy evaluates every resource against them continuously, at no cost. The Microsoft Cloud Security Benchmark is assessed by Defender for Cloud (free tier). Every merge re-plans the affected Terraform roots (showing any drift in what it touches) and regenerates this compliance evidence.'
+            Evidence       = @('repo:terraform/shared/subscription/main.tf', 'policy:pa-iaclab-audit-* (10 assignments)', 'repo:azure-pipelines.yml', 'doc:GEN-EVIDENCE')
             Gaps           = @(
-                @{ Id = 'GAP-CA-POLICY'; Description = 'The chosen frameworks are not yet measured by Azure Policy.'; Blocker = 'Planned'; Cost = '$0 (Azure Policy is free for Azure resources)'; RequiredBy = @('ISO27001', 'CIS-AZURE', 'NIST-CSF', 'NIST-800-53', 'NIST-800-171', 'SOC2', 'PCI-DSS', 'HIPAA'); Remediation = 'Phase C2: assign the built-in initiatives in audit-only mode via Terraform.' }
+                @{ Id = 'GAP-CA-POLICY-RESULTS'; Description = 'Policy compliance results are visible in Azure but not yet copied into the published evidence.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'CIS-AZURE', 'NIST-CSF', 'NIST-800-53', 'NIST-800-171', 'SOC2', 'PCI-DSS', 'HIPAA'); Remediation = 'Phase C3: the publishing stage exports each assignment''s compliance summary into the evidence site on every merge.' }
                 @{ Id = 'GAP-CA-DRIFT'; Description = 'No scheduled drift detection across all roots.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'NIST-800-53'); Remediation = 'Phase C4: nightly read-only plan of every root, alerting on any difference.' }
             )
             Mappings       = @{ 'ISO27001' = @('A.5.36', 'A.8.16'); 'NIST-CSF' = @('DE.CM-09', 'ID.IM-01'); 'NIST-800-171' = @('03.12.03') }
