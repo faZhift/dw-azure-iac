@@ -1,0 +1,531 @@
+"""Generates azure-pipelines.yml - the ONLY way that file changes.
+
+azure-pipelines.yml is long and highly repetitive (a Plan/Apply pair per
+Terraform root, each with the same init/plan/apply script), so it is built
+from this script instead of being edited by hand. Change the pipeline by
+changing this script, run it, and commit both files in the same PR.
+
+    python scripts/generate-pipeline.py          # rewrite azure-pipelines.yml
+    python scripts/generate-pipeline.py --check  # exit 1 if it's out of date
+
+The pipeline's Validate stage runs --check, so a hand edit to the YAML (or a
+script change without regenerating) fails the pull request. Python 3,
+standard library only.
+"""
+import os
+import sys
+
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # repo root
+
+PR = "eq(variables['Build.Reason'], 'PullRequest')"
+NOT_PR = "ne(variables['Build.Reason'], 'PullRequest')"
+
+def flag(name):
+    return f"dependencies.DetectChanges.outputs['Detect.flags.{name}']"
+
+def init_cmd(key, ind):
+    return (f'{ind}terraform init -reconfigure -input=false '
+            f'-backend-config="resource_group_name=$(TFSTATE_RG)" '
+            f'-backend-config="storage_account_name=$(TFSTATE_SA)" '
+            f'-backend-config="container_name=tfstate" -backend-config="key={key}" || exit /b 1')
+
+def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '):
+    envblock = ''
+    if env:
+        envblock = f'\n{ind}          env:\n' + ''.join(f'{ind}            {k}: {v}\n' for k, v in env.items())
+        envblock = envblock.rstrip('\n')
+    dep = '\n'.join(f'{ind}    - {d}' for d in depends)
+    return f'''{ind}- stage: Plan{sid}
+{ind}  displayName: "Plan {display} (dry run)"
+{ind}  dependsOn:
+{dep}
+{ind}  condition: {condition}
+{ind}  pool:
+{ind}    name: "local-pc"
+{ind}  jobs:
+{ind}    - job: TerraformPlan
+{ind}      steps:
+{ind}        - script: |
+{ind}            cd /d "$({dirvar})"
+{init_cmd(key, ind + '            ')}
+{ind}            terraform plan -input=false -detailed-exitcode -out=tfplan
+{ind}            set rc=%ERRORLEVEL%
+{ind}            if "%rc%"=="1" exit /b 1
+{ind}            if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+{ind}            exit /b 0
+{ind}          name: plan
+{ind}          displayName: "terraform init + plan ({display.lower()})"{envblock}
+
+{ind}        - publish: "$({dirvar})/tfplan"
+{ind}          artifact: tfplan-{sid}
+'''
+
+def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps=''):
+    envblock = ''
+    if env:
+        envblock = f'\n{ind}                env:\n' + ''.join(f'{ind}                  {k}: {v}\n' for k, v in env.items())
+        envblock = envblock.rstrip('\n')
+    return f'''{ind}- stage: Apply{sid}
+{ind}  displayName: "Apply {display} ({gate_note})"
+{ind}  dependsOn: Plan{sid}
+{ind}  # Real merges only, and only when the plan has something to change.
+{ind}  # succeeded('Plan{sid}'), NOT a bare succeeded(): with no arguments it
+{ind}  # checks EVERY earlier stage in the dependency graph, and an earlier
+{ind}  # apply that skipped itself (nothing to change) counts as not
+{ind}  # succeeded - which silently skipped this apply in build 55.
+{ind}  condition: and(succeeded('Plan{sid}'), {NOT_PR}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+{ind}  pool:
+{ind}    name: "local-pc"
+{ind}  jobs:
+{ind}    - deployment: TerraformApply
+{ind}      environment: {environment}
+{ind}      strategy:
+{ind}        runOnce:
+{ind}          deploy:
+{ind}            steps:
+{ind}              - download: current
+{ind}                artifact: tfplan-{sid}
+{ind}              - script: |
+{ind}                  cd /d "$({dirvar})"
+{init_cmd(key, ind + '                  ')}
+{ind}                  terraform apply -input=false "$(Pipeline.Workspace)/tfplan-{sid}/tfplan" || exit /b 1
+{ind}                displayName: "terraform apply ({display.lower()}, from saved plan)"{envblock}
+''' + post_steps
+
+def after(prev):
+    """Condition for the next plan in a chain: the previous plan succeeded
+    and its apply either succeeded or had nothing to do. Never on a PR -
+    a PR's dry run stops at the first plan of each chain."""
+    return (f"and(succeeded('Plan{prev}'), in(dependencies.Apply{prev}.result, 'Succeeded', 'Skipped'), {NOT_PR})")
+
+def first(flagname, shared_sid):
+    return (f"and(succeeded('Plan{shared_sid}'), in(dependencies.Apply{shared_sid}.result, 'Succeeded', 'Skipped'))")
+
+BUDGET_ENV = {'TF_VAR_budget_alert_emails': '$(BUDGET_ALERT_EMAILS)'}
+
+
+# ---- Post-apply checks (stage 06c). They read the root's outputs after
+# ---- the apply, so they know which switch is on; each is a no-op when
+# ---- its switch is off. Indented for a deployment job's steps list.
+LOGIN = r"$(System.DefaultWorkingDirectory)\terraform\scripts\test-sql-login.ps1"
+
+PROD_DR_CHECK = """
+                # Stage 06c: in "drill" or "failover" mode, prove the restored
+                # database is usable - an Entra ID login with full certificate
+                # checking - not just that Terraform created it.
+                - powershell: |
+                    Set-Location "$(prodDrDir)"
+                    $mode = terraform output -raw dr_mode
+                    switch ($mode) {
+                        'drill'    { $address = terraform output -raw drill_alias_fqdn }
+                        'failover' { $address = terraform output -raw sql_server_fqdn }
+                        default    { Write-Host "dr_mode is '$mode' - no restored database to check."; exit 0 }
+                    }
+                    & "LOGIN" -Address $address -Database (terraform output -raw sql_database_name) -ExpectedServer (terraform output -raw sql_server_name)
+                    exit $LASTEXITCODE
+                  displayName: "Check the restored database is usable (drill / failover only)"
+""".replace('LOGIN', LOGIN)
+
+PROD_CHECK = """
+                # Stage 06c: during a failback drill, prove the database rebuilt
+                # from the Disaster Recovery copy is usable.
+                - powershell: |
+                    Set-Location "$(prodDir)"
+                    $drill = terraform output -raw failback_drill
+                    if ($drill -eq 'off') { Write-Host "failback_drill is off - nothing to check."; exit 0 }
+                    & "LOGIN" -Address (terraform output -raw sql_server_fqdn) -Database (terraform output -raw failback_drill_database_name) -ExpectedServer (terraform output -raw sql_server_name)
+                    exit $LASTEXITCODE
+                  displayName: "Check the failback drill's database is usable (failback drill only)"
+""".replace('LOGIN', LOGIN)
+
+ALIAS_CHECK = """
+                # Stage 06c: prove the alias really points where the switch says.
+                # DNS only - after a failover the restored database may still be
+                # an hour away, so a login can't be the test here. The records
+                # have a 10-second lifetime; allow 5 minutes.
+                - powershell: |
+                    Set-Location "$(sharedSqlAliasDir)"
+                    $target = (terraform output -raw prod_alias_target_server) + '.database.windows.net'
+                    $alias = 'sqlalias-iaclab-prod.database.windows.net'
+                    $deadline = (Get-Date).AddMinutes(5)
+                    while ($true) {
+                        $chain = @((Resolve-DnsName -Name $alias -Server 8.8.8.8 -DnsOnly -ErrorAction SilentlyContinue | Where-Object { $_.Type -eq 'CNAME' }).NameHost)
+                        if ($chain -contains $target) { Write-Host "OK: $alias -> $target"; exit 0 }
+                        if ((Get-Date) -gt $deadline) {
+                            Write-Host "##vso[task.logissue type=error]$alias does not point at $target (DNS says: $($chain -join ' -> '))."
+                            exit 1
+                        }
+                        Write-Host "Not yet ($($chain -join ' -> ')); retrying in 20 seconds."
+                        Start-Sleep -Seconds 20
+                    }
+                  displayName: "Check where prod's alias points"
+"""
+
+HEADER = r'''# GENERATED by scripts/generate-pipeline.py - do not edit this file by hand.
+# Change the script, run it, and commit both; the Validate stage fails if
+# they disagree.
+#
+# See docs/01-cicd-setup.md for the full setup runbook and reasoning, and
+# docs/02-break-glass.md for what to do when a region or Azure DevOps is
+# down.
+#
+# Every change to the environment goes through a pull request (PR) and
+# this pipeline - nothing is changed by hand.
+#
+# THE SHAPE: independent chains, one per failure domain, so that ANY
+# single region being down never blocks changes anywhere else:
+#
+#   Shared state         Plan -> Apply           (terraform/shared/state: spans all 3 regions)
+#   Shared subscription  Plan -> Apply           (terraform/shared/subscription: no region)
+#   West US              shared/wus -> dev -> test -> prod
+#   Canada Central (DR)  shared/cnc -> prod-dr   (prod-dr also waits for test,
+#                                                 when the West US chain ran)
+#   SQL alias            Plan -> Apply           (terraform/shared/sqlalias: which
+#                                                 server prod's fixed database
+#                                                 address points at; no region)
+#
+# DETECT CHANGES decides which chains run: it compares this commit with
+# the one before it (for a PR, the PR's merge commit with main) and sets
+# a flag per chain. A change under terraform/modules/ or to this file
+# runs both regional chains; a change only under
+# terraform/environments/prod-dr/ runs only the Canada Central chain -
+# which is what lets the DR copy be changed through an ordinary PR while
+# West US is down. Manual runs have two switches: runAll (every chain)
+# and drOnly (only Canada Central and the SQL alias, for a West US
+# outage).
+#
+# Promotion: a merge walks the SAME commit through each chain in order,
+# Plan then Apply, so what reaches prod is exactly what was applied to
+# test. Every Apply runs only when its plan has changes (terraform plan
+# -detailed-exitcode: 0 = nothing to do, 2 = changes, 1 = error), so
+# merges that don't touch an environment don't ask for its approval.
+# Approvals come from the Azure DevOps Environments: `production` (every
+# shared root, prod, prod-dr) has an approval check; `dev` and `test`
+# don't.
+#
+# A PR's dry run: Validate, Detect Changes, and the FIRST plan(s) of each
+# chain the PR touches - never an apply.
+#
+# Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows); the
+# agent must be started with run-clean.cmd - see docs/01-cicd-setup.md.
+# Detect Changes uses `powershell:` because it has real logic.
+
+# Only changes that can affect what gets deployed - or the compliance
+# evidence published about it - start a run: Terraform code (.tf),
+# provider lock files, scripts Terraform runs (.ps1), this pipeline
+# definition, the compliance catalog and documents (compliance/), and
+# the runbooks the evidence links to (docs/). A docs-only change runs
+# Validate (which rebuilds the evidence) but no Terraform chain.
+# Include-only on purpose - Azure DevOps
+# doesn't reliably let a wildcard exclude carve files back out of an
+# overlapping include (PRs #4 and #5 taught us that).
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - terraform/**/*.tf
+      - terraform/**/.terraform.lock.hcl
+      - terraform/**/*.ps1
+      - azure-pipelines.yml
+      - compliance/**
+      - docs/**
+      - scripts/generate-pipeline.py
+
+# No `pr:` block on purpose: YAML pr: triggers only work for GitHub and
+# Bitbucket. PR dry runs come from a build-validation branch policy on
+# main (docs/01-cicd-setup.md Step 9), path filter
+# /terraform/*;/azure-pipelines.yml;/compliance/*;/docs/*.
+
+# Every `terraform init` uses -reconfigure (the agent keeps .terraform
+# folders between runs; -reconfigure accepts changed backend settings
+# without moving any state) and takes the state location from the
+# TFSTATE_RG / TFSTATE_SA pipeline variables - so switching every root to
+# a state replica during a North Central US outage is a variable change
+# (docs/02-break-glass.md).
+
+parameters:
+  # West US outage: run only Validate, Detect Changes, the Canada
+  # Central chain (shared/cnc, prod-dr) and the SQL alias chain. Every
+  # West US stage is left out of the run entirely.
+  - name: drOnly
+    displayName: "DR only: Canada Central + SQL alias chains (West US outage)"
+    type: boolean
+    default: false
+  # Run every chain regardless of what changed (e.g. to re-check
+  # everything after an outage). Ignored when drOnly is ticked.
+  - name: runAll
+    displayName: "Run all chains, whatever changed"
+    type: boolean
+    default: false
+
+variables:
+  # The ONE Terraform version this project runs. Validate fails if the
+  # agent's terraform.exe (whatever is first on the PC's PATH - installed
+  # with winget) is anything else. To upgrade: winget upgrade
+  # Hashicorp.Terraform on the PC, then a PR changing this value.
+  terraformVersion: "1.16.2"
+  moduleDir: "terraform/modules"
+  sharedStateDir: "terraform/shared/state"
+  sharedSubscriptionDir: "terraform/shared/subscription"
+  sharedWusDir: "terraform/shared/wus"
+  sharedCncDir: "terraform/shared/cnc"
+  sharedSqlAliasDir: "terraform/shared/sqlalias"
+  devDir: "terraform/environments/dev"
+  testDir: "terraform/environments/test"
+  prodDir: "terraform/environments/prod"
+  prodDrDir: "terraform/environments/prod-dr"
+
+stages:
+  # ---------------------------------------------------------------------
+  # Validate: the agent's Terraform version, then syntax and internal
+  # consistency only, no Azure credentials, every root - so it passes even
+  # while a region is down. Every plan waits for it, so a version
+  # mismatch stops the run before anything touches Azure. Runs on
+  # local-pc because this org has no Microsoft-hosted parallelism grant.
+  # ---------------------------------------------------------------------
+  - stage: Validate
+    displayName: "Validate (fmt + validate, no Azure credentials)"
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: ValidateTerraform
+        steps:
+          # A newer terraform.exe writes its version into every state file it
+          # applies, and older versions may then refuse that state - so the
+          # version only changes on purpose, through a PR.
+          - powershell: |
+              $expected = '$(terraformVersion)'
+              $actual = (terraform version -json | ConvertFrom-Json).terraform_version
+              if ($actual -ne $expected) {
+                  Write-Host "##vso[task.logissue type=error]The agent runs Terraform $actual, but the pipeline expects $expected (variable terraformVersion). Upgrade the PC with winget, or change terraformVersion in a PR - they must match."
+                  exit 1
+              }
+              Write-Host "Terraform $actual - matches terraformVersion."
+            displayName: "Check the agent's Terraform version is $(terraformVersion)"
+
+          - script: |
+'''
+
+roots = ['sharedStateDir', 'sharedSubscriptionDir', 'sharedWusDir', 'sharedCncDir', 'sharedSqlAliasDir', 'devDir', 'testDir', 'prodDir', 'prodDrDir']
+val = ''
+for r in roots:
+    val += f'              terraform -chdir="$({r})" fmt -check -diff || exit /b 1\n'
+    val += f'              terraform -chdir="$({r})" init -backend=false -input=false || exit /b 1\n'
+    val += f'              terraform -chdir="$({r})" validate || exit /b 1\n'
+val += '              terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1\n'
+val += '            displayName: "terraform fmt -check && terraform validate (every root)"\n'
+val += '''
+          # This file is generated: fail if it was hand-edited, or if the
+          # generator changed without regenerating it.
+          - script: python scripts/generate-pipeline.py --check
+            displayName: "azure-pipelines.yml matches scripts/generate-pipeline.py"
+'''
+val += r'''
+      # The compliance catalog must be complete and consistent (every new
+      # resource type mapped to controls, every evidence link valid), and
+      # the audit evidence site is rebuilt from this exact commit. Full git
+      # history (fetchDepth: 0) for the change log. PowerShell 7 (pwsh).
+      - job: Compliance
+        displayName: "Compliance check + evidence site"
+        steps:
+          - checkout: self
+            fetchDepth: 0
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-Compliance.ps1"
+              exit $LASTEXITCODE
+            displayName: "Compliance completeness check"
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir "$(Build.ArtifactStagingDirectory)/compliance-site"
+            displayName: "Build the compliance evidence site"
+          - publish: "$(Build.ArtifactStagingDirectory)/compliance-site"
+            artifact: compliance-site
+            displayName: "Publish the site as a pipeline artifact (download to review)"
+'''
+
+DETECT = r'''
+  # ---------------------------------------------------------------------
+  # Detect Changes: which chains does this commit touch? Sets five output
+  # flags (true/false): state, subscription, wus, cnc, sqlalias. Needs git history
+  # one commit deep (fetchDepth: 2) to compare with the parent.
+  # ---------------------------------------------------------------------
+  - stage: DetectChanges
+    displayName: "Detect Changes (which chains to run)"
+    dependsOn: []
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: Detect
+        steps:
+          - checkout: self
+            fetchDepth: 2
+          - powershell: |
+              $drOnly = '${{ parameters.drOnly }}' -eq 'True'
+              $runAll = '${{ parameters.runAll }}' -eq 'True'
+              $flags = [ordered]@{ state = $false; subscription = $false; wus = $false; cnc = $false; sqlalias = $false }
+
+              if ($drOnly) {
+                  $flags.cnc = $true
+                  $flags.sqlalias = $true
+                  Write-Host "DR-only run: Canada Central and SQL alias chains only."
+              } elseif ($runAll) {
+                  foreach ($k in @($flags.Keys)) { $flags[$k] = $true }
+                  Write-Host "runAll: every chain."
+              } else {
+                  # HEAD~1 is the first parent: for a PR build, main as it is
+                  # now; for a merge to main, main before the merge.
+                  $files = @(git diff --name-only HEAD~1 HEAD)
+                  if ($LASTEXITCODE -ne 0) {
+                      Write-Host "##vso[task.logissue type=warning]git diff failed - running every chain to be safe."
+                      foreach ($k in @($flags.Keys)) { $flags[$k] = $true }
+                  }
+                  foreach ($f in $files) {
+                      Write-Host "changed: $f"
+                      if ($f -like '*.md') { continue }                 # docs never deploy anything
+                      if ($f -eq 'azure-pipelines.yml') { foreach ($k in @($flags.Keys)) { $flags[$k] = $true }; continue }
+                      if ($f -like 'terraform/modules/*')                { $flags.wus = $true; $flags.cnc = $true }
+                      if ($f -like 'terraform/environments/dev/*')       { $flags.wus = $true }
+                      if ($f -like 'terraform/environments/test/*')      { $flags.wus = $true }
+                      if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match
+                      if ($f -like 'terraform/environments/prod-dr/*')   { $flags.cnc = $true }
+                      if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
+                      if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
+                      if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
+                      if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
+                      if ($f -like 'terraform/shared/sqlalias/*')        { $flags.sqlalias = $true }
+                  }
+              }
+
+              foreach ($k in $flags.Keys) {
+                  $v = "$($flags[$k])".ToLower()
+                  Write-Host "$k = $v"
+                  Write-Host "##vso[task.setvariable variable=$k;isOutput=true]$v"
+              }
+            name: flags
+            displayName: "Decide which chains run"
+'''
+
+out = HEADER + val + DETECT
+
+ind = '    '  # stages inside the ${{ if }} block
+out += '''
+  # =====================================================================
+  # Everything below that touches West US or spans regions is left out of
+  # a DR-only run entirely.
+  # =====================================================================
+  - ${{ if not(parameters.drOnly) }}:
+    # -------------------------------------------------------------------
+    # Shared state: the Terraform state accounts and their replication
+    # (spans all three regions - planned only when this folder changes).
+    # -------------------------------------------------------------------
+'''
+out += plan_stage('SharedState', 'Shared State', 'sharedStateDir', 'bootstrap.tfstate',
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('state')}, 'true'))", ind=ind)
+out += '\n' + apply_stage('SharedState', 'Shared State', 'sharedStateDir', 'bootstrap.tfstate', 'production', 'manual approval gate', ind=ind)
+out += f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Shared subscription: budget, Activity Log setting (no region). The
+{ind}# budget's recipient is the secret pipeline variable
+{ind}# BUDGET_ALERT_EMAILS - secret variables must be mapped into env: by hand.
+{ind}# -------------------------------------------------------------------
+'''
+out += plan_stage('SharedSubscription', 'Shared Subscription', 'sharedSubscriptionDir', 'shared-subscription.tfstate',
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('subscription')}, 'true'))", env=BUDGET_ENV, ind=ind)
+out += '\n' + apply_stage('SharedSubscription', 'Shared Subscription', 'sharedSubscriptionDir', 'shared-subscription.tfstate', 'production', 'manual approval gate', env=BUDGET_ENV, ind=ind)
+
+out += f'''
+{ind}# -------------------------------------------------------------------
+{ind}# West US chain: shared/wus (Network Watcher, platform workspace), then
+{ind}# dev -> test -> prod. A PR's dry run plans shared/wus and dev only.
+{ind}# -------------------------------------------------------------------
+'''
+out += plan_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate',
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind)
+out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind)
+out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind)
+out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind)
+out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind)
+out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind)
+out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind)
+out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, post_steps=PROD_CHECK.replace('\n              ', '\n                '))
+
+# Canada Central chain (always in the YAML)
+out += '''
+  # ---------------------------------------------------------------------
+  # Canada Central chain: shared/cnc (Network Watcher), then prod-dr, the
+  # pre-staged Disaster Recovery copy of prod. Independent of West US:
+  # on a normal merge that also ran the West US chain, prod-dr waits for
+  # test to succeed (so it only gets changes test has already taken), but
+  # when West US wasn't touched - or on a DR-only run - it doesn't wait.
+  # ---------------------------------------------------------------------
+'''
+out += plan_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate',
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))")
+out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate')
+
+cnc_first = first('cnc', 'SharedCnc')
+out += '''
+  - stage: PlanProdDR
+    displayName: "Plan Prod DR (dry run)"
+    dependsOn:
+      - DetectChanges
+      - PlanSharedCnc
+      - ApplySharedCnc
+      - ${{ if not(parameters.drOnly) }}:
+          - PlanTest
+          - ApplyTest
+    # Shared Canada Central succeeded (or had nothing to apply), AND the
+    # West US chain is either not part of this run, or this is a PR (dry
+    # run: no waiting), or test was planned and applied successfully.
+    ${{ if parameters.drOnly }}:
+      condition: ''' + cnc_first + '''
+    ${{ else }}:
+      condition: and(''' + cnc_first + f''', or(ne({flag('wus')}, 'true'), {PR}, and(eq(dependencies.PlanTest.result, 'Succeeded'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'))))
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: TerraformPlan
+        steps:
+          - script: |
+              cd /d "$(prodDrDir)"
+''' + init_cmd('prod-dr.tfstate', '              ') + '''
+              terraform plan -input=false -detailed-exitcode -out=tfplan
+              set rc=%ERRORLEVEL%
+              if "%rc%"=="1" exit /b 1
+              if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+              exit /b 0
+            name: plan
+            displayName: "terraform init + plan (prod dr)"
+
+          - publish: "$(prodDrDir)/tfplan"
+            artifact: tfplan-ProdDR
+'''
+out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK)
+
+# SQL alias chain (always in the YAML, including DR-only runs)
+out += '''
+  # ---------------------------------------------------------------------
+  # SQL alias: which server prod's fixed database address
+  # (sqlalias-iaclab-prod.database.windows.net) points at. Its own chain,
+  # waiting for nothing: planning it reads no region, so a failover PR
+  # that moves the alias to Canada Central runs while West US is down,
+  # and vice versa.
+  # ---------------------------------------------------------------------
+'''
+out += plan_stage('SharedSqlAlias', 'Shared SQL Alias', 'sharedSqlAliasDir', 'shared-sqlalias.tfstate',
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('sqlalias')}, 'true'))")
+out += '\n' + apply_stage('SharedSqlAlias', 'Shared SQL Alias', 'sharedSqlAliasDir', 'shared-sqlalias.tfstate', 'production', 'manual approval gate', post_steps=ALIAS_CHECK)
+
+
+if '--check' in sys.argv:
+    with open('azure-pipelines.yml', encoding='utf-8') as f:
+        current = f.read().replace('\r\n', '\n')
+    if current != out:
+        print('azure-pipelines.yml is out of date with scripts/generate-pipeline.py - '
+              'run "python scripts/generate-pipeline.py" and commit the result.')
+        sys.exit(1)
+    print('azure-pipelines.yml matches scripts/generate-pipeline.py.')
+else:
+    open('azure-pipelines.yml', 'w', encoding='utf-8', newline='\n').write(out)
+    print('written', len(out.splitlines()), 'lines')
