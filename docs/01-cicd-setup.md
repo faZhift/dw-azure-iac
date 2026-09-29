@@ -439,6 +439,21 @@ path works. To force a run without a new commit:
 The full outage runbooks (West US, Canada Central, North Central US, and
 Azure DevOps itself) are in [docs/02-break-glass.md](02-break-glass.md).
 
+## Changing the pipeline itself
+
+`azure-pipelines.yml` is **generated** by `scripts/generate-pipeline.py`
+(Python 3, standard library only): the file is long and repetitive (a
+Plan/Apply pair per Terraform root), so it's never edited by hand. To
+change the pipeline, change the script, then:
+
+```powershell
+python scripts/generate-pipeline.py          # rewrites azure-pipelines.yml
+python scripts/generate-pipeline.py --check  # what Validate runs: exit 1 if they disagree
+```
+
+Commit both files in the same PR. Validate runs `--check`, so a hand edit
+to the YAML, or a script change that wasn't regenerated, fails the PR.
+
 ## Operating the pipeline from the command line
 
 Useful once you don't want to click through the UI for every run:
