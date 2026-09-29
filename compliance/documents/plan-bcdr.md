@@ -6,8 +6,8 @@
 
 | | Target | Measured |
 |---|---|---|
-| Recovery time objective (RTO: how long until service is back) | 2 hours (proposed; ☐ owner to confirm) | Geo-restore about 48 minutes (builds 57 and 69) plus approvals |
-| Recovery point objective (RPO: how much data can be lost) | 1 hour (proposed; ☐ owner to confirm) | Geo-backups lag up to about 1 hour (Microsoft) |
+| Recovery time objective (RTO: how long until service is back) | 2 hours (approved by the system owner, 2026-09-28) | Geo-restore about 48 minutes (builds 57 and 69) plus approvals |
+| Recovery point objective (RPO: how much data can be lost) | 1 hour (approved by the system owner, 2026-09-28) | Geo-backups lag up to about 1 hour (Microsoft) |
 
 ## 2. Strategy
 
