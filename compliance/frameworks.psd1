@@ -30,7 +30,7 @@
             Source    = 'https://www.iso.org/standard/43757.html'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = 'ISO/IEC 27017 2015'
-            Documents = @('ISMS-SCOPE', 'STMT-SHARED-RESP', 'SYS-DESCRIPTION', 'GEN-SOA', 'REG-SUPPLIERS', 'PROC-CHANGE', 'STD-LOGGING', 'GEN-EVIDENCE')
+            Documents = @('GEN-27017-MATRIX', 'ISMS-SCOPE', 'STMT-SHARED-RESP', 'SYS-DESCRIPTION', 'GEN-SOA', 'REG-SUPPLIERS', 'PROC-CHANGE', 'STD-LOGGING', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'ISO27018'
@@ -50,7 +50,7 @@
             Source    = 'https://www.iso.org/standard/71670.html'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = $null
-            Documents = @('ISMS-SCOPE', 'POL-PRIVACY', 'POL-DATA', 'REG-PROCESSING', 'STD-RETENTION', 'PLAN-IR', 'REG-SUPPLIERS', 'GEN-SOA', 'GEN-EVIDENCE')
+            Documents = @('GEN-27701-MATRIX', 'ISMS-SCOPE', 'POL-PRIVACY', 'POL-DATA', 'REG-PROCESSING', 'STD-RETENTION', 'PLAN-IR', 'REG-SUPPLIERS', 'GEN-SOA', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'CIS-AZURE'

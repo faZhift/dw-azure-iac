@@ -66,6 +66,32 @@ SOURCES = {
         license='AICPA; download needs a free AICPA account (the owner downloads it). Only criterion-to-control pairs are used; '
                 'the file itself is never committed',
         note='The workbook carries two inert external-link references to AICPA working copies; it is read as data only.'),
+    'cis-meta': dict(file='azure-policy-metadata-cis-azure-2.0.0.json', publisher='Microsoft (Azure Policy metadata; CIS content)',
+        title='CIS Microsoft Azure Foundations Benchmark v2.0.0 recommendations as published in Azure Policy metadata (read-only API export)',
+        url='https://management.azure.com/providers/Microsoft.PolicyInsights/policyMetadata',
+        license='Recommendation titles are CIS content (CIS Benchmarks: CC BY-NC-SA 4.0, non-commercial use with attribution)'),
+    'az-53': dict(file='azure-initiative-nist-800-53-r5.json', publisher='Microsoft',
+        title='Azure Policy built-in initiative NIST SP 800-53 Rev. 5 (policy-to-control groups; read-only export)',
+        url='https://learn.microsoft.com/azure/governance/policy/samples/nist-sp-800-53-r5', license='Microsoft built-in policy metadata'),
+    'az-cis': dict(file='azure-initiative-cis-azure-2.0.0.json', publisher='Microsoft',
+        title='Azure Policy built-in initiative CIS Microsoft Azure Foundations Benchmark v2.0.0 (read-only export)',
+        url='https://learn.microsoft.com/azure/governance/policy/samples/cis-azure-2-0-0', license='Microsoft built-in policy metadata'),
+    'az-27017': dict(file='azure-initiative-iso27017-2015.json', publisher='Microsoft',
+        title='Azure Policy built-in initiative ISO/IEC 27017 2015 (read-only export)',
+        url='https://learn.microsoft.com/azure/governance/policy/samples/', license='Microsoft built-in policy metadata'),
+    'az-27001-2013': dict(file='azure-initiative-iso27001-2013.json', publisher='Microsoft',
+        title='Azure Policy built-in initiative ISO 27001:2013 (read-only export; its Annex A numbering is ISO/IEC 27002:2013\'s)',
+        url='https://learn.microsoft.com/azure/governance/policy/samples/iso-27001', license='Microsoft built-in policy metadata'),
+    'x1631': dict(file='T-REC-X.1631-201507.pdf', publisher='ITU-T',
+        title='Recommendation ITU-T X.1631 (07/2015), identical to ISO/IEC 27017:2015 (downloaded by the owner; status now superseded)',
+        url='https://www.itu.int/rec/T-REC-X.1631-201507-I', license='ITU copyright; only control numbers are used'),
+    'pf-27701': dict(file='NIST-Privacy-Framework-Version1-Crosswalk-ISO-IEC-27701_Microsoft.xlsx', publisher='Microsoft (hosted by NIST)',
+        title='NIST Privacy Framework 1.0 to ISO/IEC 27701:2019 crosswalk by Microsoft (NIST Privacy Framework resource repository)',
+        url='https://github.com/usnistgov/PrivacyFrmwkResources/raw/master/resources/ISO%2027701%20Crosswalk%20Microsoft/NIST-Privacy-Framework-Version1-Crosswalk-ISO-IEC%2027701_Microsoft.xlsx',
+        license='Published in NIST\'s resource repository; ISO text not reused'),
+    'pf-53': dict(file='csf-pf-to-sp800-53r5-mappings.xlsx', publisher='NIST',
+        title='CSF 1.1 and Privacy Framework 1.0 to SP 800-53 Rev. 5 mappings',
+        url='https://csrc.nist.gov/files/pubs/sp/800/53/r5/upd1/final/docs/csf-pf-to-sp800-53r5-mappings.xlsx', license='US Government work, public domain'),
 }
 MCSB_DOMAINS = {
     'network-security': 'Network security (NS)', 'identity-management': 'Identity management (IM)',
@@ -75,10 +101,14 @@ MCSB_DOMAINS = {
     'endpoint-security': 'Endpoint security (ES)', 'backup-recovery': 'Backup and recovery (BR)',
     'devops-security': 'DevOps security (DS)', 'artificial-intelligence-security': 'Artificial intelligence security (AI)',
 }
+RETRIEVED = {  # when each source file was downloaded; a refresh updates only the files it replaces
+    **{k: '2026-09-29' for k in ('800-53', '800-171', 'csf-oscal', 'csf-refs', 'iso', 'hipaa-list', 'hipaa-map', 'soc2-map', 'pci-std')},
+    **{k: '2026-09-30' for k in ('cis-meta', 'az-53', 'az-cis', 'az-27017', 'az-27001-2013', 'x1631', 'pf-27701', 'pf-53')},
+}
 for _d in MCSB_DOMAINS:
     SOURCES[f'mcsb:{_d}'] = dict(file=f'mcsb2/mcsb-v2-{_d}.md', publisher='Microsoft',
         title=f'Microsoft cloud security benchmark v2 - {MCSB_DOMAINS[_d]} (Microsoft Learn, Markdown)',
-        url=f'https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-{_d}',
+        url=f'https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-{_d}', retrieved='2026-09-29',
         license='Microsoft Learn documentation; control IDs, titles and mappings only')
 
 # SOC 2 (AICPA 2017 Trust Services Criteria) in this project's own words - the
@@ -141,6 +171,78 @@ FERPA_REQS = [  # 34 CFR Part 99 - the provisions an information system must sup
     ('99.35', 'Disclosures for audit or evaluation: written agreements and protections', ['CA-3', 'SA-9'], 'Disclosure'),
     ('99.37', 'Directory information: notice and opt-out', ['PT-4', 'PT-5'], 'Disclosure'),
 ]
+
+# ISO/IEC 27017:2015 (= ITU-T X.1631) controls in this project's own words: the
+# ISO/IEC 27002:2013 controls it extends, plus its 7 cloud-specific CLD controls.
+ISO27017_NAMES = {
+    '5.1.1': 'Security policy set', '5.1.2': 'Policy review',
+    '6.1.1': 'Security roles and responsibilities', '6.1.2': 'Separation of duties', '6.1.3': 'Contact with authorities',
+    '6.1.4': 'Contact with security communities', '6.1.5': 'Security in projects', '6.2.1': 'Mobile devices', '6.2.2': 'Remote working',
+    '7.1.1': 'Personnel screening', '7.1.2': 'Employment security terms', '7.2.1': 'Management accountability for security',
+    '7.2.2': 'Security awareness and training', '7.2.3': 'Disciplinary process', '7.3.1': 'Obligations after leaving or changing role',
+    '8.1.1': 'Asset inventory', '8.1.2': 'Asset owners', '8.1.3': 'Acceptable use', '8.1.4': 'Return of assets',
+    '8.2.1': 'Information classification', '8.2.2': 'Information labelling', '8.2.3': 'Asset handling',
+    '8.3.1': 'Removable media', '8.3.2': 'Media disposal', '8.3.3': 'Media in transit',
+    '9.1.1': 'Access control rules', '9.1.2': 'Network and network service access', '9.2.1': 'User registration and removal',
+    '9.2.2': 'Access provisioning', '9.2.3': 'Privileged access', '9.2.4': 'Issuing authentication secrets', '9.2.5': 'Access rights review',
+    '9.2.6': 'Removing or adjusting access', '9.3.1': 'Users keeping authentication secrets', '9.4.1': 'Information access restriction',
+    '9.4.2': 'Secure sign-in', '9.4.3': 'Password management', '9.4.4': 'Privileged utility programs', '9.4.5': 'Source code access',
+    '10.1.1': 'Cryptography policy', '10.1.2': 'Key management',
+    '11.1.1': 'Physical perimeters', '11.1.2': 'Physical entry control', '11.1.3': 'Secure offices and facilities',
+    '11.1.4': 'Environmental threat protection', '11.1.5': 'Working in secure areas', '11.1.6': 'Delivery and loading areas',
+    '11.2.1': 'Equipment placement and protection', '11.2.2': 'Supporting utilities', '11.2.3': 'Cabling protection',
+    '11.2.4': 'Equipment maintenance', '11.2.5': 'Taking assets off-site', '11.2.6': 'Equipment off-premises',
+    '11.2.7': 'Equipment disposal and reuse', '11.2.8': 'Unattended equipment', '11.2.9': 'Clear desk and screen',
+    '12.1.1': 'Documented operating procedures', '12.1.2': 'Change management', '12.1.3': 'Capacity management',
+    '12.1.4': 'Environment separation', '12.2.1': 'Malware protection', '12.3.1': 'Backup', '12.4.1': 'Event logging',
+    '12.4.2': 'Log protection', '12.4.3': 'Administrator and operator logs', '12.4.4': 'Clock synchronization',
+    '12.5.1': 'Software installation on production', '12.6.1': 'Vulnerability management', '12.6.2': 'Limits on software installation',
+    '12.7.1': 'Audit testing safeguards', '13.1.1': 'Network controls', '13.1.2': 'Network service security',
+    '13.1.3': 'Network segmentation', '13.2.1': 'Information transfer rules', '13.2.2': 'Information transfer agreements',
+    '13.2.3': 'Electronic messaging', '13.2.4': 'Confidentiality agreements',
+    '14.1.1': 'Security requirements', '14.1.2': 'Application services on public networks', '14.1.3': 'Application transaction protection',
+    '14.2.1': 'Secure development policy', '14.2.2': 'Change control in development', '14.2.3': 'Review after platform changes',
+    '14.2.4': 'Limits on changing vendor packages', '14.2.5': 'Secure engineering principles', '14.2.6': 'Secure development environment',
+    '14.2.7': 'Outsourced development', '14.2.8': 'Security testing', '14.2.9': 'Acceptance testing', '14.3.1': 'Test data',
+    '15.1.1': 'Supplier security policy', '15.1.2': 'Security terms in supplier agreements', '15.1.3': 'ICT supply chain security',
+    '15.2.1': 'Supplier service oversight', '15.2.2': 'Supplier service changes',
+    '16.1.1': 'Incident management responsibilities', '16.1.2': 'Security event reporting', '16.1.3': 'Security weakness reporting',
+    '16.1.4': 'Security event triage', '16.1.5': 'Incident response', '16.1.6': 'Incident lessons learned', '16.1.7': 'Evidence collection',
+    '17.1.1': 'Continuity planning', '17.1.2': 'Continuity implementation', '17.1.3': 'Continuity verification',
+    '17.2.1': 'Processing redundancy', '18.1.1': 'Legal and contractual requirements', '18.1.2': 'Intellectual property',
+    '18.1.3': 'Records protection', '18.1.4': 'Privacy and personal data', '18.1.5': 'Cryptography regulations',
+    '18.2.1': 'Independent security review', '18.2.2': 'Policy compliance checks', '18.2.3': 'Technical compliance review',
+    'CLD.6.3.1': 'Shared customer/provider security roles', 'CLD.8.1.5': 'Removing customer assets at contract end',
+    'CLD.9.5.1': 'Segregation in virtual environments', 'CLD.9.5.2': 'Virtual machine hardening',
+    'CLD.12.1.5': 'Administrator operational security', 'CLD.12.4.5': 'Monitoring of cloud services',
+    'CLD.13.1.4': 'Aligning virtual and physical network security',
+}
+# The CLD controls Azure's initiative does not cover: the author's mapping to 800-53.
+ISO27017_CLD_AUTHOR = {
+    'CLD.6.3.1': ['SA-9', 'PM-30'], 'CLD.8.1.5': ['SA-9', 'MP-6'], 'CLD.9.5.1': ['SC-2', 'SC-7', 'SC-39'],
+    'CLD.9.5.2': ['CM-6', 'CM-7'], 'CLD.12.1.5': ['AC-6', 'CM-3'], 'CLD.12.4.5': ['AU-6', 'SI-4'], 'CLD.13.1.4': ['SC-7'],
+}
+
+# ISO/IEC 27701:2019 Annex A (PII controllers) and Annex B (PII processors) in this project's own words.
+ISO27701_NAMES = {
+    'A.7.2.1': 'Identify and document processing purposes', 'A.7.2.2': 'Identify the lawful basis', 'A.7.2.3': 'Decide when and how consent is obtained',
+    'A.7.2.4': 'Obtain and record consent', 'A.7.2.5': 'Privacy impact assessment', 'A.7.2.6': 'Contracts with PII processors',
+    'A.7.2.7': 'Joint controller arrangements', 'A.7.2.8': 'Records of PII processing',
+    'A.7.3.1': "Obligations to PII principals", 'A.7.3.2': 'Information owed to PII principals', 'A.7.3.3': 'Providing that information',
+    'A.7.3.4': 'Changing or withdrawing consent', 'A.7.3.5': 'Objecting to processing', 'A.7.3.6': 'Access, correction and erasure',
+    'A.7.3.7': 'Telling third parties about changes', 'A.7.3.8': 'Copy of PII processed', 'A.7.3.9': 'Handling requests',
+    'A.7.3.10': 'Automated decision making', 'A.7.4.1': 'Limit collection', 'A.7.4.2': 'Limit processing', 'A.7.4.3': 'Accuracy and quality',
+    'A.7.4.4': 'Minimization objectives', 'A.7.4.5': 'De-identification and deletion when processing ends', 'A.7.4.6': 'Temporary files',
+    'A.7.4.7': 'Retention', 'A.7.4.8': 'Disposal', 'A.7.4.9': 'Transmission controls',
+    'A.7.5.1': 'Basis for cross-border transfer', 'A.7.5.2': 'Destination countries and organizations', 'A.7.5.3': 'Records of transfers',
+    'A.7.5.4': 'Records of disclosures to third parties',
+    'B.8.2.1': 'Customer agreement', 'B.8.2.2': "Processing only for the customer's purposes", 'B.8.2.3': 'No marketing or advertising use',
+    'B.8.2.4': 'Instructions that break the law', 'B.8.2.5': 'Helping the customer meet obligations', 'B.8.2.6': 'Records of PII processing',
+    'B.8.3.1': 'Obligations to PII principals', 'B.8.4.1': 'Temporary files', 'B.8.4.2': 'Returning, transferring or disposing of PII',
+    'B.8.4.3': 'Transmission controls', 'B.8.5.1': 'Basis for cross-border transfer', 'B.8.5.2': 'Destination countries and organizations',
+    'B.8.5.3': 'Records of disclosures to third parties', 'B.8.5.4': 'Notifying disclosure requests', 'B.8.5.5': 'Legally binding disclosures',
+    'B.8.5.6': 'Disclosing subcontractors', 'B.8.5.7': 'Engaging a subcontractor', 'B.8.5.8': 'Changing a subcontractor',
+}
 
 # ISO/IEC 27001:2022 control and clause names, in this project's own words.
 # ISO's titles are copyrighted; auditors bring their own copy of the standard.
@@ -279,7 +381,7 @@ def write(framework, name, sources, controls, notes):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--sources', default=os.path.join(REPO, 'compliance', 'sources'), help='folder holding the source files (default: compliance/sources)')
-    ap.add_argument('--retrieved', default=datetime.date.today().isoformat(), help='download date (YYYY-MM-DD)')
+    ap.add_argument('--retrieved', default=datetime.date.today().isoformat(), help='download date for a source with none recorded in RETRIEVED')
     a = ap.parse_args()
 
     src = {}
@@ -288,8 +390,9 @@ def main():
         if not os.path.exists(p):
             fail(f'missing {s["file"]} - download it from {s["url"]}')
         blob = open(p, 'rb').read()
-        meta = {k: v for k, v in s.items() if k != 'file'}
-        meta.update(file=s['file'], sha256=hashlib.sha256(blob).hexdigest().upper(), bytes=len(blob), retrieved=a.retrieved)
+        meta = {k: v for k, v in s.items() if k not in ('file', 'retrieved')}
+        meta.update(file=s['file'], sha256=hashlib.sha256(blob).hexdigest().upper(), bytes=len(blob),
+                    retrieved=s.get('retrieved') or RETRIEVED.get(key) or a.retrieved)
         src[key] = (p, meta)
     os.makedirs(OUT, exist_ok=True)
 
@@ -434,6 +537,7 @@ def main():
           'not as equivalence. Item-level references (e.g. PS-6a) are reduced to the control or enhancement.')
 
     # ---- PCI DSS v4.0.1: full requirement list from the standard; hub two hops --
+    global pymupdf
     try:
         import pymupdf
     except ImportError:
@@ -526,8 +630,96 @@ def main():
     write('FERPA', 'FERPA (34 CFR Part 99)',
           [{'publisher': 'US Department of Education', 'title': '34 CFR Part 99 (eCFR)', 'authored': True,
             'url': 'https://www.ecfr.gov/current/title-34/subtitle-A/part-99', 'license': 'US regulation, public domain',
-            'retrieved': a.retrieved}],
+            'retrieved': '2026-09-29'}],
           ferpa, 'No published crosswalk exists. The provisions an information system must support, summarised and mapped to 800-53 by the author.')
+
+    # ---- Azure Policy: a shared policy definition links two frameworks' controls --
+    def initiative(key, prefix):
+        d = json.load(open(src[key][0], encoding='utf-8'))
+        by_group = {}
+        for pol in d['policies']:
+            for g in pol['groups'] or []:
+                by_group.setdefault(g.replace(prefix, ''), set()).add(pol['def'].lower())
+        return by_group
+    n53_groups = initiative('az-53', 'NIST_SP_800-53_R5_')
+    pol_to_53 = {}
+    for g, pols in n53_groups.items():
+        for pol in pols:
+            pol_to_53.setdefault(pol, set()).add(g)
+    def via_policy(groups, gid):
+        return {c for pol in groups.get(gid, ()) for c in pol_to_53.get(pol, ())}
+    az_sources = [src['az-53'][1]]
+
+    # ---- CIS Microsoft Azure Foundations Benchmark v2.0.0 ---------------------
+    meta = json.load(open(src['cis-meta'][0], encoding='utf-8'))
+    cis_groups = initiative('az-cis', 'CIS_Azure_2.0.0_')
+    sections = {'1': 'Identity and access management', '2': 'Microsoft Defender', '3': 'Storage accounts', '4': 'Database services',
+                '5': 'Logging and monitoring', '6': 'Networking', '7': 'Virtual machines', '8': 'Key Vault', '9': 'App Service', '10': 'Miscellaneous'}
+    unknown = sorted(set(cis_groups) - {r['id'] for r in meta['recommendations']}, key=sort_key)
+    if unknown:
+        fail(f'Azure CIS initiative groups not in the metadata list: {unknown}')
+    cis = []
+    for r in meta['recommendations']:
+        h = hub_list(via_policy(cis_groups, r['id']), r['id'])
+        cis.append({'id': r['id'], 'title': r['title'], 'group': f"{r['id'].split('.')[0]}. {sections[r['id'].split('.')[0]]}", 'hub': h}
+                   | ({'via': 'Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives'} if h else {}))
+    write('CIS-AZURE', 'CIS Microsoft Azure Foundations Benchmark v2.0.0', [src['cis-meta'][1], src['az-cis'][1]] + az_sources, cis,
+          f"All {len(cis)} recommendations with CIS's own titles (CC BY-NC-SA 4.0, attributed to the Center for Internet Security). "
+          'Measured directly by the report-only Azure Policy assignment pa-iaclab-audit-cis-azure-2-0-0. '
+          "Hub is TWO hops via Azure Policy: a recommendation links to the 800-53 controls whose group in Microsoft's 800-53 initiative "
+          'contains the same policy definition. Recommendations Azure has no policy for need a direct assessment.')
+
+    # ---- ISO/IEC 27017:2015 (ITU-T X.1631) -------------------------------------
+    doc = pymupdf.open(src['x1631'][0])
+    text = '\n'.join(doc[i].get_text() for i in range(doc.page_count))
+    x_ids = set(re.findall(r'^\s*((?:CLD\.)?\d{1,2}\.\d{1,2}\.\d{1,2})\s+[A-Z]', text, re.M)) - {i for i in ISO27017_NAMES if False}
+    x_ids = {i for i in x_ids if not i.startswith('3.')}   # clause 3 is definitions
+    if x_ids != set(ISO27017_NAMES):
+        fail(f'X.1631 and ISO27017_NAMES disagree: {sorted(x_ids ^ set(ISO27017_NAMES), key=sort_key)}')
+    g17, g13 = initiative('az-27017', 'ISO_IEC_27017_2015_'), initiative('az-27001-2013', 'ISO27001-2013_')
+    g17 = {k.replace('Annex_A:_', ''): v for k, v in g17.items()}
+    iso17 = []
+    for k, title in ISO27017_NAMES.items():
+        h = via_policy(g17, k) | via_policy(g13, 'A.' + k)
+        via = 'Azure Policy: shared policy definitions (ISO 27017:2015 / ISO 27001:2013 initiatives and NIST SP 800-53 Rev. 5)' if h else ''
+        if not h and k in ISO27017_CLD_AUTHOR:
+            h, via = set(ISO27017_CLD_AUTHOR[k]), 'author judgement (no published crosswalk)'
+        top = k.split('.')[1] if k.startswith('CLD') else k.split('.')[0]
+        group = 'Annex A - cloud service extended controls (CLD)' if k.startswith('CLD') else f'Clause {top} (ISO/IEC 27002:2013 numbering)'
+        iso17.append({'id': k, 'title': title, 'group': group, 'hub': hub_list(h, k)} | ({'via': via} if via else {}))
+    guided = len(re.findall(r'Implementation guidance for cloud services', text))
+    write('ISO27017', 'ISO/IEC 27017:2015 (ITU-T X.1631)', [src['x1631'][1], src['az-27017'][1], src['az-27001-2013'][1]] + az_sources, iso17,
+          f"All {len(iso17)} controls: the 114 ISO/IEC 27002:2013 controls it extends ({guided} carry cloud-specific guidance) plus 7 cloud-only CLD controls. "
+          "Names are this project's own. Hub is TWO hops via Azure Policy (Microsoft's ISO 27017 and ISO 27001:2013 initiatives share policy "
+          "definitions with its 800-53 initiative); CLD controls Azure does not cover are mapped by the author. ITU has since superseded this edition.")
+
+    # ---- ISO/IEC 27701:2019 (Annex A controller, Annex B processor) --------------
+    pf53 = {}
+    for r in xlsx_rows(src['pf-53'][0])['PF to SP 800-53r5']:
+        sub = re.match(r'([A-Z]{2}\.[A-Z]{2}-P\d+)', (r.get('D') or '').strip())
+        if sub:
+            pf53[sub[1]] = re.findall(r'[A-Z]{2}-\d+(?:\(\d+\))?', r.get('E') or '')
+    pf_cites = {}
+    for r in xlsx_rows(src['pf-27701'][0])['Privacy Framework to Source']:
+        sub = re.match(r'([A-Z]{2}\.[A-Z]{2}-P\d+)', (r.get('B') or '').strip())
+        if sub:
+            for x in re.findall(r'(?<![\d.])([78](?:\.\d+){2})(?![\d.])', r.get('C') or ''):  # not '8.2.7' inside '6.8.2.7'
+                pf_cites.setdefault(('A.' if x.startswith('7') else 'B.') + x, set()).add(sub[1])
+    stray = sorted(set(pf_cites) - set(ISO27701_NAMES), key=sort_key)
+    if stray:
+        fail(f'Microsoft crosswalk cites 27701 Annex controls not in ISO27701_NAMES: {stray}')
+    iso701 = []
+    for k, title in ISO27701_NAMES.items():
+        subs = sorted(pf_cites.get(k, ()), key=sort_key)
+        h = hub_list({c for sub in subs for c in pf53.get(sub, [])}, k)
+        iso701.append({'id': k, 'title': title, 'hub': h,
+                       'group': 'Annex A - PII controllers' if k.startswith('A.') else 'Annex B - PII processors'}
+                      | ({'via': 'NIST Privacy Framework ' + ', '.join(subs)} if subs else {}))
+    write('ISO27701', 'ISO/IEC 27701:2019 (privacy information management)', [src['pf-27701'][1], src['pf-53'][1]], iso701,
+          f"The {len(iso701)} Annex A (controller) and Annex B (processor) controls, names in this project's own words; "
+          f"{sum(1 for k in ISO27701_NAMES if k in pf_cites)} are cited by Microsoft's crosswalk. Hub is TWO hops: control -> the Privacy Framework "
+          "subcategories Microsoft maps it to -> NIST's Privacy Framework-to-800-53 mapping (see 'via'). Clauses 5-6 extend ISO/IEC 27001/27002 "
+          'and are covered by the ISO27001 catalog.')
 
 
 if __name__ == '__main__':

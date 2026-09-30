@@ -99,6 +99,7 @@
             Evidence       = @('doc:POL-PRIVACY', 'doc:REG-PROCESSING')
             Gaps           = @(
                 @{ Id = 'GAP-PT-PRIVACY'; Description = 'Privacy policy, processing register and data-subject procedures not yet written.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27701', 'ISO27018', 'HIPAA', 'FERPA'); Remediation = 'Phase C5.' }
+                @{ Id = 'GAP-PT-ISO27018-TEXT'; Description = 'ISO/IEC 27018:2019 has no free edition (unlike ISO/IEC 27017, published free as ITU-T X.1631), so its extended PII-processor controls are not catalogued or mapped; considered 2026-09-30.'; Blocker = 'Budget'; Cost = 'One copy of ISO/IEC 27018 from ISO or a national standards body, roughly USD 100-200 (estimate to verify on iso.org)'; RequiredBy = @('ISO27018'); Remediation = 'Would buy the current edition, catalogue its Annex A controls (own short names) and map them to 800-53 by the author. Compensating: ISO/IEC 27701 Annex B (PII processors, catalogued) covers most of the same obligations.' }
             )
         }
         @{
