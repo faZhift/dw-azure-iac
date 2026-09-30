@@ -27,3 +27,4 @@ tfplan
 
 # Generated compliance site (built locally or in the pipeline; never committed)
 out/
+__pycache__/
