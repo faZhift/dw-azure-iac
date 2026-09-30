@@ -12,7 +12,7 @@
    "file": "sp800-53r5-to-iso-27001-mapping-2022-OLIR-2023-10-12-UPDATED.xlsx",
    "sha256": "E631DE234A1FAC057991773F015C221226940540F5602E1B70A3768EAFF5CBD9",
    "bytes": 155745,
-   "retrieved": "2026-09-30"
+   "retrieved": "2026-09-29"
   }
  ],
  "notes": "Titles are this project's own short names, not ISO's text. Hub = NIST's 800-53 Rev. 5 to ISO/IEC 27001:2022 crosswalk, which NIST notes is not a claim of equivalence.",

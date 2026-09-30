@@ -101,10 +101,14 @@ MCSB_DOMAINS = {
     'endpoint-security': 'Endpoint security (ES)', 'backup-recovery': 'Backup and recovery (BR)',
     'devops-security': 'DevOps security (DS)', 'artificial-intelligence-security': 'Artificial intelligence security (AI)',
 }
+RETRIEVED = {  # when each source file was downloaded; a refresh updates only the files it replaces
+    **{k: '2026-09-29' for k in ('800-53', '800-171', 'csf-oscal', 'csf-refs', 'iso', 'hipaa-list', 'hipaa-map', 'soc2-map', 'pci-std')},
+    **{k: '2026-09-30' for k in ('cis-meta', 'az-53', 'az-cis', 'az-27017', 'az-27001-2013', 'x1631', 'pf-27701', 'pf-53')},
+}
 for _d in MCSB_DOMAINS:
     SOURCES[f'mcsb:{_d}'] = dict(file=f'mcsb2/mcsb-v2-{_d}.md', publisher='Microsoft',
         title=f'Microsoft cloud security benchmark v2 - {MCSB_DOMAINS[_d]} (Microsoft Learn, Markdown)',
-        url=f'https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-{_d}',
+        url=f'https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-{_d}', retrieved='2026-09-29',
         license='Microsoft Learn documentation; control IDs, titles and mappings only')
 
 # SOC 2 (AICPA 2017 Trust Services Criteria) in this project's own words - the
@@ -377,7 +381,7 @@ def write(framework, name, sources, controls, notes):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--sources', default=os.path.join(REPO, 'compliance', 'sources'), help='folder holding the source files (default: compliance/sources)')
-    ap.add_argument('--retrieved', default=datetime.date.today().isoformat(), help='download date (YYYY-MM-DD)')
+    ap.add_argument('--retrieved', default=datetime.date.today().isoformat(), help='download date for a source with none recorded in RETRIEVED')
     a = ap.parse_args()
 
     src = {}
@@ -386,8 +390,9 @@ def main():
         if not os.path.exists(p):
             fail(f'missing {s["file"]} - download it from {s["url"]}')
         blob = open(p, 'rb').read()
-        meta = {k: v for k, v in s.items() if k != 'file'}
-        meta.update(file=s['file'], sha256=hashlib.sha256(blob).hexdigest().upper(), bytes=len(blob), retrieved=a.retrieved)
+        meta = {k: v for k, v in s.items() if k not in ('file', 'retrieved')}
+        meta.update(file=s['file'], sha256=hashlib.sha256(blob).hexdigest().upper(), bytes=len(blob),
+                    retrieved=s.get('retrieved') or RETRIEVED.get(key) or a.retrieved)
         src[key] = (p, meta)
     os.makedirs(OUT, exist_ok=True)
 
@@ -625,7 +630,7 @@ def main():
     write('FERPA', 'FERPA (34 CFR Part 99)',
           [{'publisher': 'US Department of Education', 'title': '34 CFR Part 99 (eCFR)', 'authored': True,
             'url': 'https://www.ecfr.gov/current/title-34/subtitle-A/part-99', 'license': 'US regulation, public domain',
-            'retrieved': a.retrieved}],
+            'retrieved': '2026-09-29'}],
           ferpa, 'No published crosswalk exists. The provisions an information system must support, summarised and mapped to 800-53 by the author.')
 
     # ---- Azure Policy: a shared policy definition links two frameworks' controls --

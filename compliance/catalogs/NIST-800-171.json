@@ -11,7 +11,7 @@
    "file": "NIST_SP800-171_rev3_catalog.json",
    "sha256": "21B6F3B118B6E5B305AAED3A0E4B70FA5D1D9AA388A0B92E7D6DDFED69E93AC3",
    "bytes": 905711,
-   "retrieved": "2026-09-30"
+   "retrieved": "2026-09-29"
   }
  ],
  "notes": "Hub = the requirement's 800-53 source controls, as listed by NIST in the catalog itself.",
