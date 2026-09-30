@@ -1,0 +1,1298 @@
+{
+ "framework": "CIS-AZURE",
+ "name": "CIS Microsoft Azure Foundations Benchmark v2.0.0",
+ "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
+ "sources": [
+  {
+   "publisher": "Microsoft (Azure Policy metadata; CIS content)",
+   "title": "CIS Microsoft Azure Foundations Benchmark v2.0.0 recommendations as published in Azure Policy metadata (read-only API export)",
+   "url": "https://management.azure.com/providers/Microsoft.PolicyInsights/policyMetadata",
+   "license": "Recommendation titles are CIS content (CIS Benchmarks: CC BY-NC-SA 4.0, non-commercial use with attribution)",
+   "file": "azure-policy-metadata-cis-azure-2.0.0.json",
+   "sha256": "DB9C639466D38748A57BF8F0E6511929AEB31052237C31780CDE0822921C7EE3",
+   "bytes": 24514,
+   "retrieved": "2026-09-30"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Azure Policy built-in initiative CIS Microsoft Azure Foundations Benchmark v2.0.0 (read-only export)",
+   "url": "https://learn.microsoft.com/azure/governance/policy/samples/cis-azure-2-0-0",
+   "license": "Microsoft built-in policy metadata",
+   "file": "azure-initiative-cis-azure-2.0.0.json",
+   "sha256": "3D5ED76F1AA571F419B72DB3D6154323732409684DF5BA05555FD673E43BDBDC",
+   "bytes": 25021,
+   "retrieved": "2026-09-30"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Azure Policy built-in initiative NIST SP 800-53 Rev. 5 (policy-to-control groups; read-only export)",
+   "url": "https://learn.microsoft.com/azure/governance/policy/samples/nist-sp-800-53-r5",
+   "license": "Microsoft built-in policy metadata",
+   "file": "azure-initiative-nist-800-53-r5.json",
+   "sha256": "C1474B058BCA4CA3CA6D18C906F068D07177849C1ACF285EF427D9022A236465",
+   "bytes": 185520,
+   "retrieved": "2026-09-30"
+  }
+ ],
+ "notes": "All 151 recommendations with CIS's own titles (CC BY-NC-SA 4.0, attributed to the Center for Internet Security). Measured directly by the report-only Azure Policy assignment pa-iaclab-audit-cis-azure-2-0-0. Hub is TWO hops via Azure Policy: a recommendation links to the 800-53 controls whose group in Microsoft's 800-53 initiative contains the same policy definition. Recommendations Azure has no policy for need a direct assessment.",
+ "count": 151,
+ "controls": [
+  {
+   "id": "1.1.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.1.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.1.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.1.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.2.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.2.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.2.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.2.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.2.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.2.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": [
+    "AC-2"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "1.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.8",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.9",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.10",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.11",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.12",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.13",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.14",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.15",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.16",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.17",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.18",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.19",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.20",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.21",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.22",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.23",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": [
+    "AC-2",
+    "AC-2(7)",
+    "AC-6",
+    "AC-6(7)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "1.24",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "1.25",
+   "title": "(title omitted: CIS licence)",
+   "group": "1. Identity and access management",
+   "hub": []
+  },
+  {
+   "id": "2.1.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "CM-7",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SC-3",
+    "SI-2",
+    "SI-3",
+    "SI-4",
+    "SI-16"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.8",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.9",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.10",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.11",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.12",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.13",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.14",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.15",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.16",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.17",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "AC-2(12)",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-2",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.18",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.19",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "IR-4",
+    "IR-5",
+    "IR-6(2)",
+    "SI-4(12)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.20",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": [
+    "IR-4",
+    "IR-5",
+    "IR-6(2)",
+    "SI-4(12)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "2.1.21",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.1.22",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "2.2.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "2. Microsoft Defender",
+   "hub": []
+  },
+  {
+   "id": "3.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": [
+    "SC-8",
+    "SC-8(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "3.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": [
+    "SC-28",
+    "SC-28(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "3.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "3.8",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": [
+    "AC-4",
+    "AC-17",
+    "AC-17(1)",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "3.9",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.10",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": [
+    "AC-4",
+    "AC-17",
+    "AC-17(1)",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "3.11",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.12",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": [
+    "SC-12"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "3.13",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.14",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "3.15",
+   "title": "(title omitted: CIS licence)",
+   "group": "3. Storage accounts",
+   "hub": []
+  },
+  {
+   "id": "4.1.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.1.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.1.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "SC-12"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.1.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AC-2",
+    "AC-2(1)",
+    "AC-2(7)",
+    "AC-3",
+    "IA-2",
+    "IA-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.1.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "SC-28",
+    "SC-28(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.1.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AU-11"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.2.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AC-2(12)",
+    "AC-16",
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "IR-4",
+    "IR-5",
+    "RA-5",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.2.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "RA-5"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.2.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "RA-5"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.2.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "RA-5"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.2.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "RA-5",
+    "SI-2"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.3.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "SC-8",
+    "SC-8(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.3.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.3.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.3.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.3.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.3.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.3.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.3.8",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "SC-28",
+    "SC-28(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.4.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "SC-8",
+    "SC-8(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.4.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.4.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.4.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "4.5.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.5.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": [
+    "AC-4",
+    "AC-17",
+    "AC-17(1)",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "4.5.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "4. Database services",
+   "hub": []
+  },
+  {
+   "id": "5.1.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.1.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.1.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "5.1.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.1.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": [
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "5.1.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.1.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.8",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.9",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.2.10",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.3.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "5.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": [
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "5.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "5. Logging and monitoring",
+   "hub": []
+  },
+  {
+   "id": "6.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "6. Networking",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "6.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "6. Networking",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "6.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "6. Networking",
+   "hub": []
+  },
+  {
+   "id": "6.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "6. Networking",
+   "hub": []
+  },
+  {
+   "id": "6.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "6. Networking",
+   "hub": []
+  },
+  {
+   "id": "6.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "6. Networking",
+   "hub": [
+    "AU-6",
+    "AU-6(4)",
+    "AU-6(5)",
+    "AU-12",
+    "AU-12(1)",
+    "SI-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "6.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "6. Networking",
+   "hub": []
+  },
+  {
+   "id": "7.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "7. Virtual machines",
+   "hub": []
+  },
+  {
+   "id": "7.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "7. Virtual machines",
+   "hub": []
+  },
+  {
+   "id": "7.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "7. Virtual machines",
+   "hub": []
+  },
+  {
+   "id": "7.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "7. Virtual machines",
+   "hub": [
+    "SC-12"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "7.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "7. Virtual machines",
+   "hub": []
+  },
+  {
+   "id": "7.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "7. Virtual machines",
+   "hub": []
+  },
+  {
+   "id": "7.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "7. Virtual machines",
+   "hub": []
+  },
+  {
+   "id": "8.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": [
+    "IA-5"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "8.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": [
+    "IA-5"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "8.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": [
+    "IA-5"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "8.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": [
+    "IA-5"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "8.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": [
+    "CP-9"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "8.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": []
+  },
+  {
+   "id": "8.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": [
+    "AC-4",
+    "AC-17",
+    "AC-17(1)",
+    "SC-7",
+    "SC-7(3)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "8.8",
+   "title": "(title omitted: CIS licence)",
+   "group": "8. Key Vault",
+   "hub": []
+  },
+  {
+   "id": "9.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": []
+  },
+  {
+   "id": "9.2",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": [
+    "SC-8",
+    "SC-8(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "9.3",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": [
+    "SC-8",
+    "SC-8(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "9.4",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": []
+  },
+  {
+   "id": "9.5",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "IA-2",
+    "IA-4"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "9.6",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": []
+  },
+  {
+   "id": "9.7",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": []
+  },
+  {
+   "id": "9.8",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": []
+  },
+  {
+   "id": "9.9",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": [
+    "SI-2",
+    "SI-2(6)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "9.10",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": [
+    "SC-8",
+    "SC-8(1)"
+   ],
+   "via": "Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives"
+  },
+  {
+   "id": "9.11",
+   "title": "(title omitted: CIS licence)",
+   "group": "9. App Service",
+   "hub": []
+  },
+  {
+   "id": "10.1",
+   "title": "(title omitted: CIS licence)",
+   "group": "10. Miscellaneous",
+   "hub": []
+  }
+ ]
+}

@@ -20,10 +20,15 @@ controls it maps to.
 | `SOC2.json` | SOC 2 (2017 Trust Services Criteria, 2022 points of focus) | all 61 criteria, own short names (IDs match Azure's SOC 2 initiative) | **AICPA's own** mapping to 800-53 Rev. 5 (12 criteria AICPA marks as having no 800-53 counterpart) |
 | `PCI-DSS.json` | PCI DSS v4.0.1 | all 280 requirements, numbers taken from the standard (owner-downloaded; numbering checked for gaps) | **Two hops**, through CSF 2.0 and MCSB v2 (165 requirements); the rest need a direct assessment |
 | `FERPA.json` | FERPA (34 CFR Part 99) | 9 provisions a system must support | **Author's judgement** (no published crosswalk exists) |
+| `CIS-AZURE.json` | CIS Microsoft Azure Foundations Benchmark v2.0.0 | all 151 recommendations, CIS titles (CC BY-NC-SA 4.0), from Azure Policy metadata | **Two hops via Azure Policy**: shared policy definitions in Microsoft's CIS and 800-53 initiatives (55); the rest need a direct assessment |
+| `ISO27017.json` | ISO/IEC 27017:2015 (ITU-T X.1631) | all 121: 114 ISO/IEC 27002:2013 controls + 7 cloud CLD controls, own names | **Two hops via Azure Policy** (Microsoft's ISO 27017 and ISO 27001:2013 initiatives); the 7 CLD controls by the author |
+| `ISO27701.json` | ISO/IEC 27701:2019 | the 49 Annex A (controller) and Annex B (processor) controls, own names | **Two hops**: Microsoft's 27701 to Privacy Framework crosswalk, then NIST's Privacy Framework to 800-53 (47) |
 
-Not catalogued yet (phase C1c part 2): CIS Microsoft Azure Foundations
-Benchmark (measured directly by Azure Policy meanwhile), ISO/IEC 27017,
-27018 and 27701.
+Not catalogued: **ISO/IEC 27018** - no free edition exists; recorded as the
+budget gap GAP-PT-ISO27018-TEXT with what would be done. **Editions:** the
+ISO 27017, ISO 27701 and CIS catalogs follow the editions Azure Policy
+measures (27017:2015, 27701:2019, CIS v2.0.0); newer editions exist or may
+exist and are reviewed separately.
 
 Every file records its sources: publisher, URL, version, the date retrieved
 and the file's **SHA-256**, so anyone can prove a catalog was built from the

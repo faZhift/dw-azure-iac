@@ -372,8 +372,9 @@ Evidence reaches auditors as one private, time-limited link.
 |---|---|---|
 | C1a | Catalog structure, first 51 controls (ISO 27001 / CSF 2.0 / 800-171 mappings), all documents as wireframes, completeness check, evidence site | ✅ done (PR #39) |
 | C1b | Full control lists with NIST's official crosswalks to 800-53: ISO 27001:2022 (30 clauses + 93 Annex A), CSF 2.0 (106), 800-171 r3 (97), 800-53 r5.2.0 (1014). Downloads approved by the owner 2026-09-29; each source's SHA-256 recorded. Author-judgement mappings removed | ✅ done (PR #42, build 85) |
-| C1c part 1 | HIPAA Security + Breach Notification (NIST's crosswalk, OLIR 110), MCSB v2 (Microsoft's own mappings), SOC 2 (61 criteria; AICPA's own 800-53 mapping, downloaded by the owner), PCI DSS v4.0.1 (all 280 requirements from the standard, owner-downloaded; two hops), FERPA (author-mapped). Downloads approved by the owner 2026-09-29 | ✅ this PR |
-| C1c part 2 | CIS Microsoft Azure Foundations Benchmark (Azure's control metadata), ISO/IEC 27017, 27018, 27701 | planned |
+| C1c part 1 | HIPAA Security + Breach Notification (NIST's crosswalk, OLIR 110), MCSB v2 (Microsoft's own mappings), SOC 2 (61 criteria; AICPA's own 800-53 mapping, downloaded by the owner), PCI DSS v4.0.1 (all 280 requirements from the standard, owner-downloaded; two hops), FERPA (author-mapped). Downloads approved by the owner 2026-09-29 | ✅ done (PR #43, #44) |
+| C1c part 2 | CIS Azure v2.0.0 (151, via Azure Policy), ISO/IEC 27017:2015 (121, from ITU-T X.1631 downloaded by the owner), ISO/IEC 27701:2019 (49, via the Privacy Framework); ISO/IEC 27018 recorded as a budget gap (no free edition) | ✅ this PR |
+| C1d | Edition currency: move to the newest edition of each framework where one exists (ISO 27017, ISO 27701, CIS Azure), noting what Azure Policy still measures | planned |
 | C2 | Built-in initiatives assigned audit-only via Terraform: 10 assignments `pa-iaclab-audit-*` in `shared/subscription`. First evaluation 2026-09-29: 15-65 non-compliant resources per framework, triaged in C4 | ✅ done (PR #41, build 83) |
 | C3 | Private evidence storage + publishing | planned |
 | C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | planned |

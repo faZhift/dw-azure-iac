@@ -12,7 +12,7 @@
    "file": "tsc_to_nist_800-53.xlsx",
    "sha256": "234B2FA1EECDEF60794FF93FAD936D4208B5F0B99E47C126F7BD6B566D2AA5A8",
    "bytes": 140738,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   }
  ],
  "notes": "Criterion IDs match Azure's SOC 2 Type 2 initiative; names are this project's own words (the criteria text is AICPA's). Hub = AICPA's own mapping of the criteria to NIST 800-53 Rev. 5, which AICPA presents as additional points of focus, not as equivalence. Item-level references (e.g. PS-6a) are reduced to the control or enhancement.",

@@ -11,7 +11,7 @@
    "file": "NIST_SP-800-53_rev5_catalog-min.json",
    "sha256": "D820835AA54AEB2265BDACDF8E678AF7530443A59556563DF898ADDF012024CB",
    "bytes": 4906119,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   }
  ],
  "notes": "Active controls and control enhancements (withdrawn ones excluded). Each maps to itself.",

@@ -11,7 +11,7 @@
    "file": "sp800-66r2.json",
    "sha256": "FF09781B88D75428A319A56F542A44306FFC2D80360B351F52B49CF5BE379CEF",
    "bytes": 825389,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "NIST",
@@ -22,7 +22,7 @@
    "file": "SP800-53_SecurityRule_Crosswalk_2024.xlsx",
    "sha256": "80EE1B51D5B48F394E35311A9A93006D2F9E530E35266C6F1F00EB212B776B95",
    "bytes": 179055,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   }
  ],
  "notes": "Security Rule: every standard and implementation specification (R = required, A = addressable) from NIST SP 800-66 Rev. 2, hub = NIST's HIPAA-to-800-53 crosswalk. Breach Notification Rule sections are mapped by the author (labelled 'via').",

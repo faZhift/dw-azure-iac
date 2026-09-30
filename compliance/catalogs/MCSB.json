@@ -11,7 +11,7 @@
    "file": "mcsb2/mcsb-v2-network-security.md",
    "sha256": "0F655442A8C80E7E1BE7C543DAEB4C1F780C8DA1CF30880D19B12D539D88CE12",
    "bytes": 94594,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -21,7 +21,7 @@
    "file": "mcsb2/mcsb-v2-identity-management.md",
    "sha256": "763AEC1DA1082AEE3E5A24044027CF35F1221C7C9C3B7FC7A46FE9846D721700",
    "bytes": 88911,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -31,7 +31,7 @@
    "file": "mcsb2/mcsb-v2-privileged-access.md",
    "sha256": "37CC3BC9ACD597D7D58740BB5488185FD3C59C4D4C77224BBFA81B9B2E085EFB",
    "bytes": 73128,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -41,7 +41,7 @@
    "file": "mcsb2/mcsb-v2-data-protection.md",
    "sha256": "1CAB32084C42CA4248684222627DEAE0D7E1094F6A1FAB2030C3ED37227037D4",
    "bytes": 87674,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -51,7 +51,7 @@
    "file": "mcsb2/mcsb-v2-asset-management.md",
    "sha256": "79F29D638E989C2AFC79697BD7E9A952294139BFA4973AC75B4BFF1DEEBBD0FB",
    "bytes": 80742,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -61,7 +61,7 @@
    "file": "mcsb2/mcsb-v2-logging-threat-detection.md",
    "sha256": "06EDE68FD476C1FDFEBE1F43E96B6B1FA9E581C3D4384CAB659ECF6A1123E25D",
    "bytes": 70684,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -71,7 +71,7 @@
    "file": "mcsb2/mcsb-v2-incident-response.md",
    "sha256": "395A64090B361408D274EBD19F1C51235C054548A20B44D1A23CF6161FD2EF6A",
    "bytes": 83603,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -81,7 +81,7 @@
    "file": "mcsb2/mcsb-v2-posture-vulnerability-management.md",
    "sha256": "3E0E06657BFCC109C094673F564D0D0AC9C1B79004662CA8CBD2CB73AB0A9EF7",
    "bytes": 65176,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -91,7 +91,7 @@
    "file": "mcsb2/mcsb-v2-endpoint-security.md",
    "sha256": "082A001275C33C88EBB4FEE0D4E395BA1CF9AF57919E9910A69B67B79F011B86",
    "bytes": 36157,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -101,7 +101,7 @@
    "file": "mcsb2/mcsb-v2-backup-recovery.md",
    "sha256": "18F1FB8707C2F972F0F9A1A1C1BB07F3A04EC244A7492B076469588968D9AE8A",
    "bytes": 50573,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -111,7 +111,7 @@
    "file": "mcsb2/mcsb-v2-devops-security.md",
    "sha256": "E697AC2606BC6029253027B589D7278857D06C6A9FBD8ADCD198F06018748017",
    "bytes": 62416,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   },
   {
    "publisher": "Microsoft",
@@ -121,7 +121,7 @@
    "file": "mcsb2/mcsb-v2-artificial-intelligence-security.md",
    "sha256": "94D311446D61C2EA41C9D9EF9536971BDE7A6BB24AF10E67062AA7E6851C150B",
    "bytes": 55533,
-   "retrieved": "2026-09-29"
+   "retrieved": "2026-09-30"
   }
  ],
  "notes": "Hub = Microsoft's own mapping of each control to NIST SP 800-53 Rev. 5 (the 'Control mapping' section of each control). 16 controls publish no mapping (mostly the newer AI controls) and need a direct assessment.",

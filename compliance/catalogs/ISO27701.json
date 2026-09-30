@@ -1,0 +1,927 @@
+{
+ "framework": "ISO27701",
+ "name": "ISO/IEC 27701:2019 (privacy information management)",
+ "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
+ "sources": [
+  {
+   "publisher": "Microsoft (hosted by NIST)",
+   "title": "NIST Privacy Framework 1.0 to ISO/IEC 27701:2019 crosswalk by Microsoft (NIST Privacy Framework resource repository)",
+   "url": "https://github.com/usnistgov/PrivacyFrmwkResources/raw/master/resources/ISO%2027701%20Crosswalk%20Microsoft/NIST-Privacy-Framework-Version1-Crosswalk-ISO-IEC%2027701_Microsoft.xlsx",
+   "license": "Published in NIST's resource repository; ISO text not reused",
+   "file": "NIST-Privacy-Framework-Version1-Crosswalk-ISO-IEC-27701_Microsoft.xlsx",
+   "sha256": "C6B6BEF70D7262000FD00055657BBFF6C79948B50D1A8E2F74A8BE8BBC5D2524",
+   "bytes": 32755,
+   "retrieved": "2026-09-30"
+  },
+  {
+   "publisher": "NIST",
+   "title": "CSF 1.1 and Privacy Framework 1.0 to SP 800-53 Rev. 5 mappings",
+   "url": "https://csrc.nist.gov/files/pubs/sp/800/53/r5/upd1/final/docs/csf-pf-to-sp800-53r5-mappings.xlsx",
+   "license": "US Government work, public domain",
+   "file": "csf-pf-to-sp800-53r5-mappings.xlsx",
+   "sha256": "8B09E8C5BD11DCFA494D2F5BEEC2D32D98DF934285C0214712D020ABEFC162F1",
+   "bytes": 201644,
+   "retrieved": "2026-09-30"
+  }
+ ],
+ "notes": "The 49 Annex A (controller) and Annex B (processor) controls, names in this project's own words; 47 are cited by Microsoft's crosswalk. Hub is TWO hops: control -> the Privacy Framework subcategories Microsoft maps it to -> NIST's Privacy Framework-to-800-53 mapping (see 'via'). Clauses 5-6 extend ISO/IEC 27001/27002 and are covered by the ISO27001 catalog.",
+ "count": 49,
+ "controls": [
+  {
+   "id": "A.7.2.1",
+   "title": "Identify and document processing purposes",
+   "hub": [
+    "CM-13",
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-4"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P1, ID.IM-P5"
+  },
+  {
+   "id": "A.7.2.2",
+   "title": "Identify the lawful basis",
+   "hub": [
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-4"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P1"
+  },
+  {
+   "id": "A.7.2.3",
+   "title": "Decide when and how consent is obtained",
+   "hub": [
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-4"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P1"
+  },
+  {
+   "id": "A.7.2.4",
+   "title": "Obtain and record consent",
+   "hub": [
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-4"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P1"
+  },
+  {
+   "id": "A.7.2.5",
+   "title": "Privacy impact assessment",
+   "hub": [
+    "CM-8",
+    "CM-12",
+    "CM-13",
+    "PM-5(1)",
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-7"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework ID.IM-P5, ID.IM-P6, ID.IM-P7, ID.IM-P8"
+  },
+  {
+   "id": "A.7.2.6",
+   "title": "Contracts with PII processors",
+   "hub": [
+    "AT-3",
+    "PS-7",
+    "SA-4",
+    "SA-9",
+    "SR-2",
+    "SR-3",
+    "SR-5",
+    "SR-8"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework GV.AT-P4, ID.DE-P3"
+  },
+  {
+   "id": "A.7.2.7",
+   "title": "Joint controller arrangements",
+   "hub": [
+    "SA-4",
+    "SA-9",
+    "SR-2",
+    "SR-3",
+    "SR-5",
+    "SR-8"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework ID.DE-P3"
+  },
+  {
+   "id": "A.7.2.8",
+   "title": "Records of PII processing",
+   "hub": [
+    "AC-16",
+    "CM-8",
+    "CM-8(4)",
+    "CM-12",
+    "CM-13",
+    "PM-5",
+    "PM-5(1)",
+    "PM-21",
+    "PT-7",
+    "SC-16",
+    "SI-18",
+    "SR-4"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CM.AW-P6, ID.IM-P1, ID.IM-P2, ID.IM-P3, ID.IM-P4, ID.IM-P6, ID.IM-P7, ID.IM-P8"
+  },
+  {
+   "id": "A.7.3.1",
+   "title": "Obligations to PII principals",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "PT-1",
+    "PT-4",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2, CT.PO-P3"
+  },
+  {
+   "id": "A.7.3.2",
+   "title": "Information owed to PII principals",
+   "hub": [
+    "AC-8",
+    "PL-8",
+    "PM-20",
+    "PM-22",
+    "PM-27",
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-5",
+    "PT-5(1)",
+    "PT-6",
+    "RA-8",
+    "SA-17",
+    "SC-42(4)",
+    "SI-18(5)"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CM.AW-P1, CM.AW-P3, CM.AW-P5, CM.PO-P1, CM.PO-P2"
+  },
+  {
+   "id": "A.7.3.3",
+   "title": "Providing that information",
+   "hub": [
+    "AC-8",
+    "AC-21",
+    "AT-3",
+    "CA-7",
+    "CP-2",
+    "IR-8",
+    "PL-8",
+    "PM-20",
+    "PM-22",
+    "PM-27",
+    "PS-7",
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-5",
+    "PT-5(1)",
+    "PT-6",
+    "RA-8",
+    "SA-9",
+    "SA-17",
+    "SC-42(4)",
+    "SI-4",
+    "SI-18(5)",
+    "SR-1",
+    "SR-3"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CM.AW-P1, CM.AW-P3, CM.AW-P5, CM.PO-P1, CM.PO-P2, GV.AT-P4, ID.BE-P1, PR.PO-P6"
+  },
+  {
+   "id": "A.7.3.4",
+   "title": "Changing or withdrawing consent",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "PT-1",
+    "PT-4",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2, CT.PO-P3"
+  },
+  {
+   "id": "A.7.3.5",
+   "title": "Objecting to processing",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "PT-1",
+    "PT-4",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2, CT.PO-P3"
+  },
+  {
+   "id": "A.7.3.6",
+   "title": "Access, correction and erasure",
+   "hub": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-3(14)",
+    "AC-4",
+    "AC-21",
+    "AU-12",
+    "CM-2",
+    "CM-3",
+    "CM-6",
+    "CM-9",
+    "IR-7",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "PT-1",
+    "PT-4",
+    "PT-4(3)",
+    "SI-10",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CM.AW-P8, CT.DM-P1, CT.DM-P2, CT.DM-P3, CT.DM-P4, CT.DM-P6, CT.PO-P2, CT.PO-P3"
+  },
+  {
+   "id": "A.7.3.7",
+   "title": "Telling third parties about changes",
+   "hub": [
+    "PM-22",
+    "SI-18(5)"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CM.AW-P5"
+  },
+  {
+   "id": "A.7.3.8",
+   "title": "Copy of PII processed",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "PT-1",
+    "PT-4",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2, CT.PO-P3"
+  },
+  {
+   "id": "A.7.3.9",
+   "title": "Handling requests",
+   "hub": [
+    "PM-15",
+    "PM-20",
+    "PM-22",
+    "PM-26",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CM.AW-P2, GV.MT-P7"
+  },
+  {
+   "id": "A.7.3.10",
+   "title": "Automated decision making",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "PT-1",
+    "PT-4",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2, CT.PO-P3, ID.RA-P2"
+  },
+  {
+   "id": "A.7.4.1",
+   "title": "Limit collection",
+   "hub": [
+    "AC-3",
+    "CM-1",
+    "CM-2",
+    "CM-3",
+    "CM-4",
+    "CM-5",
+    "CM-6",
+    "CM-7",
+    "CM-9",
+    "SA-8(33)",
+    "SA-10",
+    "SC-42(5)"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.DP-P4, PR.PO-P1, PR.PT-P2"
+  },
+  {
+   "id": "A.7.4.2",
+   "title": "Limit processing",
+   "hub": [
+    "AC-3",
+    "AC-23",
+    "AU-3(3)",
+    "AU-16(3)",
+    "CM-1",
+    "CM-2",
+    "CM-3",
+    "CM-4",
+    "CM-5",
+    "CM-6",
+    "CM-7",
+    "CM-9",
+    "IA-4(8)",
+    "IA-8(6)",
+    "PE-8(3)",
+    "PL-8",
+    "PM-7",
+    "SA-8(33)",
+    "SA-10",
+    "SA-17",
+    "SC-2(2)",
+    "SC-42(5)",
+    "SI-12(1)",
+    "SI-12(2)",
+    "SI-19"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.DP-P2, CT.DP-P3, CT.DP-P4, PR.PO-P1, PR.PT-P2"
+  },
+  {
+   "id": "A.7.4.3",
+   "title": "Accuracy and quality",
+   "hub": [],
+   "group": "Annex A - PII controllers"
+  },
+  {
+   "id": "A.7.4.4",
+   "title": "Minimization objectives",
+   "hub": [
+    "AC-16",
+    "AC-23",
+    "AU-3(3)",
+    "AU-16(3)",
+    "IA-4(8)",
+    "IA-8(6)",
+    "PE-8(3)",
+    "PL-8",
+    "PM-7",
+    "SA-8(33)",
+    "SA-17",
+    "SI-12(1)",
+    "SI-12(2)",
+    "SI-19"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.DP-P1, CT.DP-P2, CT.DP-P5"
+  },
+  {
+   "id": "A.7.4.5",
+   "title": "De-identification and deletion when processing ends",
+   "hub": [
+    "AC-16",
+    "CM-8",
+    "MP-6",
+    "PE-16",
+    "PE-20",
+    "SA-8(33)",
+    "SI-12(3)",
+    "SR-12"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.DM-P5, CT.DP-P5, PR.DS-P3"
+  },
+  {
+   "id": "A.7.4.6",
+   "title": "Temporary files",
+   "hub": [
+    "AC-16",
+    "CM-8",
+    "MP-6",
+    "PE-16",
+    "PE-20",
+    "PT-2(1)",
+    "PT-2(2)",
+    "PT-3(1)",
+    "PT-3(2)",
+    "SC-7(24)",
+    "SC-16",
+    "SI-12(3)",
+    "SI-18(1)",
+    "SI-18(2)",
+    "SR-12"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.DM-P5, CT.DM-P7, PR.DS-P3"
+  },
+  {
+   "id": "A.7.4.7",
+   "title": "Retention",
+   "hub": [
+    "AC-16",
+    "MP-6",
+    "PT-2(1)",
+    "PT-2(2)",
+    "PT-3(1)",
+    "PT-3(2)",
+    "SC-7(24)",
+    "SC-16",
+    "SI-12(3)",
+    "SI-18(1)",
+    "SI-18(2)",
+    "SR-12"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.DM-P5, CT.DM-P7"
+  },
+  {
+   "id": "A.7.4.8",
+   "title": "Disposal",
+   "hub": [
+    "AC-16",
+    "CM-8",
+    "MP-6",
+    "PE-16",
+    "PE-20",
+    "PT-2(1)",
+    "PT-2(2)",
+    "PT-3(1)",
+    "PT-3(2)",
+    "SC-7(24)",
+    "SC-16",
+    "SI-12(3)",
+    "SI-18(1)",
+    "SI-18(2)",
+    "SR-12"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.DM-P5, CT.DM-P7, PR.DS-P3"
+  },
+  {
+   "id": "A.7.4.9",
+   "title": "Transmission controls",
+   "hub": [
+    "CM-8",
+    "MP-6",
+    "PE-16",
+    "PE-20"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework PR.DS-P3"
+  },
+  {
+   "id": "A.7.5.1",
+   "title": "Basis for cross-border transfer",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  },
+  {
+   "id": "A.7.5.2",
+   "title": "Destination countries and organizations",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  },
+  {
+   "id": "A.7.5.3",
+   "title": "Records of transfers",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  },
+  {
+   "id": "A.7.5.4",
+   "title": "Records of disclosures to third parties",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-21",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex A - PII controllers",
+   "via": "NIST Privacy Framework CM.AW-P4, CT.PO-P2"
+  },
+  {
+   "id": "B.8.2.1",
+   "title": "Customer agreement",
+   "hub": [
+    "AT-3",
+    "PS-7",
+    "SA-4",
+    "SA-9",
+    "SR-2",
+    "SR-3",
+    "SR-5",
+    "SR-8"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework GV.AT-P4, ID.DE-P3"
+  },
+  {
+   "id": "B.8.2.2",
+   "title": "Processing only for the customer's purposes",
+   "hub": [
+    "AC-23",
+    "AU-16(3)",
+    "CM-13",
+    "IA-8(6)",
+    "PL-8",
+    "PM-7",
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-4",
+    "SA-8(33)",
+    "SA-17",
+    "SC-2(2)",
+    "SI-19"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.DP-P3, CT.PO-P1, ID.IM-P5"
+  },
+  {
+   "id": "B.8.2.3",
+   "title": "No marketing or advertising use",
+   "hub": [
+    "AC-23",
+    "AU-16(3)",
+    "IA-8(6)",
+    "PL-8",
+    "PM-7",
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-4",
+    "SA-8(33)",
+    "SA-17",
+    "SC-2(2)",
+    "SI-19"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.DP-P3, CT.PO-P1"
+  },
+  {
+   "id": "B.8.2.4",
+   "title": "Instructions that break the law",
+   "hub": [
+    "AC-23",
+    "AT-3",
+    "AU-16(3)",
+    "IA-8(6)",
+    "PL-8",
+    "PM-7",
+    "PS-7",
+    "SA-8(33)",
+    "SA-9",
+    "SA-17",
+    "SC-2(2)",
+    "SI-19"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.DP-P3, GV.AT-P4"
+  },
+  {
+   "id": "B.8.2.5",
+   "title": "Helping the customer meet obligations",
+   "hub": [
+    "CM-8",
+    "CM-12",
+    "CM-13"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework ID.IM-P7, ID.IM-P8"
+  },
+  {
+   "id": "B.8.2.6",
+   "title": "Records of PII processing",
+   "hub": [
+    "AC-16",
+    "CM-8",
+    "CM-8(4)",
+    "CM-12",
+    "CM-13",
+    "PM-5",
+    "PM-5(1)",
+    "PM-21",
+    "PT-7",
+    "SC-16",
+    "SI-18",
+    "SR-4"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CM.AW-P6, ID.IM-P1, ID.IM-P2, ID.IM-P3, ID.IM-P4, ID.IM-P6, ID.IM-P7, ID.IM-P8"
+  },
+  {
+   "id": "B.8.3.1",
+   "title": "Obligations to PII principals",
+   "hub": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-3(14)",
+    "AC-4",
+    "AC-8",
+    "AC-21",
+    "AT-3",
+    "AU-12",
+    "CA-7",
+    "CM-2",
+    "CM-3",
+    "CM-6",
+    "CM-9",
+    "CP-2",
+    "IR-7",
+    "IR-8",
+    "MP-6",
+    "PL-8",
+    "PM-15",
+    "PM-20",
+    "PM-22",
+    "PM-23",
+    "PM-26",
+    "PM-27",
+    "PS-7",
+    "PT-1",
+    "PT-2",
+    "PT-3",
+    "PT-4",
+    "PT-4(3)",
+    "PT-5",
+    "PT-5(1)",
+    "PT-6",
+    "RA-8",
+    "SA-9",
+    "SA-17",
+    "SC-42(4)",
+    "SI-4",
+    "SI-10",
+    "SI-12",
+    "SI-18",
+    "SI-18(5)",
+    "SR-1",
+    "SR-3"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CM.AW-P1, CM.AW-P2, CM.AW-P3, CM.AW-P5, CM.AW-P8, CM.PO-P1, CM.PO-P2, CT.DM-P1, CT.DM-P2, CT.DM-P3, CT.DM-P4, CT.DM-P6, CT.PO-P2, CT.PO-P3, GV.AT-P4, GV.MT-P7, ID.BE-P1, PR.PO-P6"
+  },
+  {
+   "id": "B.8.4.1",
+   "title": "Temporary files",
+   "hub": [
+    "AC-16",
+    "MP-6",
+    "PT-2(1)",
+    "PT-2(2)",
+    "PT-3(1)",
+    "PT-3(2)",
+    "SC-7(24)",
+    "SC-16",
+    "SI-12(3)",
+    "SI-18(1)",
+    "SI-18(2)",
+    "SR-12"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.DM-P5, CT.DM-P7"
+  },
+  {
+   "id": "B.8.4.2",
+   "title": "Returning, transferring or disposing of PII",
+   "hub": [
+    "AC-16",
+    "CM-8",
+    "MP-6",
+    "PE-16",
+    "PE-20",
+    "PT-2(1)",
+    "PT-2(2)",
+    "PT-3(1)",
+    "PT-3(2)",
+    "SC-7(24)",
+    "SC-16",
+    "SI-12(3)",
+    "SI-18(1)",
+    "SI-18(2)",
+    "SR-12"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.DM-P5, CT.DM-P7, PR.DS-P3"
+  },
+  {
+   "id": "B.8.4.3",
+   "title": "Transmission controls",
+   "hub": [],
+   "group": "Annex B - PII processors"
+  },
+  {
+   "id": "B.8.5.1",
+   "title": "Basis for cross-border transfer",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  },
+  {
+   "id": "B.8.5.2",
+   "title": "Destination countries and organizations",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  },
+  {
+   "id": "B.8.5.3",
+   "title": "Records of disclosures to third parties",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-21",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CM.AW-P4, CT.PO-P2"
+  },
+  {
+   "id": "B.8.5.4",
+   "title": "Notifying disclosure requests",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-21",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CM.AW-P4, CT.PO-P2"
+  },
+  {
+   "id": "B.8.5.5",
+   "title": "Legally binding disclosures",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-21",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CM.AW-P4, CT.PO-P2"
+  },
+  {
+   "id": "B.8.5.6",
+   "title": "Disclosing subcontractors",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  },
+  {
+   "id": "B.8.5.7",
+   "title": "Engaging a subcontractor",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  },
+  {
+   "id": "B.8.5.8",
+   "title": "Changing a subcontractor",
+   "hub": [
+    "AC-1",
+    "AC-3(14)",
+    "CM-9",
+    "MP-6",
+    "PM-22",
+    "PM-23",
+    "SI-12",
+    "SI-18"
+   ],
+   "group": "Annex B - PII processors",
+   "via": "NIST Privacy Framework CT.PO-P2"
+  }
+ ]
+}
