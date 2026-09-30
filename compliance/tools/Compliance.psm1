@@ -80,7 +80,7 @@ function Get-FrameworkRows {
     $cat = $Data.Catalogs[$Framework]
     $items = if ($cat) { $cat.controls } else {
         $extra.Keys | Sort-Object { [regex]::Replace($_, '\d+', { $args[0].Value.PadLeft(4, '0') }) } |
-            ForEach-Object { [pscustomobject]@{ id = $_; title = ''; group = ''; hub = @() } }
+            ForEach-Object { [pscustomobject]@{ id = $_; title = ''; group = ''; hub = @(); via = '' } }
     }
     foreach ($i in $items) {
         $ids = [System.Collections.Generic.SortedSet[string]]::new([string[]] @(@($i.hub | Where-Object { $byId.ContainsKey($_) }) + @($extra[$i.id] | Where-Object { $_ } | ForEach-Object { $_.Id })))
@@ -88,6 +88,7 @@ function Get-FrameworkRows {
         $unassessed = @($i.hub | Where-Object { -not $byId.ContainsKey($_) })
         [pscustomobject]@{
             Id = $i.id; Title = $i.title; Group = $i.group; Hub = @($i.hub)
+            Via = $(if ($i.PSObject.Properties['via']) { $i.via } else { '' })   # set when the crosswalk is indirect or the author's
             Controls = $assessed; Unassessed = $unassessed
             Status = (Get-FrameworkStatus -Assessed $assessed -Unassessed $unassessed)
         }

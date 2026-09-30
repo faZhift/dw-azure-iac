@@ -1,8 +1,10 @@
 # Framework catalogs (generated - do not edit by hand)
 
-The **complete** control list of each framework that has an official,
-public crosswalk to NIST SP 800-53 Rev. 5, with that crosswalk attached to
-every control. The site generator and the completeness check read these
+The control list of each framework, with a crosswalk from every control to
+NIST SP 800-53 Rev. 5 attached. Each catalog says how trustworthy its
+crosswalk is: the publisher's or NIST's own (best), Microsoft's, **two hops**
+through another framework, or the **author's judgement**. The last two are
+labelled on every control (`via`) and on every generated page. The site generator and the completeness check read these
 files to show every framework control (not only the ones this environment
 happens to address) and to compute each one's status from the 800-53
 controls it maps to.
@@ -13,6 +15,15 @@ controls it maps to.
 | `NIST-800-171.json` | NIST SP 800-171 Rev. 3 | 97 requirements | The source controls NIST lists for each requirement |
 | `NIST-CSF.json` | NIST Cybersecurity Framework 2.0 | 106 subcategories | NIST's CSF 2.0 Reference Tool informative references |
 | `ISO27001.json` | ISO/IEC 27001:2022 | 30 clauses (4-10) + 93 Annex A controls | NIST's 800-53 to ISO/IEC 27001:2022 crosswalk (OLIR - Online Informative References - reference 155) |
+| `HIPAA.json` | HIPAA Security Rule + Breach Notification Rule | 69 standards and implementation specifications (from NIST SP 800-66 Rev. 2; required/addressable marked) + 6 breach sections | NIST's HIPAA Security Rule to 800-53 crosswalk (OLIR 110); breach sections by the author |
+| `MCSB.json` | Microsoft cloud security benchmark v2 | 81 controls in 12 domains | Microsoft's own mapping on each control page (16 controls publish none) |
+| `SOC2.json` | SOC 2 (2017 Trust Services Criteria) | all 61 criteria, own short names (IDs match Azure's SOC 2 initiative) | **Two hops**: criterion -> MCSB v2 controls Microsoft maps to it -> their 800-53 |
+| `PCI-DSS.json` | PCI DSS v4.0.1 | **partial**: 168 requirements cited by NIST's CSF 2.0 data or MCSB v2 | **Two hops**, through CSF 2.0 and MCSB v2 |
+| `FERPA.json` | FERPA (34 CFR Part 99) | 9 provisions a system must support | **Author's judgement** (no published crosswalk exists) |
+
+Not catalogued yet (phase C1c part 2): CIS Microsoft Azure Foundations
+Benchmark (measured directly by Azure Policy meanwhile), ISO/IEC 27017,
+27018 and 27701.
 
 Every file records its sources: publisher, URL, version, the date retrieved
 and the file's **SHA-256**, so anyone can prove a catalog was built from the
@@ -26,6 +37,17 @@ their own copy of the standard.
 
 **Known limits, kept visible rather than papered over**
 
+- PCI DSS is a partial list, and SOC 2 and PCI crosswalks are two hops. Better
+  sources need the owner: the PCI DSS standard (PCI SSC licence agreement)
+  and AICPA's TSC-to-800-53 mapping (free AICPA account). Dropping either
+  file into the sources folder is the upgrade path.
+- Microsoft's MCSB v2 still cites some 800-53 enhancements NIST has
+  withdrawn (e.g. AU-2(1), SA-12); the importer drops them and says so.
+- NIST's SP 800-66 dataset repeats some specifications as child text nodes
+  (`...(B).1`); the importer skips them and checks the result against HHS's
+  published totals (18 standards and 36 implementation specifications in
+  164.308-164.312).
+
 - NIST's crosswalk maps nothing to ISO 6.3, A.7.6 and A.8.34. They appear as
   "needs a direct assessment" until a catalog control claims them with an
   author `Mappings` entry (see `../controls/README.md`).
@@ -38,9 +60,10 @@ their own copy of the standard.
 
 A person runs this on their PC; the pipeline never downloads anything.
 
-1. Download the five source files named in `SOURCES` at the top of
-   `../tools/import_framework_catalogs.py` (their URLs are there) into one
-   folder outside the repository.
+1. Download every source file named in `SOURCES` at the top of
+   `../tools/import_framework_catalogs.py` (their URLs are there; the MCSB
+   pages go in a `mcsb2/` subfolder, fetched with `Accept: text/markdown`)
+   into one folder outside the repository.
 2. Run `python compliance/tools/import_framework_catalogs.py --sources <folder>`
    (Python 3, standard library only). It fails loudly if a source changed
    shape: a count that doesn't match, or an unknown ISO element.

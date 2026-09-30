@@ -65,13 +65,19 @@ function MetBy($r) {
         $line
     })
     if (@($r.Unassessed).Count) { $a += "<small>not yet assessed: $($r.Unassessed -join ', ')</small>" }
-    if (-not $a.Count) { $a = @('_no 800-53 control in the official crosswalk; needs a direct assessment_') }
+    if (-not $a.Count) { $a = @('_no 800-53 control in the crosswalk; needs a direct assessment_') }
+    if ($r.Via) { $a += "<small>mapped via: $(Cell $r.Via)</small>" }
     $a -join '<br>'
 }
 function SourceNote([string] $fw) {
     $cat = $data.Catalogs[$fw]
     if (-not $cat) { return '' }
-    $src = ($cat.sources | ForEach-Object { "[$($_.title)]($($_.url)) (retrieved $($_.retrieved), SHA-256 ``$($_.sha256.Substring(0,16))...``)" }) -join '; '
+    $src = ($cat.sources | ForEach-Object {
+        $label = if (@($cat.sources).Count -gt 3) { ($_.title -split ' - ')[-1] } else { $_.title }   # many pages: name each by its part
+        $proof = if ($_.PSObject.Properties['authored'] -and $_.authored) { 'summarised by the author' } else { "SHA-256 ``$($_.sha256.Substring(0,16))...``" }
+        "[$label]($($_.url)) (retrieved $($_.retrieved), $proof)"
+    }) -join '; '
+    if (@($cat.sources).Count -gt 3) { $src = "$(@($cat.sources)[0].publisher), $(@($cat.sources).Count) pages: $src" }
     "`n`n> **Control list and crosswalk:** $src. $($cat.notes)`n"
 }
 function StatusSummary($rows) {

@@ -67,6 +67,8 @@
         @{ Id = 'GEN-PCI-MATRIX';    Type = 'Generated';   Title = 'PCI DSS requirement matrix';                     Source = 'FrameworkMatrix:PCI-DSS';     Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-HIPAA-MATRIX';  Type = 'Generated';   Title = 'HIPAA Security Rule safeguards matrix';          Source = 'FrameworkMatrix:HIPAA';       Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-800-171-MATRIX'; Type = 'Generated';  Title = 'NIST SP 800-171 Rev. 3 requirement matrix';      Source = 'FrameworkMatrix:NIST-800-171'; Owner = 'System owner'; Review = 'Every merge' }
+        @{ Id = 'GEN-MCSB-MATRIX';   Type = 'Generated';   Title = 'Microsoft cloud security benchmark v2 control matrix'; Source = 'FrameworkMatrix:MCSB';   Owner = 'System owner'; Review = 'Every merge' }
+        @{ Id = 'GEN-FERPA-MATRIX';  Type = 'Generated';   Title = 'FERPA requirement matrix';                      Source = 'FrameworkMatrix:FERPA';       Owner = 'System owner'; Review = 'Every merge' }
 
         # ---- Existing repo documents linked as evidence -------------------
         @{ Id = 'REF-DR-RUNBOOK';    Type = 'Reference';   Title = 'Disaster recovery runbook and drill history';    Source = 'docs/03-dr-runbook.md';       Owner = 'System owner'; Review = 'Every merge' }

@@ -1,0 +1,973 @@
+{
+ "framework": "MCSB",
+ "name": "Microsoft cloud security benchmark v2",
+ "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
+ "sources": [
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Network security (NS) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-network-security",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-network-security.md",
+   "sha256": "0F655442A8C80E7E1BE7C543DAEB4C1F780C8DA1CF30880D19B12D539D88CE12",
+   "bytes": 94594,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Identity management (IM) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-identity-management",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-identity-management.md",
+   "sha256": "763AEC1DA1082AEE3E5A24044027CF35F1221C7C9C3B7FC7A46FE9846D721700",
+   "bytes": 88911,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Privileged access (PA) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-privileged-access",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-privileged-access.md",
+   "sha256": "37CC3BC9ACD597D7D58740BB5488185FD3C59C4D4C77224BBFA81B9B2E085EFB",
+   "bytes": 73128,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Data protection (DP) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-data-protection",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-data-protection.md",
+   "sha256": "1CAB32084C42CA4248684222627DEAE0D7E1094F6A1FAB2030C3ED37227037D4",
+   "bytes": 87674,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Asset management (AM) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-asset-management",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-asset-management.md",
+   "sha256": "79F29D638E989C2AFC79697BD7E9A952294139BFA4973AC75B4BFF1DEEBBD0FB",
+   "bytes": 80742,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Logging and threat detection (LT) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-logging-threat-detection",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-logging-threat-detection.md",
+   "sha256": "06EDE68FD476C1FDFEBE1F43E96B6B1FA9E581C3D4384CAB659ECF6A1123E25D",
+   "bytes": 70684,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Incident response (IR) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-incident-response",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-incident-response.md",
+   "sha256": "395A64090B361408D274EBD19F1C51235C054548A20B44D1A23CF6161FD2EF6A",
+   "bytes": 83603,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Posture and vulnerability management (PV) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-posture-vulnerability-management",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-posture-vulnerability-management.md",
+   "sha256": "3E0E06657BFCC109C094673F564D0D0AC9C1B79004662CA8CBD2CB73AB0A9EF7",
+   "bytes": 65176,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Endpoint security (ES) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-endpoint-security",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-endpoint-security.md",
+   "sha256": "082A001275C33C88EBB4FEE0D4E395BA1CF9AF57919E9910A69B67B79F011B86",
+   "bytes": 36157,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Backup and recovery (BR) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-backup-recovery",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-backup-recovery.md",
+   "sha256": "18F1FB8707C2F972F0F9A1A1C1BB07F3A04EC244A7492B076469588968D9AE8A",
+   "bytes": 50573,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - DevOps security (DS) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-devops-security",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-devops-security.md",
+   "sha256": "E697AC2606BC6029253027B589D7278857D06C6A9FBD8ADCD198F06018748017",
+   "bytes": 62416,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "Microsoft",
+   "title": "Microsoft cloud security benchmark v2 - Artificial intelligence security (AI) (Microsoft Learn, Markdown)",
+   "url": "https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-artificial-intelligence-security",
+   "license": "Microsoft Learn documentation; control IDs, titles and mappings only",
+   "file": "mcsb2/mcsb-v2-artificial-intelligence-security.md",
+   "sha256": "94D311446D61C2EA41C9D9EF9536971BDE7A6BB24AF10E67062AA7E6851C150B",
+   "bytes": 55533,
+   "retrieved": "2026-09-29"
+  }
+ ],
+ "notes": "Hub = Microsoft's own mapping of each control to NIST SP 800-53 Rev. 5 (the 'Control mapping' section of each control). 16 controls publish no mapping (mostly the newer AI controls) and need a direct assessment.",
+ "count": 81,
+ "controls": [
+  {
+   "id": "NS-1",
+   "title": "Establish network segmentation boundaries",
+   "group": "Network security (NS)",
+   "hub": [
+    "AC-4",
+    "CM-7",
+    "SC-7",
+    "SC-32"
+   ]
+  },
+  {
+   "id": "NS-2",
+   "title": "Secure cloud native services with network controls",
+   "group": "Network security (NS)",
+   "hub": [
+    "AC-4(21)",
+    "SC-7(4)",
+    "SC-7(5)"
+   ]
+  },
+  {
+   "id": "NS-3",
+   "title": "Deploy firewall at the edge of enterprise network",
+   "group": "Network security (NS)",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(5)",
+    "SI-4(4)"
+   ]
+  },
+  {
+   "id": "NS-4",
+   "title": "Deploy intrusion detection/intrusion prevention systems (IDS/IPS)",
+   "group": "Network security (NS)",
+   "hub": [
+    "SC-7(5)",
+    "SI-4",
+    "SI-4(4)",
+    "SI-4(5)"
+   ]
+  },
+  {
+   "id": "NS-5",
+   "title": "Deploy DDoS protection",
+   "group": "Network security (NS)",
+   "hub": [
+    "SC-5",
+    "SC-5(1)",
+    "SC-5(2)",
+    "SI-4(4)"
+   ]
+  },
+  {
+   "id": "NS-6",
+   "title": "Deploy web application firewall",
+   "group": "Network security (NS)",
+   "hub": [
+    "SC-7",
+    "SC-7(5)",
+    "SI-10",
+    "SI-10(1)",
+    "SI-11"
+   ]
+  },
+  {
+   "id": "NS-7",
+   "title": "Manage network security centrally and effectively",
+   "group": "Network security (NS)",
+   "hub": [
+    "CA-7",
+    "CM-2",
+    "CM-3",
+    "CM-6",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "NS-8",
+   "title": "Detect and disable insecure services and protocols",
+   "group": "Network security (NS)",
+   "hub": [
+    "IA-5(1)",
+    "SC-8",
+    "SC-8(1)",
+    "SC-13"
+   ]
+  },
+  {
+   "id": "NS-9",
+   "title": "Connect on-premises or cloud network privately",
+   "group": "Network security (NS)",
+   "hub": [
+    "SC-7",
+    "SC-7(4)",
+    "SC-8"
+   ]
+  },
+  {
+   "id": "NS-10",
+   "title": "Ensure Domain Name System (DNS) security",
+   "group": "Network security (NS)",
+   "hub": [
+    "SC-7",
+    "SI-4",
+    "SI-4(4)",
+    "SI-4(5)"
+   ]
+  },
+  {
+   "id": "IM-1",
+   "title": "Centralize identity and authentication while ensuring isolation",
+   "group": "Identity management (IM)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "AC-6",
+    "SC-2",
+    "SC-7"
+   ]
+  },
+  {
+   "id": "IM-2",
+   "title": "Protect identity and authentication systems",
+   "group": "Identity management (IM)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "IA-2",
+    "IA-4",
+    "IA-5",
+    "IA-8",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "IM-3",
+   "title": "Manage application identities securely and automatically",
+   "group": "Identity management (IM)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "IA-2",
+    "IA-4",
+    "IA-5",
+    "IA-9",
+    "SC-12",
+    "SC-13"
+   ]
+  },
+  {
+   "id": "IM-4",
+   "title": "Authenticate server and services",
+   "group": "Identity management (IM)",
+   "hub": [
+    "IA-9",
+    "SC-8",
+    "SC-13",
+    "SC-23"
+   ]
+  },
+  {
+   "id": "IM-5",
+   "title": "Use single sign-on (SSO) for application access",
+   "group": "Identity management (IM)",
+   "hub": [
+    "AC-2",
+    "IA-2",
+    "IA-4",
+    "IA-8"
+   ]
+  },
+  {
+   "id": "IM-6",
+   "title": "Use strong authentication controls",
+   "group": "Identity management (IM)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "IA-2",
+    "IA-5",
+    "IA-8",
+    "IA-11"
+   ]
+  },
+  {
+   "id": "IM-7",
+   "title": "Restrict resource access based on conditions",
+   "group": "Identity management (IM)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "AC-6",
+    "AC-16"
+   ]
+  },
+  {
+   "id": "IM-8",
+   "title": "Restrict the exposure of credentials and secrets",
+   "group": "Identity management (IM)",
+   "hub": [
+    "IA-5",
+    "RA-5",
+    "SC-12",
+    "SC-13",
+    "SC-28",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "PA-1",
+   "title": "Separate and limit highly privileged/administrative users",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "PA-2",
+   "title": "Avoid standing access for user accounts and permissions",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "PA-3",
+   "title": "Manage lifecycle of identities and entitlements",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "PA-4",
+   "title": "Review and reconcile user access regularly",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "PA-5",
+   "title": "Set up emergency access",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "PA-6",
+   "title": "Use privileged access solution",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "PA-7",
+   "title": "Follow just enough administration (least privilege) principle",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "PA-8",
+   "title": "Determine access process for cloud provider support",
+   "group": "Privileged access (PA)",
+   "hub": []
+  },
+  {
+   "id": "DP-1",
+   "title": "Discover, classify, and label sensitive data",
+   "group": "Data protection (DP)",
+   "hub": [
+    "RA-2",
+    "SC-28"
+   ]
+  },
+  {
+   "id": "DP-2",
+   "title": "Monitor anomalies and threats targeting sensitive data",
+   "group": "Data protection (DP)",
+   "hub": [
+    "AC-4",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "DP-3",
+   "title": "Encrypt sensitive data in transit",
+   "group": "Data protection (DP)",
+   "hub": [
+    "SC-8"
+   ]
+  },
+  {
+   "id": "DP-4",
+   "title": "Enable data at rest encryption by default",
+   "group": "Data protection (DP)",
+   "hub": [
+    "SC-28"
+   ]
+  },
+  {
+   "id": "DP-5",
+   "title": "Use customer-managed key option in data at rest encryption when required",
+   "group": "Data protection (DP)",
+   "hub": [
+    "SC-12",
+    "SC-28"
+   ]
+  },
+  {
+   "id": "DP-6",
+   "title": "Use a secure key management process",
+   "group": "Data protection (DP)",
+   "hub": [
+    "IA-5",
+    "SC-12",
+    "SC-28"
+   ]
+  },
+  {
+   "id": "DP-7",
+   "title": "Use a secure certificate management process",
+   "group": "Data protection (DP)",
+   "hub": [
+    "IA-5",
+    "SC-12",
+    "SC-17"
+   ]
+  },
+  {
+   "id": "DP-8",
+   "title": "Ensure security of key and certificate repository",
+   "group": "Data protection (DP)",
+   "hub": [
+    "IA-5",
+    "SC-12",
+    "SC-17"
+   ]
+  },
+  {
+   "id": "AM-1",
+   "title": "Track asset inventory and their risks",
+   "group": "Asset management (AM)",
+   "hub": [
+    "CM-8",
+    "CM-8(1)",
+    "CM-8(2)",
+    "CM-8(3)",
+    "PM-5",
+    "RA-2"
+   ]
+  },
+  {
+   "id": "AM-2",
+   "title": "Use only approved services",
+   "group": "Asset management (AM)",
+   "hub": [
+    "CM-7",
+    "CM-7(1)",
+    "CM-7(2)",
+    "SA-3",
+    "SA-8"
+   ]
+  },
+  {
+   "id": "AM-3",
+   "title": "Ensure security of asset lifecycle management",
+   "group": "Asset management (AM)",
+   "hub": [
+    "CM-3",
+    "CM-3(1)",
+    "CM-4",
+    "SA-3",
+    "SA-4(10)"
+   ]
+  },
+  {
+   "id": "AM-4",
+   "title": "Limit access to asset management",
+   "group": "Asset management (AM)",
+   "hub": [
+    "AC-2",
+    "AC-2(1)",
+    "AC-5",
+    "AC-6",
+    "AC-6(1)",
+    "AC-6(5)"
+   ]
+  },
+  {
+   "id": "AM-5",
+   "title": "Use only approved applications in virtual machine",
+   "group": "Asset management (AM)",
+   "hub": [
+    "CM-7(2)",
+    "CM-7(5)",
+    "SC-18",
+    "SI-3",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "LT-1",
+   "title": "Enable threat detection capabilities",
+   "group": "Logging and threat detection (LT)",
+   "hub": [
+    "AU-6(1)",
+    "AU-6(3)",
+    "SI-4(1)",
+    "SI-4(2)",
+    "SI-4(5)",
+    "SI-4(12)",
+    "SI-4(23)"
+   ]
+  },
+  {
+   "id": "LT-2",
+   "title": "Enable threat detection for identity and access management",
+   "group": "Logging and threat detection (LT)",
+   "hub": [
+    "AU-6(1)",
+    "AU-6(3)",
+    "IA-4(4)",
+    "SI-4(1)",
+    "SI-4(12)"
+   ]
+  },
+  {
+   "id": "LT-3",
+   "title": "Enable logging for security investigation",
+   "group": "Logging and threat detection (LT)",
+   "hub": [
+    "AU-3(1)",
+    "AU-6(1)",
+    "AU-6(3)",
+    "AU-12(1)",
+    "SI-4(2)"
+   ]
+  },
+  {
+   "id": "LT-4",
+   "title": "Enable network logging for security investigation",
+   "group": "Logging and threat detection (LT)",
+   "hub": [
+    "AU-3(1)",
+    "AU-6(1)",
+    "AU-12(1)",
+    "SI-4(2)",
+    "SI-4(4)",
+    "SI-4(5)",
+    "SI-4(12)"
+   ]
+  },
+  {
+   "id": "LT-5",
+   "title": "Centralize security log management and analysis",
+   "group": "Logging and threat detection (LT)",
+   "hub": [
+    "AU-3(1)",
+    "AU-6(1)",
+    "AU-6(3)",
+    "AU-6(5)",
+    "AU-7(1)",
+    "AU-12(1)",
+    "SI-4(1)",
+    "SI-4(2)",
+    "SI-4(5)",
+    "SI-4(12)"
+   ]
+  },
+  {
+   "id": "LT-6",
+   "title": "Configure log storage retention",
+   "group": "Logging and threat detection (LT)",
+   "hub": [
+    "AU-11(1)",
+    "SI-12"
+   ]
+  },
+  {
+   "id": "LT-7",
+   "title": "Use approved time synchronization sources",
+   "group": "Logging and threat detection (LT)",
+   "hub": []
+  },
+  {
+   "id": "IR-1",
+   "title": "Preparation - update incident response plan and handling process",
+   "group": "Incident response (IR)",
+   "hub": [
+    "CP-2",
+    "CP-2(1)",
+    "IR-1",
+    "IR-2",
+    "IR-2(1)"
+   ]
+  },
+  {
+   "id": "IR-2",
+   "title": "Preparation - setup incident notification",
+   "group": "Incident response (IR)",
+   "hub": [
+    "IR-2",
+    "IR-2(1)",
+    "IR-2(2)",
+    "IR-4(2)",
+    "IR-6"
+   ]
+  },
+  {
+   "id": "IR-3",
+   "title": "Detection and analysis - create incidents based on high-quality alerts",
+   "group": "Incident response (IR)",
+   "hub": [
+    "IR-4(1)",
+    "IR-5",
+    "SI-4",
+    "SI-4(1)",
+    "SI-4(2)",
+    "SI-4(4)"
+   ]
+  },
+  {
+   "id": "IR-4",
+   "title": "Detection and analysis - investigate an incident",
+   "group": "Incident response (IR)",
+   "hub": [
+    "AU-6",
+    "AU-6(1)",
+    "AU-6(3)",
+    "AU-7",
+    "IR-4",
+    "IR-4(1)",
+    "IR-4(4)"
+   ]
+  },
+  {
+   "id": "IR-5",
+   "title": "Detection and analysis - prioritize incidents",
+   "group": "Incident response (IR)",
+   "hub": [
+    "IR-4(2)",
+    "IR-4(4)",
+    "IR-5",
+    "RA-2",
+    "RA-3"
+   ]
+  },
+  {
+   "id": "IR-6",
+   "title": "Containment, eradication and recovery - automate the incident handling",
+   "group": "Incident response (IR)",
+   "hub": [
+    "IR-4(1)",
+    "IR-4(4)",
+    "IR-5(1)",
+    "IR-8"
+   ]
+  },
+  {
+   "id": "IR-7",
+   "title": "Post-incident activity - conduct lessons learned and retain evidence",
+   "group": "Incident response (IR)",
+   "hub": [
+    "AU-11",
+    "CP-9(8)",
+    "IR-4(4)",
+    "IR-4(5)",
+    "IR-4(10)"
+   ]
+  },
+  {
+   "id": "PV-1",
+   "title": "Define and establish secure configurations",
+   "group": "Posture and vulnerability management (PV)",
+   "hub": [
+    "CM-2",
+    "CM-6",
+    "CM-6(1)"
+   ]
+  },
+  {
+   "id": "PV-2",
+   "title": "Audit and enforce secure configurations",
+   "group": "Posture and vulnerability management (PV)",
+   "hub": [
+    "CM-2",
+    "CM-3",
+    "CM-6",
+    "CM-7",
+    "CM-7(1)"
+   ]
+  },
+  {
+   "id": "PV-3",
+   "title": "Define and establish secure configurations for compute resources",
+   "group": "Posture and vulnerability management (PV)",
+   "hub": [
+    "CM-2",
+    "CM-6",
+    "SC-28",
+    "SC-28(1)"
+   ]
+  },
+  {
+   "id": "PV-4",
+   "title": "Audit and enforce secure configurations for compute resources",
+   "group": "Posture and vulnerability management (PV)",
+   "hub": [
+    "CM-3",
+    "CM-6",
+    "CM-6(1)",
+    "SI-2",
+    "SI-2(2)"
+   ]
+  },
+  {
+   "id": "PV-5",
+   "title": "Perform vulnerability assessments",
+   "group": "Posture and vulnerability management (PV)",
+   "hub": [
+    "RA-3",
+    "RA-5",
+    "RA-5(2)",
+    "RA-5(5)"
+   ]
+  },
+  {
+   "id": "PV-6",
+   "title": "Rapidly and automatically remediate vulnerabilities",
+   "group": "Posture and vulnerability management (PV)",
+   "hub": [
+    "RA-5",
+    "SI-2",
+    "SI-2(2)",
+    "SI-2(5)"
+   ]
+  },
+  {
+   "id": "PV-7",
+   "title": "Conduct regular red team operations",
+   "group": "Posture and vulnerability management (PV)",
+   "hub": [
+    "CA-8",
+    "CA-8(1)",
+    "CA-8(2)"
+   ]
+  },
+  {
+   "id": "ES-1",
+   "title": "Use Endpoint Detection and Response (EDR)",
+   "group": "Endpoint security (ES)",
+   "hub": [
+    "IR-4(1)",
+    "IR-4(4)",
+    "SI-4(1)",
+    "SI-4(2)",
+    "SI-4(5)",
+    "SI-4(12)",
+    "SI-4(16)"
+   ]
+  },
+  {
+   "id": "ES-2",
+   "title": "Use modern anti-malware software",
+   "group": "Endpoint security (ES)",
+   "hub": [
+    "SI-3(4)",
+    "SI-3(8)"
+   ]
+  },
+  {
+   "id": "ES-3",
+   "title": "Ensure anti-malware software and signatures are updated",
+   "group": "Endpoint security (ES)",
+   "hub": [
+    "SI-2(2)",
+    "SI-2(5)"
+   ]
+  },
+  {
+   "id": "BR-1",
+   "title": "Ensure regular automated backups",
+   "group": "Backup and recovery (BR)",
+   "hub": [
+    "CP-9",
+    "CP-9(1)",
+    "CP-9(3)",
+    "CP-9(5)",
+    "CP-10(2)"
+   ]
+  },
+  {
+   "id": "BR-2",
+   "title": "Protect backup and recovery data",
+   "group": "Backup and recovery (BR)",
+   "hub": [
+    "CP-9(8)",
+    "SC-12(1)",
+    "SC-13",
+    "SC-28",
+    "SC-28(1)"
+   ]
+  },
+  {
+   "id": "BR-3",
+   "title": "Monitor backups",
+   "group": "Backup and recovery (BR)",
+   "hub": [
+    "AU-6",
+    "AU-7",
+    "CP-9(1)",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "BR-4",
+   "title": "Regularly test backup",
+   "group": "Backup and recovery (BR)",
+   "hub": [
+    "CP-4",
+    "CP-4(1)",
+    "CP-9(7)",
+    "CP-10"
+   ]
+  },
+  {
+   "id": "DS-1",
+   "title": "Conduct threat modeling",
+   "group": "DevOps security (DS)",
+   "hub": [
+    "PL-8",
+    "RA-3",
+    "RA-5",
+    "SA-11",
+    "SA-15"
+   ]
+  },
+  {
+   "id": "DS-2",
+   "title": "Secure the software supply chain",
+   "group": "DevOps security (DS)",
+   "hub": [
+    "RA-5",
+    "SR-3",
+    "SR-4",
+    "SR-6"
+   ]
+  },
+  {
+   "id": "DS-3",
+   "title": "Secure the DevOps infrastructure",
+   "group": "DevOps security (DS)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "AC-6",
+    "AU-2",
+    "AU-6",
+    "SC-12",
+    "SC-13"
+   ]
+  },
+  {
+   "id": "DS-4",
+   "title": "Integrate Static Application Security Testing (SAST)",
+   "group": "DevOps security (DS)",
+   "hub": [
+    "RA-5",
+    "SA-11",
+    "SI-2"
+   ]
+  },
+  {
+   "id": "DS-5",
+   "title": "Integrate Dynamic Application Security Testing (DAST)",
+   "group": "DevOps security (DS)",
+   "hub": [
+    "CA-8",
+    "RA-5",
+    "SA-11"
+   ]
+  },
+  {
+   "id": "DS-6",
+   "title": "Secure the workload lifecycle",
+   "group": "DevOps security (DS)",
+   "hub": [
+    "CM-2",
+    "CM-3",
+    "RA-5",
+    "SI-2",
+    "SI-7"
+   ]
+  },
+  {
+   "id": "DS-7",
+   "title": "Implement DevOps logging and monitoring",
+   "group": "DevOps security (DS)",
+   "hub": [
+    "AU-2",
+    "AU-3",
+    "AU-6",
+    "AU-12",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "AI-1",
+   "title": "Ensure use of approved models",
+   "group": "Artificial intelligence security (AI)",
+   "hub": []
+  },
+  {
+   "id": "AI-2",
+   "title": "Implement multi-layered content filtering",
+   "group": "Artificial intelligence security (AI)",
+   "hub": []
+  },
+  {
+   "id": "AI-3",
+   "title": "Adopt safety meta-prompts",
+   "group": "Artificial intelligence security (AI)",
+   "hub": []
+  },
+  {
+   "id": "AI-4",
+   "title": "Apply least privilege for agent functions",
+   "group": "Artificial intelligence security (AI)",
+   "hub": []
+  },
+  {
+   "id": "AI-5",
+   "title": "Ensure human-in-the-loop",
+   "group": "Artificial intelligence security (AI)",
+   "hub": []
+  },
+  {
+   "id": "AI-6",
+   "title": "Establish monitoring and detection",
+   "group": "Artificial intelligence security (AI)",
+   "hub": []
+  },
+  {
+   "id": "AI-7",
+   "title": "Perform continuous AI Red Teaming",
+   "group": "Artificial intelligence security (AI)",
+   "hub": []
+  }
+ ]
+}

@@ -1,0 +1,850 @@
+{
+ "framework": "HIPAA",
+ "name": "HIPAA Security Rule and Breach Notification Rule",
+ "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
+ "sources": [
+  {
+   "publisher": "NIST",
+   "title": "SP 800-66 Rev. 2 (HIPAA Security Rule resource guide), Cybersecurity and Privacy Reference Tool export - the list of standards and implementation specifications",
+   "url": "https://csrc.nist.gov/extensions/nudp/services/json/nudp/framework/version/sp800_66_2_0_0/export/json?element=all",
+   "license": "US Government work, public domain",
+   "file": "sp800-66r2.json",
+   "sha256": "FF09781B88D75428A319A56F542A44306FFC2D80360B351F52B49CF5BE379CEF",
+   "bytes": 825389,
+   "retrieved": "2026-09-29"
+  },
+  {
+   "publisher": "NIST",
+   "title": "HIPAA Security Rule to SP 800-53 Rev. 5.1.1 crosswalk (NIST OLIR - Online Informative References - reference 110)",
+   "url": "https://csrc.nist.gov/csrc/media/Projects/olir/documents/submissions/SP800-53_SecurityRule_Crosswalk_2024.xlsx",
+   "license": "US Government work, public domain",
+   "note": "NIST publishes this hash labelled \"SHA3-256\"; it is in fact the SHA-256 recorded here.",
+   "file": "SP800-53_SecurityRule_Crosswalk_2024.xlsx",
+   "sha256": "80EE1B51D5B48F394E35311A9A93006D2F9E530E35266C6F1F00EB212B776B95",
+   "bytes": 179055,
+   "retrieved": "2026-09-29"
+  }
+ ],
+ "notes": "Security Rule: every standard and implementation specification (R = required, A = addressable) from NIST SP 800-66 Rev. 2, hub = NIST's HIPAA-to-800-53 crosswalk. Breach Notification Rule sections are mapped by the author (labelled 'via').",
+ "count": 75,
+ "controls": [
+  {
+   "id": "164.308(a)(1)",
+   "title": "Security Management Process",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "RA-1"
+   ]
+  },
+  {
+   "id": "164.308(a)(1)(ii)(A)",
+   "title": "Risk Analysis (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "RA-2",
+    "RA-3"
+   ]
+  },
+  {
+   "id": "164.308(a)(1)(ii)(B)",
+   "title": "Risk Management (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "PL-2",
+    "RA-2",
+    "RA-3"
+   ]
+  },
+  {
+   "id": "164.308(a)(1)(ii)(C)",
+   "title": "Sanction Policy (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "PS-8"
+   ]
+  },
+  {
+   "id": "164.308(a)(1)(ii)(D)",
+   "title": "Information System Activity Review (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AU-6",
+    "AU-7",
+    "CA-7",
+    "IR-5",
+    "IR-6",
+    "SI-4"
+   ]
+  },
+  {
+   "id": "164.308(a)(2)",
+   "title": "Assigned Security Responsibility",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CA-6",
+    "PM-2"
+   ]
+  },
+  {
+   "id": "164.308(a)(3)",
+   "title": "Workforce Security",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-5",
+    "AC-6"
+   ]
+  },
+  {
+   "id": "164.308(a)(3)(ii)(A)",
+   "title": "Authorization and/or Supervision (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "MA-5",
+    "MP-2",
+    "PS-1",
+    "PS-6",
+    "PS-7"
+   ]
+  },
+  {
+   "id": "164.308(a)(3)(ii)(B)",
+   "title": "Workforce Clearance Procedure (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AC-2",
+    "PS-1",
+    "PS-2",
+    "PS-3",
+    "PS-5",
+    "PS-6",
+    "PS-7"
+   ]
+  },
+  {
+   "id": "164.308(a)(3)(ii)(C)",
+   "title": "Termination Procedures (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "PS-1",
+    "PS-4",
+    "PS-5"
+   ]
+  },
+  {
+   "id": "164.308(a)(4)",
+   "title": "Information Access Management",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AC-1",
+    "AC-2",
+    "AC-5",
+    "AC-6"
+   ]
+  },
+  {
+   "id": "164.308(a)(4)(ii)(A)",
+   "title": "Isolating Health care Clearinghouse Function (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AC-5",
+    "AC-6",
+    "CA-3"
+   ]
+  },
+  {
+   "id": "164.308(a)(4)(ii)(B)",
+   "title": "Access Authorization (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AC-1",
+    "AC-2",
+    "AC-3",
+    "AC-4",
+    "PS-6",
+    "PS-7"
+   ]
+  },
+  {
+   "id": "164.308(a)(4)(ii)(C)",
+   "title": "Access Establishment and Modification (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AC-1",
+    "AC-2"
+   ]
+  },
+  {
+   "id": "164.308(a)(5)",
+   "title": "Security Awareness and Training",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AT-1",
+    "AT-2",
+    "AT-3",
+    "AT-4"
+   ]
+  },
+  {
+   "id": "164.308(a)(5)(ii)(A)",
+   "title": "Security Reminders (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AT-2",
+    "AT-3"
+   ]
+  },
+  {
+   "id": "164.308(a)(5)(ii)(B)",
+   "title": "Protection from Malicious Software (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AT-2",
+    "AT-3"
+   ]
+  },
+  {
+   "id": "164.308(a)(5)(ii)(C)",
+   "title": "Log-in Monitoring (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AT-3",
+    "AU-6"
+   ]
+  },
+  {
+   "id": "164.308(a)(5)(ii)(D)",
+   "title": "Password Management (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "AT-2",
+    "AT-3"
+   ]
+  },
+  {
+   "id": "164.308(a)(6)",
+   "title": "Security Incident Procedures",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "IR-1",
+    "IR-2",
+    "IR-3",
+    "IR-4"
+   ]
+  },
+  {
+   "id": "164.308(a)(6)(ii)",
+   "title": "Response and Reporting (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "IR-4",
+    "IR-5",
+    "IR-6",
+    "IR-7",
+    "IR-8",
+    "IR-9"
+   ]
+  },
+  {
+   "id": "164.308(a)(7)",
+   "title": "Contingency Plan",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CP-1",
+    "CP-2"
+   ]
+  },
+  {
+   "id": "164.308(a)(7)(ii)(A)",
+   "title": "Data Backup Plan (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CP-6",
+    "CP-9",
+    "CP-9(1)"
+   ]
+  },
+  {
+   "id": "164.308(a)(7)(ii)(B)",
+   "title": "Disaster Recovery Plan (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CP-2",
+    "CP-6",
+    "CP-7",
+    "CP-8",
+    "CP-9",
+    "CP-10"
+   ]
+  },
+  {
+   "id": "164.308(a)(7)(ii)(C)",
+   "title": "Emergency Mode Operation Plan (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CP-2",
+    "CP-10"
+   ]
+  },
+  {
+   "id": "164.308(a)(7)(ii)(D)",
+   "title": "Testing and Revision Procedure (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CP-2",
+    "CP-3",
+    "CP-4"
+   ]
+  },
+  {
+   "id": "164.308(a)(7)(ii)(E)",
+   "title": "Applications and Data Criticality Analysis (Addressable)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CP-2",
+    "CP-2(8)",
+    "RA-2",
+    "RA-2(1)"
+   ]
+  },
+  {
+   "id": "164.308(a)(8)",
+   "title": "Evaluation",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CA-1",
+    "CA-2",
+    "CA-6",
+    "CA-7",
+    "CA-8"
+   ]
+  },
+  {
+   "id": "164.308(b)(1)",
+   "title": "Business Associate Contracts and Other Arrangements",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CA-3",
+    "PS-7",
+    "SA-9"
+   ]
+  },
+  {
+   "id": "164.308(b)(4)",
+   "title": "Written Contract or Other Arrangement (Required)",
+   "group": "Administrative Safeguards (164.308)",
+   "hub": [
+    "CA-3",
+    "SA-4",
+    "SA-9"
+   ]
+  },
+  {
+   "id": "164.310(a)",
+   "title": "Facility Access Controls",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "PE-1",
+    "PE-2",
+    "PE-3",
+    "PE-3(1)",
+    "PE-4",
+    "PE-5"
+   ]
+  },
+  {
+   "id": "164.310(a)(2)(i)",
+   "title": "Contingency Operations (Addressable)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "CP-2",
+    "CP-6",
+    "CP-7",
+    "PE-2",
+    "PE-3",
+    "PE-17"
+   ]
+  },
+  {
+   "id": "164.310(a)(2)(ii)",
+   "title": "Facility Security Plan (Addressable)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "PE-1",
+    "PL-2"
+   ]
+  },
+  {
+   "id": "164.310(a)(2)(iii)",
+   "title": "Access Control and Validation Procedures (Addressable)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "PE-1",
+    "PE-2",
+    "PE-3",
+    "PE-3(1)",
+    "PE-6",
+    "PE-8"
+   ]
+  },
+  {
+   "id": "164.310(a)(2)(iv)",
+   "title": "Maintenance Records (Addressable)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "MA-1",
+    "MA-2",
+    "MA-6"
+   ]
+  },
+  {
+   "id": "164.310(b)",
+   "title": "Workstation Use",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "AC-3",
+    "AC-4",
+    "AC-11",
+    "AC-12",
+    "AC-16",
+    "AC-17",
+    "AC-19",
+    "PE-3",
+    "PE-5",
+    "PL-4",
+    "PS-6"
+   ]
+  },
+  {
+   "id": "164.310(c)",
+   "title": "Workstation Security",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "MP-2",
+    "MP-3",
+    "MP-4",
+    "PE-2",
+    "PE-3",
+    "PE-4",
+    "PE-5",
+    "PE-18"
+   ]
+  },
+  {
+   "id": "164.310(d)",
+   "title": "Device and Media Controls",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "CM-8",
+    "MP-1",
+    "MP-2",
+    "MP-3",
+    "MP-4",
+    "MP-5",
+    "MP-6",
+    "PE-16",
+    "PE-20"
+   ]
+  },
+  {
+   "id": "164.310(d)(2)(i)",
+   "title": "Disposal (Required)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "MP-6"
+   ]
+  },
+  {
+   "id": "164.310(d)(2)(ii)",
+   "title": "Media Re-use (Required)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "MP-6"
+   ]
+  },
+  {
+   "id": "164.310(d)(2)(iii)",
+   "title": "Accountability (Addressable)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "CM-8",
+    "MP-5",
+    "PE-16",
+    "PE-20",
+    "PS-6"
+   ]
+  },
+  {
+   "id": "164.310(d)(2)(iv)",
+   "title": "Data Backup and Storage (Addressable)",
+   "group": "Physical Safeguards (164.310)",
+   "hub": [
+    "CP-9",
+    "MP-4"
+   ]
+  },
+  {
+   "id": "164.312(a)",
+   "title": "Access Control",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "AC-1",
+    "AC-3",
+    "AC-5",
+    "AC-6"
+   ]
+  },
+  {
+   "id": "164.312(a)(2)(i)",
+   "title": "Unique User Identification (Required)",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "IA-2",
+    "IA-3",
+    "IA-4",
+    "IA-8"
+   ]
+  },
+  {
+   "id": "164.312(a)(2)(ii)",
+   "title": "Emergency Access Procedure (Required)",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "AC-2",
+    "AC-3",
+    "CP-2"
+   ]
+  },
+  {
+   "id": "164.312(a)(2)(iii)",
+   "title": "Automatic Logoff (Addressable)",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "AC-12"
+   ]
+  },
+  {
+   "id": "164.312(a)(2)(iv)",
+   "title": "Encryption and Decryption (Addressable)",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "SC-13"
+   ]
+  },
+  {
+   "id": "164.312(b)",
+   "title": "Audit Controls",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "AU-1",
+    "AU-2",
+    "AU-3",
+    "AU-4",
+    "AU-6",
+    "AU-7",
+    "AU-8"
+   ]
+  },
+  {
+   "id": "164.312(c)",
+   "title": "Integrity",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "CP-9",
+    "MP-2",
+    "MP-5",
+    "SC-8",
+    "SI-1",
+    "SI-7"
+   ]
+  },
+  {
+   "id": "164.312(c)(2)",
+   "title": "Mechanism to Authenticate Electronic Protected Health Information (Addressable)",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "SC-8",
+    "SI-7"
+   ]
+  },
+  {
+   "id": "164.312(d)",
+   "title": "Person or Entity Authentication",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "IA-2",
+    "IA-3",
+    "IA-4",
+    "IA-8",
+    "IA-9"
+   ]
+  },
+  {
+   "id": "164.312(e)(1)",
+   "title": "Transmission Security",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "SC-8"
+   ]
+  },
+  {
+   "id": "164.312(e)(2)(i)",
+   "title": "Integrity Controls (Addressable)",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "SC-8",
+    "SI-7"
+   ]
+  },
+  {
+   "id": "164.312(e)(2)(ii)",
+   "title": "Encryption (Addressable)",
+   "group": "Technical Safeguards (164.312)",
+   "hub": [
+    "SC-8",
+    "SC-12",
+    "SC-13"
+   ]
+  },
+  {
+   "id": "164.314(a)",
+   "title": "Business Associate Contracts or Other Arrangements",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "PS-6",
+    "PS-7",
+    "SA-4",
+    "SA-9"
+   ]
+  },
+  {
+   "id": "164.314(a)(2)(i)",
+   "title": "Business Associate Contracts (Required)",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "IR-6",
+    "PS-6",
+    "PS-7",
+    "SA-4",
+    "SA-9"
+   ]
+  },
+  {
+   "id": "164.314(a)(2)(ii)",
+   "title": "Other Arrangements (Required)",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "CA-3",
+    "PS-6",
+    "PS-7",
+    "SA-9"
+   ]
+  },
+  {
+   "id": "164.314(a)(2)(iii)",
+   "title": "Business associate contracts with subcontractors (Required)",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "IR-6",
+    "PS-6",
+    "PS-7",
+    "SA-4",
+    "SA-9"
+   ]
+  },
+  {
+   "id": "164.314(a)(3)(i)",
+   "title": "Business Associate Contracts",
+   "group": "Organizational Requirements (164.314)",
+   "hub": []
+  },
+  {
+   "id": "164.314(b)",
+   "title": "Requirements for Group Health Plans",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "PL-2"
+   ]
+  },
+  {
+   "id": "164.314(b)(2)(i)",
+   "title": "Group Health Plan Implementation Specification (Required)",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "PL-2"
+   ]
+  },
+  {
+   "id": "164.314(b)(2)(ii)",
+   "title": "Group Health Plan Implementation Specification (Required)",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "PL-2"
+   ]
+  },
+  {
+   "id": "164.314(b)(2)(iii)",
+   "title": "Group Health Plan Implementation Specification (Required)",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "SA-9"
+   ]
+  },
+  {
+   "id": "164.314(b)(2)(iv)",
+   "title": "Group Health Plan Implementation Specification (Required)",
+   "group": "Organizational Requirements (164.314)",
+   "hub": [
+    "IR-6"
+   ]
+  },
+  {
+   "id": "164.316(a)",
+   "title": "Policies and Procedures",
+   "group": "Policies and Procedures and Documentation Requirements (164.316)",
+   "hub": [
+    "PL-1",
+    "PL-2",
+    "RA-1",
+    "RA-3"
+   ]
+  },
+  {
+   "id": "164.316(b)",
+   "title": "Documentation",
+   "group": "Policies and Procedures and Documentation Requirements (164.316)",
+   "hub": [
+    "CA-2",
+    "PL-2"
+   ]
+  },
+  {
+   "id": "164.316(b)(2)(i)",
+   "title": "Time Limit (Required)",
+   "group": "Policies and Procedures and Documentation Requirements (164.316)",
+   "hub": [
+    "SI-12"
+   ]
+  },
+  {
+   "id": "164.316(b)(2)(ii)",
+   "title": "Availability (Required)",
+   "group": "Policies and Procedures and Documentation Requirements (164.316)",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PM-1",
+    "PS-1",
+    "PT-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "164.316(b)(2)(iii)",
+   "title": "Updates (Required)",
+   "group": "Policies and Procedures and Documentation Requirements (164.316)",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PL-2",
+    "PM-1",
+    "PS-1",
+    "PT-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "164.404",
+   "title": "Notice to individuals of a breach of unsecured PHI",
+   "group": "Breach Notification Rule (Subpart D)",
+   "hub": [
+    "IR-6",
+    "IR-8"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "164.406",
+   "title": "Notice to the media (breaches of more than 500 residents of a state)",
+   "group": "Breach Notification Rule (Subpart D)",
+   "hub": [
+    "IR-6"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "164.408",
+   "title": "Notice to the HHS Secretary",
+   "group": "Breach Notification Rule (Subpart D)",
+   "hub": [
+    "IR-6"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "164.410",
+   "title": "Notification by a business associate",
+   "group": "Breach Notification Rule (Subpart D)",
+   "hub": [
+    "IR-6",
+    "SA-9"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "164.412",
+   "title": "Delay requested by law enforcement",
+   "group": "Breach Notification Rule (Subpart D)",
+   "hub": [
+    "IR-6"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "164.414",
+   "title": "Burden of proof: documenting that notices were made",
+   "group": "Breach Notification Rule (Subpart D)",
+   "hub": [
+    "IR-5",
+    "IR-6"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  }
+ ]
+}

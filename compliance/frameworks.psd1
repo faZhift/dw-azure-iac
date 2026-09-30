@@ -130,7 +130,7 @@
             Source    = 'https://studentprivacy.ed.gov/'
             License   = 'Public domain'
             Policy    = $null
-            Documents = @('FERPA-HANDLING', 'POL-DATA', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'STD-RETENTION', 'GEN-EVIDENCE')
+            Documents = @('GEN-FERPA-MATRIX', 'FERPA-HANDLING', 'POL-DATA', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'STD-RETENTION', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'MCSB'
@@ -140,7 +140,7 @@
             Source    = 'https://learn.microsoft.com/security/benchmark/azure/'
             License   = 'Microsoft documentation'
             Policy    = 'Microsoft cloud security benchmark v2'
-            Documents = @('SYS-DESCRIPTION', 'GEN-INVENTORY', 'STD-LOGGING', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('GEN-MCSB-MATRIX', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'STD-LOGGING', 'GEN-POAM', 'GEN-EVIDENCE')
         }
     )
 }
