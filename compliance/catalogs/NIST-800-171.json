@@ -1,0 +1,857 @@
+{
+ "framework": "NIST-800-171",
+ "name": "NIST SP 800-171 Rev. 3",
+ "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
+ "sources": [
+  {
+   "publisher": "NIST",
+   "title": "SP 800-171 Rev. 3 requirements, OSCAL catalog (links each requirement to its 800-53 source controls)",
+   "url": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-171/rev3/json/NIST_SP800-171_rev3_catalog.json",
+   "license": "US Government work, public domain",
+   "file": "NIST_SP800-171_rev3_catalog.json",
+   "sha256": "21B6F3B118B6E5B305AAED3A0E4B70FA5D1D9AA388A0B92E7D6DDFED69E93AC3",
+   "bytes": 905711,
+   "retrieved": "2026-09-29"
+  }
+ ],
+ "notes": "Hub = the requirement's 800-53 source controls, as listed by NIST in the catalog itself.",
+ "count": 97,
+ "controls": [
+  {
+   "id": "03.01.01",
+   "title": "Account Management",
+   "group": "Access Control",
+   "hub": [
+    "AC-2",
+    "AC-2(3)",
+    "AC-2(5)",
+    "AC-2(13)"
+   ]
+  },
+  {
+   "id": "03.01.02",
+   "title": "Access Enforcement",
+   "group": "Access Control",
+   "hub": [
+    "AC-3"
+   ]
+  },
+  {
+   "id": "03.01.03",
+   "title": "Information Flow Enforcement",
+   "group": "Access Control",
+   "hub": [
+    "AC-4"
+   ]
+  },
+  {
+   "id": "03.01.04",
+   "title": "Separation of Duties",
+   "group": "Access Control",
+   "hub": [
+    "AC-5"
+   ]
+  },
+  {
+   "id": "03.01.05",
+   "title": "Least Privilege",
+   "group": "Access Control",
+   "hub": [
+    "AC-6",
+    "AC-6(1)",
+    "AC-6(7)",
+    "AU-9(4)"
+   ]
+  },
+  {
+   "id": "03.01.06",
+   "title": "Least Privilege – Privileged Accounts",
+   "group": "Access Control",
+   "hub": [
+    "AC-6(2)",
+    "AC-6(5)"
+   ]
+  },
+  {
+   "id": "03.01.07",
+   "title": "Least Privilege – Privileged Functions",
+   "group": "Access Control",
+   "hub": [
+    "AC-6(9)",
+    "AC-6(10)"
+   ]
+  },
+  {
+   "id": "03.01.08",
+   "title": "Unsuccessful Logon Attempts",
+   "group": "Access Control",
+   "hub": [
+    "AC-7"
+   ]
+  },
+  {
+   "id": "03.01.09",
+   "title": "System Use Notification",
+   "group": "Access Control",
+   "hub": [
+    "AC-8"
+   ]
+  },
+  {
+   "id": "03.01.10",
+   "title": "Device Lock",
+   "group": "Access Control",
+   "hub": [
+    "AC-11",
+    "AC-11(1)"
+   ]
+  },
+  {
+   "id": "03.01.11",
+   "title": "Session Termination",
+   "group": "Access Control",
+   "hub": [
+    "AC-12"
+   ]
+  },
+  {
+   "id": "03.01.12",
+   "title": "Remote Access",
+   "group": "Access Control",
+   "hub": [
+    "AC-17",
+    "AC-17(3)",
+    "AC-17(4)"
+   ]
+  },
+  {
+   "id": "03.01.16",
+   "title": "Wireless Access",
+   "group": "Access Control",
+   "hub": [
+    "AC-18",
+    "AC-18(1)",
+    "AC-18(3)"
+   ]
+  },
+  {
+   "id": "03.01.18",
+   "title": "Access Control for Mobile Devices",
+   "group": "Access Control",
+   "hub": [
+    "AC-19",
+    "AC-19(5)"
+   ]
+  },
+  {
+   "id": "03.01.20",
+   "title": "Use of External Systems",
+   "group": "Access Control",
+   "hub": [
+    "AC-20",
+    "AC-20(1)",
+    "AC-20(2)"
+   ]
+  },
+  {
+   "id": "03.01.22",
+   "title": "Publicly Accessible Content",
+   "group": "Access Control",
+   "hub": [
+    "AC-22"
+   ]
+  },
+  {
+   "id": "03.02.01",
+   "title": "Literacy Training and Awareness",
+   "group": "Awareness and Training",
+   "hub": [
+    "AT-2",
+    "AT-2(2)",
+    "AT-2(3)"
+   ]
+  },
+  {
+   "id": "03.02.02",
+   "title": "Role-Based Training",
+   "group": "Awareness and Training",
+   "hub": [
+    "AT-3"
+   ]
+  },
+  {
+   "id": "03.03.01",
+   "title": "Event Logging",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-2"
+   ]
+  },
+  {
+   "id": "03.03.02",
+   "title": "Audit Record Content",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-3",
+    "AU-3(1)"
+   ]
+  },
+  {
+   "id": "03.03.03",
+   "title": "Audit Record Generation",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-11",
+    "AU-12"
+   ]
+  },
+  {
+   "id": "03.03.04",
+   "title": "Response to Audit Logging Process Failures",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-5"
+   ]
+  },
+  {
+   "id": "03.03.05",
+   "title": "Audit Record Review, Analysis, and Reporting",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-6",
+    "AU-6(3)"
+   ]
+  },
+  {
+   "id": "03.03.06",
+   "title": "Audit Record Reduction and Report Generation",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-7"
+   ]
+  },
+  {
+   "id": "03.03.07",
+   "title": "Time Stamps",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-8"
+   ]
+  },
+  {
+   "id": "03.03.08",
+   "title": "Protection of Audit Information",
+   "group": "Audit and Accountability",
+   "hub": [
+    "AU-9",
+    "AU-9(4)"
+   ]
+  },
+  {
+   "id": "03.04.01",
+   "title": "Baseline Configuration",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-2"
+   ]
+  },
+  {
+   "id": "03.04.02",
+   "title": "Configuration Settings",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-6"
+   ]
+  },
+  {
+   "id": "03.04.03",
+   "title": "Configuration Change Control",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-3"
+   ]
+  },
+  {
+   "id": "03.04.04",
+   "title": "Impact Analyses",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-4",
+    "CM-4(2)"
+   ]
+  },
+  {
+   "id": "03.04.05",
+   "title": "Access Restrictions for Change",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-5"
+   ]
+  },
+  {
+   "id": "03.04.06",
+   "title": "Least Functionality",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-7",
+    "CM-7(1)"
+   ]
+  },
+  {
+   "id": "03.04.08",
+   "title": "Authorized Software – Allow by Exception",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-7(5)"
+   ]
+  },
+  {
+   "id": "03.04.10",
+   "title": "System Component Inventory",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-8",
+    "CM-8(1)"
+   ]
+  },
+  {
+   "id": "03.04.11",
+   "title": "Information Location",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-12"
+   ]
+  },
+  {
+   "id": "03.04.12",
+   "title": "System and Component Configuration for High-Risk Areas",
+   "group": "Configuration Management",
+   "hub": [
+    "CM-2(7)"
+   ]
+  },
+  {
+   "id": "03.05.01",
+   "title": "User Identification and Authentication",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-2",
+    "IA-11"
+   ]
+  },
+  {
+   "id": "03.05.02",
+   "title": "Device Identification and Authentication",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-3"
+   ]
+  },
+  {
+   "id": "03.05.03",
+   "title": "Multi-Factor Authentication",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-2(1)",
+    "IA-2(2)"
+   ]
+  },
+  {
+   "id": "03.05.04",
+   "title": "Replay-Resistant Authentication",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-2(8)"
+   ]
+  },
+  {
+   "id": "03.05.05",
+   "title": "Identifier Management",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-4",
+    "IA-4(4)"
+   ]
+  },
+  {
+   "id": "03.05.07",
+   "title": "Password Management",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-5(1)"
+   ]
+  },
+  {
+   "id": "03.05.11",
+   "title": "Authentication Feedback",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-6"
+   ]
+  },
+  {
+   "id": "03.05.12",
+   "title": "Authenticator Management",
+   "group": "Identification and Authentication",
+   "hub": [
+    "IA-5"
+   ]
+  },
+  {
+   "id": "03.06.01",
+   "title": "Incident Handling",
+   "group": "Incident Response",
+   "hub": [
+    "IR-4"
+   ]
+  },
+  {
+   "id": "03.06.02",
+   "title": "Incident Monitoring, Reporting, and Response Assistance",
+   "group": "Incident Response",
+   "hub": [
+    "IR-5",
+    "IR-6",
+    "IR-7"
+   ]
+  },
+  {
+   "id": "03.06.03",
+   "title": "Incident Response Testing",
+   "group": "Incident Response",
+   "hub": [
+    "IR-3"
+   ]
+  },
+  {
+   "id": "03.06.04",
+   "title": "Incident Response Training",
+   "group": "Incident Response",
+   "hub": [
+    "IR-2"
+   ]
+  },
+  {
+   "id": "03.06.05",
+   "title": "Incident Response Plan",
+   "group": "Incident Response",
+   "hub": [
+    "IR-8"
+   ]
+  },
+  {
+   "id": "03.07.04",
+   "title": "Maintenance Tools",
+   "group": "Maintenance",
+   "hub": [
+    "MA-3",
+    "MA-3(1)",
+    "MA-3(2)",
+    "MA-3(3)"
+   ]
+  },
+  {
+   "id": "03.07.05",
+   "title": "Nonlocal Maintenance",
+   "group": "Maintenance",
+   "hub": [
+    "MA-4"
+   ]
+  },
+  {
+   "id": "03.07.06",
+   "title": "Maintenance Personnel",
+   "group": "Maintenance",
+   "hub": [
+    "MA-5"
+   ]
+  },
+  {
+   "id": "03.08.01",
+   "title": "Media Storage",
+   "group": "Media Protection",
+   "hub": [
+    "MP-4"
+   ]
+  },
+  {
+   "id": "03.08.02",
+   "title": "Media Access",
+   "group": "Media Protection",
+   "hub": [
+    "MP-2"
+   ]
+  },
+  {
+   "id": "03.08.03",
+   "title": "Media Sanitization",
+   "group": "Media Protection",
+   "hub": [
+    "MP-6"
+   ]
+  },
+  {
+   "id": "03.08.04",
+   "title": "Media Marking",
+   "group": "Media Protection",
+   "hub": [
+    "MP-3"
+   ]
+  },
+  {
+   "id": "03.08.05",
+   "title": "Media Transport",
+   "group": "Media Protection",
+   "hub": [
+    "MP-5",
+    "SC-28"
+   ]
+  },
+  {
+   "id": "03.08.07",
+   "title": "Media Use",
+   "group": "Media Protection",
+   "hub": [
+    "MP-7"
+   ]
+  },
+  {
+   "id": "03.08.09",
+   "title": "System Backup – Cryptographic Protection",
+   "group": "Media Protection",
+   "hub": [
+    "CP-9",
+    "CP-9(8)"
+   ]
+  },
+  {
+   "id": "03.09.01",
+   "title": "Personnel Screening",
+   "group": "Personnel Security",
+   "hub": [
+    "PS-3"
+   ]
+  },
+  {
+   "id": "03.09.02",
+   "title": "Personnel Termination and Transfer",
+   "group": "Personnel Security",
+   "hub": [
+    "PS-4",
+    "PS-5"
+   ]
+  },
+  {
+   "id": "03.10.01",
+   "title": "Physical Access Authorizations",
+   "group": "Physical Protection",
+   "hub": [
+    "PE-2"
+   ]
+  },
+  {
+   "id": "03.10.02",
+   "title": "Monitoring Physical Access",
+   "group": "Physical Protection",
+   "hub": [
+    "PE-6"
+   ]
+  },
+  {
+   "id": "03.10.06",
+   "title": "Alternate Work Site",
+   "group": "Physical Protection",
+   "hub": [
+    "PE-17"
+   ]
+  },
+  {
+   "id": "03.10.07",
+   "title": "Physical Access Control",
+   "group": "Physical Protection",
+   "hub": [
+    "PE-3",
+    "PE-5"
+   ]
+  },
+  {
+   "id": "03.10.08",
+   "title": "Access Control for Transmission",
+   "group": "Physical Protection",
+   "hub": [
+    "PE-4"
+   ]
+  },
+  {
+   "id": "03.11.01",
+   "title": "Risk Assessment",
+   "group": "Risk Assessment",
+   "hub": [
+    "RA-3",
+    "RA-3(1)",
+    "SR-6"
+   ]
+  },
+  {
+   "id": "03.11.02",
+   "title": "Vulnerability Monitoring and Scanning",
+   "group": "Risk Assessment",
+   "hub": [
+    "RA-5",
+    "RA-5(2)"
+   ]
+  },
+  {
+   "id": "03.11.04",
+   "title": "Risk Response",
+   "group": "Risk Assessment",
+   "hub": [
+    "RA-7"
+   ]
+  },
+  {
+   "id": "03.12.01",
+   "title": "Security Assessment",
+   "group": "Security Assessment and Monitoring",
+   "hub": [
+    "CA-2"
+   ]
+  },
+  {
+   "id": "03.12.02",
+   "title": "Plan of Action and Milestones",
+   "group": "Security Assessment and Monitoring",
+   "hub": [
+    "CA-5"
+   ]
+  },
+  {
+   "id": "03.12.03",
+   "title": "Continuous Monitoring",
+   "group": "Security Assessment and Monitoring",
+   "hub": [
+    "CA-7"
+   ]
+  },
+  {
+   "id": "03.12.05",
+   "title": "Information Exchange",
+   "group": "Security Assessment and Monitoring",
+   "hub": [
+    "CA-3"
+   ]
+  },
+  {
+   "id": "03.13.01",
+   "title": "Boundary Protection",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-7"
+   ]
+  },
+  {
+   "id": "03.13.04",
+   "title": "Information in Shared System Resources",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-4"
+   ]
+  },
+  {
+   "id": "03.13.06",
+   "title": "Network Communications – Deny by Default – Allow by Exception",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-7(5)"
+   ]
+  },
+  {
+   "id": "03.13.08",
+   "title": "Transmission and Storage Confidentiality",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-8",
+    "SC-8(1)",
+    "SC-28",
+    "SC-28(1)"
+   ]
+  },
+  {
+   "id": "03.13.09",
+   "title": "Network Disconnect",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-10"
+   ]
+  },
+  {
+   "id": "03.13.10",
+   "title": "Cryptographic Key Establishment and Management",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-12"
+   ]
+  },
+  {
+   "id": "03.13.11",
+   "title": "Cryptographic Protection",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-13"
+   ]
+  },
+  {
+   "id": "03.13.12",
+   "title": "Collaborative Computing Devices and Applications",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-15"
+   ]
+  },
+  {
+   "id": "03.13.13",
+   "title": "Mobile Code",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-18"
+   ]
+  },
+  {
+   "id": "03.13.15",
+   "title": "Session Authenticity",
+   "group": "System and Communications Protection",
+   "hub": [
+    "SC-23"
+   ]
+  },
+  {
+   "id": "03.14.01",
+   "title": "Flaw Remediation",
+   "group": "System and Information Integrity",
+   "hub": [
+    "SI-2"
+   ]
+  },
+  {
+   "id": "03.14.02",
+   "title": "Malicious Code Protection",
+   "group": "System and Information Integrity",
+   "hub": [
+    "SI-3"
+   ]
+  },
+  {
+   "id": "03.14.03",
+   "title": "Security Alerts, Advisories, and Directives",
+   "group": "System and Information Integrity",
+   "hub": [
+    "SI-5"
+   ]
+  },
+  {
+   "id": "03.14.06",
+   "title": "System Monitoring",
+   "group": "System and Information Integrity",
+   "hub": [
+    "SI-4",
+    "SI-4(4)"
+   ]
+  },
+  {
+   "id": "03.14.08",
+   "title": "Information Management and Retention",
+   "group": "System and Information Integrity",
+   "hub": [
+    "SI-12"
+   ]
+  },
+  {
+   "id": "03.15.01",
+   "title": "Policy and Procedures",
+   "group": "Planning",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "03.15.02",
+   "title": "System Security Plan",
+   "group": "Planning",
+   "hub": [
+    "PL-2"
+   ]
+  },
+  {
+   "id": "03.15.03",
+   "title": "Rules of Behavior",
+   "group": "Planning",
+   "hub": [
+    "PL-4"
+   ]
+  },
+  {
+   "id": "03.16.01",
+   "title": "Security Engineering Principles",
+   "group": "System and Services Acquisition",
+   "hub": [
+    "SA-8"
+   ]
+  },
+  {
+   "id": "03.16.02",
+   "title": "Unsupported System Components",
+   "group": "System and Services Acquisition",
+   "hub": [
+    "SA-22"
+   ]
+  },
+  {
+   "id": "03.16.03",
+   "title": "External System Services",
+   "group": "System and Services Acquisition",
+   "hub": [
+    "SA-9"
+   ]
+  },
+  {
+   "id": "03.17.01",
+   "title": "Supply Chain Risk Management Plan",
+   "group": "Supply Chain Risk Management",
+   "hub": [
+    "SR-2"
+   ]
+  },
+  {
+   "id": "03.17.02",
+   "title": "Acquisition Strategies, Tools, and Methods",
+   "group": "Supply Chain Risk Management",
+   "hub": [
+    "SR-5"
+   ]
+  },
+  {
+   "id": "03.17.03",
+   "title": "Supply Chain Requirements and Processes",
+   "group": "Supply Chain Risk Management",
+   "hub": [
+    "SR-3"
+   ]
+  }
+ ]
+}

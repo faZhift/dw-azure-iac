@@ -1,0 +1,1522 @@
+{
+ "framework": "ISO27001",
+ "name": "ISO/IEC 27001:2022",
+ "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
+ "sources": [
+  {
+   "publisher": "NIST",
+   "title": "SP 800-53 Rev. 5 to ISO/IEC 27001:2022 crosswalk (NIST OLIR - Online Informative References - reference 155)",
+   "url": "https://csrc.nist.gov/csrc/media/Projects/olir/documents/submissions/sp800-53r5-to-iso-27001-mapping-2022-OLIR-2023-10-12-UPDATED.xlsx",
+   "license": "US Government work; ISO control titles are NOT copied (see ISO_NAMES)",
+   "note": "NIST publishes this hash labelled \"SHA3-256\"; it is in fact the SHA-256 recorded here.",
+   "file": "sp800-53r5-to-iso-27001-mapping-2022-OLIR-2023-10-12-UPDATED.xlsx",
+   "sha256": "E631DE234A1FAC057991773F015C221226940540F5602E1B70A3768EAFF5CBD9",
+   "bytes": 155745,
+   "retrieved": "2026-09-29"
+  }
+ ],
+ "notes": "Titles are this project's own short names, not ISO's text. Hub = NIST's 800-53 Rev. 5 to ISO/IEC 27001:2022 crosswalk, which NIST notes is not a claim of equivalence.",
+ "count": 123,
+ "controls": [
+  {
+   "id": "4.1",
+   "title": "Organization and its context",
+   "group": "Clause 4 - ISMS requirements",
+   "hub": [
+    "PM-1",
+    "PM-11"
+   ]
+  },
+  {
+   "id": "4.2",
+   "title": "Interested parties' requirements",
+   "group": "Clause 4 - ISMS requirements",
+   "hub": [
+    "PM-1"
+   ]
+  },
+  {
+   "id": "4.3",
+   "title": "ISMS scope",
+   "group": "Clause 4 - ISMS requirements",
+   "hub": [
+    "PM-1",
+    "PM-9",
+    "PM-28"
+   ]
+  },
+  {
+   "id": "4.4",
+   "title": "Establishing and running the ISMS",
+   "group": "Clause 4 - ISMS requirements",
+   "hub": [
+    "PM-1",
+    "PM-9",
+    "PM-30",
+    "PM-31"
+   ]
+  },
+  {
+   "id": "5.1",
+   "title": "Leadership commitment",
+   "group": "Clause 5 - ISMS requirements",
+   "hub": [
+    "PM-2",
+    "PM-3",
+    "PM-29"
+   ]
+  },
+  {
+   "id": "5.2",
+   "title": "Security policy",
+   "group": "Clause 5 - ISMS requirements",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PM-1",
+    "PM-29",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "5.3",
+   "title": "Roles, responsibilities and authorities",
+   "group": "Clause 5 - ISMS requirements",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PM-1",
+    "PM-2",
+    "PM-6",
+    "PM-29",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "6.1.1",
+   "title": "Planning for risks and opportunities",
+   "group": "Clause 6 - ISMS requirements",
+   "hub": [
+    "PM-1",
+    "PM-4",
+    "PM-6",
+    "PM-9"
+   ]
+  },
+  {
+   "id": "6.1.2",
+   "title": "Risk assessment process",
+   "group": "Clause 6 - ISMS requirements",
+   "hub": [
+    "PM-9",
+    "PM-28",
+    "RA-3"
+   ]
+  },
+  {
+   "id": "6.1.3",
+   "title": "Risk treatment process",
+   "group": "Clause 6 - ISMS requirements",
+   "hub": [
+    "RA-7"
+   ]
+  },
+  {
+   "id": "6.2",
+   "title": "Security objectives and plans",
+   "group": "Clause 6 - ISMS requirements",
+   "hub": [
+    "PM-1",
+    "PM-3",
+    "PM-4",
+    "PM-6",
+    "PM-9",
+    "PM-14",
+    "PM-28",
+    "PM-30",
+    "PM-31"
+   ]
+  },
+  {
+   "id": "6.3",
+   "title": "Planning ISMS changes",
+   "group": "Clause 6 - ISMS requirements",
+   "hub": []
+  },
+  {
+   "id": "7.1",
+   "title": "Resources",
+   "group": "Clause 7 - ISMS requirements",
+   "hub": [
+    "PM-3"
+   ]
+  },
+  {
+   "id": "7.2",
+   "title": "Competence",
+   "group": "Clause 7 - ISMS requirements",
+   "hub": [
+    "PM-13"
+   ]
+  },
+  {
+   "id": "7.3",
+   "title": "Awareness",
+   "group": "Clause 7 - ISMS requirements",
+   "hub": [
+    "AT-2",
+    "PS-8"
+   ]
+  },
+  {
+   "id": "7.4",
+   "title": "Communication",
+   "group": "Clause 7 - ISMS requirements",
+   "hub": [
+    "PM-1",
+    "PM-15",
+    "PM-28",
+    "PM-31"
+   ]
+  },
+  {
+   "id": "7.5.1",
+   "title": "Documented information",
+   "group": "Clause 7 - ISMS requirements",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "CP-2",
+    "IA-1",
+    "IR-1",
+    "IR-8",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PL-2",
+    "PM-1",
+    "PM-4",
+    "PM-9",
+    "PM-28",
+    "PM-30",
+    "PM-31",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SA-5",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "7.5.2",
+   "title": "Creating and updating documents",
+   "group": "Clause 7 - ISMS requirements",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "CP-2",
+    "IA-1",
+    "IR-1",
+    "IR-8",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PL-2",
+    "PM-1",
+    "PM-4",
+    "PM-9",
+    "PM-28",
+    "PM-30",
+    "PM-31",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SA-5",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "7.5.3",
+   "title": "Controlling documents",
+   "group": "Clause 7 - ISMS requirements",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "CP-2",
+    "IA-1",
+    "IR-1",
+    "IR-8",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PL-2",
+    "PM-1",
+    "PM-4",
+    "PM-9",
+    "PM-28",
+    "PM-30",
+    "PM-31",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SA-5",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "8.1",
+   "title": "Operational planning and control",
+   "group": "Clause 8 - ISMS requirements",
+   "hub": [
+    "CM-3",
+    "PL-7",
+    "PM-1",
+    "SA-1",
+    "SA-4"
+   ]
+  },
+  {
+   "id": "8.2",
+   "title": "Performing risk assessments",
+   "group": "Clause 8 - ISMS requirements",
+   "hub": [
+    "RA-3"
+   ]
+  },
+  {
+   "id": "8.3",
+   "title": "Performing risk treatment",
+   "group": "Clause 8 - ISMS requirements",
+   "hub": [
+    "CA-5",
+    "PM-4",
+    "RA-7"
+   ]
+  },
+  {
+   "id": "9.1",
+   "title": "Monitoring and measurement",
+   "group": "Clause 9 - ISMS requirements",
+   "hub": [
+    "CA-7",
+    "PM-6",
+    "PM-31"
+   ]
+  },
+  {
+   "id": "9.2.1",
+   "title": "Internal audit",
+   "group": "Clause 9 - ISMS requirements",
+   "hub": [
+    "CA-2"
+   ]
+  },
+  {
+   "id": "9.2.2",
+   "title": "Internal audit programme",
+   "group": "Clause 9 - ISMS requirements",
+   "hub": [
+    "CA-1",
+    "CA-2",
+    "CA-2(1)",
+    "CA-7(1)",
+    "PM-31"
+   ]
+  },
+  {
+   "id": "9.3.1",
+   "title": "Management review",
+   "group": "Clause 9 - ISMS requirements",
+   "hub": [
+    "CA-1",
+    "CA-6",
+    "PM-1",
+    "PM-29"
+   ]
+  },
+  {
+   "id": "9.3.2",
+   "title": "Management review inputs",
+   "group": "Clause 9 - ISMS requirements",
+   "hub": [
+    "CA-7",
+    "CA-7(3)",
+    "CA-7(4)",
+    "PM-4",
+    "RA-3"
+   ]
+  },
+  {
+   "id": "9.3.3",
+   "title": "Management review results",
+   "group": "Clause 9 - ISMS requirements",
+   "hub": [
+    "CA-5",
+    "CA-6",
+    "CA-7",
+    "CM-3"
+   ]
+  },
+  {
+   "id": "10.1",
+   "title": "Continual improvement",
+   "group": "Clause 10 - ISMS requirements",
+   "hub": [
+    "PM-1",
+    "PM-9",
+    "PM-31"
+   ]
+  },
+  {
+   "id": "10.2",
+   "title": "Nonconformity and corrective action",
+   "group": "Clause 10 - ISMS requirements",
+   "hub": [
+    "CA-5",
+    "PL-2",
+    "PM-4",
+    "PM-31",
+    "RA-7"
+   ]
+  },
+  {
+   "id": "A.5.1",
+   "title": "Security policy set",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PM-1",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "A.5.2",
+   "title": "Security roles and responsibilities",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CM-9",
+    "CP-1",
+    "CP-2",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PM-1",
+    "PM-2",
+    "PM-10",
+    "PM-29",
+    "PS-1",
+    "PS-7",
+    "PS-9",
+    "RA-1",
+    "SA-1",
+    "SA-3",
+    "SA-9",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "A.5.3",
+   "title": "Separation of duties",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-5"
+   ]
+  },
+  {
+   "id": "A.5.4",
+   "title": "Management accountability for security",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PL-4",
+    "PM-1",
+    "PS-1",
+    "PS-6",
+    "PS-7",
+    "RA-1",
+    "SA-1",
+    "SA-9",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "A.5.5",
+   "title": "Contact with authorities",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "IR-6"
+   ]
+  },
+  {
+   "id": "A.5.6",
+   "title": "Contact with security communities",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "PM-15",
+    "SI-5"
+   ]
+  },
+  {
+   "id": "A.5.7",
+   "title": "Threat intelligence",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "PM-16",
+    "PM-16(1)",
+    "RA-10"
+   ]
+  },
+  {
+   "id": "A.5.8",
+   "title": "Security in projects",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "PL-2",
+    "PL-7",
+    "PL-8",
+    "SA-3",
+    "SA-4",
+    "SA-9",
+    "SA-15"
+   ]
+  },
+  {
+   "id": "A.5.9",
+   "title": "Asset inventory",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "CM-8"
+   ]
+  },
+  {
+   "id": "A.5.10",
+   "title": "Acceptable use",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "MP-2",
+    "MP-4",
+    "MP-5",
+    "MP-6",
+    "MP-7",
+    "PE-16",
+    "PE-18",
+    "PE-20",
+    "PL-4",
+    "SC-8",
+    "SC-28"
+   ]
+  },
+  {
+   "id": "A.5.11",
+   "title": "Return of assets",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "PS-4",
+    "PS-5"
+   ]
+  },
+  {
+   "id": "A.5.12",
+   "title": "Information classification",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "RA-2"
+   ]
+  },
+  {
+   "id": "A.5.13",
+   "title": "Information labelling",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "MP-3",
+    "PE-22"
+   ]
+  },
+  {
+   "id": "A.5.14",
+   "title": "Information transfer rules",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-4",
+    "AC-17",
+    "AC-18",
+    "AC-19",
+    "AC-20",
+    "CA-3",
+    "PE-17",
+    "PS-6",
+    "SA-9",
+    "SC-7",
+    "SC-8",
+    "SC-15"
+   ]
+  },
+  {
+   "id": "A.5.15",
+   "title": "Access control rules",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-1",
+    "AC-3",
+    "AC-6"
+   ]
+  },
+  {
+   "id": "A.5.16",
+   "title": "Identity lifecycle",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-2",
+    "IA-2",
+    "IA-4",
+    "IA-5",
+    "IA-8"
+   ]
+  },
+  {
+   "id": "A.5.17",
+   "title": "Authentication secrets management",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "IA-5"
+   ]
+  },
+  {
+   "id": "A.5.18",
+   "title": "Access rights provisioning and review",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-2"
+   ]
+  },
+  {
+   "id": "A.5.19",
+   "title": "Supplier security",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "SR-1",
+    "SR-2"
+   ]
+  },
+  {
+   "id": "A.5.20",
+   "title": "Security terms in supplier agreements",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "SA-4",
+    "SR-2",
+    "SR-3",
+    "SR-5"
+   ]
+  },
+  {
+   "id": "A.5.21",
+   "title": "ICT (information and communication technology) supply chain security",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "SR-2",
+    "SR-3",
+    "SR-4",
+    "SR-5"
+   ]
+  },
+  {
+   "id": "A.5.22",
+   "title": "Supplier service oversight and change",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "RA-9",
+    "SA-9",
+    "SR-6",
+    "SR-7"
+   ]
+  },
+  {
+   "id": "A.5.23",
+   "title": "Security of cloud services used",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "SA-1",
+    "SA-4",
+    "SA-9",
+    "SA-9(3)",
+    "SR-5"
+   ]
+  },
+  {
+   "id": "A.5.24",
+   "title": "Incident response preparation",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "IR-8"
+   ]
+  },
+  {
+   "id": "A.5.25",
+   "title": "Security event triage",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AU-6",
+    "IR-4"
+   ]
+  },
+  {
+   "id": "A.5.26",
+   "title": "Incident response",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "IR-4"
+   ]
+  },
+  {
+   "id": "A.5.27",
+   "title": "Incident lessons learned",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "IR-4"
+   ]
+  },
+  {
+   "id": "A.5.28",
+   "title": "Evidence collection",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AU-3",
+    "AU-10(3)",
+    "AU-11"
+   ]
+  },
+  {
+   "id": "A.5.29",
+   "title": "Security during disruption",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "CP-2",
+    "CP-4",
+    "CP-6",
+    "CP-7",
+    "CP-8",
+    "CP-9",
+    "CP-10",
+    "CP-11",
+    "CP-13"
+   ]
+  },
+  {
+   "id": "A.5.30",
+   "title": "ICT continuity readiness",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "CA-2",
+    "CP-2(1)",
+    "CP-2(8)",
+    "CP-4",
+    "CP-4(1)"
+   ]
+  },
+  {
+   "id": "A.5.31",
+   "title": "Legal, regulatory and contractual requirements",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PM-1",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "A.5.32",
+   "title": "Intellectual property",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "CM-10"
+   ]
+  },
+  {
+   "id": "A.5.33",
+   "title": "Records protection",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-3",
+    "AU-9",
+    "CP-9",
+    "SC-8",
+    "SC-28",
+    "SC-28(1)"
+   ]
+  },
+  {
+   "id": "A.5.34",
+   "title": "Privacy and personal data",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "PL-2",
+    "PM-18",
+    "PT-1",
+    "PT-3",
+    "PT-7"
+   ]
+  },
+  {
+   "id": "A.5.35",
+   "title": "Independent security review",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "CA-2(1)"
+   ]
+  },
+  {
+   "id": "A.5.36",
+   "title": "Policy compliance checks",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CA-2",
+    "CA-7",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PM-1",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "A.5.37",
+   "title": "Documented operating procedures",
+   "group": "Annex A 5 - Organizational controls",
+   "hub": [
+    "AC-1",
+    "AT-1",
+    "AU-1",
+    "CA-1",
+    "CM-1",
+    "CP-1",
+    "IA-1",
+    "IR-1",
+    "MA-1",
+    "MP-1",
+    "PE-1",
+    "PL-1",
+    "PS-1",
+    "RA-1",
+    "SA-1",
+    "SA-5",
+    "SC-1",
+    "SI-1",
+    "SR-1"
+   ]
+  },
+  {
+   "id": "A.6.1",
+   "title": "Personnel screening",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "PS-3",
+    "SA-21"
+   ]
+  },
+  {
+   "id": "A.6.2",
+   "title": "Employment security terms",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "PL-4",
+    "PS-6"
+   ]
+  },
+  {
+   "id": "A.6.3",
+   "title": "Security awareness and training",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "AT-2",
+    "AT-3",
+    "CP-3",
+    "IR-2",
+    "PM-13"
+   ]
+  },
+  {
+   "id": "A.6.4",
+   "title": "Disciplinary process",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "PS-8"
+   ]
+  },
+  {
+   "id": "A.6.5",
+   "title": "Obligations after leaving or changing role",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "PS-4",
+    "PS-5"
+   ]
+  },
+  {
+   "id": "A.6.6",
+   "title": "Confidentiality agreements",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "PS-6"
+   ]
+  },
+  {
+   "id": "A.6.7",
+   "title": "Remote working",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "AC-17",
+    "PE-17"
+   ]
+  },
+  {
+   "id": "A.6.8",
+   "title": "Security event reporting",
+   "group": "Annex A 6 - People controls",
+   "hub": [
+    "AU-6",
+    "IR-6",
+    "SI-2"
+   ]
+  },
+  {
+   "id": "A.7.1",
+   "title": "Physical perimeters",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "PE-3"
+   ]
+  },
+  {
+   "id": "A.7.2",
+   "title": "Physical entry control",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "PE-2",
+    "PE-3",
+    "PE-4",
+    "PE-5",
+    "PE-16"
+   ]
+  },
+  {
+   "id": "A.7.3",
+   "title": "Secure facilities",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "PE-3",
+    "PE-5"
+   ]
+  },
+  {
+   "id": "A.7.4",
+   "title": "Physical monitoring",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "AU-6(6)",
+    "PE-3",
+    "PE-3(3)",
+    "PE-6",
+    "PE-6(1)",
+    "PE-6(4)"
+   ]
+  },
+  {
+   "id": "A.7.5",
+   "title": "Environmental threat protection",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "CP-6",
+    "CP-7",
+    "PE-9",
+    "PE-13",
+    "PE-14",
+    "PE-15",
+    "PE-18",
+    "PE-19",
+    "PE-23"
+   ]
+  },
+  {
+   "id": "A.7.6",
+   "title": "Working in secure areas",
+   "group": "Annex A 7 - Physical controls",
+   "hub": []
+  },
+  {
+   "id": "A.7.7",
+   "title": "Clear desk and screen",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "AC-11",
+    "MP-2",
+    "MP-4",
+    "PE-5"
+   ]
+  },
+  {
+   "id": "A.7.8",
+   "title": "Equipment placement and protection",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "PE-9",
+    "PE-13",
+    "PE-14",
+    "PE-15",
+    "PE-18",
+    "PE-19",
+    "PE-23"
+   ]
+  },
+  {
+   "id": "A.7.9",
+   "title": "Assets off-premises",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "AC-19",
+    "AC-20",
+    "MP-5",
+    "PE-17"
+   ]
+  },
+  {
+   "id": "A.7.10",
+   "title": "Storage media handling",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "MA-2",
+    "MP-2",
+    "MP-4",
+    "MP-5",
+    "MP-6",
+    "MP-7",
+    "PE-16"
+   ]
+  },
+  {
+   "id": "A.7.11",
+   "title": "Supporting utilities",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "CP-8",
+    "PE-9",
+    "PE-10",
+    "PE-11",
+    "PE-12",
+    "PE-14",
+    "PE-15"
+   ]
+  },
+  {
+   "id": "A.7.12",
+   "title": "Cabling protection",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "PE-4",
+    "PE-9"
+   ]
+  },
+  {
+   "id": "A.7.13",
+   "title": "Equipment maintenance",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "MA-2",
+    "MA-6"
+   ]
+  },
+  {
+   "id": "A.7.14",
+   "title": "Equipment disposal and reuse",
+   "group": "Annex A 7 - Physical controls",
+   "hub": [
+    "MP-6"
+   ]
+  },
+  {
+   "id": "A.8.1",
+   "title": "Endpoint devices",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-11",
+    "AC-19"
+   ]
+  },
+  {
+   "id": "A.8.2",
+   "title": "Privileged access",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-2",
+    "AC-6",
+    "CM-5"
+   ]
+  },
+  {
+   "id": "A.8.3",
+   "title": "Information access restriction",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-3",
+    "AC-24"
+   ]
+  },
+  {
+   "id": "A.8.4",
+   "title": "Source code access",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-3",
+    "AC-3(11)",
+    "CM-5"
+   ]
+  },
+  {
+   "id": "A.8.5",
+   "title": "Secure authentication",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-7",
+    "AC-8",
+    "AC-9",
+    "IA-6"
+   ]
+  },
+  {
+   "id": "A.8.6",
+   "title": "Capacity management",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AU-4",
+    "CP-2(2)",
+    "SC-5(2)"
+   ]
+  },
+  {
+   "id": "A.8.7",
+   "title": "Malware protection",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AT-2",
+    "SI-3"
+   ]
+  },
+  {
+   "id": "A.8.8",
+   "title": "Vulnerability management",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "RA-3",
+    "RA-5",
+    "SI-2",
+    "SI-5"
+   ]
+  },
+  {
+   "id": "A.8.9",
+   "title": "Configuration management",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CM-1",
+    "CM-2",
+    "CM-2(3)",
+    "CM-3",
+    "CM-3(7)",
+    "CM-3(8)",
+    "CM-4",
+    "CM-5",
+    "CM-6",
+    "CM-8",
+    "CM-9",
+    "CM-9(1)",
+    "SA-10"
+   ]
+  },
+  {
+   "id": "A.8.10",
+   "title": "Information deletion",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-4(25)",
+    "AC-7(2)",
+    "MA-2",
+    "MA-3(3)",
+    "MA-4(3)",
+    "MP-4",
+    "MP-6",
+    "MP-6(1)",
+    "SI-21"
+   ]
+  },
+  {
+   "id": "A.8.11",
+   "title": "Data masking",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-4(23)",
+    "SI-19(4)"
+   ]
+  },
+  {
+   "id": "A.8.12",
+   "title": "Data leakage prevention",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AU-13",
+    "PE-3(2)",
+    "PE-19",
+    "SC-7(10)",
+    "SI-20"
+   ]
+  },
+  {
+   "id": "A.8.13",
+   "title": "Backup",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CP-9"
+   ]
+  },
+  {
+   "id": "A.8.14",
+   "title": "Processing redundancy",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CP-2",
+    "CP-6",
+    "CP-7"
+   ]
+  },
+  {
+   "id": "A.8.15",
+   "title": "Logging",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AU-2",
+    "AU-3",
+    "AU-6",
+    "AU-9",
+    "AU-11",
+    "AU-12",
+    "AU-14"
+   ]
+  },
+  {
+   "id": "A.8.16",
+   "title": "Monitoring",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-2(12)",
+    "AC-17(1)",
+    "AU-13",
+    "IR-4(13)",
+    "MA-4(1)",
+    "PE-6",
+    "PE-6(3)",
+    "SC-7",
+    "SI-4",
+    "SI-4(4)",
+    "SI-4(13)",
+    "SI-4(16)"
+   ]
+  },
+  {
+   "id": "A.8.17",
+   "title": "Clock synchronization",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AU-8"
+   ]
+  },
+  {
+   "id": "A.8.18",
+   "title": "Privileged utility programs",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-3",
+    "AC-6"
+   ]
+  },
+  {
+   "id": "A.8.19",
+   "title": "Software installation on production",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CM-5",
+    "CM-7",
+    "CM-7(4)",
+    "CM-7(5)",
+    "CM-11"
+   ]
+  },
+  {
+   "id": "A.8.20",
+   "title": "Network security",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-3",
+    "AC-18",
+    "AC-20",
+    "SC-7",
+    "SC-8",
+    "SC-10"
+   ]
+  },
+  {
+   "id": "A.8.21",
+   "title": "Network service security",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CA-3",
+    "SA-9"
+   ]
+  },
+  {
+   "id": "A.8.22",
+   "title": "Network segmentation",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-4",
+    "SC-7"
+   ]
+  },
+  {
+   "id": "A.8.23",
+   "title": "Web filtering",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-4",
+    "SC-7",
+    "SC-7(8)"
+   ]
+  },
+  {
+   "id": "A.8.24",
+   "title": "Cryptography",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "SC-12",
+    "SC-13",
+    "SC-17"
+   ]
+  },
+  {
+   "id": "A.8.25",
+   "title": "Secure development lifecycle",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "SA-3",
+    "SA-15",
+    "SA-17"
+   ]
+  },
+  {
+   "id": "A.8.26",
+   "title": "Application security requirements",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "AC-3",
+    "SC-8",
+    "SC-13"
+   ]
+  },
+  {
+   "id": "A.8.27",
+   "title": "Secure architecture principles",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "SA-8",
+    "SA-17"
+   ]
+  },
+  {
+   "id": "A.8.28",
+   "title": "Secure coding",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "SA-4(3)",
+    "SA-8",
+    "SA-10",
+    "SA-11(1)",
+    "SA-15(5)"
+   ]
+  },
+  {
+   "id": "A.8.29",
+   "title": "Security testing",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CA-2",
+    "SA-4",
+    "SA-11",
+    "SR-5(2)"
+   ]
+  },
+  {
+   "id": "A.8.30",
+   "title": "Outsourced development",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "SA-4",
+    "SA-10",
+    "SA-11",
+    "SA-15",
+    "SR-2",
+    "SR-4"
+   ]
+  },
+  {
+   "id": "A.8.31",
+   "title": "Environment separation",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CM-4(1)",
+    "CM-5",
+    "SA-3"
+   ]
+  },
+  {
+   "id": "A.8.32",
+   "title": "Change management",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "CM-3",
+    "CM-5",
+    "SA-10",
+    "SI-2"
+   ]
+  },
+  {
+   "id": "A.8.33",
+   "title": "Test data",
+   "group": "Annex A 8 - Technological controls",
+   "hub": [
+    "SA-3(2)"
+   ]
+  },
+  {
+   "id": "A.8.34",
+   "title": "Audit testing safeguards",
+   "group": "Annex A 8 - Technological controls",
+   "hub": []
+  }
+ ]
+}

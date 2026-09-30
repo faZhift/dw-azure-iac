@@ -41,16 +41,9 @@ function EvidenceLink([string] $ev) {
         'doc'   { DocLink $ref }
         'pr'    { "[PR #$ref]($RepoUrl/pullrequest/$ref)" }
         'build' { "[build $ref]($BuildUrl$ref)" }
+        'url'   { "[$(([uri]$ref).Host + ([uri]$ref).AbsolutePath.TrimEnd('/'))]($ref)" }
         default { "$kind`: $ref" }
     }
-}
-function RollUp($statuses) {
-    $s = @($statuses)
-    if ($s.Count -eq 0) { return 'Mapping pending' }
-    if (@($s | Where-Object { $_ -notin 'Implemented', 'Inherited' }).Count -eq 0) { return 'Implemented' }
-    if (@($s | Where-Object { $_ -in 'Implemented', 'Inherited', 'Partially implemented' }).Count -gt 0) { return 'Partially implemented' }
-    if ($s -contains 'Risk accepted') { return 'Risk accepted' }
-    return 'Planned'
 }
 function ControlBlock($c) {
     "**$($c.Id) - $($c.Title)** ($(CtlLink $c.Id)) - *Status:* $($c.Status) - *Responsibility:* $($c.Responsibility)`n`n$($c.Implementation)"
@@ -61,24 +54,38 @@ function GapsTable($list) {
     foreach ($g in $list) { $t += "| $($g.Id) | $(CtlLink $g.Control) | $(Cell $g.Description) | $($g.Blocker) | $(Cell $g.Cost) | $($g.RequiredBy -join ', ') | $(Cell $g.Remediation) |`n" }
     $t
 }
-function FrameworkRows([string] $fw) {
-    # framework control id -> hub controls that map to it
-    $map = [ordered]@{}
-    foreach ($c in $data.Controls) {
-        if ($c.Mappings.ContainsKey($fw)) { foreach ($x in $c.Mappings[$fw]) { if (-not $map.Contains($x)) { $map[$x] = @() }; $map[$x] += $c } }
-    }
-    $keys = $map.Keys | Sort-Object { [regex]::Replace($_, '\d+', { $args[0].Value.PadLeft(4, '0') }) }
-    foreach ($k in $keys) { [pscustomobject]@{ Id = $k; Controls = $map[$k]; Status = (RollUp $map[$k].Status) } }
+function FrameworkRows([string] $fw) { Get-FrameworkRows $data $fw }
+function MetBy($r) {
+    $a = @($r.Controls | ForEach-Object {
+        $line = "$(CtlLink $_.Id) $($_.Status)"
+        if ($_.Status -eq 'Inherited') {
+            $ms = @(@($_.Evidence) | Where-Object { $_ -like 'url:*' } | ForEach-Object { EvidenceLink $_ })
+            if ($ms.Count) { $line += " <small>(Microsoft: $($ms -join ', '))</small>" }
+        }
+        $line
+    })
+    if (@($r.Unassessed).Count) { $a += "<small>not yet assessed: $($r.Unassessed -join ', ')</small>" }
+    if (-not $a.Count) { $a = @('_no 800-53 control in the official crosswalk; needs a direct assessment_') }
+    $a -join '<br>'
+}
+function SourceNote([string] $fw) {
+    $cat = $data.Catalogs[$fw]
+    if (-not $cat) { return '' }
+    $src = ($cat.sources | ForEach-Object { "[$($_.title)]($($_.url)) (retrieved $($_.retrieved), SHA-256 ``$($_.sha256.Substring(0,16))...``)" }) -join '; '
+    "`n`n> **Control list and crosswalk:** $src. $($cat.notes)`n"
+}
+function StatusSummary($rows) {
+    (@($rows) | Group-Object Status -NoElement | Sort-Object Name | ForEach-Object { "**$($_.Count)** $($_.Name.ToLower())" }) -join ' - '
 }
 
 # ---- Generated documents (return Markdown) -----------------------------------
 function Gen-FrameworkMatrix([string] $fw) {
     $f = $data.Frameworks | Where-Object Id -eq $fw
     $rows = @(FrameworkRows $fw)
-    $md = "Framework: **$($f.Name)**. Each $($f.Publisher) control is met by one or more controls in this environment's catalog (keyed by NIST SP 800-53 Rev. 5; details in $(DocLink 'GEN-SSP')). $($f.License).`n`n"
+    $md = "Framework: **$($f.Name)**. Each $($f.Publisher) control is met by one or more controls in this environment's catalog (keyed by NIST SP 800-53 Rev. 5; details in $(DocLink 'GEN-SSP')). $($f.License).$(SourceNote $fw)`n"
     if ($rows.Count) {
-        $md += "| $($f.Id) control | Status | Met by |`n|---|---|---|`n"
-        foreach ($r in $rows) { $md += "| $($r.Id) | $($r.Status) | $((($r.Controls | ForEach-Object { "$(CtlLink $_.Id) $($_.Status)" }) -join '<br>')) |`n" }
+        $md += "$($rows.Count) controls: $(StatusSummary $rows).`n`n| $($f.Id) control | Status | Met by |`n|---|---|---|`n"
+        foreach ($r in $rows) { $md += "| **$($r.Id)** $(Cell $r.Title) | $($r.Status) | $(MetBy $r) |`n" }
     } else {
         $md += "> **Mapping pending.** This framework's controls are mapped to the catalog from an official crosswalk in phase C1c. Until then, the gaps below are already tracked against it.`n"
     }
@@ -87,31 +94,50 @@ function Gen-FrameworkMatrix([string] $fw) {
 }
 function Gen-SoA {
     $rows = @(FrameworkRows 'ISO27001')
-    "ISO/IEC 27001:2022 Annex A has 93 controls. **$($rows.Count) are mapped so far**; the full list, with an applicability decision and justification for each, is completed in phase C1b/C1c. Control text is ISO's and is not reproduced; the implementation descriptions are this environment's own.`n`n" +
-    "| Annex A | Applicable | Status | Implemented by | Justification |`n|---|---|---|---|---|`n" +
-    (($rows | ForEach-Object { "| $($_.Id) | Yes | $($_.Status) | $((($_.Controls | ForEach-Object { CtlLink $_.Id }) -join ', ')) | $(Cell $_.Controls[0].Implementation) |" }) -join "`n") + "`n"
+    $annex = @($rows | Where-Object Id -like 'A.*'); $clauses = @($rows | Where-Object Id -notlike 'A.*')
+    $md = "Statement of Applicability for the system in $(DocLink 'ISMS-SCOPE'). All **$($annex.Count) Annex A controls** are listed and none is excluded: the system is held to the standard of a certified one and handles student, health and payment data (see the scope). Physical controls are applicable but **inherited** from Microsoft Azure (see $(DocLink 'STMT-PHYSICAL')). " +
+        "Control names are this project's own short names; ISO's text is not reproduced. Status is computed from the NIST SP 800-53 controls each ISO control maps to.$(SourceNote 'ISO27001')`n" +
+        "Annex A: $(StatusSummary $annex).`n"
+    foreach ($grp in ($annex | Group-Object Group)) {
+        $md += "`n## $($grp.Name)`n`n| Control | Applicable | Status | Implemented by | Justification |`n|---|---|---|---|---|`n"
+        foreach ($r in $grp.Group) {
+            $why = if (@($r.Controls).Count) { Cell $r.Controls[0].Implementation } else { 'Included: required for the in-scope regulated data; implementation to be assessed.' }
+            $md += "| **$($r.Id)** $(Cell $r.Title) | Yes | $($r.Status) | $(MetBy $r) | $why |`n"
+        }
+    }
+    $md += "`n## Clauses 4-10: management system requirements`n`nNot part of the SoA proper, but every clause is mandatory; listed so the auditor sees the whole standard. Clauses: $(StatusSummary $clauses).`n`n| Clause | Status | Met by |`n|---|---|---|`n"
+    foreach ($r in $clauses) { $md += "| **$($r.Id)** $(Cell $r.Title) | $($r.Status) | $(MetBy $r) |`n" }
+    $md
 }
 function Gen-CsfProfile {
     $rows = @(FrameworkRows 'NIST-CSF')
     $names = @{ GV = 'Govern'; ID = 'Identify'; PR = 'Protect'; DE = 'Detect'; RS = 'Respond'; RC = 'Recover' }
-    $md = "Current profile: the state of each NIST CSF 2.0 subcategory in this environment. Target profile: every mapped subcategory **Implemented** (the environment is held to the standard of a certified system).`n"
+    $md = "Current profile: the state of each of the **$($rows.Count) NIST CSF 2.0 subcategories** in this environment: $(StatusSummary $rows). Target profile: every subcategory **Implemented** (the environment is held to the standard of a certified system).$(SourceNote 'NIST-CSF')`n"
     foreach ($fn in 'GV', 'ID', 'PR', 'DE', 'RS', 'RC') {
         $sub = @($rows | Where-Object { $_.Id -like "$fn.*" })
         $md += "`n## $($names[$fn]) ($fn)`n`n"
         if (-not $sub.Count) { $md += "_No subcategories mapped yet._`n"; continue }
         $md += "| Subcategory | Current | Target | Met by |`n|---|---|---|---|`n"
-        foreach ($r in $sub) { $md += "| $($r.Id) | $($r.Status) | Implemented | $((($r.Controls | ForEach-Object { CtlLink $_.Id }) -join ', ')) |`n" }
+        foreach ($r in $sub) { $md += "| **$($r.Id)** $(Cell $r.Title) | $($r.Status) | Implemented | $(MetBy $r) |`n" }
     }
     $md
 }
 function Gen-Ssp {
-    $md = "System security plan for the system described in $(DocLink 'SYS-DESCRIPTION'). One section per NIST SP 800-53 Rev. 5 control; NIST SP 800-171 Rev. 3 requirements are listed where they correspond.`n"
+    # catalog control -> framework controls it helps meet, per framework (from the official crosswalks)
+    $supports = @{}
+    foreach ($fw in $data.Catalogs.Keys | Where-Object { $_ -ne 'NIST-800-53' }) {
+        $supports[$fw] = @{}
+        foreach ($r in FrameworkRows $fw) { foreach ($c in $r.Controls) { if (-not $supports[$fw].ContainsKey($c.Id)) { $supports[$fw][$c.Id] = @() }; $supports[$fw][$c.Id] += $r.Id } }
+    }
+    $n53 = @($data.Catalogs['NIST-800-53'].controls).Count
+    $md = "System security plan for the system described in $(DocLink 'SYS-DESCRIPTION'). One section per NIST SP 800-53 Rev. 5 control this environment has assessed (**$(@($data.Controls).Count) of the $n53** active controls and enhancements). Each lists the ISO/IEC 27001, NIST CSF 2.0 and NIST SP 800-171 Rev. 3 controls it helps meet, from NIST's official crosswalks.`n"
     $sorted = $data.Controls | Sort-Object { $_.Id -replace '-(\d)$', '-0$1' }
     foreach ($c in $sorted) {
         $md += "`n<h2 id=`"$($c.Id.ToLower())`">$($c.Id) - $($c.Title)</h2>`n`n"
         $md += "| | |`n|---|---|`n| Status | $($c.Status) |`n| Responsibility | $($c.Responsibility) |`n"
-        foreach ($k in ($c.Mappings.Keys | Sort-Object)) { $md += "| $k | $($c.Mappings[$k] -join ', ') |`n" }
-        $md += "| Mapping source | $(Cell $c.MappingSource) |`n`n**Implementation.** $($c.Implementation)`n`n**Evidence.** $((@($c.Evidence) | ForEach-Object { EvidenceLink $_ }) -join ' - ')`n"
+        foreach ($k in ($supports.Keys | Sort-Object)) { if ($supports[$k].ContainsKey($c.Id)) { $md += "| Supports $k | $($supports[$k][$c.Id] -join ', ') |`n" } }
+        if ($c.ContainsKey('Mappings')) { $md += "| Author mappings | $((($c.Mappings.Keys | Sort-Object) | ForEach-Object { "$_`: $($c.Mappings[$_] -join ', ')" }) -join '; ') ($(Cell $c.MappingSource)) |`n" }
+        $md += "`n**Implementation.** $($c.Implementation)`n`n**Evidence.** $((@($c.Evidence) | ForEach-Object { EvidenceLink $_ }) -join ' - ')`n"
         if ($c.ContainsKey('Gaps')) { $md += "`n**Open gaps.**`n`n" + (GapsTable ($gaps | Where-Object Control -eq $c.Id)) }
     }
     $md
@@ -220,10 +246,12 @@ foreach ($doc in $data.Documents) {
 
 # Index: all data inline, rendered client-side; #<framework id> deep-links.
 $fwData = foreach ($fw in $data.Frameworks) {
-    $rows = if ($fw.Id -eq 'NIST-800-53') { @($data.Controls | ForEach-Object { [pscustomobject]@{ Status = $_.Status } }) } else { @(FrameworkRows $fw.Id) }
+    $rows = @(FrameworkRows $fw.Id)
     [ordered]@{
         id = $fw.Id; name = $fw.Name; kind = $fw.Kind; publisher = $fw.Publisher; license = $fw.License; policy = $fw.Policy
+        full = [bool] $data.Catalogs[$fw.Id]
         mapped = $rows.Count
+        assessed = @($rows | Where-Object Status -ne 'Not assessed').Count
         implemented = @($rows | Where-Object Status -in 'Implemented', 'Inherited').Count
         gaps = @($gaps | Where-Object { $_.RequiredBy -contains $fw.Id }).Count
         docs = @($fw.Documents | ForEach-Object { [ordered]@{ id = $_; title = $docById[$_].Title; type = $docById[$_].Type } })
@@ -243,7 +271,7 @@ function show(id){var f=D.frameworks.filter(function(x){return x.id===id})[0]||D
  Array.prototype.forEach.call(nav.children,function(b){b.setAttribute('aria-pressed',b.dataset.id===f.id)});
  var byType={};f.docs.forEach(function(d){(byType[d.type]=byType[d.type]||[]).push(d)});
  var h='<h2 style="margin-top:0">'+esc(f.name)+'</h2><p class="meta">'+esc(f.kind)+' - '+esc(f.publisher)+' - '+esc(f.license)+(f.policy?' - measured by Azure Policy: '+esc(f.policy):'')+'</p>'+
-  '<p><span class="pill">'+f.mapped+' controls mapped</span><span class="pill">'+f.implemented+' implemented or inherited</span><span class="pill">'+f.gaps+' open gaps</span></p>';
+  '<p>'+(f.full?'<span class="pill">'+f.mapped+' controls (full list)</span><span class="pill">'+f.assessed+' assessed</span>':'<span class="pill">'+f.mapped+' controls mapped so far</span>')+'<span class="pill">'+f.implemented+' implemented or inherited</span><span class="pill">'+f.gaps+' open gaps</span></p>';
  Object.keys(byType).forEach(function(t){h+='<h3>'+esc(t)+'</h3><ul class="doclist">'+byType[t].map(function(d){return '<li><a href="docs/'+esc(d.id)+'.html">'+esc(d.title)+'</a> <span class="meta">'+esc(d.id)+'</span></li>'}).join('')+'</ul>'});
  panel.innerHTML=h;passToken(panel);if(location.hash!=='#'+f.id)history.replaceState(null,'',location.search+'#'+f.id)}
 D.frameworks.forEach(function(f){var b=document.createElement('button');b.className='fw';b.dataset.id=f.id;b.innerHTML=esc(f.name)+'<small>'+esc(f.kind)+' - '+f.gaps+' open gaps</small>';b.onclick=function(){show(f.id)};nav.appendChild(b)});

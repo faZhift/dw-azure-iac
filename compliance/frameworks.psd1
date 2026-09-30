@@ -90,7 +90,7 @@
             Source    = 'https://csrc.nist.gov/pubs/sp/800/171/r3/final'
             License   = 'Public domain'
             Policy    = 'NIST 800-171 R3'
-            Documents = @('GEN-SSP', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'POL-DATA', 'PLAN-IR', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('GEN-800-171-MATRIX', 'GEN-SSP', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'POL-DATA', 'PLAN-IR', 'GEN-POAM', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'SOC2'
