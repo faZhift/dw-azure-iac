@@ -1,0 +1,102 @@
+{
+ "framework": "FERPA",
+ "name": "FERPA (34 CFR Part 99)",
+ "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
+ "sources": [
+  {
+   "publisher": "US Department of Education",
+   "title": "34 CFR Part 99 (eCFR)",
+   "authored": true,
+   "url": "https://www.ecfr.gov/current/title-34/subtitle-A/part-99",
+   "license": "US regulation, public domain",
+   "retrieved": "2026-09-29"
+  }
+ ],
+ "notes": "No published crosswalk exists. The provisions an information system must support, summarised and mapped to 800-53 by the author.",
+ "count": 9,
+ "controls": [
+  {
+   "id": "99.7",
+   "title": "Annual notification of rights",
+   "group": "Notice",
+   "hub": [
+    "PT-5"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.10",
+   "title": "Right to inspect and review education records (within 45 days)",
+   "group": "Rights of inspection and amendment",
+   "hub": [],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.20",
+   "title": "Right to request amendment of records",
+   "group": "Rights of inspection and amendment",
+   "hub": [
+    "SI-18"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.30",
+   "title": "Prior written consent before disclosure",
+   "group": "Disclosure",
+   "hub": [
+    "PT-4"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.31",
+   "title": "Disclosure without consent only under listed exceptions; reasonable methods limit school officials to records they have a legitimate interest in",
+   "group": "Disclosure",
+   "hub": [
+    "AC-3",
+    "AC-6",
+    "AC-21"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.32",
+   "title": "Record of each request for and disclosure of records",
+   "group": "Disclosure",
+   "hub": [
+    "PM-21"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.33",
+   "title": "Limits on redisclosure by recipients",
+   "group": "Disclosure",
+   "hub": [
+    "AC-21"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.35",
+   "title": "Disclosures for audit or evaluation: written agreements and protections",
+   "group": "Disclosure",
+   "hub": [
+    "CA-3",
+    "SA-9"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  },
+  {
+   "id": "99.37",
+   "title": "Directory information: notice and opt-out",
+   "group": "Disclosure",
+   "hub": [
+    "PT-4",
+    "PT-5"
+   ],
+   "via": "author judgement (no published crosswalk)"
+  }
+ ]
+}

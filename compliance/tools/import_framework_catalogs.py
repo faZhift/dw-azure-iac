@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Builds compliance/catalogs/*.json - the complete control list of each
-framework, with the official crosswalk from each control to NIST SP 800-53
-Rev. 5 (the hub this environment's control catalog is keyed by).
+"""Builds compliance/catalogs/*.json - the control list of each framework,
+with a crosswalk from each control to NIST SP 800-53 Rev. 5 (the hub this
+environment's control catalog is keyed by). Each catalog says where its list
+and its crosswalk came from: the publisher's own (best), NIST's, Microsoft's,
+two hops through another framework (weaker, and labelled `via`), or the
+author's judgement (labelled).
 
 Run by hand (never in the pipeline) when NIST publishes a new version; the
 output is committed and reviewed as an ordinary PR diff, so builds never
@@ -41,7 +44,90 @@ SOURCES = {
         url='https://csrc.nist.gov/csrc/media/Projects/olir/documents/submissions/sp800-53r5-to-iso-27001-mapping-2022-OLIR-2023-10-12-UPDATED.xlsx',
         license='US Government work; ISO control titles are NOT copied (see ISO_NAMES)',
         note='NIST publishes this hash labelled "SHA3-256"; it is in fact the SHA-256 recorded here.'),
+    'hipaa-list': dict(file='sp800-66r2.json', publisher='NIST',
+        title='SP 800-66 Rev. 2 (HIPAA Security Rule resource guide), Cybersecurity and Privacy Reference Tool export - the list of standards and implementation specifications',
+        url='https://csrc.nist.gov/extensions/nudp/services/json/nudp/framework/version/sp800_66_2_0_0/export/json?element=all',
+        license='US Government work, public domain'),
+    'hipaa-map': dict(file='SP800-53_SecurityRule_Crosswalk_2024.xlsx', publisher='NIST',
+        title='HIPAA Security Rule to SP 800-53 Rev. 5.1.1 crosswalk (NIST OLIR - Online Informative References - reference 110)',
+        url='https://csrc.nist.gov/csrc/media/Projects/olir/documents/submissions/SP800-53_SecurityRule_Crosswalk_2024.xlsx',
+        license='US Government work, public domain',
+        note='NIST publishes this hash labelled "SHA3-256"; it is in fact the SHA-256 recorded here.'),
 }
+MCSB_DOMAINS = {
+    'network-security': 'Network security (NS)', 'identity-management': 'Identity management (IM)',
+    'privileged-access': 'Privileged access (PA)', 'data-protection': 'Data protection (DP)',
+    'asset-management': 'Asset management (AM)', 'logging-threat-detection': 'Logging and threat detection (LT)',
+    'incident-response': 'Incident response (IR)', 'posture-vulnerability-management': 'Posture and vulnerability management (PV)',
+    'endpoint-security': 'Endpoint security (ES)', 'backup-recovery': 'Backup and recovery (BR)',
+    'devops-security': 'DevOps security (DS)', 'artificial-intelligence-security': 'Artificial intelligence security (AI)',
+}
+for _d in MCSB_DOMAINS:
+    SOURCES[f'mcsb:{_d}'] = dict(file=f'mcsb2/mcsb-v2-{_d}.md', publisher='Microsoft',
+        title=f'Microsoft cloud security benchmark v2 - {MCSB_DOMAINS[_d]} (Microsoft Learn, Markdown)',
+        url=f'https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-{_d}',
+        license='Microsoft Learn documentation; control IDs, titles and mappings only')
+
+# SOC 2 (AICPA 2017 Trust Services Criteria) in this project's own words - the
+# criteria text is AICPA's. The IDs match Azure's SOC 2 Type 2 initiative.
+SOC2_NAMES = {
+    'CC1.1': 'Integrity and ethical values', 'CC1.2': 'Independent board oversight', 'CC1.3': 'Structures, reporting lines and authority',
+    'CC1.4': 'Commitment to competence', 'CC1.5': 'Accountability for internal control',
+    'CC2.1': 'Quality information for internal control', 'CC2.2': 'Internal communication', 'CC2.3': 'External communication',
+    'CC3.1': 'Clear objectives', 'CC3.2': 'Risk identification and analysis', 'CC3.3': 'Fraud risk', 'CC3.4': 'Assessing significant change',
+    'CC4.1': 'Ongoing and separate evaluations', 'CC4.2': 'Communicating deficiencies',
+    'CC5.1': 'Selecting control activities', 'CC5.2': 'Technology general controls', 'CC5.3': 'Policies and procedures in practice',
+    'CC6.1': 'Logical access security', 'CC6.2': 'User registration and authorization', 'CC6.3': 'Role-based access and least privilege',
+    'CC6.4': 'Physical access restriction', 'CC6.5': 'Asset disposal and data removal', 'CC6.6': 'Protection against external threats',
+    'CC6.7': 'Restricting data transmission and movement', 'CC6.8': 'Preventing malicious software',
+    'CC7.1': 'Detecting configuration changes and vulnerabilities', 'CC7.2': 'Monitoring for anomalies', 'CC7.3': 'Evaluating security events',
+    'CC7.4': 'Incident response', 'CC7.5': 'Incident recovery', 'CC8.1': 'Change management',
+    'CC9.1': 'Business disruption risk mitigation', 'CC9.2': 'Vendor and business partner risk',
+    'A1.1': 'Capacity management', 'A1.2': 'Environmental protection, backup and recovery infrastructure', 'A1.3': 'Recovery plan testing',
+    'C1.1': 'Identifying and keeping confidential information', 'C1.2': 'Disposing of confidential information',
+    'PI1.1': 'Processing definitions and quality information', 'PI1.2': 'Complete and accurate inputs', 'PI1.3': 'Complete and accurate processing',
+    'PI1.4': 'Complete and accurate outputs', 'PI1.5': 'Complete and accurate stored data',
+    'P1.1': 'Privacy notice', 'P2.1': 'Choice and consent', 'P3.1': 'Collection limited to stated purposes', 'P3.2': 'Explicit consent for collection',
+    'P4.1': 'Use limited to stated purposes', 'P4.2': 'Retention', 'P4.3': 'Secure disposal', 'P5.1': 'Data subject access',
+    'P5.2': 'Correction requests', 'P6.1': 'Disclosure with consent', 'P6.2': 'Record of authorized disclosures',
+    'P6.3': 'Record of unauthorized disclosures', 'P6.4': 'Third-party privacy commitments', 'P6.5': 'Third-party breach notification',
+    'P6.6': 'Breach notification to data subjects', 'P6.7': 'Accounting of disclosures to data subjects', 'P7.1': 'Data quality',
+    'P8.1': 'Privacy inquiries, complaints and disputes',
+}
+SOC2_GROUPS = {'CC': 'Common criteria (security)', 'A': 'Availability', 'C': 'Confidentiality', 'PI': 'Processing integrity', 'P': 'Privacy'}
+
+# PCI DSS v4.0.1 principal requirements, in this project's own words.
+PCI_PRINCIPAL = {
+    '1': 'Network security controls', '2': 'Secure configurations', '3': 'Protecting stored account data',
+    '4': 'Encrypting cardholder data over open networks', '5': 'Protection from malicious software',
+    '6': 'Secure systems and software', '7': 'Access limited by business need to know', '8': 'Identifying users and authenticating access',
+    '9': 'Physical access to cardholder data', '10': 'Logging and monitoring access', '11': 'Testing security regularly',
+    '12': 'Security policies and programs', 'A1': 'Appendix A1 - multi-tenant service providers',
+    'A2': 'Appendix A2 - early TLS for card-present POS POI terminals', 'A3': 'Appendix A3 - designated entities supplemental validation',
+}
+
+# Requirements with no published crosswalk: the author's mapping to 800-53,
+# labelled as such everywhere it appears. Titles are the author's summaries
+# of public-domain US regulations.
+HIPAA_BREACH = [  # 45 CFR Part 164 Subpart D (Breach Notification Rule)
+    ('164.404', 'Notice to individuals of a breach of unsecured PHI', ['IR-6', 'IR-8']),
+    ('164.406', 'Notice to the media (breaches of more than 500 residents of a state)', ['IR-6']),
+    ('164.408', 'Notice to the HHS Secretary', ['IR-6']),
+    ('164.410', 'Notification by a business associate', ['IR-6', 'SA-9']),
+    ('164.412', 'Delay requested by law enforcement', ['IR-6']),
+    ('164.414', 'Burden of proof: documenting that notices were made', ['IR-5', 'IR-6']),
+]
+FERPA_REQS = [  # 34 CFR Part 99 - the provisions an information system must support
+    ('99.7', 'Annual notification of rights', ['PT-5'], 'Notice'),
+    ('99.10', 'Right to inspect and review education records (within 45 days)', [], 'Rights of inspection and amendment'),
+    ('99.20', 'Right to request amendment of records', ['SI-18'], 'Rights of inspection and amendment'),
+    ('99.30', 'Prior written consent before disclosure', ['PT-4'], 'Disclosure'),
+    ('99.31', 'Disclosure without consent only under listed exceptions; reasonable methods limit school officials to records they have a legitimate interest in', ['AC-3', 'AC-6', 'AC-21'], 'Disclosure'),
+    ('99.32', 'Record of each request for and disclosure of records', ['PM-21'], 'Disclosure'),
+    ('99.33', 'Limits on redisclosure by recipients', ['AC-21'], 'Disclosure'),
+    ('99.35', 'Disclosures for audit or evaluation: written agreements and protections', ['CA-3', 'SA-9'], 'Disclosure'),
+    ('99.37', 'Directory information: notice and opt-out', ['PT-4', 'PT-5'], 'Disclosure'),
+]
 
 # ISO/IEC 27001:2022 control and clause names, in this project's own words.
 # ISO's titles are copyrighted; auditors bring their own copy of the standard.
@@ -235,7 +321,7 @@ def main():
     oscal_ids = {c['id'] for c, _ in oscal_controls(json.load(open(src['csf-oscal'][0], encoding='utf-8'))['catalog'])
                  if re.fullmatch(r'[A-Z]{2}\.[A-Z]{2}-\d{2}', c['id']) and not withdrawn(c)}
     sheet = xlsx_rows(src['csf-refs'][0])['CSF 2.0']
-    subs, category = [], None
+    subs, category, csf_pci = [], None, {}
     for r in sheet:
         b, c, refs = r.get('B') or '', r.get('C') or '', r.get('E') or ''
         m = re.match(r'(.+?) \(([A-Z]{2}\.[A-Z]{2})\)', b)
@@ -245,6 +331,7 @@ def main():
         if not m or m[2].startswith('[Withdrawn'):  # the export still lists CSF 1.1 subcategories, marked withdrawn
             continue
         ids = re.findall(r'SP 800-53 Rev 5[.\d]*: ([A-Z]{2}-\d+(?:\(\d+\))?)', refs)
+        csf_pci[m[1]] = re.findall(r'^PCI DSS[^:]*: ([A-Z]?\d+(?:\.\d+)*)\s*$', refs, re.M)
         fn = m[1][:2]
         subs.append({'id': m[1], 'title': ' '.join(m[2].split()), 'group': f'{CSF_FUNCTIONS[fn]} ({fn}) / {category}',
                      'hub': hub_list(ids, m[1])})
@@ -280,6 +367,121 @@ def main():
     write('ISO27001', 'ISO/IEC 27001:2022', [src['iso'][1]], iso,
           "Titles are this project's own short names, not ISO's text. Hub = NIST's 800-53 Rev. 5 to ISO/IEC 27001:2022 crosswalk, "
           'which NIST notes is not a claim of equivalence.')
+
+    def ids53(text, where):
+        """'RA-2, SC-28, AC-2(1)' -> hub ids (unknown or withdrawn ones reported and dropped)."""
+        found = re.findall(r'[A-Z]{2}-\d+(?:\s*\(\d+\))?', text or '')
+        return hub_list([f.replace(' ', '') for f in found], where)
+
+    # ---- Microsoft cloud security benchmark v2 ------------------------------
+    mcsb = []
+    for d, domain in MCSB_DOMAINS.items():
+        text = open(src[f'mcsb:{d}'][0], encoding='utf-8').read()
+        for sec in re.split(r'\n(?=## [A-Z]{2}-\d+: )', text)[1:]:
+            head = re.match(r'## ([A-Z]{2}-\d+): (.+)', sec)
+            maps = dict(re.findall(r'^- \*\*(CIS Controls v8\.1|NIST SP 800-53 Rev\.5|PCI-DSS v4|NIST CSF v2\.0|ISO 27001:2022|SOC 2):\*\* *(.*)$', sec, re.M))
+            split = lambda k: [x.strip() for x in re.split(r'[,;]', maps.get(k, '')) if x.strip()]
+            mcsb.append({'id': head[1], 'title': head[2].strip(), 'group': domain,
+                         'hub': ids53(maps.get('NIST SP 800-53 Rev.5'), head[1]),
+                         'pci': split('PCI-DSS v4'), 'soc2': split('SOC 2')})
+    if len(mcsb) != 81:
+        fail(f'expected 81 MCSB v2 controls, found {len(mcsb)}')
+    mcsb_sources = [src[k][1] for k in SOURCES if k.startswith('mcsb:')]
+    write('MCSB', 'Microsoft cloud security benchmark v2', mcsb_sources,
+          [{k: v for k, v in c.items() if k not in ('pci', 'soc2')} for c in mcsb],
+          "Hub = Microsoft's own mapping of each control to NIST SP 800-53 Rev. 5 (the 'Control mapping' section of each control). "
+          f"{sum(1 for c in mcsb if not c['hub'])} controls publish no mapping (mostly the newer AI controls) and need a direct assessment.")
+
+    def via_mcsb(key, fid):
+        return [c for c in mcsb if fid in c[key]]
+
+    # ---- SOC 2 (Trust Services Criteria), hub two hops via MCSB v2 -----------
+    soc2 = []
+    for k, title in SOC2_NAMES.items():
+        mc = via_mcsb('soc2', k)
+        soc2.append({'id': k, 'title': title, 'group': SOC2_GROUPS[re.match(r'[A-Z]+', k)[0]],
+                     'hub': sorted({h for c in mc for h in c['hub']}, key=sort_key),
+                     'via': 'MCSB v2 ' + ', '.join(c['id'] for c in mc) if mc else ''})
+    unknown = sorted({x for c in mcsb for x in c['soc2']} - set(SOC2_NAMES))
+    if unknown:
+        fail(f'MCSB v2 cites SOC 2 criteria not in SOC2_NAMES: {unknown}')
+    write('SOC2', 'SOC 2 - AICPA 2017 Trust Services Criteria', mcsb_sources, soc2,
+          "Criterion IDs match Azure's SOC 2 Type 2 initiative; names are this project's own words (the criteria text is AICPA's). "
+          "Hub is TWO hops: criterion -> the MCSB v2 controls Microsoft maps to it -> those controls' 800-53 mappings (see 'via'). "
+          "AICPA's own TSC-to-800-53 mapping needs an AICPA account; the owner may add it later to replace this.")
+
+    # ---- PCI DSS v4.0.1 (partial list), hub two hops via CSF 2.0 and MCSB v2 --
+    pci_hub, pci_via = {}, {}
+    for sub in subs:
+        for x in csf_pci.get(sub['id'], []):
+            pci_hub.setdefault(x, set()).update(sub['hub']); pci_via.setdefault(x, set()).add('CSF ' + sub['id'])
+    for c in mcsb:
+        for x in c['pci']:
+            if not re.fullmatch(r'[A-Z]?\d+(\.\d+)*', x):
+                print(f'  note: MCSB {c["id"]} cites PCI "{x}" - not a requirement number; skipped'); continue
+            pci_hub.setdefault(x, set()).update(c['hub']); pci_via.setdefault(x, set()).add('MCSB ' + c['id'])
+    pci = []
+    for k in sorted(pci_hub, key=sort_key):
+        principal = k.split('.')[0]
+        if principal not in PCI_PRINCIPAL:
+            fail(f'PCI requirement {k}: unknown principal requirement {principal}')
+        pci.append({'id': k, 'title': PCI_PRINCIPAL[principal], 'group': f'Requirement {principal}' if principal.isdigit() else PCI_PRINCIPAL[principal],
+                    'hub': sorted(pci_hub[k], key=sort_key), 'via': ', '.join(sorted(pci_via[k], key=sort_key))})
+    write('PCI-DSS', 'PCI DSS v4.0.1 (partial list)', [src['csf-refs'][1]] + mcsb_sources, pci,
+          f'PARTIAL LIST: only the {len(pci)} requirements that NIST\'s CSF 2.0 reference data or Microsoft\'s MCSB v2 cite; PCI DSS v4.0.1 defines more. '
+          "The full list needs the standard itself (PCI SSC licence agreement - owner action). Titles show the principal requirement, in this project's words. "
+          "Hub is TWO hops, through CSF 2.0 subcategories and MCSB v2 controls (see 'via').")
+
+    # ---- HIPAA Security Rule (+ Breach Notification, author-mapped) ----------
+    hj = json.load(open(src['hipaa-list'][0], encoding='utf-8'))['response']['elements']
+    els = {e['element_identifier']: e for e in hj['elements']}
+    parent = {r['dest_element_identifier']: r['source_element_identifier'] for r in hj['relationships']}
+    def safeguard(i):
+        while i in parent and els.get(i, {}).get('element_type') != 'security_rule':
+            i = parent[i]
+        return f"{els[i]['title']} ({i})" if i in els else ''
+    # The dataset repeats some specifications as child text nodes ('...(B).1', '...(i).2');
+    # only the real standards and implementation specifications count.
+    wanted = [e for e in hj['elements'] if e['element_type'] in ('standard', 'imp_spec')
+              and not re.search(r'\.\d+$', e['element_identifier'])]
+    known = {e['element_identifier'] for e in wanted}
+    h_hub, h_kind = {k: set() for k in known}, {}
+    for name, rows in xlsx_rows(src['hipaa-map'][0]).items():
+        for r in rows[1:]:
+            ctl, ref, desc = (r.get('A') or '').strip(), (r.get('D') or '').strip(), r.get('E') or ''
+            if not ctl or not ref or ctl.lower().startswith('focal'):
+                continue
+            for one in [x for x in re.split(r'[,;\s]+', ref) if x]:
+                if one not in known:
+                    fail(f'HIPAA crosswalk row {ctl} -> {one!r}: not a standard or implementation specification in SP 800-66r2')
+                h_hub[one].add(ctl)
+                k = re.match(r'[^:(]*\((R|A)\):', desc)
+                if k:
+                    h_kind[one] = 'Required' if k[1] == 'R' else 'Addressable'
+    hipaa = []
+    for e in sorted(wanted, key=lambda e: sort_key(e['element_identifier'])):
+        i = e['element_identifier']
+        kind = f" ({h_kind[i]})" if e['element_type'] == 'imp_spec' and i in h_kind else ''
+        hipaa.append({'id': i, 'title': e['title'] + kind, 'group': safeguard(i), 'hub': hub_list(h_hub[i], i)})
+    core = [e for e in wanted if re.match(r'164\.31[02]|164\.308', e['element_identifier'])]
+    std, spec = sum(e['element_type'] == 'standard' for e in core), sum(e['element_type'] == 'imp_spec' for e in core)
+    if (std, spec) != (18, 36):  # HHS: sections 164.308-164.312 hold 18 standards and 36 implementation specifications
+        fail(f'164.308-164.312: expected 18 standards and 36 implementation specifications, found {std} and {spec}')
+    for i, title, mapped in HIPAA_BREACH:
+        hipaa.append({'id': i, 'title': title, 'group': 'Breach Notification Rule (Subpart D)', 'hub': hub_list(mapped, i),
+                      'via': 'author judgement (no published crosswalk)'})
+    write('HIPAA', 'HIPAA Security Rule and Breach Notification Rule', [src['hipaa-list'][1], src['hipaa-map'][1]], hipaa,
+          "Security Rule: every standard and implementation specification (R = required, A = addressable) from NIST SP 800-66 Rev. 2, "
+          "hub = NIST's HIPAA-to-800-53 crosswalk. Breach Notification Rule sections are mapped by the author (labelled 'via').")
+
+    # ---- FERPA (author-mapped) --------------------------------------------------
+    ferpa = [{'id': i, 'title': t, 'group': g, 'hub': hub_list(h, i), 'via': 'author judgement (no published crosswalk)'}
+             for i, t, h, g in FERPA_REQS]
+    write('FERPA', 'FERPA (34 CFR Part 99)',
+          [{'publisher': 'US Department of Education', 'title': '34 CFR Part 99 (eCFR)', 'authored': True,
+            'url': 'https://www.ecfr.gov/current/title-34/subtitle-A/part-99', 'license': 'US regulation, public domain',
+            'retrieved': a.retrieved}],
+          ferpa, 'No published crosswalk exists. The provisions an information system must support, summarised and mapped to 800-53 by the author.')
 
 
 if __name__ == '__main__':

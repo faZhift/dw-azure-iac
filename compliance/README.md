@@ -67,7 +67,7 @@ pwsh -NoProfile -File compliance/tools/Build-ComplianceSite.ps1   # -> out/compl
 |---|---|
 | C1a | This structure, the first controls, every document as a wireframe, the check and the site |
 | C1b | Full control lists + NIST's official crosswalks for ISO 27001, CSF 2.0, 800-171 and 800-53 (author mappings removed) |
-| C1c | The rest: CIS and SOC 2 (Azure's control metadata), PCI DSS (via NIST's CSF references), HIPAA and FERPA (regulation text), ISO 27017/27018/27701, MCSB |
+| C1c | Part 1: HIPAA (NIST crosswalk), MCSB v2 (Microsoft's), SOC 2 and partial PCI DSS (two hops), FERPA (author). Part 2: CIS Azure, ISO 27017/27018/27701 |
 | C2 | Built-in policy initiatives assigned audit-only, results feed the evidence |
 | C3 | Private evidence storage in Azure + publishing from the pipeline |
 | C4 | Close technical gaps (drift detection, IaC scanning, retention, alerting, ...) |

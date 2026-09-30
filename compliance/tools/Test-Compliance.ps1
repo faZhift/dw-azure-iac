@@ -69,7 +69,8 @@ foreach ($name in $data.Catalogs.Keys) {
     $cat = $data.Catalogs[$name]; $w = "catalogs/$name.json"
     if ($cat.framework -ne $name) { $errors.Add("$w declares framework '$($cat.framework)'") }
     if ($name -notin $fwIds) { $errors.Add("$w - '$name' is not in frameworks.psd1") }
-    if (-not @($cat.sources).Count -or @($cat.sources | Where-Object { $_.sha256 -notmatch '^[0-9A-F]{64}$' -or -not $_.url }).Count) { $errors.Add("$w - every source needs a url and a SHA-256") }
+    $unhashed = @($cat.sources | Where-Object { -not $_.url -or (-not ($_.PSObject.Properties['authored'] -and $_.authored) -and $_.sha256 -notmatch '^[0-9A-F]{64}$') })
+    if (-not @($cat.sources).Count -or $unhashed.Count) { $errors.Add("$w - every source needs a url, and a SHA-256 unless it is marked authored") }
     if (@($cat.controls).Count -ne $cat.count) { $errors.Add("$w - count $($cat.count) but $(@($cat.controls).Count) controls") }
     @($cat.controls.id) | Group-Object | Where-Object Count -gt 1 | ForEach-Object { $errors.Add("$w - duplicate control '$($_.Name)'") }
     foreach ($c in $cat.controls) { foreach ($h in @($c.hub)) { if ($hub.Count -and -not $hub.Contains($h)) { $errors.Add("$w - $($c.id) maps to '$h', not an active 800-53 control") } } }
