@@ -18,7 +18,7 @@ controls it maps to.
 | `HIPAA.json` | HIPAA Security Rule + Breach Notification Rule | 69 standards and implementation specifications (from NIST SP 800-66 Rev. 2; required/addressable marked) + 6 breach sections | NIST's HIPAA Security Rule to 800-53 crosswalk (OLIR 110); breach sections by the author |
 | `MCSB.json` | Microsoft cloud security benchmark v2 | 81 controls in 12 domains | Microsoft's own mapping on each control page (16 controls publish none) |
 | `SOC2.json` | SOC 2 (2017 Trust Services Criteria, 2022 points of focus) | all 61 criteria, own short names (IDs match Azure's SOC 2 initiative) | **AICPA's own** mapping to 800-53 Rev. 5 (12 criteria AICPA marks as having no 800-53 counterpart) |
-| `PCI-DSS.json` | PCI DSS v4.0.1 | **partial**: 168 requirements cited by NIST's CSF 2.0 data or MCSB v2 | **Two hops**, through CSF 2.0 and MCSB v2 |
+| `PCI-DSS.json` | PCI DSS v4.0.1 | all 280 requirements, numbers taken from the standard (owner-downloaded; numbering checked for gaps) | **Two hops**, through CSF 2.0 and MCSB v2 (165 requirements); the rest need a direct assessment |
 | `FERPA.json` | FERPA (34 CFR Part 99) | 9 provisions a system must support | **Author's judgement** (no published crosswalk exists) |
 
 Not catalogued yet (phase C1c part 2): CIS Microsoft Azure Foundations
@@ -37,8 +37,11 @@ their own copy of the standard.
 
 **Known limits, kept visible rather than papered over**
 
-- PCI DSS is a partial list and its crosswalk is two hops. The upgrade path
-  is the PCI DSS standard itself (PCI SSC licence agreement - owner action).
+- PCI's crosswalk is two hops (no free publisher mapping to 800-53 exists).
+  The standard itself (PCI SSC licence agreement) is downloaded by the owner
+  for a refresh and never committed; only requirement numbers are used.
+  Reading it exposed three MCSB v2 citations of numbers that are not in
+  v4.0.1 (2.4.1, 2.4.2, 10.8.1); the importer drops such citations.
 - AICPA's SOC 2 mapping needs a free AICPA account, so the owner downloads it
   for a refresh. It is never committed; only criterion-to-control pairs are.
 - Microsoft's MCSB v2 still cites some 800-53 enhancements NIST has
@@ -65,7 +68,7 @@ A person runs this on their PC; the pipeline never downloads anything.
    pages go in a `mcsb2/` subfolder, fetched with `Accept: text/markdown`)
    into one folder outside the repository.
 2. Run `python compliance/tools/import_framework_catalogs.py --sources <folder>`
-   (Python 3, standard library only). It fails loudly if a source changed
+   (Python 3; standard library plus PyMuPDF for the PCI DSS PDF). It fails loudly if a source changed
    shape: a count that doesn't match, or an unknown ISO element.
 3. Run `pwsh -NoProfile -File compliance/tools/Test-Compliance.ps1`, then
    open a PR. The diff shows exactly which controls, titles, mappings and
