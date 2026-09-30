@@ -371,9 +371,9 @@ Evidence reaches auditors as one private, time-limited link.
 | Phase | Scope | Status |
 |---|---|---|
 | C1a | Catalog structure, first 51 controls (ISO 27001 / CSF 2.0 / 800-171 mappings), all documents as wireframes, completeness check, evidence site | ✅ done (PR #39) |
-| C1b | Full control lists per framework (from Azure Policy built-in initiatives) | planned |
-| C1c | Official crosswalks replace author-judgement mappings (downloads, owner approval first) | planned |
-| C2 | Built-in initiatives assigned audit-only via Terraform: 10 assignments `pa-iaclab-audit-*` in `shared/subscription` | in progress (PR open) |
+| C1b | Full control lists with NIST's official crosswalks to 800-53: ISO 27001:2022 (30 clauses + 93 Annex A), CSF 2.0 (106), 800-171 r3 (97), 800-53 r5.2.0 (1014). Downloads approved by the owner 2026-09-29; each source's SHA-256 recorded. Author-judgement mappings removed | ✅ this PR |
+| C1c | Remaining frameworks: CIS and SOC 2 (Azure's control metadata), PCI DSS (via NIST's CSF 2.0 references), HIPAA and FERPA (regulation text), ISO 27017/27018/27701, MCSB | planned |
+| C2 | Built-in initiatives assigned audit-only via Terraform: 10 assignments `pa-iaclab-audit-*` in `shared/subscription`. First evaluation 2026-09-29: 15-65 non-compliant resources per framework, triaged in C4 | ✅ done (PR #41, build 83) |
 | C3 | Private evidence storage + publishing | planned |
 | C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | planned |
 | C5 | Organizational documents with the owner | planned |

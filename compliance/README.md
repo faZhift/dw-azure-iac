@@ -12,17 +12,22 @@ real regulated data is loaded.)
 ## How it fits together
 
 ```
-controls/*.psd1      one catalog of controls, keyed by NIST SP 800-53 Rev. 5,
-                     each mapped outward to every other framework
+controls/*.psd1      one catalog of controls, keyed by NIST SP 800-53 Rev. 5
+catalogs/*.json      each framework's FULL control list + NIST's official
+                     crosswalk to 800-53 (generated; see catalogs/README.md)
 frameworks.psd1      the frameworks, and which documents each auditor receives
 documents.psd1       every document: authored, generated, or an existing runbook
 documents/*.md       the authored documents (policies, plans, statements)
 resource-map.psd1    every Terraform resource type -> the controls it serves
-tools/               Test-Compliance.ps1 (the check) and Build-ComplianceSite.ps1
+tools/               Test-Compliance.ps1 (the check), Build-ComplianceSite.ps1,
+                     import_framework_catalogs.py (refreshes catalogs/)
 ```
 
 **Implement once, map many.** A control is written once, with how this
-environment meets it, its evidence and its gaps. The ISO Statement of
+environment meets it, its evidence and its gaps. Which ISO, CSF and
+800-171 controls it satisfies comes from NIST's published crosswalks, not
+from judgement, and every framework control is listed, so what's *not*
+covered yet is as visible as what is. The ISO Statement of
 Applicability, the NIST system security plan, the CSF profile and the SOC 2 /
 PCI / HIPAA matrices are all **generated** from the same catalog, so they
 can't disagree with each other or with the code.
@@ -61,8 +66,8 @@ pwsh -NoProfile -File compliance/tools/Build-ComplianceSite.ps1   # -> out/compl
 | Phase | Scope |
 |---|---|
 | C1a | This structure, the first controls, every document as a wireframe, the check and the site |
-| C1b | Each framework's full control list (from Azure Policy built-in initiatives) |
-| C1c | Official crosswalks (NIST, HHS, PCI SSC, AICPA) replace author-judgement mappings |
+| C1b | Full control lists + NIST's official crosswalks for ISO 27001, CSF 2.0, 800-171 and 800-53 (author mappings removed) |
+| C1c | The rest: CIS and SOC 2 (Azure's control metadata), PCI DSS (via NIST's CSF references), HIPAA and FERPA (regulation text), ISO 27017/27018/27701, MCSB |
 | C2 | Built-in policy initiatives assigned audit-only, results feed the evidence |
 | C3 | Private evidence storage in Azure + publishing from the pipeline |
 | C4 | Close technical gaps (drift detection, IaC scanning, retention, alerting, ...) |

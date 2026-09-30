@@ -11,8 +11,6 @@
             Gaps           = @(
                 @{ Id = 'GAP-AC-REVIEW'; Description = 'No periodic, recorded access review.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'HIPAA', 'NIST-800-53'); Remediation = 'Quarterly access review recorded in a PR (role assignments exported from Terraform state and Azure), phase C5.' }
             )
-            Mappings       = @{ 'ISO27001' = @('A.5.16', 'A.5.18'); 'NIST-CSF' = @('PR.AA-01', 'PR.AA-05'); 'NIST-800-171' = @('03.01.01') }
-            MappingSource  = 'Author judgement; to verify against official crosswalks (C1c)'
         }
         @{
             Id             = 'AC-3'
@@ -21,8 +19,6 @@
             Responsibility = 'Shared'
             Implementation = 'Azure RBAC enforces every management-plane action; data-plane access is also identity-based: Key Vault (RBAC authorization), SQL (Entra ID only), state storage (Storage Blob Data Contributor, no shared keys). Azure enforces the decisions; Terraform defines who holds which role.'
             Evidence       = @('repo:terraform/modules/secrets/main.tf', 'repo:terraform/modules/database/main.tf', 'repo:terraform/shared/state/main.tf')
-            Mappings       = @{ 'ISO27001' = @('A.5.15', 'A.8.3'); 'NIST-CSF' = @('PR.AA-05'); 'NIST-800-171' = @('03.01.02') }
-            MappingSource  = 'Author judgement; to verify against official crosswalks (C1c)'
         }
         @{
             Id             = 'AC-5'
@@ -34,8 +30,6 @@
             Gaps           = @(
                 @{ Id = 'GAP-AC-SOD'; Description = 'No second person to review or approve changes.'; Blocker = 'Organizational'; Cost = 'A second qualified person'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'NIST-800-53', 'NIST-800-171'); Remediation = 'Would add a second reviewer as a required PR approver and production approver in Azure DevOps. Accepted as a risk for a one-person environment.' }
             )
-            Mappings       = @{ 'ISO27001' = @('A.5.3'); 'NIST-CSF' = @('PR.AA-05'); 'NIST-800-171' = @('03.01.04') }
-            MappingSource  = 'Author judgement; to verify against official crosswalks (C1c)'
         }
         @{
             Id             = 'AC-6'
@@ -48,8 +42,6 @@
                 @{ Id = 'GAP-AC-STANDING-OWNER'; Description = 'Standing (always-on) Owner rights for the human account; no just-in-time elevation.'; Blocker = 'Budget'; Cost = 'Microsoft Entra ID P2 licence for PIM (Privileged Identity Management); controlled by the ETSU tenant'; RequiredBy = @('PCI-DSS', 'NIST-800-53', 'SOC2'); Remediation = 'Would make Owner an eligible (not active) PIM role with approval, time limit and justification; day-to-day work with Reader.' }
                 @{ Id = 'GAP-AC-PIPELINE-ID'; Description = 'The pipeline runs as the owner''s account instead of a dedicated identity.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'PCI-DSS', 'NIST-800-53', 'SOC2'); Remediation = 'Dedicated managed identity with only the roles Terraform needs (owner decision: future state).' }
             )
-            Mappings       = @{ 'ISO27001' = @('A.8.2', 'A.5.15'); 'NIST-CSF' = @('PR.AA-05'); 'NIST-800-171' = @('03.01.05') }
-            MappingSource  = 'Author judgement; to verify against official crosswalks (C1c)'
         }
         @{
             Id             = 'IA-2'
@@ -61,8 +53,6 @@
             Gaps           = @(
                 @{ Id = 'GAP-IA-MFA-EVIDENCE'; Description = 'MFA is enforced by ETSU''s tenant; no evidence of the Conditional Access policy is held here.'; Blocker = 'Organizational'; Cost = '$0'; RequiredBy = @('PCI-DSS', 'HIPAA', 'NIST-800-171', 'SOC2'); Remediation = 'Obtain a written statement or screenshot of the ETSU MFA requirement and store it as evidence (owner action).' }
             )
-            Mappings       = @{ 'ISO27001' = @('A.8.5', 'A.5.16'); 'NIST-CSF' = @('PR.AA-01', 'PR.AA-03'); 'NIST-800-171' = @('03.05.01') }
-            MappingSource  = 'Author judgement; to verify against official crosswalks (C1c)'
         }
         @{
             Id             = 'IA-5'
@@ -74,8 +64,6 @@
             Gaps           = @(
                 @{ Id = 'GAP-IA-SHAREDKEY-FLOWLOGS'; Description = 'The flow-log storage accounts still allow shared-key (account key) access.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('CIS-AZURE', 'MCSB', 'PCI-DSS'); Remediation = 'Set shared_access_key_enabled = false (phase C4, after confirming flow logs work with identity-only access).' }
             )
-            Mappings       = @{ 'ISO27001' = @('A.5.17'); 'NIST-CSF' = @('PR.AA-01'); 'NIST-800-171' = @('03.05.07') }
-            MappingSource  = 'Author judgement; to verify against official crosswalks (C1c)'
         }
     )
 }

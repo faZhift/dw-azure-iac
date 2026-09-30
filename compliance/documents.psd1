@@ -66,6 +66,7 @@
         @{ Id = 'GEN-SOC2-MATRIX';   Type = 'Generated';   Title = 'SOC 2 control matrix';                           Source = 'FrameworkMatrix:SOC2';        Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-PCI-MATRIX';    Type = 'Generated';   Title = 'PCI DSS requirement matrix';                     Source = 'FrameworkMatrix:PCI-DSS';     Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-HIPAA-MATRIX';  Type = 'Generated';   Title = 'HIPAA Security Rule safeguards matrix';          Source = 'FrameworkMatrix:HIPAA';       Owner = 'System owner'; Review = 'Every merge' }
+        @{ Id = 'GEN-800-171-MATRIX'; Type = 'Generated';  Title = 'NIST SP 800-171 Rev. 3 requirement matrix';      Source = 'FrameworkMatrix:NIST-800-171'; Owner = 'System owner'; Review = 'Every merge' }
 
         # ---- Existing repo documents linked as evidence -------------------
         @{ Id = 'REF-DR-RUNBOOK';    Type = 'Reference';   Title = 'Disaster recovery runbook and drill history';    Source = 'docs/03-dr-runbook.md';       Owner = 'System owner'; Review = 'Every merge' }
