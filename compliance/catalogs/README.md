@@ -38,12 +38,12 @@ their own copy of the standard.
 **Known limits, kept visible rather than papered over**
 
 - PCI's crosswalk is two hops (no free publisher mapping to 800-53 exists).
-  The standard itself (PCI SSC licence agreement) is downloaded by the owner
-  for a refresh and never committed; only requirement numbers are used.
+  The standard itself (PCI SSC licence agreement) is downloaded by the owner;
+  only requirement numbers are used in the catalog.
   Reading it exposed three MCSB v2 citations of numbers that are not in
   v4.0.1 (2.4.1, 2.4.2, 10.8.1); the importer drops such citations.
 - AICPA's SOC 2 mapping needs a free AICPA account, so the owner downloads it
-  for a refresh. It is never committed; only criterion-to-control pairs are.
+  for a refresh.
 - Microsoft's MCSB v2 still cites some 800-53 enhancements NIST has
   withdrawn (e.g. AU-2(1), SA-12); the importer drops them and says so.
 - NIST's SP 800-66 dataset repeats some specifications as child text nodes
@@ -59,15 +59,17 @@ their own copy of the standard.
 - Matching is exact: a framework control that maps to the enhancement
   `AC-2(3)` gets no credit from the base control `AC-2`.
 
-## Refreshing (when NIST publishes a new version)
+## Refreshing (when a publisher releases a new version)
 
-A person runs this on their PC; the pipeline never downloads anything.
+Every source file is committed in `../sources/` (see its README), and the
+completeness check re-hashes each one on every PR against the SHA-256 its
+catalog recorded. The pipeline never downloads anything.
 
-1. Download every source file named in `SOURCES` at the top of
-   `../tools/import_framework_catalogs.py` (their URLs are there; the MCSB
-   pages go in a `mcsb2/` subfolder, fetched with `Accept: text/markdown`)
-   into one folder outside the repository.
-2. Run `python compliance/tools/import_framework_catalogs.py --sources <folder>`
+1. Replace the changed file in `compliance/sources/` with the publisher's new
+   version (URLs are in `SOURCES` at the top of
+   `../tools/import_framework_catalogs.py`; the MCSB pages go in
+   `sources/mcsb2/`, fetched with `Accept: text/markdown`).
+2. Run `python compliance/tools/import_framework_catalogs.py`
    (Python 3; standard library plus PyMuPDF for the PCI DSS PDF). It fails loudly if a source changed
    shape: a count that doesn't match, or an unknown ISO element.
 3. Run `pwsh -NoProfile -File compliance/tools/Test-Compliance.ps1`, then

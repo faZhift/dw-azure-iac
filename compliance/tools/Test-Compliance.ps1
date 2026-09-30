@@ -71,6 +71,11 @@ foreach ($name in $data.Catalogs.Keys) {
     if ($name -notin $fwIds) { $errors.Add("$w - '$name' is not in frameworks.psd1") }
     $unhashed = @($cat.sources | Where-Object { -not $_.url -or (-not ($_.PSObject.Properties['authored'] -and $_.authored) -and $_.sha256 -notmatch '^[0-9A-F]{64}$') })
     if (-not @($cat.sources).Count -or $unhashed.Count) { $errors.Add("$w - every source needs a url, and a SHA-256 unless it is marked authored") }
+    foreach ($s in @($cat.sources | Where-Object { $_.PSObject.Properties['file'] })) {   # committed sources must be the exact files hashed
+        $f = Join-Path $root 'compliance' 'sources' $s.file
+        if (-not (Test-Path $f)) { $errors.Add("$w - source file compliance/sources/$($s.file) is missing") }
+        elseif ((Get-FileHash $f -Algorithm SHA256).Hash -ne $s.sha256) { $errors.Add("$w - compliance/sources/$($s.file) does not match its recorded SHA-256 (changed or corrupted)") }
+    }
     if (@($cat.controls).Count -ne $cat.count) { $errors.Add("$w - count $($cat.count) but $(@($cat.controls).Count) controls") }
     @($cat.controls.id) | Group-Object | Where-Object Count -gt 1 | ForEach-Object { $errors.Add("$w - duplicate control '$($_.Name)'") }
     foreach ($c in $cat.controls) { foreach ($h in @($c.hub)) { if ($hub.Count -and -not $hub.Contains($h)) { $errors.Add("$w - $($c.id) maps to '$h', not an active 800-53 control") } } }

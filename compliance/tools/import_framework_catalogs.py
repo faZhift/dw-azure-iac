@@ -10,9 +10,11 @@ Run by hand (never in the pipeline) when NIST publishes a new version; the
 output is committed and reviewed as an ordinary PR diff, so builds never
 touch the network. Python 3 standard library only.
 
-    python compliance/tools/import_framework_catalogs.py --sources <folder>
+    python compliance/tools/import_framework_catalogs.py [--sources <folder>]
 
-<folder> must hold the files listed in SOURCES (download them from the URLs
+The sources live in compliance/sources/ (committed; the default folder). To
+refresh, replace a file there with the publisher's new version and re-run.
+The folder must hold the files listed in SOURCES (download them from the URLs
 shown). Python 3 standard library, plus PyMuPDF (`pip install pymupdf`) for
 the one PDF source, the PCI DSS standard. Every file's SHA-256 is recorded in the catalog it feeds, so anyone
 can prove the catalog came from the untampered original.
@@ -276,7 +278,7 @@ def write(framework, name, sources, controls, notes):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--sources', required=True, help='folder holding the downloaded source files')
+    ap.add_argument('--sources', default=os.path.join(REPO, 'compliance', 'sources'), help='folder holding the source files (default: compliance/sources)')
     ap.add_argument('--retrieved', default=datetime.date.today().isoformat(), help='download date (YYYY-MM-DD)')
     a = ap.parse_args()
 
