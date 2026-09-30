@@ -53,6 +53,12 @@ SOURCES = {
         url='https://csrc.nist.gov/csrc/media/Projects/olir/documents/submissions/SP800-53_SecurityRule_Crosswalk_2024.xlsx',
         license='US Government work, public domain',
         note='NIST publishes this hash labelled "SHA3-256"; it is in fact the SHA-256 recorded here.'),
+    'soc2-map': dict(file='tsc_to_nist_800-53.xlsx', publisher='AICPA',
+        title='Mapping: 2017 Trust Services Criteria (revised points of focus 2022) to NIST 800-53 Rev. 5',
+        url='https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-nist-800-53',
+        license='AICPA; download needs a free AICPA account (the owner downloads it). Only criterion-to-control pairs are used; '
+                'the file itself is never committed',
+        note='The workbook carries two inert external-link references to AICPA working copies; it is read as data only.'),
 }
 MCSB_DOMAINS = {
     'network-security': 'Network security (NS)', 'identity-management': 'Identity management (IM)',
@@ -395,20 +401,30 @@ def main():
     def via_mcsb(key, fid):
         return [c for c in mcsb if fid in c[key]]
 
-    # ---- SOC 2 (Trust Services Criteria), hub two hops via MCSB v2 -----------
-    soc2 = []
-    for k, title in SOC2_NAMES.items():
-        mc = via_mcsb('soc2', k)
-        soc2.append({'id': k, 'title': title, 'group': SOC2_GROUPS[re.match(r'[A-Z]+', k)[0]],
-                     'hub': sorted({h for c in mc for h in c['hub']}, key=sort_key),
-                     'via': 'MCSB v2 ' + ', '.join(c['id'] for c in mc) if mc else ''})
+    # ---- SOC 2 (Trust Services Criteria), hub = AICPA's own mapping ---------
+    soc_hub, soc_none = {k: set() for k in SOC2_NAMES}, set()
+    for r in xlsx_rows(src['soc2-map'][0])['NIST 800-53 as Points of Focus']:
+        crit, ref = (r.get('A') or '').strip(), (r.get('B') or '').strip()
+        if not re.fullmatch(r'[A-Z]+\d\.\d+', crit) or not ref:
+            continue
+        if crit not in soc_hub:
+            fail(f'AICPA mapping cites criterion {crit}, not in SOC2_NAMES')
+        if ref == 'None':  # AICPA's explicit statement that no 800-53 control applies
+            soc_none.add(crit); continue
+        m_ = re.match(r'([A-Z]{2}-\d+(?:\(\d+\))?)', ref)  # 'PS-6a' -> PS-6, 'AC-2(3)(a)' -> AC-2(3)
+        if not m_:
+            fail(f'AICPA mapping {crit} -> {ref!r}: not an 800-53 reference')
+        soc_hub[crit].add(m_[1])
     unknown = sorted({x for c in mcsb for x in c['soc2']} - set(SOC2_NAMES))
     if unknown:
         fail(f'MCSB v2 cites SOC 2 criteria not in SOC2_NAMES: {unknown}')
-    write('SOC2', 'SOC 2 - AICPA 2017 Trust Services Criteria', mcsb_sources, soc2,
+    soc2 = [{'id': k, 'title': t, 'group': SOC2_GROUPS[re.match(r'[A-Z]+', k)[0]], 'hub': hub_list(soc_hub[k], k)}
+            | ({'via': 'AICPA maps no 800-53 control to this criterion'} if k in soc_none and not soc_hub[k] else {})
+            for k, t in SOC2_NAMES.items()]
+    write('SOC2', 'SOC 2 - AICPA 2017 Trust Services Criteria (revised points of focus 2022)', [src['soc2-map'][1]], soc2,
           "Criterion IDs match Azure's SOC 2 Type 2 initiative; names are this project's own words (the criteria text is AICPA's). "
-          "Hub is TWO hops: criterion -> the MCSB v2 controls Microsoft maps to it -> those controls' 800-53 mappings (see 'via'). "
-          "AICPA's own TSC-to-800-53 mapping needs an AICPA account; the owner may add it later to replace this.")
+          "Hub = AICPA's own mapping of the criteria to NIST 800-53 Rev. 5, which AICPA presents as additional points of focus, "
+          'not as equivalence. Item-level references (e.g. PS-6a) are reduced to the control or enhancement.')
 
     # ---- PCI DSS v4.0.1 (partial list), hub two hops via CSF 2.0 and MCSB v2 --
     pci_hub, pci_via = {}, {}

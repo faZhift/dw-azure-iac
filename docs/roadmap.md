@@ -372,7 +372,7 @@ Evidence reaches auditors as one private, time-limited link.
 |---|---|---|
 | C1a | Catalog structure, first 51 controls (ISO 27001 / CSF 2.0 / 800-171 mappings), all documents as wireframes, completeness check, evidence site | ✅ done (PR #39) |
 | C1b | Full control lists with NIST's official crosswalks to 800-53: ISO 27001:2022 (30 clauses + 93 Annex A), CSF 2.0 (106), 800-171 r3 (97), 800-53 r5.2.0 (1014). Downloads approved by the owner 2026-09-29; each source's SHA-256 recorded. Author-judgement mappings removed | ✅ done (PR #42, build 85) |
-| C1c part 1 | HIPAA Security + Breach Notification (NIST's crosswalk, OLIR 110), MCSB v2 (Microsoft's own mappings), SOC 2 (61 criteria, two hops via MCSB), PCI DSS v4.0.1 (partial: 168 requirements, two hops), FERPA (author-mapped). Downloads approved by the owner 2026-09-29 | ✅ this PR |
+| C1c part 1 | HIPAA Security + Breach Notification (NIST's crosswalk, OLIR 110), MCSB v2 (Microsoft's own mappings), SOC 2 (61 criteria; AICPA's own 800-53 mapping, downloaded by the owner), PCI DSS v4.0.1 (partial: 168 requirements, two hops), FERPA (author-mapped). Downloads approved by the owner 2026-09-29 | ✅ this PR |
 | C1c part 2 | CIS Microsoft Azure Foundations Benchmark (Azure's control metadata), ISO/IEC 27017, 27018, 27701 | planned |
 | C2 | Built-in initiatives assigned audit-only via Terraform: 10 assignments `pa-iaclab-audit-*` in `shared/subscription`. First evaluation 2026-09-29: 15-65 non-compliant resources per framework, triaged in C4 | ✅ done (PR #41, build 83) |
 | C3 | Private evidence storage + publishing | planned |
