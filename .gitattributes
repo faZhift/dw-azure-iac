@@ -1,0 +1,2 @@
+# Framework source files: stored byte-for-byte so their SHA-256 hashes stay verifiable
+compliance/sources/** -text

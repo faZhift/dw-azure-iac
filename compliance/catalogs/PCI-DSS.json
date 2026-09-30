@@ -1,8 +1,18 @@
 {
  "framework": "PCI-DSS",
- "name": "PCI DSS v4.0.1 (partial list)",
+ "name": "PCI DSS v4.0.1",
  "generatedBy": "compliance/tools/import_framework_catalogs.py (do not edit by hand)",
  "sources": [
+  {
+   "publisher": "PCI Security Standards Council",
+   "title": "PCI DSS v4.0.1 (June 2024) - the standard itself; only requirement numbers are taken",
+   "url": "https://www.pcisecuritystandards.org/document_library/",
+   "license": "PCI SSC licence agreement accepted by the owner; the PDF is never committed and no requirement text is copied",
+   "file": "PCI-DSS-v4_0_1.pdf",
+   "sha256": "5E6B9093B84007B973097D20126A3768EA2F0A1D4200255C849B0FB3BF04EBC7",
+   "bytes": 4458346,
+   "retrieved": "2026-09-29"
+  },
   {
    "publisher": "NIST",
    "title": "CSF 2.0 Reference Tool export with all informative references (includes SP 800-53 Rev. 5)",
@@ -134,8 +144,8 @@
    "retrieved": "2026-09-29"
   }
  ],
- "notes": "PARTIAL LIST: only the 168 requirements that NIST's CSF 2.0 reference data or Microsoft's MCSB v2 cite; PCI DSS v4.0.1 defines more. The full list needs the standard itself (PCI SSC licence agreement - owner action). Titles show the principal requirement, in this project's words. Hub is TWO hops, through CSF 2.0 subcategories and MCSB v2 controls (see 'via').",
- "count": 168,
+ "notes": "All 280 requirements, numbered as in the standard (checked: no gaps in the numbering). Titles show the principal requirement, in this project's words; PCI's text is not copied. Hub is TWO hops, through the CSF 2.0 subcategories and MCSB v2 controls that cite each requirement (see 'via'); requirements neither cites need a direct assessment. Citations of numbers that are not in v4.0.1 are dropped.",
+ "count": 280,
  "controls": [
   {
    "id": "1.1.1",
@@ -194,6 +204,13 @@
     "SI-4(4)"
    ],
    "via": "MCSB NS-1, MCSB NS-3, MCSB NS-9"
+  },
+  {
+   "id": "1.2.2",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "1.2.3",
@@ -287,6 +304,13 @@
    "via": "CSF DE.AE-03, CSF DE.AE-04, CSF DE.CM-01, CSF GV.OC-05, CSF GV.SC-01, CSF GV.SC-04, CSF GV.SC-06, CSF GV.SC-07, CSF GV.SC-08, CSF GV.SC-10, CSF ID.AM-03, CSF PR.IR-01, CSF RC.RP-02, CSF RC.RP-04, CSF RS.AN-08"
   },
   {
+   "id": "1.2.5",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "1.2.6",
    "title": "Network security controls",
    "group": "Requirement 1",
@@ -298,6 +322,20 @@
     "SA-8"
    ],
    "via": "MCSB AM-2"
+  },
+  {
+   "id": "1.2.7",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "1.2.8",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "1.3.1",
@@ -325,6 +363,13 @@
     "SC-7(5)"
    ],
    "via": "MCSB NS-2"
+  },
+  {
+   "id": "1.3.3",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "1.4.1",
@@ -361,6 +406,20 @@
    "via": "MCSB IM-1, MCSB NS-2, MCSB NS-3"
   },
   {
+   "id": "1.4.3",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "1.4.4",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "1.4.5",
    "title": "Network security controls",
    "group": "Requirement 1",
@@ -372,6 +431,13 @@
     "SI-4"
    ],
    "via": "MCSB NS-7"
+  },
+  {
+   "id": "1.5.1",
+   "title": "Network security controls",
+   "group": "Requirement 1",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "2.1.1",
@@ -476,6 +542,13 @@
    "via": "CSF PR.AA-03, CSF PR.PS-01, MCSB PV-2, MCSB PV-4"
   },
   {
+   "id": "2.2.3",
+   "title": "Secure configurations",
+   "group": "Requirement 2",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "2.2.4",
    "title": "Secure configurations",
    "group": "Requirement 2",
@@ -502,6 +575,13 @@
     "SC-28(1)"
    ],
    "via": "MCSB PV-3"
+  },
+  {
+   "id": "2.2.6",
+   "title": "Secure configurations",
+   "group": "Requirement 2",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "2.2.7",
@@ -558,32 +638,11 @@
    "via": "CSF PR.AA-03, CSF PR.DS-02"
   },
   {
-   "id": "2.4.1",
+   "id": "2.3.2",
    "title": "Secure configurations",
    "group": "Requirement 2",
-   "hub": [
-    "CM-8",
-    "CM-8(1)",
-    "CM-8(2)",
-    "CM-8(3)",
-    "PM-5",
-    "RA-2"
-   ],
-   "via": "MCSB AM-1"
-  },
-  {
-   "id": "2.4.2",
-   "title": "Secure configurations",
-   "group": "Requirement 2",
-   "hub": [
-    "CM-8",
-    "CM-8(1)",
-    "CM-8(2)",
-    "CM-8(3)",
-    "PM-5",
-    "RA-2"
-   ],
-   "via": "MCSB AM-1"
+   "hub": [],
+   "via": ""
   },
   {
    "id": "3.1.1",
@@ -716,6 +775,41 @@
    "via": "CSF PR.DS-01"
   },
   {
+   "id": "3.3.1.1",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.3.1.2",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.3.1.3",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.3.2",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.3.3",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "3.4.1",
    "title": "Protecting stored account data",
    "group": "Requirement 3",
@@ -785,6 +879,20 @@
     "SI-7"
    ],
    "via": "CSF PR.DS-01, MCSB BR-2, MCSB DP-4, MCSB DP-5, MCSB IM-8"
+  },
+  {
+   "id": "3.5.1.1",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.5.1.2",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "3.5.1.3",
@@ -1005,6 +1113,69 @@
    "via": "CSF PR.AA-01, CSF PR.AA-04, CSF PR.DS-01"
   },
   {
+   "id": "3.7.1",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.2",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.3",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.4",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.5",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.6",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.7",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.8",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "3.7.9",
+   "title": "Protecting stored account data",
+   "group": "Requirement 3",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "4.1.1",
    "title": "Encrypting cardholder data over open networks",
    "group": "Requirement 4",
@@ -1073,6 +1244,20 @@
     "SI-7"
    ],
    "via": "CSF PR.AA-04, CSF PR.DS-02, MCSB DP-3, MCSB IM-4, MCSB NS-8, MCSB NS-9"
+  },
+  {
+   "id": "4.2.1.1",
+   "title": "Encrypting cardholder data over open networks",
+   "group": "Requirement 4",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "4.2.1.2",
+   "title": "Encrypting cardholder data over open networks",
+   "group": "Requirement 4",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "4.2.2",
@@ -1320,6 +1505,20 @@
     "SI-4(16)"
    ],
    "via": "MCSB ES-1"
+  },
+  {
+   "id": "5.3.5",
+   "title": "Protection from malicious software",
+   "group": "Requirement 5",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "5.4.1",
+   "title": "Protection from malicious software",
+   "group": "Requirement 5",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "6.1.1",
@@ -1912,6 +2111,48 @@
    "via": "CSF DE.AE-07, CSF DE.CM-09, CSF GV.SC-01, CSF GV.SC-03, CSF GV.SC-07, CSF GV.SC-09, CSF GV.SC-10, CSF ID.AM-02, CSF ID.RA-09, CSF PR.PS-05, MCSB PV-6"
   },
   {
+   "id": "6.5.1",
+   "title": "Secure systems and software",
+   "group": "Requirement 6",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "6.5.2",
+   "title": "Secure systems and software",
+   "group": "Requirement 6",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "6.5.3",
+   "title": "Secure systems and software",
+   "group": "Requirement 6",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "6.5.4",
+   "title": "Secure systems and software",
+   "group": "Requirement 6",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "6.5.5",
+   "title": "Secure systems and software",
+   "group": "Requirement 6",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "6.5.6",
+   "title": "Secure systems and software",
+   "group": "Requirement 6",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "7.1.1",
    "title": "Access limited by business need to know",
    "group": "Requirement 7",
@@ -2128,6 +2369,34 @@
    "via": "CSF GV.OV-03, CSF GV.RM-03, CSF GV.RM-06, CSF PR.AA-05"
   },
   {
+   "id": "7.2.6",
+   "title": "Access limited by business need to know",
+   "group": "Requirement 7",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "7.3.1",
+   "title": "Access limited by business need to know",
+   "group": "Requirement 7",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "7.3.2",
+   "title": "Access limited by business need to know",
+   "group": "Requirement 7",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "7.3.3",
+   "title": "Access limited by business need to know",
+   "group": "Requirement 7",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "8.1.1",
    "title": "Identifying users and authenticating access",
    "group": "Requirement 8",
@@ -2244,6 +2513,20 @@
    "via": "CSF DE.CM-03, CSF PR.AA-02, MCSB AM-4, MCSB IM-3, MCSB IM-5"
   },
   {
+   "id": "8.2.3",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "8.2.4",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "8.2.5",
    "title": "Identifying users and authenticating access",
    "group": "Requirement 8",
@@ -2284,6 +2567,13 @@
     "IA-13"
    ],
    "via": "CSF PR.AA-05"
+  },
+  {
+   "id": "8.2.7",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "8.2.8",
@@ -2377,6 +2667,20 @@
     "SI-4"
    ],
    "via": "MCSB DP-6, MCSB DP-7, MCSB DP-8, MCSB DS-3, MCSB IM-2, MCSB IM-6, MCSB IM-8"
+  },
+  {
+   "id": "8.3.3",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "8.3.4",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "8.3.5",
@@ -2496,6 +2800,20 @@
    "via": "CSF PR.AA-03"
   },
   {
+   "id": "8.3.11",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "8.4.1",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "8.4.2",
    "title": "Identifying users and authenticating access",
    "group": "Requirement 8",
@@ -2508,6 +2826,13 @@
     "IA-11"
    ],
    "via": "MCSB IM-6"
+  },
+  {
+   "id": "8.4.3",
+   "title": "Identifying users and authenticating access",
+   "group": "Requirement 8",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "8.5.1",
@@ -2665,6 +2990,27 @@
    "via": "CSF GV.RR-02, CSF PR.IR-02"
   },
   {
+   "id": "9.2.1",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.2.1.1",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.2.2",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "9.2.3",
    "title": "Physical access to cardholder data",
    "group": "Requirement 9",
@@ -2709,6 +3055,13 @@
    "via": "CSF PR.AA-03, CSF PR.AA-06"
   },
   {
+   "id": "9.3.1",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "9.3.1.1",
    "title": "Physical access to cardholder data",
    "group": "Requirement 9",
@@ -2743,6 +3096,34 @@
    "via": "CSF DE.CM-02, CSF GV.RR-04, CSF GV.SC-10, CSF PR.AA-06, CSF PR.DS-11"
   },
   {
+   "id": "9.3.2",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.3.3",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.3.4",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.4.1",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "9.4.1.1",
    "title": "Physical access to cardholder data",
    "group": "Requirement 9",
@@ -2769,6 +3150,41 @@
     "PE-20"
    ],
    "via": "CSF DE.CM-02, CSF PR.DS-11, CSF RC.RP-03"
+  },
+  {
+   "id": "9.4.2",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.4.3",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.4.4",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.4.5",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "9.4.5.1",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "9.4.6",
@@ -2884,6 +3300,13 @@
    "via": "CSF GV.OC-03, CSF GV.SC-10, CSF PR.DS-01, CSF PR.DS-11, CSF PR.PS-03"
   },
   {
+   "id": "9.5.1",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "9.5.1.1",
    "title": "Physical access to cardholder data",
    "group": "Requirement 9",
@@ -2997,6 +3420,13 @@
    "via": "CSF GV.RM-03, CSF GV.RM-06, CSF GV.SC-09, CSF ID.AM-05, CSF ID.RA-07"
   },
   {
+   "id": "9.5.1.3",
+   "title": "Physical access to cardholder data",
+   "group": "Requirement 9",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "10.1.1",
    "title": "Logging and monitoring access",
    "group": "Requirement 10",
@@ -3097,6 +3527,55 @@
     "SI-4(16)"
    ],
    "via": "CSF DE.AE-02, CSF DE.AE-03, CSF DE.AE-04, CSF DE.CM-01, CSF DE.CM-03, CSF DE.CM-06, CSF PR.IR-01, CSF PR.PS-04, CSF RC.RP-04, CSF RS.AN-03, CSF RS.AN-07, CSF RS.MA-02, MCSB DS-7, MCSB ES-1, MCSB IM-2, MCSB LT-2, MCSB LT-3, MCSB LT-4"
+  },
+  {
+   "id": "10.2.1.1",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "10.2.1.2",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "10.2.1.3",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "10.2.1.4",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "10.2.1.5",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "10.2.1.6",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "10.2.1.7",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "10.2.2",
@@ -3282,6 +3761,13 @@
     "SI-4(12)"
    ],
    "via": "CSF DE.AE-02, CSF DE.AE-03, CSF DE.AE-04, CSF DE.CM-01, CSF DE.CM-03, CSF RC.RP-05, CSF RS.AN-03, CSF RS.AN-08, CSF RS.MA-02, CSF RS.MA-03, MCSB BR-3, MCSB DP-2, MCSB LT-5"
+  },
+  {
+   "id": "10.4.1.1",
+   "title": "Logging and monitoring access",
+   "group": "Requirement 10",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "10.4.2",
@@ -3607,21 +4093,6 @@
    "via": "MCSB LT-5, MCSB LT-6"
   },
   {
-   "id": "10.8.1",
-   "title": "Logging and monitoring access",
-   "group": "Requirement 10",
-   "hub": [
-    "AU-6(1)",
-    "AU-6(3)",
-    "SI-4(1)",
-    "SI-4(2)",
-    "SI-4(5)",
-    "SI-4(12)",
-    "SI-4(23)"
-   ],
-   "via": "MCSB LT-1"
-  },
-  {
    "id": "11.1.1",
    "title": "Testing security regularly",
    "group": "Requirement 11",
@@ -3680,6 +4151,13 @@
     "SI-4"
    ],
    "via": "CSF DE.CM-01, CSF PR.IR-01"
+  },
+  {
+   "id": "11.2.2",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "11.3.1",
@@ -3773,6 +4251,20 @@
    "via": "CSF GV.RM-03, CSF GV.RM-06, CSF ID.RA-05"
   },
   {
+   "id": "11.3.1.2",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "11.3.1.3",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "11.3.2",
    "title": "Testing security regularly",
    "group": "Requirement 11",
@@ -3843,6 +4335,13 @@
    "via": "CSF DE.CM-09, CSF GV.OV-03, CSF ID.IM-03, CSF ID.RA-01, CSF ID.RA-06, MCSB DS-5, MCSB PV-4, MCSB PV-5"
   },
   {
+   "id": "11.3.2.1",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "11.4.1",
    "title": "Testing security regularly",
    "group": "Requirement 11",
@@ -3881,6 +4380,13 @@
     "SI-4(12)"
    ],
    "via": "MCSB LT-4, MCSB NS-4, MCSB PV-7"
+  },
+  {
+   "id": "11.4.3",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "11.4.4",
@@ -3947,6 +4453,13 @@
    "via": "CSF GV.OV-02, CSF GV.OV-03, CSF ID.IM-02, CSF ID.RA-01, CSF PR.PS-06, CSF RC.RP-05"
   },
   {
+   "id": "11.4.5",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "11.4.6",
    "title": "Testing security regularly",
    "group": "Requirement 11",
@@ -4005,6 +4518,20 @@
     "SI-4(23)"
    ],
    "via": "MCSB AM-5, MCSB ES-1, MCSB IR-3, MCSB LT-1, MCSB NS-7, MCSB NS-10, MCSB PV-2"
+  },
+  {
+   "id": "11.5.1.1",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "11.5.2",
+   "title": "Testing security regularly",
+   "group": "Requirement 11",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "11.6.1",
@@ -4215,6 +4742,13 @@
     "SR-8"
    ],
    "via": "CSF GV.OC-02, CSF GV.PO-01, CSF GV.RM-01, CSF GV.RR-01, CSF GV.RR-03, CSF GV.SC-01, CSF GV.SC-02"
+  },
+  {
+   "id": "12.2.1",
+   "title": "Security policies and programs",
+   "group": "Requirement 12",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "12.3.1",
@@ -4642,6 +5176,13 @@
    "via": "CSF GV.OC-04, CSF GV.OC-05, CSF GV.OV-02, CSF GV.SC-04, CSF GV.SC-06, CSF GV.SC-07, CSF GV.SC-10, CSF ID.AM-03, CSF ID.AM-07, MCSB AM-1"
   },
   {
+   "id": "12.5.2.1",
+   "title": "Security policies and programs",
+   "group": "Requirement 12",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "12.5.3",
    "title": "Security policies and programs",
    "group": "Requirement 12",
@@ -4694,6 +5235,13 @@
    "via": "CSF GV.PO-01, CSF GV.RR-01, CSF PR.AT-01"
   },
   {
+   "id": "12.6.2",
+   "title": "Security policies and programs",
+   "group": "Requirement 12",
+   "hub": [],
+   "via": ""
+  },
+  {
    "id": "12.6.3",
    "title": "Security policies and programs",
    "group": "Requirement 12",
@@ -4706,6 +5254,20 @@
     "PS-9"
    ],
    "via": "CSF GV.RR-04, CSF PR.AT-01"
+  },
+  {
+   "id": "12.6.3.1",
+   "title": "Security policies and programs",
+   "group": "Requirement 12",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "12.6.3.2",
+   "title": "Security policies and programs",
+   "group": "Requirement 12",
+   "hub": [],
+   "via": ""
   },
   {
    "id": "12.7.1",
@@ -5402,6 +5964,216 @@
     "SI-12"
    ],
    "via": "CSF ID.AM-07, MCSB IR-7"
+  },
+  {
+   "id": "A1.1.1",
+   "title": "Appendix A1 - multi-tenant service providers",
+   "group": "Appendix A1 - multi-tenant service providers",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A1.1.2",
+   "title": "Appendix A1 - multi-tenant service providers",
+   "group": "Appendix A1 - multi-tenant service providers",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A1.1.3",
+   "title": "Appendix A1 - multi-tenant service providers",
+   "group": "Appendix A1 - multi-tenant service providers",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A1.1.4",
+   "title": "Appendix A1 - multi-tenant service providers",
+   "group": "Appendix A1 - multi-tenant service providers",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A1.2.1",
+   "title": "Appendix A1 - multi-tenant service providers",
+   "group": "Appendix A1 - multi-tenant service providers",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A1.2.2",
+   "title": "Appendix A1 - multi-tenant service providers",
+   "group": "Appendix A1 - multi-tenant service providers",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A1.2.3",
+   "title": "Appendix A1 - multi-tenant service providers",
+   "group": "Appendix A1 - multi-tenant service providers",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A2.1.1",
+   "title": "Appendix A2 - early TLS for card-present POS POI terminals",
+   "group": "Appendix A2 - early TLS for card-present POS POI terminals",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A2.1.2",
+   "title": "Appendix A2 - early TLS for card-present POS POI terminals",
+   "group": "Appendix A2 - early TLS for card-present POS POI terminals",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A2.1.3",
+   "title": "Appendix A2 - early TLS for card-present POS POI terminals",
+   "group": "Appendix A2 - early TLS for card-present POS POI terminals",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.1.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.1.2",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.1.3",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.1.4",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.2",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.2.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.3",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.4",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.5",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.5.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.5.2",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.6",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.2.6.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.3.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.3.1.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.3.2",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.3.3",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.4.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
+  },
+  {
+   "id": "A3.5.1",
+   "title": "Appendix A3 - designated entities supplemental validation",
+   "group": "Appendix A3 - designated entities supplemental validation",
+   "hub": [],
+   "via": ""
   }
  ]
 }

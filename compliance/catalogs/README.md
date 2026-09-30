@@ -17,8 +17,8 @@ controls it maps to.
 | `ISO27001.json` | ISO/IEC 27001:2022 | 30 clauses (4-10) + 93 Annex A controls | NIST's 800-53 to ISO/IEC 27001:2022 crosswalk (OLIR - Online Informative References - reference 155) |
 | `HIPAA.json` | HIPAA Security Rule + Breach Notification Rule | 69 standards and implementation specifications (from NIST SP 800-66 Rev. 2; required/addressable marked) + 6 breach sections | NIST's HIPAA Security Rule to 800-53 crosswalk (OLIR 110); breach sections by the author |
 | `MCSB.json` | Microsoft cloud security benchmark v2 | 81 controls in 12 domains | Microsoft's own mapping on each control page (16 controls publish none) |
-| `SOC2.json` | SOC 2 (2017 Trust Services Criteria) | all 61 criteria, own short names (IDs match Azure's SOC 2 initiative) | **Two hops**: criterion -> MCSB v2 controls Microsoft maps to it -> their 800-53 |
-| `PCI-DSS.json` | PCI DSS v4.0.1 | **partial**: 168 requirements cited by NIST's CSF 2.0 data or MCSB v2 | **Two hops**, through CSF 2.0 and MCSB v2 |
+| `SOC2.json` | SOC 2 (2017 Trust Services Criteria, 2022 points of focus) | all 61 criteria, own short names (IDs match Azure's SOC 2 initiative) | **AICPA's own** mapping to 800-53 Rev. 5 (12 criteria AICPA marks as having no 800-53 counterpart) |
+| `PCI-DSS.json` | PCI DSS v4.0.1 | all 280 requirements, numbers taken from the standard (owner-downloaded; numbering checked for gaps) | **Two hops**, through CSF 2.0 and MCSB v2 (165 requirements); the rest need a direct assessment |
 | `FERPA.json` | FERPA (34 CFR Part 99) | 9 provisions a system must support | **Author's judgement** (no published crosswalk exists) |
 
 Not catalogued yet (phase C1c part 2): CIS Microsoft Azure Foundations
@@ -37,10 +37,13 @@ their own copy of the standard.
 
 **Known limits, kept visible rather than papered over**
 
-- PCI DSS is a partial list, and SOC 2 and PCI crosswalks are two hops. Better
-  sources need the owner: the PCI DSS standard (PCI SSC licence agreement)
-  and AICPA's TSC-to-800-53 mapping (free AICPA account). Dropping either
-  file into the sources folder is the upgrade path.
+- PCI's crosswalk is two hops (no free publisher mapping to 800-53 exists).
+  The standard itself (PCI SSC licence agreement) is downloaded by the owner;
+  only requirement numbers are used in the catalog.
+  Reading it exposed three MCSB v2 citations of numbers that are not in
+  v4.0.1 (2.4.1, 2.4.2, 10.8.1); the importer drops such citations.
+- AICPA's SOC 2 mapping needs a free AICPA account, so the owner downloads it
+  for a refresh.
 - Microsoft's MCSB v2 still cites some 800-53 enhancements NIST has
   withdrawn (e.g. AU-2(1), SA-12); the importer drops them and says so.
 - NIST's SP 800-66 dataset repeats some specifications as child text nodes
@@ -56,16 +59,18 @@ their own copy of the standard.
 - Matching is exact: a framework control that maps to the enhancement
   `AC-2(3)` gets no credit from the base control `AC-2`.
 
-## Refreshing (when NIST publishes a new version)
+## Refreshing (when a publisher releases a new version)
 
-A person runs this on their PC; the pipeline never downloads anything.
+Every source file is committed in `../sources/` (see its README), and the
+completeness check re-hashes each one on every PR against the SHA-256 its
+catalog recorded. The pipeline never downloads anything.
 
-1. Download every source file named in `SOURCES` at the top of
-   `../tools/import_framework_catalogs.py` (their URLs are there; the MCSB
-   pages go in a `mcsb2/` subfolder, fetched with `Accept: text/markdown`)
-   into one folder outside the repository.
-2. Run `python compliance/tools/import_framework_catalogs.py --sources <folder>`
-   (Python 3, standard library only). It fails loudly if a source changed
+1. Replace the changed file in `compliance/sources/` with the publisher's new
+   version (URLs are in `SOURCES` at the top of
+   `../tools/import_framework_catalogs.py`; the MCSB pages go in
+   `sources/mcsb2/`, fetched with `Accept: text/markdown`).
+2. Run `python compliance/tools/import_framework_catalogs.py`
+   (Python 3; standard library plus PyMuPDF for the PCI DSS PDF). It fails loudly if a source changed
    shape: a count that doesn't match, or an unknown ISO element.
 3. Run `pwsh -NoProfile -File compliance/tools/Test-Compliance.ps1`, then
    open a PR. The diff shows exactly which controls, titles, mappings and

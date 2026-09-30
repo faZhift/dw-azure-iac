@@ -10,10 +10,13 @@ Run by hand (never in the pipeline) when NIST publishes a new version; the
 output is committed and reviewed as an ordinary PR diff, so builds never
 touch the network. Python 3 standard library only.
 
-    python compliance/tools/import_framework_catalogs.py --sources <folder>
+    python compliance/tools/import_framework_catalogs.py [--sources <folder>]
 
-<folder> must hold the files listed in SOURCES (download them from the URLs
-shown). Every file's SHA-256 is recorded in the catalog it feeds, so anyone
+The sources live in compliance/sources/ (committed; the default folder). To
+refresh, replace a file there with the publisher's new version and re-run.
+The folder must hold the files listed in SOURCES (download them from the URLs
+shown). Python 3 standard library, plus PyMuPDF (`pip install pymupdf`) for
+the one PDF source, the PCI DSS standard. Every file's SHA-256 is recorded in the catalog it feeds, so anyone
 can prove the catalog came from the untampered original.
 """
 import argparse, datetime, hashlib, json, os, re, sys, zipfile
@@ -53,6 +56,16 @@ SOURCES = {
         url='https://csrc.nist.gov/csrc/media/Projects/olir/documents/submissions/SP800-53_SecurityRule_Crosswalk_2024.xlsx',
         license='US Government work, public domain',
         note='NIST publishes this hash labelled "SHA3-256"; it is in fact the SHA-256 recorded here.'),
+    'pci-std': dict(file='PCI-DSS-v4_0_1.pdf', publisher='PCI Security Standards Council',
+        title='PCI DSS v4.0.1 (June 2024) - the standard itself; only requirement numbers are taken',
+        url='https://www.pcisecuritystandards.org/document_library/',
+        license='PCI SSC licence agreement accepted by the owner; the PDF is never committed and no requirement text is copied'),
+    'soc2-map': dict(file='tsc_to_nist_800-53.xlsx', publisher='AICPA',
+        title='Mapping: 2017 Trust Services Criteria (revised points of focus 2022) to NIST 800-53 Rev. 5',
+        url='https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-nist-800-53',
+        license='AICPA; download needs a free AICPA account (the owner downloads it). Only criterion-to-control pairs are used; '
+                'the file itself is never committed',
+        note='The workbook carries two inert external-link references to AICPA working copies; it is read as data only.'),
 }
 MCSB_DOMAINS = {
     'network-security': 'Network security (NS)', 'identity-management': 'Identity management (IM)',
@@ -265,7 +278,7 @@ def write(framework, name, sources, controls, notes):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--sources', required=True, help='folder holding the downloaded source files')
+    ap.add_argument('--sources', default=os.path.join(REPO, 'compliance', 'sources'), help='folder holding the source files (default: compliance/sources)')
     ap.add_argument('--retrieved', default=datetime.date.today().isoformat(), help='download date (YYYY-MM-DD)')
     a = ap.parse_args()
 
@@ -395,42 +408,75 @@ def main():
     def via_mcsb(key, fid):
         return [c for c in mcsb if fid in c[key]]
 
-    # ---- SOC 2 (Trust Services Criteria), hub two hops via MCSB v2 -----------
-    soc2 = []
-    for k, title in SOC2_NAMES.items():
-        mc = via_mcsb('soc2', k)
-        soc2.append({'id': k, 'title': title, 'group': SOC2_GROUPS[re.match(r'[A-Z]+', k)[0]],
-                     'hub': sorted({h for c in mc for h in c['hub']}, key=sort_key),
-                     'via': 'MCSB v2 ' + ', '.join(c['id'] for c in mc) if mc else ''})
+    # ---- SOC 2 (Trust Services Criteria), hub = AICPA's own mapping ---------
+    soc_hub, soc_none = {k: set() for k in SOC2_NAMES}, set()
+    for r in xlsx_rows(src['soc2-map'][0])['NIST 800-53 as Points of Focus']:
+        crit, ref = (r.get('A') or '').strip(), (r.get('B') or '').strip()
+        if not re.fullmatch(r'[A-Z]+\d\.\d+', crit) or not ref:
+            continue
+        if crit not in soc_hub:
+            fail(f'AICPA mapping cites criterion {crit}, not in SOC2_NAMES')
+        if ref == 'None':  # AICPA's explicit statement that no 800-53 control applies
+            soc_none.add(crit); continue
+        m_ = re.match(r'([A-Z]{2}-\d+(?:\(\d+\))?)', ref)  # 'PS-6a' -> PS-6, 'AC-2(3)(a)' -> AC-2(3)
+        if not m_:
+            fail(f'AICPA mapping {crit} -> {ref!r}: not an 800-53 reference')
+        soc_hub[crit].add(m_[1])
     unknown = sorted({x for c in mcsb for x in c['soc2']} - set(SOC2_NAMES))
     if unknown:
         fail(f'MCSB v2 cites SOC 2 criteria not in SOC2_NAMES: {unknown}')
-    write('SOC2', 'SOC 2 - AICPA 2017 Trust Services Criteria', mcsb_sources, soc2,
+    soc2 = [{'id': k, 'title': t, 'group': SOC2_GROUPS[re.match(r'[A-Z]+', k)[0]], 'hub': hub_list(soc_hub[k], k)}
+            | ({'via': 'AICPA maps no 800-53 control to this criterion'} if k in soc_none and not soc_hub[k] else {})
+            for k, t in SOC2_NAMES.items()]
+    write('SOC2', 'SOC 2 - AICPA 2017 Trust Services Criteria (revised points of focus 2022)', [src['soc2-map'][1]], soc2,
           "Criterion IDs match Azure's SOC 2 Type 2 initiative; names are this project's own words (the criteria text is AICPA's). "
-          "Hub is TWO hops: criterion -> the MCSB v2 controls Microsoft maps to it -> those controls' 800-53 mappings (see 'via'). "
-          "AICPA's own TSC-to-800-53 mapping needs an AICPA account; the owner may add it later to replace this.")
+          "Hub = AICPA's own mapping of the criteria to NIST 800-53 Rev. 5, which AICPA presents as additional points of focus, "
+          'not as equivalence. Item-level references (e.g. PS-6a) are reduced to the control or enhancement.')
 
-    # ---- PCI DSS v4.0.1 (partial list), hub two hops via CSF 2.0 and MCSB v2 --
-    pci_hub, pci_via = {}, {}
+    # ---- PCI DSS v4.0.1: full requirement list from the standard; hub two hops --
+    try:
+        import pymupdf
+    except ImportError:
+        fail('the PCI DSS PDF needs PyMuPDF: pip install pymupdf')
+    doc = pymupdf.open(src['pci-std'][0])
+    pages = [doc[i].get_text() for i in range(doc.page_count)]
+    first = next(i for i, t in enumerate(pages) if re.search(r'^\s*1\.1\.1\s', t, re.M) and 'Defined Approach' in t)
+    last = max(i for i, t in enumerate(pages) if re.search(r'^\s*A3\.\d+\.\d+', t, re.M))
+    pci_ids = set()
+    for t in pages[first:last + 1]:  # requirement tables: each row starts with its number
+        pci_ids.update(re.findall(r'^\s*(A?\d{1,2}(?:\.\d{1,2}){2,4})\s', t, re.M))
+    kids = {}
+    for i in pci_ids:
+        parent_id, n = i.rsplit('.', 1)
+        kids.setdefault(parent_id, set()).add(int(n))
+    holes = {k: sorted(set(range(1, max(v) + 1)) - v) for k, v in kids.items() if set(range(1, max(v) + 1)) - v}
+    if holes or len(pci_ids) < 250:
+        fail(f'PCI DSS extraction looks wrong: {len(pci_ids)} requirements, numbering gaps {holes}')
+    pci_hub, pci_via = {i: set() for i in pci_ids}, {}
     for sub in subs:
         for x in csf_pci.get(sub['id'], []):
-            pci_hub.setdefault(x, set()).update(sub['hub']); pci_via.setdefault(x, set()).add('CSF ' + sub['id'])
+            if x not in pci_ids:
+                print(f'  note: CSF {sub["id"]} cites PCI {x} - not in PCI DSS v4.0.1; dropped'); continue
+            pci_hub[x].update(sub['hub']); pci_via.setdefault(x, set()).add('CSF ' + sub['id'])
     for c in mcsb:
         for x in c['pci']:
             if not re.fullmatch(r'[A-Z]?\d+(\.\d+)*', x):
                 print(f'  note: MCSB {c["id"]} cites PCI "{x}" - not a requirement number; skipped'); continue
-            pci_hub.setdefault(x, set()).update(c['hub']); pci_via.setdefault(x, set()).add('MCSB ' + c['id'])
+            if x not in pci_ids:
+                print(f'  note: MCSB {c["id"]} cites PCI {x} - not in PCI DSS v4.0.1 (an older numbering?); dropped'); continue
+            pci_hub[x].update(c['hub']); pci_via.setdefault(x, set()).add('MCSB ' + c['id'])
     pci = []
     for k in sorted(pci_hub, key=sort_key):
         principal = k.split('.')[0]
         if principal not in PCI_PRINCIPAL:
             fail(f'PCI requirement {k}: unknown principal requirement {principal}')
         pci.append({'id': k, 'title': PCI_PRINCIPAL[principal], 'group': f'Requirement {principal}' if principal.isdigit() else PCI_PRINCIPAL[principal],
-                    'hub': sorted(pci_hub[k], key=sort_key), 'via': ', '.join(sorted(pci_via[k], key=sort_key))})
-    write('PCI-DSS', 'PCI DSS v4.0.1 (partial list)', [src['csf-refs'][1]] + mcsb_sources, pci,
-          f'PARTIAL LIST: only the {len(pci)} requirements that NIST\'s CSF 2.0 reference data or Microsoft\'s MCSB v2 cite; PCI DSS v4.0.1 defines more. '
-          "The full list needs the standard itself (PCI SSC licence agreement - owner action). Titles show the principal requirement, in this project's words. "
-          "Hub is TWO hops, through CSF 2.0 subcategories and MCSB v2 controls (see 'via').")
+                    'hub': sorted(pci_hub[k], key=sort_key), 'via': ', '.join(sorted(pci_via.get(k, []), key=sort_key))})
+    write('PCI-DSS', 'PCI DSS v4.0.1', [src['pci-std'][1], src['csf-refs'][1]] + mcsb_sources, pci,
+          f'All {len(pci)} requirements, numbered as in the standard (checked: no gaps in the numbering). '
+          "Titles show the principal requirement, in this project's words; PCI's text is not copied. "
+          "Hub is TWO hops, through the CSF 2.0 subcategories and MCSB v2 controls that cite each requirement (see 'via'); "
+          'requirements neither cites need a direct assessment. Citations of numbers that are not in v4.0.1 are dropped.')
 
     # ---- HIPAA Security Rule (+ Breach Notification, author-mapped) ----------
     hj = json.load(open(src['hipaa-list'][0], encoding='utf-8'))['response']['elements']
