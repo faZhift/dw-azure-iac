@@ -54,11 +54,11 @@
         }
         @{
             Id        = 'CIS-AZURE'
-            Name      = 'CIS Microsoft Azure Foundations Benchmark v2.0.0'
+            Name      = 'CIS Microsoft Azure Benchmarks (Foundations v6.0.0 + Database and Storage Services v2.0.0, sections in use)'
             Kind      = 'Technical benchmark'
             Publisher = 'Center for Internet Security'
             Source    = 'https://www.cisecurity.org/benchmark/azure'
-            License   = 'CC BY-NC-SA 4.0 (non-commercial use): recommendation IDs, own wording'
+            License   = 'CC BY-NC-SA 4.0 (non-commercial use): recommendation titles attributed to the Center for Internet Security'
             Policy    = 'CIS Microsoft Azure Foundations Benchmark v2.0.0'
             Documents = @('GEN-CIS', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'PLAN-CONFIG', 'STD-LOGGING', 'REG-RISK-ACCEPT', 'GEN-POAM', 'GEN-EVIDENCE')
         }

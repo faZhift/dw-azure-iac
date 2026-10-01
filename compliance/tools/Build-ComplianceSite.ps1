@@ -189,7 +189,7 @@ function Gen-Changelog {
     $md
 }
 function Gen-Cis {
-    "The CIS Microsoft Azure Foundations Benchmark v2.0.0 is measured continuously by the report-only Azure Policy assignment ``pa-iaclab-audit-cis-azure-2-0-0`` (subscription scope; in the Azure portal: Policy > Compliance). Live per-recommendation results are copied into this page by the publishing stage (phase C3). Below: every recommendation, with the 800-53 controls Azure Policy links it to.`n`n" +
+    "This catalog follows CIS Microsoft Azure Foundations Benchmark **v6.0.0**, plus the sections of the Database Services and Storage Services benchmarks (v2.0.0) for services this environment runs (IDs ``DB-`` and ``ST-``). Azure Policy cannot measure v6.0.0 yet: the report-only assignment ``pa-iaclab-audit-cis-azure-2-0-0`` measures the older Foundations v2.0.0 continuously (subscription scope; in the Azure portal: Policy > Compliance), and Microsoft's newest CIS initiative, v3.0.0, is published only in part. Those results are machine evidence for the many settings both editions share; live results are copied into this page by the publishing stage (phase C3). Below: every v6.0.0 recommendation, with the 800-53 controls CIS links it to through the CIS Controls.`n`n" +
     (Gen-FrameworkMatrix 'CIS-AZURE')
 }
 
