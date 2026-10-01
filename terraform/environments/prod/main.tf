@@ -96,6 +96,7 @@ module "monitoring" {
   resource_group_name           = module.workload.resource_group_name
   flow_log_storage_account_name = "stiaclabflowlogsprodwus"
   flow_log_retention_days       = 30
+  storage_delete_lock           = local.storage_delete_locks
   log_retention_days            = 90
   log_daily_quota_gb            = 1.5
 
@@ -163,6 +164,13 @@ locals {
   # The pipeline then logs in to it to prove it's usable. Back to "off"
   # deletes it. It never touches sqldb-iaclab-prod.
   failback_drill = "off"
+
+  # DELETE LOCKS on prod's storage (lock-iaclab-cannotdelete), changed
+  # only by pull request. false lifts them, for a change that must delete
+  # the flow-log account or its diagnostic setting; it can be the same PR
+  # as that change (the lock is deleted first). A PR that lifts a lock
+  # pauses for the owner's manual verification. Back to true afterwards.
+  storage_delete_locks = true
 
   # The Disaster Recovery copy of prod, as plain ID strings - nothing here
   # contacts Canada Central at plan time.

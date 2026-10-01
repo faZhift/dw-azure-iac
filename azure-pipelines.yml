@@ -43,6 +43,15 @@
 # A PR's dry run: Validate, Detect Changes, and the FIRST plan(s) of each
 # chain the PR touches - never an apply.
 #
+# RESOURCE LOCKS (owner's rule, 2026-09-30): removing a delete lock always
+# needs a manual verification, twice over. A PR whose diff turns a lock
+# switch (storage_delete_locks) off or deletes lock code pauses at
+# VerifyLockRemoval until the owner resumes or rejects it. And every plan
+# checks whether it deletes a lock for ANY reason (a switch, a removed
+# module, a replaced resource); if so, that environment's apply waits at
+# VerifyLockDeletion - even dev/test, which otherwise apply automatically.
+# Both are agentless Manual Validation steps (pool: server).
+#
 # Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows); the
 # agent must be started with run-clean.cmd - see docs/01-cicd-setup.md.
 # Detect Changes uses `powershell:` because it has real logic.
@@ -199,9 +208,10 @@ stages:
             displayName: "Publish the site as a pipeline artifact (download to review)"
 
   # ---------------------------------------------------------------------
-  # Detect Changes: which chains does this commit touch? Sets five output
-  # flags (true/false): state, subscription, wus, cnc, sqlalias. Needs git history
-  # one commit deep (fetchDepth: 2) to compare with the parent.
+  # Detect Changes: which chains does this commit touch? Sets six output
+  # flags (true/false): state, subscription, wus, cnc, sqlalias, and
+  # lockremoval (PRs only). Needs git history one commit deep
+  # (fetchDepth: 2) to compare with the parent.
   # ---------------------------------------------------------------------
   - stage: DetectChanges
     displayName: "Detect Changes (which chains to run)"
@@ -250,6 +260,28 @@ stages:
                   }
               }
 
+              # Owner's rule: a PR that removes a resource lock needs a manual
+              # verification. Read from the code diff, not a plan, because a
+              # PR's dry run never plans prod: a lock switch turned off, a
+              # line passing one on removed, or lock code deleted. (Each
+              # environment's apply also checks its real plan - see
+              # VerifyLockDeletion.) Re-enabling a lock doesn't count.
+              $flags.lockremoval = $false
+              if ('$(Build.Reason)' -eq 'PullRequest') {
+                  $diff = @(git diff -U0 HEAD~1 HEAD -- '*.tf')
+                  if ($LASTEXITCODE -ne 0) { $flags.lockremoval = $true; Write-Host "git diff failed - asking for verification to be safe." }
+                  foreach ($line in $diff) {
+                      # Assignments only (the line starts with the switch), so
+                      # comments and notes that mention it don't count.
+                      if (($line -match '^-\s*storage_delete_locks?\s*=' -and $line -notmatch '=\s*false\b') -or
+                          ($line -match '^\+\s*storage_delete_locks?\s*=\s*false\b') -or
+                          ($line -match '^-\s*resource\s+"azurerm_management_lock"')) {
+                          $flags.lockremoval = $true
+                          Write-Host "removes a lock: $line"
+                      }
+                  }
+              }
+
               foreach ($k in $flags.Keys) {
                   $v = "$($flags[$k])".ToLower()
                   Write-Host "$k = $v"
@@ -257,6 +289,29 @@ stages:
               }
             name: flags
             displayName: "Decide which chains run"
+
+  # ---------------------------------------------------------------------
+  # Pull requests that remove a resource lock wait here for the owner:
+  # Azure DevOps shows Resume / Reject on the run, and the PR can't merge
+  # until this build finishes. Agentless (pool: server), so it holds no
+  # agent while it waits. Reject - or 3 days without an answer - fails
+  # the build.
+  # ---------------------------------------------------------------------
+  - stage: VerifyLockRemoval
+    displayName: "Manual verification: this PR removes resource locks"
+    dependsOn: DetectChanges
+    condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'), eq(dependencies.DetectChanges.outputs['Detect.flags.lockremoval'], 'true'))
+    jobs:
+      - job: Verify
+        pool: server
+        timeoutInMinutes: 4320
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 4320
+            inputs:
+              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+              instructions: "This pull request removes a resource lock (lock-iaclab-cannotdelete): a lock switch (storage_delete_locks) is turned off, or lock code is deleted. The Detect Changes log lists the lines. Resume only if lifting the lock is intended (a replacement, a disaster-recovery step, a teardown) and a later PR will put it back; otherwise Reject."
+              onTimeout: reject
 
   # =====================================================================
   # Everything below that touches West US or spans regions is left out of
@@ -289,6 +344,22 @@ stages:
               name: plan
               displayName: "terraform init + plan (shared state)"
 
+            - pwsh: |
+                Set-Location "$(sharedStateDir)"
+                $json = terraform show -json -no-color tfplan
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+                if ($locks.Count) {
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                    Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+                } else {
+                    Write-Host "This plan deletes no resource lock."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+                }
+              name: locks
+              displayName: "Does this plan delete a resource lock?"
+
             - publish: "$(sharedStateDir)/tfplan"
               artifact: tfplan-SharedState
 
@@ -304,7 +375,27 @@ stages:
       pool:
         name: "local-pc"
       jobs:
+        # Owner's rule: deleting a resource lock needs a manual verification,
+        # in every environment (even dev/test, which otherwise apply
+        # automatically). Runs only when this stage's own plan deletes one.
+        - job: VerifyLockDeletion
+          displayName: "Manual verification: this plan deletes resource locks"
+          pool: server
+          timeoutInMinutes: 4320
+          condition: eq(stageDependencies.PlanSharedState.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+          variables:
+            lockList: $[ stageDependencies.PlanSharedState.TerraformPlan.outputs['locks.lockList'] ]
+          steps:
+            - task: ManualValidation@1
+              timeoutInMinutes: 4320
+              inputs:
+                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+                instructions: "The Shared State plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+                onTimeout: reject
+
         - deployment: TerraformApply
+          dependsOn: VerifyLockDeletion
+          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -347,6 +438,22 @@ stages:
               env:
                 TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
 
+            - pwsh: |
+                Set-Location "$(sharedSubscriptionDir)"
+                $json = terraform show -json -no-color tfplan
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+                if ($locks.Count) {
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                    Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+                } else {
+                    Write-Host "This plan deletes no resource lock."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+                }
+              name: locks
+              displayName: "Does this plan delete a resource lock?"
+
             - publish: "$(sharedSubscriptionDir)/tfplan"
               artifact: tfplan-SharedSubscription
 
@@ -362,7 +469,27 @@ stages:
       pool:
         name: "local-pc"
       jobs:
+        # Owner's rule: deleting a resource lock needs a manual verification,
+        # in every environment (even dev/test, which otherwise apply
+        # automatically). Runs only when this stage's own plan deletes one.
+        - job: VerifyLockDeletion
+          displayName: "Manual verification: this plan deletes resource locks"
+          pool: server
+          timeoutInMinutes: 4320
+          condition: eq(stageDependencies.PlanSharedSubscription.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+          variables:
+            lockList: $[ stageDependencies.PlanSharedSubscription.TerraformPlan.outputs['locks.lockList'] ]
+          steps:
+            - task: ManualValidation@1
+              timeoutInMinutes: 4320
+              inputs:
+                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+                instructions: "The Shared Subscription plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+                onTimeout: reject
+
         - deployment: TerraformApply
+          dependsOn: VerifyLockDeletion
+          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -404,6 +531,22 @@ stages:
               name: plan
               displayName: "terraform init + plan (shared west us)"
 
+            - pwsh: |
+                Set-Location "$(sharedWusDir)"
+                $json = terraform show -json -no-color tfplan
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+                if ($locks.Count) {
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                    Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+                } else {
+                    Write-Host "This plan deletes no resource lock."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+                }
+              name: locks
+              displayName: "Does this plan delete a resource lock?"
+
             - publish: "$(sharedWusDir)/tfplan"
               artifact: tfplan-SharedWus
 
@@ -419,7 +562,27 @@ stages:
       pool:
         name: "local-pc"
       jobs:
+        # Owner's rule: deleting a resource lock needs a manual verification,
+        # in every environment (even dev/test, which otherwise apply
+        # automatically). Runs only when this stage's own plan deletes one.
+        - job: VerifyLockDeletion
+          displayName: "Manual verification: this plan deletes resource locks"
+          pool: server
+          timeoutInMinutes: 4320
+          condition: eq(stageDependencies.PlanSharedWus.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+          variables:
+            lockList: $[ stageDependencies.PlanSharedWus.TerraformPlan.outputs['locks.lockList'] ]
+          steps:
+            - task: ManualValidation@1
+              timeoutInMinutes: 4320
+              inputs:
+                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+                instructions: "The Shared West US plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+                onTimeout: reject
+
         - deployment: TerraformApply
+          dependsOn: VerifyLockDeletion
+          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -455,6 +618,22 @@ stages:
               name: plan
               displayName: "terraform init + plan (dev)"
 
+            - pwsh: |
+                Set-Location "$(devDir)"
+                $json = terraform show -json -no-color tfplan
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+                if ($locks.Count) {
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                    Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+                } else {
+                    Write-Host "This plan deletes no resource lock."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+                }
+              name: locks
+              displayName: "Does this plan delete a resource lock?"
+
             - publish: "$(devDir)/tfplan"
               artifact: tfplan-Dev
 
@@ -470,7 +649,27 @@ stages:
       pool:
         name: "local-pc"
       jobs:
+        # Owner's rule: deleting a resource lock needs a manual verification,
+        # in every environment (even dev/test, which otherwise apply
+        # automatically). Runs only when this stage's own plan deletes one.
+        - job: VerifyLockDeletion
+          displayName: "Manual verification: this plan deletes resource locks"
+          pool: server
+          timeoutInMinutes: 4320
+          condition: eq(stageDependencies.PlanDev.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+          variables:
+            lockList: $[ stageDependencies.PlanDev.TerraformPlan.outputs['locks.lockList'] ]
+          steps:
+            - task: ManualValidation@1
+              timeoutInMinutes: 4320
+              inputs:
+                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+                instructions: "The Dev plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+                onTimeout: reject
+
         - deployment: TerraformApply
+          dependsOn: VerifyLockDeletion
+          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: dev
           strategy:
             runOnce:
@@ -506,6 +705,22 @@ stages:
               name: plan
               displayName: "terraform init + plan (test)"
 
+            - pwsh: |
+                Set-Location "$(testDir)"
+                $json = terraform show -json -no-color tfplan
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+                if ($locks.Count) {
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                    Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+                } else {
+                    Write-Host "This plan deletes no resource lock."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+                }
+              name: locks
+              displayName: "Does this plan delete a resource lock?"
+
             - publish: "$(testDir)/tfplan"
               artifact: tfplan-Test
 
@@ -521,7 +736,27 @@ stages:
       pool:
         name: "local-pc"
       jobs:
+        # Owner's rule: deleting a resource lock needs a manual verification,
+        # in every environment (even dev/test, which otherwise apply
+        # automatically). Runs only when this stage's own plan deletes one.
+        - job: VerifyLockDeletion
+          displayName: "Manual verification: this plan deletes resource locks"
+          pool: server
+          timeoutInMinutes: 4320
+          condition: eq(stageDependencies.PlanTest.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+          variables:
+            lockList: $[ stageDependencies.PlanTest.TerraformPlan.outputs['locks.lockList'] ]
+          steps:
+            - task: ManualValidation@1
+              timeoutInMinutes: 4320
+              inputs:
+                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+                instructions: "The Test plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+                onTimeout: reject
+
         - deployment: TerraformApply
+          dependsOn: VerifyLockDeletion
+          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: test
           strategy:
             runOnce:
@@ -557,6 +792,22 @@ stages:
               name: plan
               displayName: "terraform init + plan (prod)"
 
+            - pwsh: |
+                Set-Location "$(prodDir)"
+                $json = terraform show -json -no-color tfplan
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+                if ($locks.Count) {
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                    Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+                } else {
+                    Write-Host "This plan deletes no resource lock."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+                }
+              name: locks
+              displayName: "Does this plan delete a resource lock?"
+
             - publish: "$(prodDir)/tfplan"
               artifact: tfplan-Prod
 
@@ -572,7 +823,27 @@ stages:
       pool:
         name: "local-pc"
       jobs:
+        # Owner's rule: deleting a resource lock needs a manual verification,
+        # in every environment (even dev/test, which otherwise apply
+        # automatically). Runs only when this stage's own plan deletes one.
+        - job: VerifyLockDeletion
+          displayName: "Manual verification: this plan deletes resource locks"
+          pool: server
+          timeoutInMinutes: 4320
+          condition: eq(stageDependencies.PlanProd.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+          variables:
+            lockList: $[ stageDependencies.PlanProd.TerraformPlan.outputs['locks.lockList'] ]
+          steps:
+            - task: ManualValidation@1
+              timeoutInMinutes: 4320
+              inputs:
+                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+                instructions: "The Prod plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+                onTimeout: reject
+
         - deployment: TerraformApply
+          dependsOn: VerifyLockDeletion
+          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -625,6 +896,22 @@ stages:
             name: plan
             displayName: "terraform init + plan (shared canada central)"
 
+          - pwsh: |
+              Set-Location "$(sharedCncDir)"
+              $json = terraform show -json -no-color tfplan
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+              if ($locks.Count) {
+                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                  Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                  Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+              } else {
+                  Write-Host "This plan deletes no resource lock."
+                  Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+              }
+            name: locks
+            displayName: "Does this plan delete a resource lock?"
+
           - publish: "$(sharedCncDir)/tfplan"
             artifact: tfplan-SharedCnc
 
@@ -640,7 +927,27 @@ stages:
     pool:
       name: "local-pc"
     jobs:
+      # Owner's rule: deleting a resource lock needs a manual verification,
+      # in every environment (even dev/test, which otherwise apply
+      # automatically). Runs only when this stage's own plan deletes one.
+      - job: VerifyLockDeletion
+        displayName: "Manual verification: this plan deletes resource locks"
+        pool: server
+        timeoutInMinutes: 4320
+        condition: eq(stageDependencies.PlanSharedCnc.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+        variables:
+          lockList: $[ stageDependencies.PlanSharedCnc.TerraformPlan.outputs['locks.lockList'] ]
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 4320
+            inputs:
+              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+              instructions: "The Shared Canada Central plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+              onTimeout: reject
+
       - deployment: TerraformApply
+        dependsOn: VerifyLockDeletion
+        condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
         environment: production
         strategy:
           runOnce:
@@ -686,6 +993,22 @@ stages:
             name: plan
             displayName: "terraform init + plan (prod dr)"
 
+          - pwsh: |
+              Set-Location "$(prodDrDir)"
+              $json = terraform show -json -no-color tfplan
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+              if ($locks.Count) {
+                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                  Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                  Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+              } else {
+                  Write-Host "This plan deletes no resource lock."
+                  Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+              }
+            name: locks
+            displayName: "Does this plan delete a resource lock?"
+
           - publish: "$(prodDrDir)/tfplan"
             artifact: tfplan-ProdDR
 
@@ -701,7 +1024,27 @@ stages:
     pool:
       name: "local-pc"
     jobs:
+      # Owner's rule: deleting a resource lock needs a manual verification,
+      # in every environment (even dev/test, which otherwise apply
+      # automatically). Runs only when this stage's own plan deletes one.
+      - job: VerifyLockDeletion
+        displayName: "Manual verification: this plan deletes resource locks"
+        pool: server
+        timeoutInMinutes: 4320
+        condition: eq(stageDependencies.PlanProdDR.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+        variables:
+          lockList: $[ stageDependencies.PlanProdDR.TerraformPlan.outputs['locks.lockList'] ]
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 4320
+            inputs:
+              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+              instructions: "The Prod DR plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+              onTimeout: reject
+
       - deployment: TerraformApply
+        dependsOn: VerifyLockDeletion
+        condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
         environment: production
         strategy:
           runOnce:
@@ -759,6 +1102,22 @@ stages:
             name: plan
             displayName: "terraform init + plan (shared sql alias)"
 
+          - pwsh: |
+              Set-Location "$(sharedSqlAliasDir)"
+              $json = terraform show -json -no-color tfplan
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+              if ($locks.Count) {
+                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                  Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                  Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+              } else {
+                  Write-Host "This plan deletes no resource lock."
+                  Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+              }
+            name: locks
+            displayName: "Does this plan delete a resource lock?"
+
           - publish: "$(sharedSqlAliasDir)/tfplan"
             artifact: tfplan-SharedSqlAlias
 
@@ -774,7 +1133,27 @@ stages:
     pool:
       name: "local-pc"
     jobs:
+      # Owner's rule: deleting a resource lock needs a manual verification,
+      # in every environment (even dev/test, which otherwise apply
+      # automatically). Runs only when this stage's own plan deletes one.
+      - job: VerifyLockDeletion
+        displayName: "Manual verification: this plan deletes resource locks"
+        pool: server
+        timeoutInMinutes: 4320
+        condition: eq(stageDependencies.PlanSharedSqlAlias.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+        variables:
+          lockList: $[ stageDependencies.PlanSharedSqlAlias.TerraformPlan.outputs['locks.lockList'] ]
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 4320
+            inputs:
+              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+              instructions: "The Shared SQL Alias plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+              onTimeout: reject
+
       - deployment: TerraformApply
+        dependsOn: VerifyLockDeletion
+        condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
         environment: production
         strategy:
           runOnce:

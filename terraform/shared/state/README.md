@@ -29,6 +29,21 @@ after approval. Never from a PC.
 containers have `prevent_destroy`. Terraform refuses any plan that
 would delete them, even an approved one.
 
+**Delete locks:** each state account also carries an Azure Resource
+Manager CanNotDelete lock, `lock-iaclab-cannotdelete` (CIS Foundations
+9.3.9), which stops the portal, the CLI or any other tool from deleting
+it. Reads, writes and setting changes are unaffected. Azure applies the
+lock to the account's children too: its replication policy, role
+assignments and diagnostic settings can't be deleted while it's on. A
+change that must delete one sets `storage_delete_locks = false` in
+`main.tf` (the same PR is fine: Terraform deletes the lock first), and a
+later PR sets it back to `true`. Any PR that turns a lock off, and any
+apply whose plan deletes one, waits for the owner's manual verification
+in the pipeline. ReadOnly locks were considered and rejected: they block
+the setting updates Terraform itself makes. During a North Central US
+outage this root can't run, so the break-glass procedure lifts the
+replica's lock by CLI ([`docs/02-break-glass.md`](../../../docs/02-break-glass.md)).
+
 ## State in three regions
 
 Terraform reads and writes state in **North Central US**. Azure Storage

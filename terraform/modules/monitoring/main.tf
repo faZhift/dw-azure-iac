@@ -100,6 +100,22 @@ resource "azurerm_monitor_diagnostic_setting" "flow_log_storage" {
   }
 }
 
+# Delete lock (CIS Foundations 9.3.9): stops the portal, the CLI or a
+# stray Terraform change deleting the account and the network evidence in
+# it. Its children (the diagnostic setting above) can't be deleted while
+# it's on; depends_on makes Terraform delete the lock first when the
+# switch is turned off in the same PR. See terraform/shared/state/main.tf.
+resource "azurerm_management_lock" "flow_logs" {
+  count = var.storage_delete_lock ? 1 : 0
+
+  name       = "lock-iaclab-cannotdelete"
+  scope      = azurerm_storage_account.flow_logs.id
+  lock_level = "CanNotDelete"
+  notes      = "Network flow-log evidence. Lift only by PR (storage_delete_locks = false in this environment's main.tf)."
+
+  depends_on = [azurerm_monitor_diagnostic_setting.flow_log_storage]
+}
+
 # The region's Network Watcher: one per region per subscription, shared
 # by dev/test/prod, so it's created by terraform/shared/<region> (not by any
 # environment) and only referenced here. It must already exist when this

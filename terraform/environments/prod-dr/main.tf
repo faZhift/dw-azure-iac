@@ -93,6 +93,13 @@ locals {
   restore_prod_database = { off = false, drill = true, failover = true }[local.dr_mode]
   create_drill_alias    = local.dr_mode == "drill"
 
+  # DELETE LOCKS on this environment's storage (lock-iaclab-cannotdelete),
+  # changed only by pull request. false lifts them, for a change that
+  # must delete the flow-log account or its diagnostic setting (drills
+  # and failovers don't touch it). A PR that lifts a lock pauses for the
+  # owner's manual verification. Back to true afterwards.
+  storage_delete_locks = true
+
   # Where the geo-backups come from: prod's database in West US. Just an
   # ID string - nothing here contacts West US at plan time, so this
   # environment still deploys while West US is down.
@@ -135,6 +142,7 @@ module "monitoring" {
   resource_group_name           = module.workload.resource_group_name
   flow_log_storage_account_name = "stiaclabflowlogsprodcnc"
   flow_log_retention_days       = 30
+  storage_delete_lock           = local.storage_delete_locks
   log_retention_days            = 90
   log_daily_quota_gb            = 1.5
 

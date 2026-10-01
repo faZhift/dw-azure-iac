@@ -90,7 +90,9 @@ their own copy of the standard.
   they show "needs a direct assessment". Mapping them to all 32 controls of
   Control 3's safeguards would credit locks with unrelated encryption and
   logging evidence; CIS's own methodology leans to under-mapping (owner's
-  decision 2026-09-30). The locks themselves are gap GAP-CM-RESOURCE-LOCKS.
+  decision 2026-09-30). The four lock recommendations were then assessed
+  directly: CM-5 claims them with an evidenced `Mappings` entry (locks
+  added 2026-09-30).
 - The CIS spreadsheet stores safeguard numbers as decimals (4.10 reads as
   4.1); the importer numbers safeguards by their order and verifies each
   against the stored value and against each benchmark's citation titles.
