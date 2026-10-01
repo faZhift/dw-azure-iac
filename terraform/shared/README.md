@@ -61,6 +61,7 @@ would make an unrelated region's outage fail their plans.
 
 `state/` holds the replication **between** North Central US, West US and
 Canada Central. So it can only be planned while all three are
-reachable. It rarely changes and nothing waits on it. During an outage,
-leave it alone; see [docs/02-break-glass.md](../../docs/02-break-glass.md)
-for what to do if North Central US itself is down.
+reachable. It rarely changes and nothing waits on it: every chain keeps
+its state in its own region, so a North Central US outage only pauses
+`state/`, `subscription/` and `sqlalias/`. During an outage, leave it
+alone; see [docs/02-break-glass.md](../../docs/02-break-glass.md).

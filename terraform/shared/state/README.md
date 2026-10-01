@@ -60,8 +60,10 @@ All three accounts hold all three containers: each home is replicated
 (object replication, read-only copies) to the other two accounts, so
 every chain's state also survives losing its home region. That is two
 outgoing and two incoming policies per account, Azure's maximum. The
-state files move to their homes one chain per PR (roadmap R1); until a
-chain has moved, it still uses `tfstate`.
+state files were moved home by the pipeline on 2026-09-30 (roadmap R1;
+copy-if-newer with a lineage check). The old copies of the West US and
+Canada Central roots' files are still in `tfstate`, frozen at that date:
+backups only, nothing reads them.
 
 ## State in three regions
 

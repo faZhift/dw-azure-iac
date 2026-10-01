@@ -114,9 +114,10 @@ resource "azurerm_storage_container" "tfstate" {
 # physically elsewhere. A West US replica managed from a North Central US
 # group would be frozen during exactly the outage it exists for.
 #
-# Replicas are read-only while replication is active. To use one in an
-# outage: delete its replication policy (makes it writable), then point
-# the pipeline's TFSTATE_RG / TFSTATE_SA variables at it. See README.md.
+# Replicas are read-only while replication is active. Only if a region is
+# lost for good: delete the lost account's policy on a surviving replica
+# (makes it writable) and point that chain at it - see
+# docs/02-break-glass.md. A plain outage needs none of this.
 # ---------------------------------------------------------------------
 
 locals {
@@ -314,9 +315,10 @@ resource "azurerm_role_assignment" "chain_blob_contributor" {
 # (azure-pipelines.yml). ReadOnly locks (CIS 9.3.10) were considered and
 # rejected: they block the setting updates Terraform itself makes.
 #
-# North Central US outage: this root can't run (its state is in the
-# primary), so the break-glass procedure removes the replica's lock by
-# CLI before it deletes the replication policy (docs/02-break-glass.md).
+# A region lost for good: this root may not be able to run (its own state
+# is in North Central US), so the break-glass procedure removes a
+# surviving replica's lock by CLI before it deletes the lost account's
+# replication policy (docs/02-break-glass.md).
 # ---------------------------------------------------------------------
 
 locals {

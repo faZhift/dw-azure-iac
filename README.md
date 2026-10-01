@@ -8,8 +8,10 @@ All environments (dev, test, prod) run in **West US** (`westus`). The
 project started in North Central US and moved on 2026-09-25, because this
 Azure for Students subscription can't create Azure SQL Database there —
 see [docs/roadmap.md](docs/roadmap.md#subscription-constraints-that-shape-every-stage).
-Terraform state lives in North Central US and is replicated to West US
-and Canada Central, so no single region outage can take it out — see
+Terraform state follows its failure domain: each chain keeps its state in
+its own region (West US, Canada Central; the region-less roots in North
+Central US), and every state container is replicated to the other two
+regions, so no single region outage blocks a region that's still up — see
 [terraform/shared/state/README.md](terraform/shared/state/README.md).
 
 ---

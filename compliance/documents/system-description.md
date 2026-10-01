@@ -28,7 +28,7 @@ See {{link:STMT-SHARED-RESP}}.
 |---|---|
 | West US | Primary: dev, test, prod |
 | Canada Central | Disaster recovery: pre-staged copy of prod, restored on demand |
-| North Central US | Terraform state (a third region, separate from both) |
+| North Central US | Terraform state of the region-less roots (a third region); each region also holds its own chain's state and replicas of the others |
 | East US, Canada East | Microsoft-managed geo-backup copies (paired regions) |
 
 An ETSU Azure Policy restricts deployments to five regions. Any single region
@@ -58,7 +58,7 @@ can be unavailable without blocking changes or recovery ({{link:PLAN-BCDR}}).
 | Database access | App subnet / admin IP → SQL (TCP 1433) | TLS 1.2, Entra ID, firewall + VNet rule |
 | Logs | Every resource → Log Analytics | Azure backbone, RBAC |
 | Backups | SQL → Microsoft-managed geo-redundant storage | Platform encryption |
-| State | Pipeline → state storage (North Central US) → replicas | Identity-only access, versioning |
+| State | Pipeline → each chain's home state account (West US, Canada Central; North Central US for region-less roots) → replicas in the other two regions | Identity-only access, versioning, delete locks |
 
 ## 6. Components
 

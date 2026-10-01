@@ -23,7 +23,7 @@
             Title          = 'Alternate storage site'
             Status         = 'Implemented'
             Responsibility = 'Shared'
-            Implementation = 'Prod database backups are geo-redundant (Microsoft-managed copies in East US); the disaster recovery copy''s backups are geo-redundant to Canada East; Terraform state is replicated from North Central US to West US and Canada Central.'
+            Implementation = 'Prod database backups are geo-redundant (Microsoft-managed copies in East US); the disaster recovery copy''s backups are geo-redundant to Canada East; Terraform state follows its failure domain: each chain''s state lives in its own region and every state container is replicated to the other two regions, so no single-region outage blocks deployments to regions that are up (roadmap R1).'
             Evidence       = @('repo:terraform/modules/database/main.tf', 'repo:terraform/shared/state/main.tf', 'doc:PLAN-BCDR')
         }
         @{

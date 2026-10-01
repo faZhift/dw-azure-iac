@@ -11,9 +11,17 @@ normal path is unavoidable.
 
 | Region | What's there | If it's down |
 |---|---|---|
-| **West US** | dev, test, prod; `shared/wus` (Network Watcher, platform log workspace); a state replica; normally the target of prod's DNS alias | Prod is down → fail over to Canada Central (below) |
-| **Canada Central** | prod-dr (the pre-staged Disaster Recovery copy of prod); `shared/cnc`; a state replica | Nothing to do: prod is unaffected, and the West US chain keeps working |
-| **North Central US** | The **primary** Terraform state (every root's state file) | Nothing is broken in Azure, but Terraform can't read state → switch to a replica (below) |
+| **West US** | dev, test, prod; `shared/wus` (Network Watcher, platform log workspace); the West US chain's state (`tfstate-wus`) plus replicas of the other two; normally the target of prod's DNS alias | Prod is down → fail over to Canada Central (below) |
+| **Canada Central** | prod-dr (the pre-staged Disaster Recovery copy of prod); `shared/cnc`; the Canada Central chain's state (`tfstate-cnc`) plus replicas | Nothing to do for prod; the West US chain keeps working |
+| **North Central US** | The region-less roots' state (`tfstate`: shared/state, shared/subscription, shared/sqlalias) plus replicas | Nothing to do: every environment and every failover still deploys; only those three roots wait (below) |
+
+**State follows its failure domain** (since 2026-09-30): each chain keeps
+its Terraform state in its own region, and every state container is
+replicated to the other two regions. So no single-region outage needs
+break-glass; a region's outage only stops Terraform for resources that
+are down anyway. To let module and pipeline PRs pass during any outage,
+**declare it**: a PR adding the region's code (`wus`, `cnc` or `ncus`) to
+[`regions-down.txt`](../regions-down.txt).
 
 Two dependencies are **outside these three regions**:
 
@@ -97,51 +105,62 @@ Canada Central chain out, and module PRs pass the normal branch policy -
 no policy override. When Canada Central is back: remove the line by PR,
 then **Run pipeline → Run all chains** so it catches up.
 
-## North Central US is down: switch Terraform state to a replica
+## North Central US is down
 
-Every root keeps its state in North Central US, so every Terraform run
-fails until state points somewhere else. The replicas in West US and
-Canada Central are complete copies, a few minutes behind at most.
+Nothing to do. The West US and Canada Central chains keep their state at
+home, so dev, test, prod, prod-dr and failover all deploy normally. Only
+the three region-less roots (`shared/state`, `shared/subscription`,
+`shared/sqlalias`) can't run, because their state lives there - and none
+of them is needed while prod and its DR copy are healthy (moving the SQL
+alias matters only when West US is down, a different outage). Declare
+`ncus` in [`regions-down.txt`](../regions-down.txt) so module and pipeline
+PRs pass; remove it when the region is back.
+
+## A region is lost for good: move a chain's state home
+
+Rare: Microsoft declares a region unrecoverable, or you decide not to wait.
+Every state container exists in all three accounts, so the lost home's
+state has two replicas, a few minutes behind at most.
 
 **Step 1 is the one command-line (CLI) exception to "every change
 through a PR"**: replicas are read-only while replication is active, and
-the replication policy's and the delete lock's Terraform records live in
-the very state that's unreachable. Only do this on the project owner's
+the replication policy's and the delete lock's Terraform records may live
+in the very state that's unreachable. Only do this on the project owner's
 explicit decision. That decision is the manual verification the pipeline
 would otherwise ask for before a lock is removed.
 
-1. **Make the replica writable** (pick the replica in the region that's
-   still up; `stiaclabtfstatewus` shown). First lift its delete lock
-   (`lock-iaclab-cannotdelete`): Azure applies a lock to the account's
-   children, so the replication policy can't be deleted while it's on.
-   Then delete the replication policy **on the replica account**; the
-   source may be unreachable:
+1. **Make a surviving replica writable** (West US shown as the survivor;
+   use the account in whichever region you choose). Lift its delete lock
+   (`lock-iaclab-cannotdelete`; Azure applies a lock to the account's
+   children, so the policy can't be deleted while it's on), then delete
+   **only the policy that feeds the lost home's container** - its source
+   is the lost account:
 
    ```powershell
    az lock delete --name lock-iaclab-cannotdelete --resource-group rg-iaclab-tfstate-wus --resource stiaclabtfstatewus --resource-type Microsoft.Storage/storageAccounts
-   az storage account or-policy list --account-name stiaclabtfstatewus --query "[].policyId" -o tsv
-   az storage account or-policy delete --account-name stiaclabtfstatewus --policy-id <policyId>
+   az storage account or-policy list --account-name stiaclabtfstatewus --query "[].{id:policyId,source:sourceAccount}" -o table
+   az storage account or-policy delete --account-name stiaclabtfstatewus --policy-id <the lost account's policy>
    ```
 
-2. **Point every root at it.** Azure DevOps: **Pipelines → the pipeline
-   → Edit → Variables**, set `TFSTATE_RG=rg-iaclab-tfstate-wus` and
-   `TFSTATE_SA=stiaclabtfstatewus`. Every root (all the shared roots and
-   all environments) takes its state location from these two variables.
-   Your Storage Blob Data Contributor role already covers each replica.
+2. **Point the chain at it, by PR where possible.**
+   - Lost **West US** or **Canada Central** home: change that chain's
+     `stateWusRg` / `stateWusSa` (or `stateCnc...`) variable in
+     `scripts/generate-pipeline.py`, regenerate, PR. The container name
+     stays the same.
+   - Lost **North Central US**: Azure DevOps **Pipelines → the pipeline →
+     Edit → Variables**, set `TFSTATE_RG` / `TFSTATE_SA` to the surviving
+     account (e.g. `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus`). These
+     are pipeline variables, not in the YAML.
+   Your Storage Blob Data Contributor role already covers every container.
 3. **Run a plan before any apply** (**Run pipeline → Run all chains**).
    Replication is asynchronous, so the replica may be missing the last
-   few minutes. Something Azure has but the replica's state doesn't know
-   about shows up as "already exists" on apply. Fix it with an `import`
-   block, through a PR.
-4. **After North Central US recovers:** the replica is now the newest
-   copy. Copy its state files back to the primary, set the two variables
-   back, and re-create the replication policy with a PR to
-   `terraform/shared/state` (a normal plan/apply puts it back, and puts
-   the replica's delete lock back too).
-
-While North Central US is down, `terraform/shared/state` itself can't be
-planned, because it holds resources there. It rarely needs to change;
-leave it until the region is back.
+   few minutes. Something Azure has but the state doesn't know about shows
+   up as "already exists" on apply. Fix it with an `import` block, by PR.
+4. **Afterwards**, re-create the replication you deleted (and the
+   replica's lock) with a PR to `terraform/shared/state`, adjusted to the
+   regions that now exist. While North Central US is unavailable,
+   `terraform/shared/state` itself can't be planned (its own state is
+   there); it rarely needs to change.
 
 ## Azure DevOps is down
 
