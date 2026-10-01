@@ -156,9 +156,13 @@ resource "azurerm_storage_account" "state_replica" {
   shared_access_key_enabled       = false # same as the primary - identity-only access
   allow_nested_items_to_be_public = false
 
-  # Required on every destination of an object replication policy.
+  # Versioning: required on every destination of an object replication
+  # policy. Change feed: required on every source - each replica account
+  # is also the HOME of one chain's state (tfstate-wus / tfstate-cnc),
+  # which it replicates to the other two accounts.
   blob_properties {
-    versioning_enabled = true
+    versioning_enabled  = true
+    change_feed_enabled = true
   }
 
   tags = azurerm_resource_group.state_replica[each.key].tags
@@ -186,6 +190,66 @@ resource "azurerm_storage_object_replication" "state" {
     source_container_name      = azurerm_storage_container.tfstate.name
     destination_container_name = azurerm_storage_container.tfstate_replica[each.key].name
     copy_blobs_created_after   = "Everything" # include the state files that already exist, not just new writes
+  }
+}
+
+# ---------------------------------------------------------------------
+# State follows its failure domain (owner's decision, 2026-09-30): each
+# regional chain keeps its state IN ITS OWN REGION, so an outage can only
+# block Terraform for resources that are down anyway.
+#   tfstate     - home North Central US: the region-less roots
+#                 (shared/state, subscription, sqlalias)
+#   tfstate-wus - home West US: shared/wus, dev, test, prod
+#   tfstate-cnc - home Canada Central: shared/cnc, prod-dr
+# Every account holds all three containers - its own home plus read-only
+# replicas of the other two - so each chain's state also survives the
+# loss of its home region. Object replication allows each account two
+# outgoing and two incoming policies: exactly what three regions need.
+# ---------------------------------------------------------------------
+
+locals {
+  state_account_ids = {
+    ncus = azurerm_storage_account.state.id
+    wus  = azurerm_storage_account.state_replica["wus"].id
+    cnc  = azurerm_storage_account.state_replica["cnc"].id
+  }
+
+  # Every (chain, account) pair: tfstate-<chain> in each account.
+  chain_containers = {
+    for pair in setproduct(keys(local.state_replicas), keys(local.state_account_ids)) :
+    "${pair[0]}-in-${pair[1]}" => { chain = pair[0], account = pair[1] }
+  }
+
+  # Each chain's home replicates to the two other accounts.
+  chain_replication = {
+    for pair in setproduct(keys(local.state_replicas), keys(local.state_account_ids)) :
+    "${pair[0]}-to-${pair[1]}" => { chain = pair[0], destination = pair[1] }
+    if pair[0] != pair[1]
+  }
+}
+
+resource "azurerm_storage_container" "chain" {
+  for_each = local.chain_containers
+
+  name                  = "tfstate-${each.value.chain}"
+  storage_account_id    = local.state_account_ids[each.value.account]
+  container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azurerm_storage_object_replication" "chain" {
+  for_each = local.chain_replication
+
+  source_storage_account_id      = local.state_account_ids[each.value.chain]
+  destination_storage_account_id = local.state_account_ids[each.value.destination]
+
+  rules {
+    source_container_name      = azurerm_storage_container.chain["${each.value.chain}-in-${each.value.chain}"].name
+    destination_container_name = azurerm_storage_container.chain["${each.value.chain}-in-${each.value.destination}"].name
+    copy_blobs_created_after   = "Everything"
   }
 }
 
@@ -218,6 +282,17 @@ resource "azurerm_role_assignment" "state_replica_blob_contributor" {
   for_each = local.state_replicas
 
   scope                = azurerm_storage_container.tfstate_replica[each.key].id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# The chain containers: the homes (where the West US and Canada Central
+# chains read and write state) and their replicas (for the outage
+# procedure), same as above.
+resource "azurerm_role_assignment" "chain_blob_contributor" {
+  for_each = local.chain_containers
+
+  scope                = azurerm_storage_container.chain[each.key].id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = data.azurerm_client_config.current.object_id
 }
@@ -259,7 +334,8 @@ resource "azurerm_management_lock" "state" {
   # Destroy order: Terraform deletes a resource before what it depends on,
   # so with these the lock goes first and the lift and the change can be
   # one PR.
-  depends_on = [azurerm_storage_object_replication.state, azurerm_role_assignment.state_blob_contributor, azurerm_monitor_diagnostic_setting.state_blobs]
+  depends_on = [azurerm_storage_object_replication.state, azurerm_storage_object_replication.chain, azurerm_storage_container.chain,
+  azurerm_role_assignment.state_blob_contributor, azurerm_role_assignment.chain_blob_contributor, azurerm_monitor_diagnostic_setting.state_blobs]
 }
 
 resource "azurerm_management_lock" "state_replica" {
@@ -270,7 +346,8 @@ resource "azurerm_management_lock" "state_replica" {
   lock_level = "CanNotDelete"
   notes      = "Terraform state replica. Lift only by PR, or by the break-glass procedure (docs/02-break-glass.md)."
 
-  depends_on = [azurerm_storage_object_replication.state, azurerm_role_assignment.state_replica_blob_contributor, azurerm_monitor_diagnostic_setting.state_replica_blobs]
+  depends_on = [azurerm_storage_object_replication.state, azurerm_storage_object_replication.chain, azurerm_storage_container.chain,
+  azurerm_role_assignment.state_replica_blob_contributor, azurerm_role_assignment.chain_blob_contributor, azurerm_monitor_diagnostic_setting.state_replica_blobs]
 }
 
 # ---------------------------------------------------------------------
@@ -293,8 +370,11 @@ resource "azurerm_monitor_diagnostic_setting" "state_blobs" {
   enabled_log { category = "StorageDelete" }
 }
 
-# Replicas: only deletes. Writes there are object replication doing its
-# job; a delete would mean someone tampering with a backup copy.
+# The West US and Canada Central accounts: writes and deletes. Each is
+# the home of one chain's state, so every state write there must be
+# attributable, like on the primary (owner-approved 2026-09-30).
+# Replication's own copies into the replica containers are logged too -
+# a few per pipeline run.
 resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
   for_each = local.state_replicas
 
@@ -302,6 +382,7 @@ resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
   target_resource_id         = "${azurerm_storage_account.state_replica[each.key].id}/blobServices/default"
   log_analytics_workspace_id = local.platform_workspace_id
 
+  enabled_log { category = "StorageWrite" }
   enabled_log { category = "StorageDelete" }
 }
 

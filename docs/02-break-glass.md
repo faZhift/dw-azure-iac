@@ -78,19 +78,24 @@ first, then move the alias, and only then set `dr_mode = "off"` (which
 **deletes** the Canada Central copy).
 
 A PR that changes a **module** (`terraform/modules/`) or the pipeline
-file affects both regions. Its dry run plans West US too and fails while
-West US is down. Keep failover PRs to `prod-dr/` and `shared/sqlalias/` only.
+file affects both regions, so its dry run would plan West US too and
+fail. **Declare the outage first**: a PR adding the line `wus` to
+[`regions-down.txt`](../regions-down.txt) (it touches nothing else, so it
+merges straight away). From then on every run, PR dry runs included,
+leaves the West US chain out, and module or pipeline PRs pass through the
+normal branch policy. When West US is back: remove the line by PR, then
+**Run pipeline → Run all chains** so West US catches up on what it
+missed.
 
 ## Canada Central is down
 
 Nothing to do for prod. PRs and merges that touch only West US run only
-the West US chain. A change to a module plans both regions, so its
-Canada Central stages fail. Merge only West US-only changes until Canada
-Central is back, or complete the PR with a **policy bypass** (Azure
-DevOps: *Complete → Override branch policies*, reason recorded). The
-West US stages still run on the merge; the Canada Central ones fail
-harmlessly and catch up on the next run (**Run pipeline → Run all
-chains**).
+the West US chain. A change to a module would plan both regions, so
+**declare the outage**: a PR adding the line `cnc` to
+[`regions-down.txt`](../regions-down.txt). Every run then leaves the
+Canada Central chain out, and module PRs pass the normal branch policy -
+no policy override. When Canada Central is back: remove the line by PR,
+then **Run pipeline → Run all chains** so it catches up.
 
 ## North Central US is down: switch Terraform state to a replica
 
