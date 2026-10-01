@@ -12,6 +12,7 @@ the networking module's deny-by-default design observable.
 | Traffic Analytics (setting on each flow log) | - | Processes raw flow logs (JSON - JavaScript Object Notation - blobs, unreadable by eye) into the workspace every 60 minutes, so they can be queried and mapped. |
 | Workspace diagnostic setting | `diag-to-log-iaclab-dev-wus` on the workspace itself | `Audit`: who queried the logs. Reading the audit trail is itself worth auditing. |
 | VNet diagnostic settings | `diag-to-log-iaclab-dev-wus` on each of the 2 VNets | `VMProtectionAlerts`, the only category VNets offer: DDoS (Distributed Denial of Service) attack alerts for public IP addresses in the VNet. Silent until something has a public IP. |
+| Flow-log storage delete lock (prod and prod-dr only: `storage_delete_lock`) | `lock-iaclab-cannotdelete` | A CanNotDelete lock (CIS Foundations 9.3.9): no tool can delete the account and its network evidence. Switched by each root's `storage_delete_locks`; off in dev and test so they stay easy to rebuild. Lifting it needs a PR and the owner's manual verification in the pipeline. |
 | Flow-log storage diagnostic setting | `diag-to-log-iaclab-dev-wus` on the storage account's blob service | `StorageDelete` only: Network Watcher writes constantly (reads/writes would be noise); a delete means someone removing network evidence. |
 
 ## The diagnostics rule

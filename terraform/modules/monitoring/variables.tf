@@ -60,6 +60,12 @@ variable "flow_log_retention_days" {
   type        = number
 }
 
+variable "storage_delete_lock" {
+  description = "Put a CanNotDelete lock (lock-iaclab-cannotdelete) on the flow-log storage account. On for prod and prod-dr via each root's storage_delete_locks switch; off for dev and test so they stay easy to rebuild."
+  type        = bool
+  default     = false
+}
+
 variable "log_retention_days" {
   description = "Log Analytics workspace retention in days. 30 is the minimum and inside the included (free) retention window; longer costs cents per GB per month at this project's volume."
   type        = number

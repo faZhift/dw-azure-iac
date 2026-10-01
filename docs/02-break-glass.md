@@ -100,14 +100,20 @@ Canada Central are complete copies, a few minutes behind at most.
 
 **Step 1 is the one command-line (CLI) exception to "every change
 through a PR"**: replicas are read-only while replication is active, and
-the replication policy's Terraform record lives in the very state that's
-unreachable. Only do this on the project owner's explicit decision.
+the replication policy's and the delete lock's Terraform records live in
+the very state that's unreachable. Only do this on the project owner's
+explicit decision. That decision is the manual verification the pipeline
+would otherwise ask for before a lock is removed.
 
 1. **Make the replica writable** (pick the replica in the region that's
-   still up; `stiaclabtfstatewus` shown). Delete its replication policy
-   **on the replica account**; the source may be unreachable:
+   still up; `stiaclabtfstatewus` shown). First lift its delete lock
+   (`lock-iaclab-cannotdelete`): Azure applies a lock to the account's
+   children, so the replication policy can't be deleted while it's on.
+   Then delete the replication policy **on the replica account**; the
+   source may be unreachable:
 
    ```powershell
+   az lock delete --name lock-iaclab-cannotdelete --resource-group rg-iaclab-tfstate-wus --resource stiaclabtfstatewus --resource-type Microsoft.Storage/storageAccounts
    az storage account or-policy list --account-name stiaclabtfstatewus --query "[].policyId" -o tsv
    az storage account or-policy delete --account-name stiaclabtfstatewus --policy-id <policyId>
    ```
@@ -125,7 +131,8 @@ unreachable. Only do this on the project owner's explicit decision.
 4. **After North Central US recovers:** the replica is now the newest
    copy. Copy its state files back to the primary, set the two variables
    back, and re-create the replication policy with a PR to
-   `terraform/shared/state` (a normal plan/apply puts it back).
+   `terraform/shared/state` (a normal plan/apply puts it back, and puts
+   the replica's delete lock back too).
 
 While North Central US is down, `terraform/shared/state` itself can't be
 planned, because it holds resources there. It rarely needs to change;

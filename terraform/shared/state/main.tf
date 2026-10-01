@@ -223,6 +223,57 @@ resource "azurerm_role_assignment" "state_replica_blob_contributor" {
 }
 
 # ---------------------------------------------------------------------
+# Delete locks (CIS Foundations 9.3.9). prevent_destroy only stops
+# Terraform; an Azure Resource Manager CanNotDelete lock also stops the
+# portal, the CLI and any other tool from deleting a state account. Reads,
+# writes and setting changes still work.
+#
+# A lock also applies to the account's children - its replication
+# policy, role assignments and diagnostic settings can't be deleted
+# while it's on. When a change must delete one of those (or the account
+# itself), lift the locks by PR - in the same PR as the change, or before:
+#   storage_delete_locks = false  -> apply removes the locks first
+#   (the replacement / DR change)
+#   storage_delete_locks = true   -> a later PR puts them back
+# Any PR that removes a lock pauses for the owner's manual verification
+# (azure-pipelines.yml). ReadOnly locks (CIS 9.3.10) were considered and
+# rejected: they block the setting updates Terraform itself makes.
+#
+# North Central US outage: this root can't run (its state is in the
+# primary), so the break-glass procedure removes the replica's lock by
+# CLI before it deletes the replication policy (docs/02-break-glass.md).
+# ---------------------------------------------------------------------
+
+locals {
+  storage_delete_locks = true
+}
+
+resource "azurerm_management_lock" "state" {
+  count = local.storage_delete_locks ? 1 : 0
+
+  name       = "lock-iaclab-cannotdelete"
+  scope      = azurerm_storage_account.state.id
+  lock_level = "CanNotDelete"
+  notes      = "Terraform state. Lift only by PR (storage_delete_locks = false in terraform/shared/state)."
+
+  # Destroy order: Terraform deletes a resource before what it depends on,
+  # so with these the lock goes first and the lift and the change can be
+  # one PR.
+  depends_on = [azurerm_storage_object_replication.state, azurerm_role_assignment.state_blob_contributor, azurerm_monitor_diagnostic_setting.state_blobs]
+}
+
+resource "azurerm_management_lock" "state_replica" {
+  for_each = local.storage_delete_locks ? local.state_replicas : {}
+
+  name       = "lock-iaclab-cannotdelete"
+  scope      = azurerm_storage_account.state_replica[each.key].id
+  lock_level = "CanNotDelete"
+  notes      = "Terraform state replica. Lift only by PR, or by the break-glass procedure (docs/02-break-glass.md)."
+
+  depends_on = [azurerm_storage_object_replication.state, azurerm_role_assignment.state_replica_blob_contributor, azurerm_monitor_diagnostic_setting.state_replica_blobs]
+}
+
+# ---------------------------------------------------------------------
 # Audit logs of the state accounts, sent to the platform workspace
 # (log-iaclab-platform-wus, managed in terraform/shared/wus). Referenced
 # by its ID as a plain string, not a data source, so this root never
