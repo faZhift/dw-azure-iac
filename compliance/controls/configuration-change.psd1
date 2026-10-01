@@ -60,7 +60,7 @@
             Title          = 'Information location'
             Status         = 'Implemented'
             Responsibility = 'Shared'
-            Implementation = 'Data locations are known and enforced: an Azure Policy (ETSU) restricts deployments to five regions; this environment uses West US (primary), Canada Central (disaster recovery) and North Central US (Terraform state). Geo-backups replicate to Microsoft-managed storage in the paired regions East US and Canada East.'
+            Implementation = 'Data locations are known and enforced: an Azure Policy (ETSU) restricts deployments to five regions; this environment uses West US (primary), Canada Central (disaster recovery) and North Central US (Terraform state of the region-less roots; each region also holds its own chain''s state). Geo-backups replicate to Microsoft-managed storage in the paired regions East US and Canada East.'
             Evidence       = @('doc:SYS-DESCRIPTION', 'doc:PLAN-BCDR')
         }
         @{

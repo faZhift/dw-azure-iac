@@ -37,7 +37,10 @@ Every step works with **any single region** down:
 - A Canada Central outage never blocks `prod`. The failback source IDs
   are strings too, and a geo-restore reads the backup copies in Canada
   East, not the Canada Central server.
-- North Central US (state storage) down: switch state to a replica first
+- North Central US down doesn't block a failover: prod-dr's state lives
+  in Canada Central and prod's in West US. The SQL alias's state is in
+  North Central US, so only a simultaneous outage of North Central US
+  and West US would stop the alias move
   ([02-break-glass.md](02-break-glass.md)).
 - A PR's changed folders decide which chains run. So a failover PR that
   touches only `prod-dr/` and `shared/sqlalias/` never plans West US.

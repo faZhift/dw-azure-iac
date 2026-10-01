@@ -23,82 +23,25 @@ NOT_PR = "ne(variables['Build.Reason'], 'PullRequest')"
 def flag(name):
     return f"dependencies.DetectChanges.outputs['Detect.flags.{name}']"
 
-def init_cmd(key, ind, home=None):
-    """home=None: the region-less roots' state, North Central US (pipeline
-    variables TFSTATE_RG / TFSTATE_SA, container tfstate). home='wus' or
-    'cnc': the chain's own home, chosen by the state_move step before it."""
-    if home:
-        return (f'{ind}terraform init -reconfigure -input=false '
-                f'-backend-config="resource_group_name=$(stateRg)" '
-                f'-backend-config="storage_account_name=$(stateSa)" '
-                f'-backend-config="container_name=$(stateContainer)" -backend-config="key={key}" || exit /b 1')
-    return (f'{ind}terraform init -reconfigure -input=false '
-            f'-backend-config="resource_group_name=$(TFSTATE_RG)" '
-            f'-backend-config="storage_account_name=$(TFSTATE_SA)" '
-            f'-backend-config="container_name=tfstate" -backend-config="key={key}" || exit /b 1')
-
-# R1 (owner, 2026-09-30): state follows its failure domain. Each chain's
-# home, as pipeline variables in this file, so moving a home (e.g. after
-# losing a region for good) is itself a PR.
+# R1 (owner, 2026-09-30): state follows its failure domain - each
+# regional chain keeps its state in its own region, so an outage only
+# blocks Terraform for resources that are down anyway. Homes are pipeline
+# variables in this file, so moving one (e.g. after losing a region for
+# good) is itself a PR. See terraform/shared/state/README.md.
 HOMES = {
     'wus': ('stateWusRg', 'stateWusSa', 'stateWusContainer'),
     'cnc': ('stateCncRg', 'stateCncSa', 'stateCncContainer'),
 }
 
-STATE_MOVE = r'''
-- pwsh: |
-    # R1: this root's state is moving from tfstate (North Central US) to
-    # its home. Decides where `terraform init` points (stateRg / stateSa /
-    # stateContainer), and on a merge run copies the state home if the
-    # old copy is newer. A PR dry run never writes. Removed once every
-    # root has moved (R1 part 4).
-    $key = 'KEY'
-    $old = @{ rg = '$(TFSTATE_RG)'; sa = '$(TFSTATE_SA)'; c = 'tfstate' }
-    $new = @{ rg = '$(RGVAR)'; sa = '$(SAVAR)'; c = '$(CVAR)' }
-    $isPr = '$(Build.Reason)' -eq 'PullRequest'
-    $tmp = Join-Path '$(Agent.TempDirectory)' "state-move-$key"
-    New-Item -ItemType Directory -Force $tmp | Out-Null
-    function Read-State($loc, $file) {
-        $exists = az storage blob exists --auth-mode login --account-name $loc.sa --container-name $loc.c --name $key --query exists -o tsv 2>$null
-        if ($LASTEXITCODE -ne 0) { return 'unreachable' }
-        if ($exists -ne 'true') { return $null }
-        az storage blob download --auth-mode login --account-name $loc.sa --container-name $loc.c --name $key --file $file --overwrite --only-show-errors | Out-Null
-        if ($LASTEXITCODE -ne 0) { return 'unreachable' }
-        Get-Content $file -Raw | ConvertFrom-Json -Depth 100
-    }
-    $o = Read-State $old "$tmp/old.json"
-    $n = Read-State $new "$tmp/new.json"
-    if ($n -eq 'unreachable') { Write-Host "##vso[task.logissue type=error]Can't read $($new.sa)/$($new.c)/$key - this root's home region may be down."; exit 1 }
-    $use = $new
-    if ($o -eq 'unreachable') {
-        if (-not $n) { Write-Host "##vso[task.logissue type=error]$key hasn't moved home yet and $($old.sa) (North Central US) can't be read."; exit 1 }
-        Write-Host "##vso[task.logissue type=warning]$($old.sa) (North Central US) can't be read; using the home copy, which already exists."
-    } elseif ($o -and $n -and $o.lineage -ne $n.lineage) {
-        Write-Host "##vso[task.logissue type=error]$key has DIFFERENT lineages in $($old.sa)/$($old.c) and $($new.sa)/$($new.c): two unrelated states. Stopping; a person must decide which is right."
-        exit 1
-    } elseif ($o -and (-not $n -or $o.serial -gt $n.serial)) {
-        if ($isPr) {
-            $use = $old
-            Write-Host "PR dry run: $key isn't home yet (old serial $($o.serial)); planning against tfstate, writing nothing."
-        } else {
-            az storage blob upload --auth-mode login --account-name $new.sa --container-name $new.c --name $key --file "$tmp/old.json" --overwrite --only-show-errors | Out-Null
-            if ($LASTEXITCODE -ne 0) { Write-Host "##vso[task.logissue type=error]Copying $key home failed."; exit 1 }
-            az storage blob download --auth-mode login --account-name $new.sa --container-name $new.c --name $key --file "$tmp/check.json" --overwrite --only-show-errors | Out-Null
-            if ((Get-FileHash "$tmp/old.json").Hash -ne (Get-FileHash "$tmp/check.json").Hash) { Write-Host "##vso[task.logissue type=error]$key copied home but reads back different - stopping."; exit 1 }
-            Write-Host "##vso[task.logissue type=warning]Moved $key (serial $($o.serial), lineage $($o.lineage)) home to $($new.sa)/$($new.c); the North Central US copy stays as a frozen backup."
-        }
-    } else {
-        Write-Host "$key is home in $($new.sa)/$($new.c)$(if ($n) { " (serial $($n.serial))" })."
-    }
-    Write-Host "##vso[task.setvariable variable=stateRg]$($use.rg)"
-    Write-Host "##vso[task.setvariable variable=stateSa]$($use.sa)"
-    Write-Host "##vso[task.setvariable variable=stateContainer]$($use.c)"
-  displayName: "Where is this root's state? (R1 move)"'''
-
-def state_move(key, home, ind):
-    rgv, sav, cv = HOMES[home]
-    body = STATE_MOVE.replace('KEY', key).replace('RGVAR', rgv).replace('SAVAR', sav).replace('CVAR', cv)
-    return '\n'.join((ind + line) if line else line for line in body.split('\n'))
+def init_cmd(key, ind, home=None):
+    """home=None: the region-less roots' state, North Central US (pipeline
+    variables TFSTATE_RG / TFSTATE_SA, container tfstate). home='wus' or
+    'cnc': that chain's own home (HOMES)."""
+    rg, sa, c = (f'$({v})' for v in HOMES[home]) if home else ('$(TFSTATE_RG)', '$(TFSTATE_SA)', 'tfstate')
+    return (f'{ind}terraform init -reconfigure -input=false '
+            f'-backend-config="resource_group_name={rg}" '
+            f'-backend-config="storage_account_name={sa}" '
+            f'-backend-config="container_name={c}" -backend-config="key={key}" || exit /b 1')
 
 def lock_check(dirvar, ind):
     """A step after `terraform plan`: does the saved plan delete (or replace)
@@ -139,7 +82,7 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}    name: "local-pc"
 {ind}  jobs:
 {ind}    - job: TerraformPlan
-{ind}      steps:{state_move(key, home, ind + '        ') if home else ''}
+{ind}      steps:
 {ind}        - script: |
 {ind}            cd /d "$({dirvar})"
 {init_cmd(key, ind + '            ', home)}
@@ -199,7 +142,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}          deploy:
 {ind}            steps:
 {ind}              - download: current
-{ind}                artifact: tfplan-{sid}{state_move(key, home, ind + '              ') if home else ''}
+{ind}                artifact: tfplan-{sid}
 {ind}              - script: |
 {ind}                  cd /d "$({dirvar})"
 {init_cmd(key, ind + '                  ', home)}
@@ -371,9 +314,11 @@ trigger:
 
 # Every `terraform init` uses -reconfigure (the agent keeps .terraform
 # folders between runs; -reconfigure accepts changed backend settings
-# without moving any state) and takes the state location from the
-# TFSTATE_RG / TFSTATE_SA pipeline variables - so switching every root to
-# a state replica during a North Central US outage is a variable change
+# without moving any state). The state location comes from variables:
+# the West US and Canada Central chains use stateWus* / stateCnc* below
+# (their own regions), the region-less roots the TFSTATE_RG / TFSTATE_SA
+# pipeline variables (North Central US). No single-region outage needs
+# either changed; only losing a region for good does
 # (docs/02-break-glass.md).
 
 parameters:
@@ -691,7 +636,7 @@ out += '''
       name: "local-pc"
     jobs:
       - job: TerraformPlan
-        steps:''' + state_move('prod-dr.tfstate', 'cnc', '          ') + '''
+        steps:
           - script: |
               cd /d "$(prodDrDir)"
 ''' + init_cmd('prod-dr.tfstate', '              ', 'cnc') + '''

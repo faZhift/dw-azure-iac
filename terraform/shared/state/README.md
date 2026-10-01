@@ -5,10 +5,14 @@ the storage every Terraform state file lives in, including its own:
 
 | Resource | Name | Region | Why it's here |
 |---|---|---|---|
-| Terraform state (primary) | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` / container `tfstate` | North Central US | Where every root's state lives. Can't be created by an environment, since environments need it to exist first. |
-| State replica | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` / `tfstate` | West US | Read-only copy, kept up to date by object replication |
-| State replica | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` / `tfstate` | Canada Central | Read-only copy, kept up to date by object replication |
-| Data-plane roles | Storage Blob Data Contributor on each `tfstate` container | - | Lets whoever runs Terraform read and write state as themselves (see below) |
+| State account | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` | North Central US | Home of container `tfstate` (the region-less roots); read-only replicas of `tfstate-wus` and `tfstate-cnc` |
+| State account | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` | West US | Home of container `tfstate-wus` (the West US chain); read-only replicas of `tfstate` and `tfstate-cnc` |
+| State account | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` | Canada Central | Home of container `tfstate-cnc` (the Canada Central chain); read-only replicas of `tfstate` and `tfstate-wus` |
+| Replication | Object replication policies, each home to the other two accounts | - | Every chain's state survives losing its home region |
+| Data-plane roles | Storage Blob Data Contributor on all nine containers | - | Lets whoever runs Terraform read and write state as themselves (see below) |
+
+None of this can be created by an environment, since every environment
+needs its state storage to exist first.
 | Audit settings | `diag-to-log-iaclab-platform-wus` on each account's blob service | - | Who wrote or deleted state (see below) |
 
 The primary state account's random suffix (`d4zp8b`) predates the
@@ -40,9 +44,10 @@ change that must delete one sets `storage_delete_locks = false` in
 later PR sets it back to `true`. Any PR that turns a lock off, and any
 apply whose plan deletes one, waits for the owner's manual verification
 in the pipeline. ReadOnly locks were considered and rejected: they block
-the setting updates Terraform itself makes. During a North Central US
-outage this root can't run, so the break-glass procedure lifts the
-replica's lock by CLI ([`docs/02-break-glass.md`](../../../docs/02-break-glass.md)).
+the setting updates Terraform itself makes. Only if a region is lost for
+good does the break-glass procedure lift a surviving replica's lock by
+CLI, because this root can't run without all three regions
+([`docs/02-break-glass.md`](../../../docs/02-break-glass.md)).
 
 ## State follows its failure domain (from 2026-09-30)
 
@@ -60,20 +65,25 @@ All three accounts hold all three containers: each home is replicated
 (object replication, read-only copies) to the other two accounts, so
 every chain's state also survives losing its home region. That is two
 outgoing and two incoming policies per account, Azure's maximum. The
-state files move to their homes one chain per PR (roadmap R1); until a
-chain has moved, it still uses `tfstate`.
+state files were moved home by the pipeline (roadmap R1, copy-if-newer
+with a lineage check): the West US chain on 2026-09-30 (build 108), the
+Canada Central chain on 2026-10-01 (build 111). The old copies of those
+roots' files are still in `tfstate`, frozen at those dates: backups
+only, nothing reads them.
 
-## State in three regions
+## How the copies stay current
 
-Terraform reads and writes state in **North Central US**. Azure Storage
-**object replication** asynchronously copies every change (including old
-blob versions) to **West US** and **Canada Central**, usually within
-minutes.
+Terraform writes each state file only in its home container. Azure
+Storage **object replication** asynchronously copies every change
+(including old blob versions) to the same container in the other two
+accounts, usually within a minute (30-45 seconds when R1 was verified).
+Copies are read-only while replication is active.
 
 Why not Azure's built-in geo-redundant storage (GRS)? GRS can only copy
-to a region's official pair — South Central US for North Central US —
-and this subscription's allowed-regions policy blocks that region.
-Object replication can target any region, up to two per source account.
+to a region's official pair (South Central US for North Central US, for
+example), and this subscription's allowed-regions policy blocks those
+regions. Object replication can target any region, up to two per source
+account.
 
 Why each replica has its own resource group **in its own region**: a
 resource group's region holds the metadata for everything in it. If
@@ -83,13 +93,16 @@ Central US resource group would be frozen during exactly the outage it
 exists for. The Network Watcher gets its own West US resource group for
 the same reason.
 
-### Using a replica during a North Central US outage
+### When a region is down, or lost for good
 
-See [docs/02-break-glass.md](../../docs/02-break-glass.md), "North
-Central US is down". It's the one documented exception to "every change
-through a PR": making a replica writable needs one command-line step,
-because the replication policy's Terraform record lives in the state
-that's unreachable at that moment.
+A region being **down** needs nothing here: its own chain waits, the
+others carry on, and `regions-down.txt` keeps module PRs flowing
+([docs/02-break-glass.md](../../../docs/02-break-glass.md)). A region
+**lost for good** is the one documented exception to "every change
+through a PR": making a surviving replica writable needs one
+command-line step, because the replication policy's Terraform record
+lives in this root, which can't run without all three regions (same
+document, "A region is lost for good").
 
 ## Where this root's own state lives
 
@@ -121,27 +134,32 @@ The state accounts send audit logs to the platform workspace,
 
 | Source | Setting name | Categories sent | Left out, and why |
 |---|---|---|---|
-| Primary state storage (blob service) | `diag-to-log-iaclab-platform-wus` | StorageWrite, StorageDelete | StorageRead - the pipeline reads state constantly |
-| Both state replicas (blob service) | `diag-to-log-iaclab-platform-wus` | StorageDelete | StorageWrite/Read - writes are object replication doing its job |
+| All three state accounts (blob service) | `diag-to-log-iaclab-platform-wus` | StorageWrite, StorageDelete | StorageRead - the pipeline reads state constantly |
+
+Each account is the home of one chain's state, so every Terraform write
+is logged where it happens. Replication's own copies into the other
+accounts are logged too, with no `RequesterUpn`.
 
 ### Querying: who changed Terraform state
 
-`StorageWrite` on the primary state account also records Azure's own
+`StorageWrite` on the state accounts also records Azure's own
 bookkeeping, not just Terraform: object replication marking which blobs
 it has copied (`SetBlobOrsProperties`), and the change feed writing its
 own log files into hidden `$blobchangefeed` containers (`AppendBlock`,
 `PutBlob`). A diagnostic setting can't filter by operation, so filter
-when querying instead - by operation *and* by the `tfstate` container.
+when querying instead - by operation *and* by the state containers.
 In the Azure portal: **log-iaclab-platform-wus → Logs**, then:
 
 ```kusto
 // Every write or delete of a Terraform state file, and from where.
 StorageBlobLogs
-| where AccountName == "stiaclabtfstated4zp8b"
+| where AccountName startswith "stiaclabtfstate"
 | where OperationName in ("PutBlob", "PutBlockList", "DeleteBlob")
-| where Uri has "/tfstate/"
-| project TimeGenerated, OperationName,
-          StateFile = tostring(split(tostring(split(Uri, "?")[0]), "/tfstate/")[1]),
+| extend Path = tostring(split(Uri, "?")[0])
+| where Path matches regex @"/tfstate(-wus|-cnc)?/"
+| where isnotempty(RequesterUpn)      // Terraform, not replication's copies
+| project TimeGenerated, AccountName, OperationName,
+          StateFile = extract(@"/(tfstate(-wus|-cnc)?/.+)$", 1, Path),
           AuthenticationType, RequesterUpn, CallerIpAddress
 | order by TimeGenerated desc
 ```
@@ -157,9 +175,9 @@ identity the agent is signed in as).
 
 That needs a data-plane role: being subscription Owner lets you manage
 the storage account but not read or write its blobs. This config grants
-whoever runs it **Storage Blob Data Contributor** on the `tfstate`
-container of the primary account and both replicas (container scope,
-least privilege). Anyone else who needs to run Terraform needs the same
+whoever runs it **Storage Blob Data Contributor** on every state
+container (`tfstate`, `tfstate-wus`, `tfstate-cnc`) in all three
+accounts (container scope, least privilege). Anyone else who needs to run Terraform needs the same
 role.
 
 **Shared keys are switched off** on all three state accounts
@@ -188,11 +206,12 @@ the identity behind it:
 
 ```kusto
 StorageBlobLogs
-| where AccountName == "stiaclabtfstated4zp8b"
+| where AccountName startswith "stiaclabtfstate"
 | where OperationName in ("AcquireBlobLease", "ReleaseBlobLease")
-| where Uri has "/tfstate/"
-| project TimeGenerated, OperationName,
-          StateFile = tostring(split(tostring(split(Uri, "?")[0]), "/tfstate/")[1]),
+| extend Path = tostring(split(Uri, "?")[0])
+| where Path matches regex @"/tfstate(-wus|-cnc)?/"
+| project TimeGenerated, AccountName, OperationName,
+          StateFile = extract(@"/(tfstate(-wus|-cnc)?/.+)$", 1, Path),
           AuthenticationType, RequesterUpn
 | order by TimeGenerated desc
 ```
@@ -213,9 +232,18 @@ narrow it with `where`, choose columns with `project`.
 
 ## Pipeline variables
 
-Every root's `terraform init` finds the state account through two
-pipeline variables, `TFSTATE_RG=rg-iaclab-tfstate` and
-`TFSTATE_SA=stiaclabtfstated4zp8b` (**Pipelines → the pipeline → Edit →
-Variables**), passed as `-backend-config` - this root included (key
-`bootstrap.tfstate`). Pointing them at a replica switches every root at
-once.
+Every root's `terraform init` gets its state location as
+`-backend-config` values:
+
+- **Region-less roots** (this one, key `bootstrap.tfstate`; `subscription`;
+  `sqlalias`): pipeline variables `TFSTATE_RG=rg-iaclab-tfstate` and
+  `TFSTATE_SA=stiaclabtfstated4zp8b` (**Pipelines → the pipeline → Edit →
+  Variables**), container `tfstate`.
+- **West US chain** (`wus`, dev, test, prod): `stateWusRg` / `stateWusSa`
+  / `stateWusContainer` in `azure-pipelines.yml`.
+- **Canada Central chain** (`cnc`, prod-dr): `stateCncRg` / `stateCncSa`
+  / `stateCncContainer` in `azure-pipelines.yml`.
+
+Changing any of them is needed only if a region is lost for good
+([docs/02-break-glass.md](../../../docs/02-break-glass.md)); the YAML
+ones change by PR through `scripts/generate-pipeline.py`.
