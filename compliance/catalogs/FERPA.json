@@ -12,6 +12,13 @@
    "retrieved": "2026-09-29"
   }
  ],
+ "edition": {
+  "catalogued": "34 CFR Part 99 as in force",
+  "latest": "Same (last amended 2017-03-21, per eCFR)",
+  "checked": "2026-09-30",
+  "current": true,
+  "evidence": "https://www.ecfr.gov/current/title-34/subtitle-A/part-99"
+ },
  "notes": "No published crosswalk exists. The provisions an information system must support, summarised and mapped to 800-53 by the author.",
  "count": 9,
  "controls": [

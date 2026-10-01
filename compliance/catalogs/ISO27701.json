@@ -24,6 +24,15 @@
    "retrieved": "2026-09-30"
   }
  ],
+ "edition": {
+  "catalogued": "ISO/IEC 27701:2019",
+  "latest": "ISO/IEC 27701:2025, edition 2 (2025-10-14): a standalone management system with a restructured Annex A",
+  "checked": "2026-09-30",
+  "current": false,
+  "gap": "GAP-PT-ISO27701-2025",
+  "evidence": "https://webstore.iec.ch/en/publication/110123",
+  "measured": "No Azure Policy initiative. The crosswalk passes through NIST Privacy Framework 1.0 (1.1 is still a draft)"
+ },
  "notes": "The 49 Annex A (controller) and Annex B (processor) controls, names in this project's own words; 47 are cited by Microsoft's crosswalk. Hub is TWO hops: control -> the Privacy Framework subcategories Microsoft maps it to -> NIST's Privacy Framework-to-800-53 mapping (see 'via'). Clauses 5-6 extend ISO/IEC 27001/27002 and are covered by the ISO27001 catalog.",
  "count": 49,
  "controls": [

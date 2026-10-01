@@ -34,10 +34,10 @@
         }
         @{
             Id        = 'ISO27018'
-            Name      = 'ISO/IEC 27018:2019 (PII in public clouds)'
+            Name      = 'ISO/IEC 27018:2025 (PII in public clouds)'
             Kind      = 'Certification extension'
             Publisher = 'ISO/IEC'
-            Source    = 'https://www.iso.org/standard/76559.html'
+            Source    = 'https://www.iso.org/standard/27018'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = $null
             Documents = @('ISMS-SCOPE', 'POL-DATA', 'POL-PRIVACY', 'REG-SUPPLIERS', 'PLAN-IR', 'STD-RETENTION', 'GEN-SOA', 'GEN-EVIDENCE')

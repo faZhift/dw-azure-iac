@@ -44,6 +44,15 @@
    "retrieved": "2026-09-30"
   }
  ],
+ "edition": {
+  "catalogued": "ISO/IEC 27017:2015 (ITU-T X.1631 07/2015)",
+  "latest": "ISO/IEC 27017:2026, edition 2 (2026-07-27), also published as ITU-T X.1631 (12/2025); both are sold only",
+  "checked": "2026-09-30",
+  "current": false,
+  "gap": "GAP-PL-ISO27017-2026",
+  "evidence": "https://webstore.iec.ch/en/publication/115400",
+  "measured": "Azure Policy measures ISO/IEC 27017 2015 (no newer initiative)"
+ },
  "notes": "All 121 controls: the 114 ISO/IEC 27002:2013 controls it extends (44 carry cloud-specific guidance) plus 7 cloud-only CLD controls. Names are this project's own. Hub is TWO hops via Azure Policy (Microsoft's ISO 27017 and ISO 27001:2013 initiatives share policy definitions with its 800-53 initiative); CLD controls Azure does not cover are mapped by the author. ITU has since superseded this edition.",
  "count": 121,
  "controls": [

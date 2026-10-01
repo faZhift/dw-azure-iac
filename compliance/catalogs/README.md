@@ -24,11 +24,38 @@ controls it maps to.
 | `ISO27017.json` | ISO/IEC 27017:2015 (ITU-T X.1631) | all 121: 114 ISO/IEC 27002:2013 controls + 7 cloud CLD controls, own names | **Two hops via Azure Policy** (Microsoft's ISO 27017 and ISO 27001:2013 initiatives); the 7 CLD controls by the author |
 | `ISO27701.json` | ISO/IEC 27701:2019 | the 49 Annex A (controller) and Annex B (processor) controls, own names | **Two hops**: Microsoft's 27701 to Privacy Framework crosswalk, then NIST's Privacy Framework to 800-53 (47) |
 
-Not catalogued: **ISO/IEC 27018** - no free edition exists; recorded as the
-budget gap GAP-PT-ISO27018-TEXT with what would be done. **Editions:** the
-ISO 27017, ISO 27701 and CIS catalogs follow the editions Azure Policy
-measures (27017:2015, 27701:2019, CIS v2.0.0); newer editions exist or may
-exist and are reviewed separately.
+Not catalogued: **ISO/IEC 27018** (current edition 2025) - no free edition
+exists; recorded as the budget gap GAP-PT-ISO27018-TEXT with what would be done.
+
+## Editions (is each catalog on the newest edition?)
+
+Every catalog carries an `edition` record, written from `EDITIONS` in
+`../tools/import_framework_catalogs.py`: the edition catalogued, the newest
+the publisher has released, a link to the publisher's page that shows it,
+`checked` (the date a person last looked), `current`, and for a superseded
+edition the `gap` that tracks the upgrade. Every generated page shows it, and
+the index marks each framework "current edition" or "superseded edition".
+
+The completeness check enforces the owner's rules: a superseded edition must
+name an open gap, and the review is due every **365 days** (every **180** for
+a superseded edition), as a warning. Only at **730 days** does it fail the
+pipeline, so a lapsed review never blocks an urgent infrastructure PR.
+
+Review of 2026-09-30:
+
+| Catalog | Catalogued | Newest | Status |
+|---|---|---|---|
+| CIS-AZURE | v2.0.0 | v6.0.0 (2026-04-19) | superseded - GAP-PL-CIS-V6 (free; C1d part 2) |
+| ISO27017 | 2015 (ITU-T X.1631 07/2015, free) | 2026 (and X.1631 12/2025), sold only | superseded - GAP-PL-ISO27017-2026 (budget) |
+| ISO27701 | 2019 | 2025 (standalone; Annex A restructured), sold only | superseded - GAP-PT-ISO27701-2025 (budget) |
+| the other 9 | | | current (MCSB v2 is still a public preview; HIPAA's proposed Security Rule is not final) |
+
+Azure Policy often lags the publishers: it measures CIS v2.0.0 (its newest
+CIS initiative, v3.0.0, is published only in part) and ISO 27017 2015.
+
+To review: read each publisher's page, update `latest`/`current`/`checked`
+(and add or close the gap), re-run the importer and open a PR. The diff of the
+`edition` blocks is the record of the review.
 
 Every file records its sources: publisher, URL, version, the date retrieved
 and the file's **SHA-256**, so anyone can prove a catalog was built from the

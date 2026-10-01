@@ -126,6 +126,29 @@ foreach ($ctl in $data.Controls) {
     }
 }
 
+# ---- Edition currency (EDITIONS in import_framework_catalogs.py) -------------
+# Each catalog records which edition it follows, the newest the publisher has
+# released, and when a person last checked. A superseded edition must be
+# tracked by an open gap, so it shows on the plan of action.
+$today = (Get-Date).Date
+foreach ($name in $data.Catalogs.Keys) {
+    $e = $data.Catalogs[$name].edition; $w = "catalogs/$name.json"
+    if (-not $e) { $errors.Add("$w has no edition record - add it to EDITIONS in import_framework_catalogs.py and re-run it"); continue }
+    foreach ($k in 'catalogued', 'latest', 'checked', 'evidence') { if (-not $e.$k) { $errors.Add("$w edition record is missing '$k'") } }
+    if ($e.evidence -notmatch '^https://[^\s]+$') { $errors.Add("$w edition evidence must be an https link to the publisher's page") }
+    if ($e.current -isnot [bool]) { $errors.Add("$w edition record needs current = true or false") }
+    elseif (-not $e.current -and -not ($e.gap -and $gapIds.Contains($e.gap))) { $errors.Add("$w follows a superseded edition but names no existing gap (edition.gap) to track the upgrade") }
+    $checked = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact("$($e.checked)", 'yyyy-MM-dd', $null, 'None', [ref] $checked)) { $errors.Add("$w edition 'checked' must be a yyyy-MM-dd date"); continue }
+    $age = ($today - $checked).Days
+    # Owner's rule: warn after a year (half a year when a newer edition is
+    # already known), fail only after two years, so a lapsed review never
+    # blocks an urgent infrastructure PR.
+    $warnAt = if ($e.current) { 365 } else { 180 }
+    if ($age -gt 730) { $errors.Add("$w edition last checked $($e.checked) ($age days ago, limit 730) - review the publisher's page and re-date 'checked' in EDITIONS") }
+    elseif ($age -gt $warnAt) { $warnings.Add("$w edition last checked $($e.checked) ($age days ago) - due for review (every $warnAt days)") }
+}
+
 # ---- Resource map vs Terraform code -----------------------------------------
 $mapped = @($data.ResourceTypes.Type)
 foreach ($t in Get-TerraformResourceTypes -RepoRoot $root) {
