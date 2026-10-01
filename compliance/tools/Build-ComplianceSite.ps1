@@ -78,7 +78,11 @@ function SourceNote([string] $fw) {
         "[$label]($($_.url)) (retrieved $($_.retrieved), $proof)"
     }) -join '; '
     if (@($cat.sources).Count -gt 3) { $src = "$(@($cat.sources)[0].publisher), $(@($cat.sources).Count) pages: $src" }
-    "`n`n> **Control list and crosswalk:** $src. $($cat.notes)`n"
+    $e = $cat.edition
+    $ed = "**Edition:** $($e.catalogued). Newest: $($e.latest) ([publisher]($($e.evidence)), checked $($e.checked)). " +
+          $(if ($e.current) { 'Current.' } else { "**Superseded** - the upgrade is tracked as gap ``$($e.gap)``." }) +
+          $(if ($e.PSObject.Properties['measured']) { " $($e.measured)." } else { '' })
+    "`n`n> **Control list and crosswalk:** $src. $($cat.notes)`n>`n> $ed`n"
 }
 function StatusSummary($rows) {
     (@($rows) | Group-Object Status -NoElement | Sort-Object Name | ForEach-Object { "**$($_.Count)** $($_.Name.ToLower())" }) -join ' - '
@@ -256,6 +260,7 @@ $fwData = foreach ($fw in $data.Frameworks) {
     [ordered]@{
         id = $fw.Id; name = $fw.Name; kind = $fw.Kind; publisher = $fw.Publisher; license = $fw.License; policy = $fw.Policy
         full = [bool] $data.Catalogs[$fw.Id]
+        edition = $(if ($data.Catalogs[$fw.Id]) { $e = $data.Catalogs[$fw.Id].edition; [ordered]@{ current = [bool] $e.current; latest = $e.latest } })
         mapped = $rows.Count
         assessed = @($rows | Where-Object Status -ne 'Not assessed').Count
         implemented = @($rows | Where-Object Status -in 'Implemented', 'Inherited').Count
@@ -277,7 +282,8 @@ function show(id){var f=D.frameworks.filter(function(x){return x.id===id})[0]||D
  Array.prototype.forEach.call(nav.children,function(b){b.setAttribute('aria-pressed',b.dataset.id===f.id)});
  var byType={};f.docs.forEach(function(d){(byType[d.type]=byType[d.type]||[]).push(d)});
  var h='<h2 style="margin-top:0">'+esc(f.name)+'</h2><p class="meta">'+esc(f.kind)+' - '+esc(f.publisher)+' - '+esc(f.license)+(f.policy?' - measured by Azure Policy: '+esc(f.policy):'')+'</p>'+
-  '<p>'+(f.full?'<span class="pill">'+f.mapped+' controls (full list)</span><span class="pill">'+f.assessed+' assessed</span>':'<span class="pill">'+f.mapped+' controls mapped so far</span>')+'<span class="pill">'+f.implemented+' implemented or inherited</span><span class="pill">'+f.gaps+' open gaps</span></p>';
+  '<p>'+(f.full?'<span class="pill">'+f.mapped+' controls (full list)</span><span class="pill">'+f.assessed+' assessed</span>':'<span class="pill">'+f.mapped+' controls mapped so far</span>')+'<span class="pill">'+f.implemented+' implemented or inherited</span><span class="pill">'+f.gaps+' open gaps</span>'+
+  (f.edition?(f.edition.current?'<span class="pill">current edition</span>':'<span class="pill" title="'+esc(f.edition.latest)+'">superseded edition</span>'):'')+'</p>';
  Object.keys(byType).forEach(function(t){h+='<h3>'+esc(t)+'</h3><ul class="doclist">'+byType[t].map(function(d){return '<li><a href="docs/'+esc(d.id)+'.html">'+esc(d.title)+'</a> <span class="meta">'+esc(d.id)+'</span></li>'}).join('')+'</ul>'});
  panel.innerHTML=h;passToken(panel);if(location.hash!=='#'+f.id)history.replaceState(null,'',location.search+'#'+f.id)}
 D.frameworks.forEach(function(f){var b=document.createElement('button');b.className='fw';b.dataset.id=f.id;b.innerHTML=esc(f.name)+'<small>'+esc(f.kind)+' - '+f.gaps+' open gaps</small>';b.onclick=function(){show(f.id)};nav.appendChild(b)});

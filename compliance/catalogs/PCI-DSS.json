@@ -7,7 +7,7 @@
    "publisher": "PCI Security Standards Council",
    "title": "PCI DSS v4.0.1 (June 2024) - the standard itself; only requirement numbers are taken",
    "url": "https://www.pcisecuritystandards.org/document_library/",
-   "license": "PCI SSC licence agreement accepted by the owner; the PDF is never committed and no requirement text is copied",
+   "license": "PCI SSC licence agreement accepted by the owner; the PDF is kept in compliance/sources/ for internal use only while the repository is private (see sources/README.md), and no requirement text is copied into the catalog",
    "file": "PCI-DSS-v4_0_1.pdf",
    "sha256": "5E6B9093B84007B973097D20126A3768EA2F0A1D4200255C849B0FB3BF04EBC7",
    "bytes": 4458346,
@@ -144,6 +144,13 @@
    "retrieved": "2026-09-29"
   }
  ],
+ "edition": {
+  "catalogued": "PCI DSS v4.0.1",
+  "latest": "v4.0.1 (2024-06-11); the next version is at the request-for-comments stage",
+  "checked": "2026-09-30",
+  "current": true,
+  "evidence": "https://www.pcisecuritystandards.org/document_library/"
+ },
  "notes": "All 280 requirements, numbered as in the standard (checked: no gaps in the numbering). Titles show the principal requirement, in this project's words; PCI's text is not copied. Hub is TWO hops, through the CSF 2.0 subcategories and MCSB v2 controls that cite each requirement (see 'via'); requirements neither cites need a direct assessment. Citations of numbers that are not in v4.0.1 are dropped.",
  "count": 280,
  "controls": [

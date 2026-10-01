@@ -14,6 +14,13 @@
    "retrieved": "2026-09-29"
   }
  ],
+ "edition": {
+  "catalogued": "SP 800-53 Rev. 5, Release 5.2.0",
+  "latest": "Release 5.2.0 (2025-08-27)",
+  "checked": "2026-09-30",
+  "current": true,
+  "evidence": "https://csrc.nist.gov/News/2025/nist-releases-revision-to-sp-800-53-controls"
+ },
  "notes": "Active controls and control enhancements (withdrawn ones excluded). Each maps to itself.",
  "count": 1014,
  "controls": [

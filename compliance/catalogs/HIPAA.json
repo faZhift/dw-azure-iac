@@ -25,6 +25,13 @@
    "retrieved": "2026-09-29"
   }
  ],
+ "edition": {
+  "catalogued": "Security Rule and Breach Notification Rule as in force (45 CFR 164 Subparts C and D)",
+  "latest": "Same. A proposed Security Rule overhaul (published 2025-01-06) is not final; the federal regulatory agenda targets July 2027",
+  "checked": "2026-09-30",
+  "current": true,
+  "evidence": "https://www.federalregister.gov/documents/2025/01/06/2024-30983/hipaa-security-rule-to-strengthen-the-cybersecurity-of-electronic-protected-health-information"
+ },
  "notes": "Security Rule: every standard and implementation specification (R = required, A = addressable) from NIST SP 800-66 Rev. 2, hub = NIST's HIPAA-to-800-53 crosswalk. Breach Notification Rule sections are mapped by the author (labelled 'via').",
  "count": 75,
  "controls": [

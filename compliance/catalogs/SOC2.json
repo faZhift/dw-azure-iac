@@ -7,7 +7,7 @@
    "publisher": "AICPA",
    "title": "Mapping: 2017 Trust Services Criteria (revised points of focus 2022) to NIST 800-53 Rev. 5",
    "url": "https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-nist-800-53",
-   "license": "AICPA; download needs a free AICPA account (the owner downloads it). Only criterion-to-control pairs are used; the file itself is never committed",
+   "license": "AICPA; download needs a free AICPA account (the owner downloads it). Only criterion-to-control pairs are used; the file is kept in compliance/sources/ for internal use only while the repository is private (see sources/README.md)",
    "note": "The workbook carries two inert external-link references to AICPA working copies; it is read as data only.",
    "file": "tsc_to_nist_800-53.xlsx",
    "sha256": "234B2FA1EECDEF60794FF93FAD936D4208B5F0B99E47C126F7BD6B566D2AA5A8",
@@ -15,6 +15,13 @@
    "retrieved": "2026-09-29"
   }
  ],
+ "edition": {
+  "catalogued": "2017 Trust Services Criteria, revised points of focus (2022)",
+  "latest": "Same (a 2026 attestation-standards exposure draft is not final and does not change the criteria)",
+  "checked": "2026-09-30",
+  "current": true,
+  "evidence": "https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-nist-800-53"
+ },
  "notes": "Criterion IDs match Azure's SOC 2 Type 2 initiative; names are this project's own words (the criteria text is AICPA's). Hub = AICPA's own mapping of the criteria to NIST 800-53 Rev. 5, which AICPA presents as additional points of focus, not as equivalence. Item-level references (e.g. PS-6a) are reduced to the control or enhancement.",
  "count": 61,
  "controls": [

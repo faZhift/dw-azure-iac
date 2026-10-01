@@ -24,6 +24,13 @@
    "retrieved": "2026-09-29"
   }
  ],
+ "edition": {
+  "catalogued": "CSF 2.0",
+  "latest": "CSF 2.0 (2024-02-26)",
+  "checked": "2026-09-30",
+  "current": true,
+  "evidence": "https://www.nist.gov/cyberframework"
+ },
  "notes": "Hub = the subcategory's SP 800-53 Rev. 5 informative references from NIST's CSF 2.0 Reference Tool. The subcategory list is cross-checked against the OSCAL catalog.",
  "count": 106,
  "controls": [

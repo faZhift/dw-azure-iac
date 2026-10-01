@@ -59,12 +59,13 @@ SOURCES = {
     'pci-std': dict(file='PCI-DSS-v4_0_1.pdf', publisher='PCI Security Standards Council',
         title='PCI DSS v4.0.1 (June 2024) - the standard itself; only requirement numbers are taken',
         url='https://www.pcisecuritystandards.org/document_library/',
-        license='PCI SSC licence agreement accepted by the owner; the PDF is never committed and no requirement text is copied'),
+        license='PCI SSC licence agreement accepted by the owner; the PDF is kept in compliance/sources/ for internal use only while the '
+                'repository is private (see sources/README.md), and no requirement text is copied into the catalog'),
     'soc2-map': dict(file='tsc_to_nist_800-53.xlsx', publisher='AICPA',
         title='Mapping: 2017 Trust Services Criteria (revised points of focus 2022) to NIST 800-53 Rev. 5',
         url='https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-nist-800-53',
         license='AICPA; download needs a free AICPA account (the owner downloads it). Only criterion-to-control pairs are used; '
-                'the file itself is never committed',
+                'the file is kept in compliance/sources/ for internal use only while the repository is private (see sources/README.md)',
         note='The workbook carries two inert external-link references to AICPA working copies; it is read as data only.'),
     'cis-meta': dict(file='azure-policy-metadata-cis-azure-2.0.0.json', publisher='Microsoft (Azure Policy metadata; CIS content)',
         title='CIS Microsoft Azure Foundations Benchmark v2.0.0 recommendations as published in Azure Policy metadata (read-only API export)',
@@ -105,6 +106,44 @@ RETRIEVED = {  # when each source file was downloaded; a refresh updates only th
     **{k: '2026-09-29' for k in ('800-53', '800-171', 'csf-oscal', 'csf-refs', 'iso', 'hipaa-list', 'hipaa-map', 'soc2-map', 'pci-std')},
     **{k: '2026-09-30' for k in ('cis-meta', 'az-53', 'az-cis', 'az-27017', 'az-27001-2013', 'x1631', 'pf-27701', 'pf-53')},
 }
+# Edition currency: is each catalog built on the newest edition its publisher
+# has released? Reviewed by hand (a person reads the publisher's page; this
+# script never goes online) and re-dated in `checked` on every review. A
+# superseded edition must name the gap that tracks the upgrade; the
+# completeness check enforces both rules. `measured` says what Azure Policy
+# can evaluate automatically, which often lags the publisher.
+EDITIONS = {
+    'NIST-800-53': dict(catalogued='SP 800-53 Rev. 5, Release 5.2.0', latest='Release 5.2.0 (2025-08-27)', checked='2026-09-30', current=True,
+        evidence='https://csrc.nist.gov/News/2025/nist-releases-revision-to-sp-800-53-controls'),
+    'NIST-800-171': dict(catalogued='SP 800-171 Rev. 3', latest='Rev. 3 (2024-05-14)', checked='2026-09-30', current=True,
+        evidence='https://csrc.nist.gov/pubs/sp/800/171/r3/final'),
+    'NIST-CSF': dict(catalogued='CSF 2.0', latest='CSF 2.0 (2024-02-26)', checked='2026-09-30', current=True,
+        evidence='https://www.nist.gov/cyberframework'),
+    'ISO27001': dict(catalogued='ISO/IEC 27001:2022', latest='ISO/IEC 27001:2022 + Amendment 1:2024 (climate-change wording in clauses 4.1 and 4.2; no control changes)',
+        checked='2026-09-30', current=True, evidence='https://www.iso.org/standard/27001'),
+    'MCSB': dict(catalogued='Microsoft cloud security benchmark v2 (public preview)', latest='v2, still in public preview (v1 is the last generally available version)',
+        checked='2026-09-30', current=True, evidence='https://learn.microsoft.com/en-us/security/benchmark/azure/overview'),
+    'SOC2': dict(catalogued='2017 Trust Services Criteria, revised points of focus (2022)', latest='Same (a 2026 attestation-standards exposure draft is not final and does not change the criteria)',
+        checked='2026-09-30', current=True, evidence='https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-nist-800-53'),
+    'PCI-DSS': dict(catalogued='PCI DSS v4.0.1', latest='v4.0.1 (2024-06-11); the next version is at the request-for-comments stage', checked='2026-09-30', current=True,
+        evidence='https://www.pcisecuritystandards.org/document_library/'),
+    'HIPAA': dict(catalogued='Security Rule and Breach Notification Rule as in force (45 CFR 164 Subparts C and D)',
+        latest='Same. A proposed Security Rule overhaul (published 2025-01-06) is not final; the federal regulatory agenda targets July 2027',
+        checked='2026-09-30', current=True,
+        evidence='https://www.federalregister.gov/documents/2025/01/06/2024-30983/hipaa-security-rule-to-strengthen-the-cybersecurity-of-electronic-protected-health-information'),
+    'FERPA': dict(catalogued='34 CFR Part 99 as in force', latest='Same (last amended 2017-03-21, per eCFR)', checked='2026-09-30', current=True,
+        evidence='https://www.ecfr.gov/current/title-34/subtitle-A/part-99'),
+    'CIS-AZURE': dict(catalogued='CIS Microsoft Azure Foundations Benchmark v2.0.0', latest='v6.0.0 (2026-04-19)', checked='2026-09-30', current=False,
+        gap='GAP-PL-CIS-V6', evidence='https://www.cisecurity.org/benchmark/azure',
+        measured='Azure Policy measures v2.0.0 (assigned). Its newest CIS initiative is v3.0.0, and Microsoft publishes only part of it (72 metadata entries)'),
+    'ISO27017': dict(catalogued='ISO/IEC 27017:2015 (ITU-T X.1631 07/2015)', latest='ISO/IEC 27017:2026, edition 2 (2026-07-27), also published as ITU-T X.1631 (12/2025); both are sold only',
+        checked='2026-09-30', current=False, gap='GAP-PL-ISO27017-2026', evidence='https://webstore.iec.ch/en/publication/115400',
+        measured='Azure Policy measures ISO/IEC 27017 2015 (no newer initiative)'),
+    'ISO27701': dict(catalogued='ISO/IEC 27701:2019', latest='ISO/IEC 27701:2025, edition 2 (2025-10-14): a standalone management system with a restructured Annex A',
+        checked='2026-09-30', current=False, gap='GAP-PT-ISO27701-2025', evidence='https://webstore.iec.ch/en/publication/110123',
+        measured='No Azure Policy initiative. The crosswalk passes through NIST Privacy Framework 1.0 (1.1 is still a draft)'),
+}
+
 for _d in MCSB_DOMAINS:
     SOURCES[f'mcsb:{_d}'] = dict(file=f'mcsb2/mcsb-v2-{_d}.md', publisher='Microsoft',
         title=f'Microsoft cloud security benchmark v2 - {MCSB_DOMAINS[_d]} (Microsoft Learn, Markdown)',
@@ -366,10 +405,12 @@ def withdrawn(ctl):
 
 
 def write(framework, name, sources, controls, notes):
+    if framework not in EDITIONS:
+        fail(f'{framework}: no entry in EDITIONS - review which edition is newest and record it')
     doc = {
         'framework': framework, 'name': name,
         'generatedBy': 'compliance/tools/import_framework_catalogs.py (do not edit by hand)',
-        'sources': sources, 'notes': notes, 'count': len(controls), 'controls': controls,
+        'sources': sources, 'edition': EDITIONS[framework], 'notes': notes, 'count': len(controls), 'controls': controls,
     }
     path = os.path.join(OUT, f'{framework}.json')
     with open(path, 'w', encoding='utf-8', newline='\n') as f:

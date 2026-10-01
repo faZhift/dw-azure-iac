@@ -34,6 +34,15 @@
    "retrieved": "2026-09-30"
   }
  ],
+ "edition": {
+  "catalogued": "CIS Microsoft Azure Foundations Benchmark v2.0.0",
+  "latest": "v6.0.0 (2026-04-19)",
+  "checked": "2026-09-30",
+  "current": false,
+  "gap": "GAP-PL-CIS-V6",
+  "evidence": "https://www.cisecurity.org/benchmark/azure",
+  "measured": "Azure Policy measures v2.0.0 (assigned). Its newest CIS initiative is v3.0.0, and Microsoft publishes only part of it (72 metadata entries)"
+ },
  "notes": "All 151 recommendations with CIS's own titles (CC BY-NC-SA 4.0, attributed to the Center for Internet Security). Measured directly by the report-only Azure Policy assignment pa-iaclab-audit-cis-azure-2-0-0. Hub is TWO hops via Azure Policy: a recommendation links to the 800-53 controls whose group in Microsoft's 800-53 initiative contains the same policy definition. Recommendations Azure has no policy for need a direct assessment.",
  "count": 151,
  "controls": [

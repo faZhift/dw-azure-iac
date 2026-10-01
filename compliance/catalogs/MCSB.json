@@ -124,6 +124,13 @@
    "retrieved": "2026-09-29"
   }
  ],
+ "edition": {
+  "catalogued": "Microsoft cloud security benchmark v2 (public preview)",
+  "latest": "v2, still in public preview (v1 is the last generally available version)",
+  "checked": "2026-09-30",
+  "current": true,
+  "evidence": "https://learn.microsoft.com/en-us/security/benchmark/azure/overview"
+ },
  "notes": "Hub = Microsoft's own mapping of each control to NIST SP 800-53 Rev. 5 (the 'Control mapping' section of each control). 16 controls publish no mapping (mostly the newer AI controls) and need a direct assessment.",
  "count": 81,
  "controls": [

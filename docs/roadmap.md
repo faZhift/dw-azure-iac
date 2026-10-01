@@ -15,7 +15,7 @@ and approved before any stage is committed.
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and DR drills toggled by PR | ✅ done (06a, 06r, 06b, 06c; first full drill passed 2026-09-28) |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
-| C | **Compliance program** (decided 2026-09-28): audit-ready evidence for ISO/IEC 27001 (+27017/27018/27701), CIS Azure, NIST CSF 2.0, 800-53, 800-171, SOC 2, PCI DSS, HIPAA, FERPA, MCSB - see `compliance/README.md` | in progress (C1a) |
+| C | **Compliance program** (decided 2026-09-28): audit-ready evidence for ISO/IEC 27001 (+27017/27018/27701), CIS Azure, NIST CSF 2.0, 800-53, 800-171, SOC 2, PCI DSS, HIPAA, FERPA, MCSB - see `compliance/README.md` | in progress (C1d) |
 
 ---
 
@@ -373,8 +373,9 @@ Evidence reaches auditors as one private, time-limited link.
 | C1a | Catalog structure, first 51 controls (ISO 27001 / CSF 2.0 / 800-171 mappings), all documents as wireframes, completeness check, evidence site | ✅ done (PR #39) |
 | C1b | Full control lists with NIST's official crosswalks to 800-53: ISO 27001:2022 (30 clauses + 93 Annex A), CSF 2.0 (106), 800-171 r3 (97), 800-53 r5.2.0 (1014). Downloads approved by the owner 2026-09-29; each source's SHA-256 recorded. Author-judgement mappings removed | ✅ done (PR #42, build 85) |
 | C1c part 1 | HIPAA Security + Breach Notification (NIST's crosswalk, OLIR 110), MCSB v2 (Microsoft's own mappings), SOC 2 (61 criteria; AICPA's own 800-53 mapping, downloaded by the owner), PCI DSS v4.0.1 (all 280 requirements from the standard, owner-downloaded; two hops), FERPA (author-mapped). Downloads approved by the owner 2026-09-29 | ✅ done (PR #43, #44) |
-| C1c part 2 | CIS Azure v2.0.0 (151, via Azure Policy), ISO/IEC 27017:2015 (121, from ITU-T X.1631 downloaded by the owner), ISO/IEC 27701:2019 (49, via the Privacy Framework); ISO/IEC 27018 recorded as a budget gap (no free edition) | ✅ this PR |
-| C1d | Edition currency: move to the newest edition of each framework where one exists (ISO 27017, ISO 27701, CIS Azure), noting what Azure Policy still measures | planned |
+| C1c part 2 | CIS Azure v2.0.0 (151, via Azure Policy), ISO/IEC 27017:2015 (121, from ITU-T X.1631 downloaded by the owner), ISO/IEC 27701:2019 (49, via the Privacy Framework); ISO/IEC 27018 recorded as a budget gap (no free edition) | ✅ done (PR #45, build 94) |
+| C1d part 1 | Edition review 2026-09-30 of all 12 catalogs: 9 current; CIS Azure (v2.0.0 vs v6.0.0), ISO/IEC 27017 (2015 vs 2026) and 27701 (2019 vs 2025) superseded. Each catalog now records its edition, the newest, the evidence link and the review date; the check enforces a gap for every superseded edition and the owner's review interval (warn 365 days, 180 if superseded; fail at 730). New ISO editions are sold only (CHF 179-225 each): recorded as budget gaps, not bought (owner, 2026-09-30) | ✅ done (PR #46) |
+| C1d part 2 | CIS Azure v6.0.0 catalog: owner downloads the benchmark and CIS's CIS Controls v8.1 to 800-53 mapping (free CIS account); crosswalk through CIS Controls (both hops published by CIS). Closes GAP-PL-CIS-V6 | planned |
 | C2 | Built-in initiatives assigned audit-only via Terraform: 10 assignments `pa-iaclab-audit-*` in `shared/subscription`. First evaluation 2026-09-29: 15-65 non-compliant resources per framework, triaged in C4 | ✅ done (PR #41, build 83) |
 | C3 | Private evidence storage + publishing | planned |
 | C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | planned |
