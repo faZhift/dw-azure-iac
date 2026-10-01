@@ -29,7 +29,10 @@
 # which is what lets the DR copy be changed through an ordinary PR while
 # West US is down. Manual runs have two switches: runAll (every chain)
 # and drOnly (only Canada Central and the SQL alias, for a West US
-# outage).
+# outage). And regions-down.txt, changed by PR, leaves out the chains of
+# any region declared down - in every run, PR dry runs included - so a
+# module or pipeline change still passes the normal branch policy during
+# an outage.
 #
 # Promotion: a merge walks the SAME commit through each chain in order,
 # Plan then Apply, so what reaches prod is exactly what was applied to
@@ -258,6 +261,23 @@ stages:
                       if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
                       if ($f -like 'terraform/shared/sqlalias/*')        { $flags.sqlalias = $true }
                   }
+              }
+
+              # Regions declared down by PR (regions-down.txt): their chains
+              # are left out of every run, whatever changed, so module and
+              # pipeline PRs still pass through the normal branch policy.
+              $down = @()
+              if (Test-Path regions-down.txt) {
+                  $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              }
+              foreach ($r in $down) {
+                  switch ($r) {
+                      'wus'   { $flags.wus = $false }
+                      'cnc'   { $flags.cnc = $false }
+                      'ncus'  { $flags.state = $false; $flags.subscription = $false; $flags.sqlalias = $false }
+                      default { Write-Host "##vso[task.logissue type=error]regions-down.txt: unknown region '$r' - use wus, cnc or ncus."; exit 1 }
+                  }
+                  Write-Host "##vso[task.logissue type=warning]regions-down.txt declares $r down: its chains are skipped in this run."
               }
 
               # Owner's rule: a PR that removes a resource lock needs a manual

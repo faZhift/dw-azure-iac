@@ -1,0 +1,17 @@
+# Regions declared DOWN - changed only by pull request.
+#
+# List one region code per line while that region is out. The pipeline's
+# Detect Changes stage then leaves every chain that lives there out of
+# every run - pull request dry runs included - so a change to a module or
+# to the pipeline can still pass and deploy everywhere else, through the
+# normal branch policy (no "override branch policies").
+#
+#   wus   West US          - skips shared/wus, dev, test, prod
+#   cnc   Canada Central   - skips shared/cnc, prod-dr
+#   ncus  North Central US - skips shared/state, shared/subscription,
+#                            shared/sqlalias (the region-less roots, whose
+#                            state lives there)
+#
+# When the region is back: remove its line by PR, then run the pipeline
+# with "Run all chains" so the skipped chains catch up. See
+# docs/02-break-glass.md.

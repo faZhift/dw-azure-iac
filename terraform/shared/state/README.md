@@ -44,6 +44,25 @@ the setting updates Terraform itself makes. During a North Central US
 outage this root can't run, so the break-glass procedure lifts the
 replica's lock by CLI ([`docs/02-break-glass.md`](../../../docs/02-break-glass.md)).
 
+## State follows its failure domain (from 2026-09-30)
+
+Each regional chain keeps its state in its own region, so a region being
+down can only block Terraform for resources that are down anyway; no
+single-region outage needs break-glass:
+
+| Container | Home account (region) | Roots |
+|---|---|---|
+| `tfstate` | `stiaclabtfstated4zp8b` (North Central US) | shared/state, shared/subscription, shared/sqlalias (no region) |
+| `tfstate-wus` | `stiaclabtfstatewus` (West US) | shared/wus, dev, test, prod |
+| `tfstate-cnc` | `stiaclabtfstatecnc` (Canada Central) | shared/cnc, prod-dr |
+
+All three accounts hold all three containers: each home is replicated
+(object replication, read-only copies) to the other two accounts, so
+every chain's state also survives losing its home region. That is two
+outgoing and two incoming policies per account, Azure's maximum. The
+state files move to their homes one chain per PR (roadmap R1); until a
+chain has moved, it still uses `tfstate`.
+
 ## State in three regions
 
 Terraform reads and writes state in **North Central US**. Azure Storage
