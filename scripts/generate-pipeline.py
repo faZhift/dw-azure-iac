@@ -23,11 +23,82 @@ NOT_PR = "ne(variables['Build.Reason'], 'PullRequest')"
 def flag(name):
     return f"dependencies.DetectChanges.outputs['Detect.flags.{name}']"
 
-def init_cmd(key, ind):
+def init_cmd(key, ind, home=None):
+    """home=None: the region-less roots' state, North Central US (pipeline
+    variables TFSTATE_RG / TFSTATE_SA, container tfstate). home='wus' or
+    'cnc': the chain's own home, chosen by the state_move step before it."""
+    if home:
+        return (f'{ind}terraform init -reconfigure -input=false '
+                f'-backend-config="resource_group_name=$(stateRg)" '
+                f'-backend-config="storage_account_name=$(stateSa)" '
+                f'-backend-config="container_name=$(stateContainer)" -backend-config="key={key}" || exit /b 1')
     return (f'{ind}terraform init -reconfigure -input=false '
             f'-backend-config="resource_group_name=$(TFSTATE_RG)" '
             f'-backend-config="storage_account_name=$(TFSTATE_SA)" '
             f'-backend-config="container_name=tfstate" -backend-config="key={key}" || exit /b 1')
+
+# R1 (owner, 2026-09-30): state follows its failure domain. Each chain's
+# home, as pipeline variables in this file, so moving a home (e.g. after
+# losing a region for good) is itself a PR.
+HOMES = {
+    'wus': ('stateWusRg', 'stateWusSa', 'stateWusContainer'),
+    'cnc': ('stateCncRg', 'stateCncSa', 'stateCncContainer'),
+}
+
+STATE_MOVE = r'''
+- pwsh: |
+    # R1: this root's state is moving from tfstate (North Central US) to
+    # its home. Decides where `terraform init` points (stateRg / stateSa /
+    # stateContainer), and on a merge run copies the state home if the
+    # old copy is newer. A PR dry run never writes. Removed once every
+    # root has moved (R1 part 4).
+    $key = 'KEY'
+    $old = @{ rg = '$(TFSTATE_RG)'; sa = '$(TFSTATE_SA)'; c = 'tfstate' }
+    $new = @{ rg = '$(RGVAR)'; sa = '$(SAVAR)'; c = '$(CVAR)' }
+    $isPr = '$(Build.Reason)' -eq 'PullRequest'
+    $tmp = Join-Path '$(Agent.TempDirectory)' "state-move-$key"
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    function Read-State($loc, $file) {
+        $exists = az storage blob exists --auth-mode login --account-name $loc.sa --container-name $loc.c --name $key --query exists -o tsv 2>$null
+        if ($LASTEXITCODE -ne 0) { return 'unreachable' }
+        if ($exists -ne 'true') { return $null }
+        az storage blob download --auth-mode login --account-name $loc.sa --container-name $loc.c --name $key --file $file --overwrite --only-show-errors | Out-Null
+        if ($LASTEXITCODE -ne 0) { return 'unreachable' }
+        Get-Content $file -Raw | ConvertFrom-Json -Depth 100
+    }
+    $o = Read-State $old "$tmp/old.json"
+    $n = Read-State $new "$tmp/new.json"
+    if ($n -eq 'unreachable') { Write-Host "##vso[task.logissue type=error]Can't read $($new.sa)/$($new.c)/$key - this root's home region may be down."; exit 1 }
+    $use = $new
+    if ($o -eq 'unreachable') {
+        if (-not $n) { Write-Host "##vso[task.logissue type=error]$key hasn't moved home yet and $($old.sa) (North Central US) can't be read."; exit 1 }
+        Write-Host "##vso[task.logissue type=warning]$($old.sa) (North Central US) can't be read; using the home copy, which already exists."
+    } elseif ($o -and $n -and $o.lineage -ne $n.lineage) {
+        Write-Host "##vso[task.logissue type=error]$key has DIFFERENT lineages in $($old.sa)/$($old.c) and $($new.sa)/$($new.c): two unrelated states. Stopping; a person must decide which is right."
+        exit 1
+    } elseif ($o -and (-not $n -or $o.serial -gt $n.serial)) {
+        if ($isPr) {
+            $use = $old
+            Write-Host "PR dry run: $key isn't home yet (old serial $($o.serial)); planning against tfstate, writing nothing."
+        } else {
+            az storage blob upload --auth-mode login --account-name $new.sa --container-name $new.c --name $key --file "$tmp/old.json" --overwrite --only-show-errors | Out-Null
+            if ($LASTEXITCODE -ne 0) { Write-Host "##vso[task.logissue type=error]Copying $key home failed."; exit 1 }
+            az storage blob download --auth-mode login --account-name $new.sa --container-name $new.c --name $key --file "$tmp/check.json" --overwrite --only-show-errors | Out-Null
+            if ((Get-FileHash "$tmp/old.json").Hash -ne (Get-FileHash "$tmp/check.json").Hash) { Write-Host "##vso[task.logissue type=error]$key copied home but reads back different - stopping."; exit 1 }
+            Write-Host "##vso[task.logissue type=warning]Moved $key (serial $($o.serial), lineage $($o.lineage)) home to $($new.sa)/$($new.c); the North Central US copy stays as a frozen backup."
+        }
+    } else {
+        Write-Host "$key is home in $($new.sa)/$($new.c)$(if ($n) { " (serial $($n.serial))" })."
+    }
+    Write-Host "##vso[task.setvariable variable=stateRg]$($use.rg)"
+    Write-Host "##vso[task.setvariable variable=stateSa]$($use.sa)"
+    Write-Host "##vso[task.setvariable variable=stateContainer]$($use.c)"
+  displayName: "Where is this root's state? (R1 move)"'''
+
+def state_move(key, home, ind):
+    rgv, sav, cv = HOMES[home]
+    body = STATE_MOVE.replace('KEY', key).replace('RGVAR', rgv).replace('SAVAR', sav).replace('CVAR', cv)
+    return '\n'.join((ind + line) if line else line for line in body.split('\n'))
 
 def lock_check(dirvar, ind):
     """A step after `terraform plan`: does the saved plan delete (or replace)
@@ -53,7 +124,7 @@ def lock_check(dirvar, ind):
 {ind}          displayName: "Does this plan delete a resource lock?"
 '''
 
-def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '):
+def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None):
     envblock = ''
     if env:
         envblock = f'\n{ind}          env:\n' + ''.join(f'{ind}            {k}: {v}\n' for k, v in env.items())
@@ -68,10 +139,10 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}    name: "local-pc"
 {ind}  jobs:
 {ind}    - job: TerraformPlan
-{ind}      steps:
+{ind}      steps:{state_move(key, home, ind + '        ') if home else ''}
 {ind}        - script: |
 {ind}            cd /d "$({dirvar})"
-{init_cmd(key, ind + '            ')}
+{init_cmd(key, ind + '            ', home)}
 {ind}            terraform plan -input=false -detailed-exitcode -out=tfplan
 {ind}            set rc=%ERRORLEVEL%
 {ind}            if "%rc%"=="1" exit /b 1
@@ -84,7 +155,7 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}          artifact: tfplan-{sid}
 '''
 
-def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps=''):
+def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None):
     envblock = ''
     if env:
         envblock = f'\n{ind}                env:\n' + ''.join(f'{ind}                  {k}: {v}\n' for k, v in env.items())
@@ -128,10 +199,10 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}          deploy:
 {ind}            steps:
 {ind}              - download: current
-{ind}                artifact: tfplan-{sid}
+{ind}                artifact: tfplan-{sid}{state_move(key, home, ind + '              ') if home else ''}
 {ind}              - script: |
 {ind}                  cd /d "$({dirvar})"
-{init_cmd(key, ind + '                  ')}
+{init_cmd(key, ind + '                  ', home)}
 {ind}                  terraform apply -input=false "$(Pipeline.Workspace)/tfplan-{sid}/tfplan" || exit /b 1
 {ind}                displayName: "terraform apply ({display.lower()}, from saved plan)"{envblock}
 ''' + post_steps
@@ -336,6 +407,17 @@ variables:
   testDir: "terraform/environments/test"
   prodDir: "terraform/environments/prod"
   prodDrDir: "terraform/environments/prod-dr"
+  # R1: each regional chain keeps its state in its own region, so an
+  # outage only blocks Terraform for resources that are down anyway. The
+  # region-less roots (shared/state, subscription, sqlalias) use the
+  # TFSTATE_RG / TFSTATE_SA pipeline variables (North Central US).
+  # Moving a home - e.g. after losing a region for good - is a PR here.
+  stateWusRg: "rg-iaclab-tfstate-wus"
+  stateWusSa: "stiaclabtfstatewus"
+  stateWusContainer: "tfstate-wus"
+  stateCncRg: "rg-iaclab-tfstate-cnc"
+  stateCncSa: "stiaclabtfstatecnc"
+  stateCncContainer: "tfstate-cnc"
 
 stages:
   # ---------------------------------------------------------------------
@@ -564,14 +646,14 @@ out += f'''
 {ind}# -------------------------------------------------------------------
 '''
 out += plan_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind)
-out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind)
-out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind)
-out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind)
-out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind)
-out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind)
-out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind)
-out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, post_steps=PROD_CHECK.replace('\n              ', '\n                '))
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind, home='wus')
+out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus')
+out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind, home='wus')
+out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind, home='wus')
+out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus')
+out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus')
+out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus')
+out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '))
 
 # Canada Central chain (always in the YAML)
 out += '''
