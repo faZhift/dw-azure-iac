@@ -5,10 +5,10 @@
 #
 # Partial configuration, like every root: the location comes from
 # -backend-config at `terraform init` (in the pipeline, from the
-# TFSTATE_RG / TFSTATE_SA variables), so if North Central US is down,
-# switching to a state replica is a variable change. This root's key is
-# bootstrap.tfstate - the name it had before terraform/bootstrap became
-# terraform/shared/state.
+# TFSTATE_RG / TFSTATE_SA variables: container tfstate, North Central
+# US). This root spans all three regions anyway, so it waits out any
+# regional outage. Its key is bootstrap.tfstate - the name it had before
+# terraform/bootstrap became terraform/shared/state.
 #
 # use_azuread_auth: read and write state as the signed-in identity
 # (Microsoft Entra ID), not the storage account's shared key.

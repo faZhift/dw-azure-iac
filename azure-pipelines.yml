@@ -89,9 +89,11 @@ trigger:
 
 # Every `terraform init` uses -reconfigure (the agent keeps .terraform
 # folders between runs; -reconfigure accepts changed backend settings
-# without moving any state) and takes the state location from the
-# TFSTATE_RG / TFSTATE_SA pipeline variables - so switching every root to
-# a state replica during a North Central US outage is a variable change
+# without moving any state). The state location comes from variables:
+# the West US and Canada Central chains use stateWus* / stateCnc* below
+# (their own regions), the region-less roots the TFSTATE_RG / TFSTATE_SA
+# pipeline variables (North Central US). No single-region outage needs
+# either changed; only losing a region for good does
 # (docs/02-break-glass.md).
 
 parameters:
