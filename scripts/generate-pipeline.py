@@ -666,8 +666,8 @@ out += '''
   # ---------------------------------------------------------------------
 '''
 out += plan_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))")
-out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate')
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))", home='cnc')
+out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate', home='cnc')
 
 cnc_first = first('cnc', 'SharedCnc')
 out += '''
@@ -691,10 +691,10 @@ out += '''
       name: "local-pc"
     jobs:
       - job: TerraformPlan
-        steps:
+        steps:''' + state_move('prod-dr.tfstate', 'cnc', '          ') + '''
           - script: |
               cd /d "$(prodDrDir)"
-''' + init_cmd('prod-dr.tfstate', '              ') + '''
+''' + init_cmd('prod-dr.tfstate', '              ', 'cnc') + '''
               terraform plan -input=false -detailed-exitcode -out=tfplan
               set rc=%ERRORLEVEL%
               if "%rc%"=="1" exit /b 1
@@ -706,7 +706,7 @@ out += '''
           - publish: "$(prodDrDir)/tfplan"
             artifact: tfplan-ProdDR
 '''
-out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK)
+out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK, home='cnc')
 
 # SQL alias chain (always in the YAML, including DR-only runs)
 out += '''
