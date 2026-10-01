@@ -20,7 +20,7 @@ controls it maps to.
 | `SOC2.json` | SOC 2 (2017 Trust Services Criteria, 2022 points of focus) | all 61 criteria, own short names (IDs match Azure's SOC 2 initiative) | **AICPA's own** mapping to 800-53 Rev. 5 (12 criteria AICPA marks as having no 800-53 counterpart) |
 | `PCI-DSS.json` | PCI DSS v4.0.1 | all 280 requirements, numbers taken from the standard (owner-downloaded; numbering checked for gaps) | **Two hops**, through CSF 2.0 and MCSB v2 (165 requirements); the rest need a direct assessment |
 | `FERPA.json` | FERPA (34 CFR Part 99) | 9 provisions a system must support | **Author's judgement** (no published crosswalk exists) |
-| `CIS-AZURE.json` | CIS Microsoft Azure Foundations Benchmark v2.0.0 | all 151 recommendations, CIS titles (CC BY-NC-SA 4.0), from Azure Policy metadata | **Two hops via Azure Policy**: shared policy definitions in Microsoft's CIS and 800-53 initiatives (55); the rest need a direct assessment |
+| `CIS-AZURE.json` | CIS Microsoft Azure Foundations Benchmark v6.0.0 + the in-use sections of the Database Services (9: Azure SQL Database) and Storage Services (10: Blob, 16: Storage Accounts) benchmarks v2.0.0 | 165 recommendations (127 + 8 + 30), CIS titles (CC BY-NC-SA 4.0); service IDs prefixed `DB-` and `ST-` | **Two hops, both CIS's**: the CIS Controls v8 safeguards each recommendation cites, then CIS's CIS Controls v8.1 to 800-53 mapping. Every citation is checked against CIS's safeguard title |
 | `ISO27017.json` | ISO/IEC 27017:2015 (ITU-T X.1631) | all 121: 114 ISO/IEC 27002:2013 controls + 7 cloud CLD controls, own names | **Two hops via Azure Policy** (Microsoft's ISO 27017 and ISO 27001:2013 initiatives); the 7 CLD controls by the author |
 | `ISO27701.json` | ISO/IEC 27701:2019 | the 49 Annex A (controller) and Annex B (processor) controls, own names | **Two hops**: Microsoft's 27701 to Privacy Framework crosswalk, then NIST's Privacy Framework to 800-53 (47) |
 
@@ -45,13 +45,14 @@ Review of 2026-09-30:
 
 | Catalog | Catalogued | Newest | Status |
 |---|---|---|---|
-| CIS-AZURE | v2.0.0 | v6.0.0 (2026-04-19) | superseded - GAP-PL-CIS-V6 (free; C1d part 2) |
+| CIS-AZURE | v2.0.0, moved to Foundations v6.0.0 + service sections in C1d part 2 | v6.0.0 (2026-04-19) | current |
 | ISO27017 | 2015 (ITU-T X.1631 07/2015, free) | 2026 (and X.1631 12/2025), sold only | superseded - GAP-PL-ISO27017-2026 (budget) |
 | ISO27701 | 2019 | 2025 (standalone; Annex A restructured), sold only | superseded - GAP-PT-ISO27701-2025 (budget) |
 | the other 9 | | | current (MCSB v2 is still a public preview; HIPAA's proposed Security Rule is not final) |
 
-Azure Policy often lags the publishers: it measures CIS v2.0.0 (its newest
-CIS initiative, v3.0.0, is published only in part) and ISO 27017 2015.
+Azure Policy often lags the publishers: it measures CIS Foundations v2.0.0
+while the catalog follows v6.0.0 (Azure's newest CIS initiative, v3.0.0, is
+published only in part), and ISO 27017 2015.
 
 To review: read each publisher's page, update `latest`/`current`/`checked`
 (and add or close the gap), re-run the importer and open a PR. The diff of the
@@ -83,6 +84,16 @@ their own copy of the standard.
   published totals (18 standards and 36 implementation specifications in
   164.308-164.312).
 
+- CIS: four lock recommendations (Foundations 9.3.9, 9.3.10; ST-16.14,
+  ST-16.15) cite the whole CIS Control 3 rather than a safeguard, and one
+  (ST-16.1.1) is marked by CIS "Explicitly Not Mapped". They get no hub, so
+  they show "needs a direct assessment". Mapping them to all 32 controls of
+  Control 3's safeguards would credit locks with unrelated encryption and
+  logging evidence; CIS's own methodology leans to under-mapping (owner's
+  decision 2026-09-30). The locks themselves are gap GAP-CM-RESOURCE-LOCKS.
+- The CIS spreadsheet stores safeguard numbers as decimals (4.10 reads as
+  4.1); the importer numbers safeguards by their order and verifies each
+  against the stored value and against each benchmark's citation titles.
 - NIST's crosswalk maps nothing to ISO 6.3, A.7.6 and A.8.34. They appear as
   "needs a direct assessment" until a catalog control claims them with an
   author `Mappings` entry (see `../controls/README.md`).
@@ -102,7 +113,7 @@ catalog recorded. The pipeline never downloads anything.
    `../tools/import_framework_catalogs.py`; the MCSB pages go in
    `sources/mcsb2/`, fetched with `Accept: text/markdown`).
 2. Run `python compliance/tools/import_framework_catalogs.py`
-   (Python 3; standard library plus PyMuPDF for the PCI DSS PDF). It fails loudly if a source changed
+   (Python 3; standard library plus PyMuPDF for the PDF sources: PCI DSS, ITU-T X.1631, CIS). It fails loudly if a source changed
    shape: a count that doesn't match, or an unknown ISO element.
 3. Run `pwsh -NoProfile -File compliance/tools/Test-Compliance.ps1`, then
    open a PR. The diff shows exactly which controls, titles, mappings and

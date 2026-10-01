@@ -27,6 +27,7 @@
             Evidence       = @('doc:PROC-CHANGE', 'doc:REF-CICD')
             Gaps           = @(
                 @{ Id = 'GAP-CM-PORTAL'; Description = 'The owner could still change resources in the portal or CLI (policy, not technology, prevents it).'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53'); Remediation = 'Owner decision (future state): pipeline managed identity holds write access; humans become Reader. Until then drift detection (GAP-CA-DRIFT) detects out-of-band changes.' }
+                @{ Id = 'GAP-CM-RESOURCE-LOCKS'; Description = 'No Azure Resource Manager locks: nothing but permissions stops a storage account (or its resource group) being deleted by mistake. CIS Foundations 9.3.9/9.3.10 and Storage Services 16.14/16.15 recommend delete (and considering read-only) locks; found 2026-09-30 while cataloguing CIS v6.0.0.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('CIS-AZURE'); Remediation = 'Phase C4: decide by PR whether to add CanNotDelete locks (azurerm_management_lock) on production storage accounts. Trade-off: a lock also blocks Terraform''s own deletes, so a resource replacement or disaster-recovery drill would first need a PR that lifts the lock. Once assessed, CM-5 can claim those four CIS recommendations with an evidenced Mappings entry.' }
             )
         }
         @{

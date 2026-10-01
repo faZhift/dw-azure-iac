@@ -16,7 +16,7 @@ The sources live in compliance/sources/ (committed; the default folder). To
 refresh, replace a file there with the publisher's new version and re-run.
 The folder must hold the files listed in SOURCES (download them from the URLs
 shown). Python 3 standard library, plus PyMuPDF (`pip install pymupdf`) for
-the one PDF source, the PCI DSS standard. Every file's SHA-256 is recorded in the catalog it feeds, so anyone
+the PDF sources (PCI DSS, ITU-T X.1631, the CIS benchmarks). Every file's SHA-256 is recorded in the catalog it feeds, so anyone
 can prove the catalog came from the untampered original.
 """
 import argparse, datetime, hashlib, json, os, re, sys, zipfile
@@ -24,6 +24,10 @@ import xml.etree.ElementTree as ET
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(REPO, 'compliance', 'catalogs')
+
+CIS_BENCHMARK_LICENSE = ('CC BY-NC-SA 4.0 (CIS terms for free PDF use): recommendation titles are reproduced with attribution to the '
+                         'Center for Internet Security, for non-commercial use. The PDF is kept in compliance/sources/ for internal use '
+                         'only while the repository is private (CIS: never host a benchmark on a third-party site)')
 
 SOURCES = {
     '800-53': dict(file='NIST_SP-800-53_rev5_catalog-min.json', publisher='NIST',
@@ -67,16 +71,23 @@ SOURCES = {
         license='AICPA; download needs a free AICPA account (the owner downloads it). Only criterion-to-control pairs are used; '
                 'the file is kept in compliance/sources/ for internal use only while the repository is private (see sources/README.md)',
         note='The workbook carries two inert external-link references to AICPA working copies; it is read as data only.'),
-    'cis-meta': dict(file='azure-policy-metadata-cis-azure-2.0.0.json', publisher='Microsoft (Azure Policy metadata; CIS content)',
-        title='CIS Microsoft Azure Foundations Benchmark v2.0.0 recommendations as published in Azure Policy metadata (read-only API export)',
-        url='https://management.azure.com/providers/Microsoft.PolicyInsights/policyMetadata',
-        license='Recommendation titles are CIS content (CIS Benchmarks: CC BY-NC-SA 4.0, non-commercial use with attribution)'),
+    'cis-f6': dict(file='CIS_Microsoft_Azure_Foundations_Benchmark_v6.0.0.pdf', publisher='Center for Internet Security',
+        title='CIS Microsoft Azure Foundations Benchmark v6.0.0 (downloaded by the owner)',
+        url='https://www.cisecurity.org/benchmark/azure', license=CIS_BENCHMARK_LICENSE),
+    'cis-db2': dict(file='CIS_Microsoft_Azure_Database_Services_Benchmark_v2.0.0.pdf', publisher='Center for Internet Security',
+        title='CIS Microsoft Azure Database Services Benchmark v2.0.0 (downloaded by the owner; section 9 Azure SQL Database used)',
+        url='https://www.cisecurity.org/benchmark/azure', license=CIS_BENCHMARK_LICENSE),
+    'cis-st2': dict(file='CIS_Microsoft_Azure_Storage_Services_Benchmark_v2.0.0.pdf', publisher='Center for Internet Security',
+        title='CIS Microsoft Azure Storage Services Benchmark v2.0.0 (downloaded by the owner; sections 10 Blob Storage and 16 Storage Accounts used)',
+        url='https://www.cisecurity.org/benchmark/azure', license=CIS_BENCHMARK_LICENSE),
+    'cis-map': dict(file='CIS_Controls_v8.1_Mapping_to_NIST_SP_800_53_Rev5___All_Baselines.xlsx', publisher='Center for Internet Security',
+        title='CIS Controls v8.1 Mapping to NIST SP 800-53 Rev. 5, all baselines (downloaded by the owner)',
+        url='https://www.cisecurity.org/insights/white-papers/cis-controls-v8-1-mapping-to-nist-sp-800-53-rev-5',
+        license='CC BY-NC-ND 4.0. Only safeguard-to-control pairs are used; no CIS Controls text is reproduced. The file is kept in '
+                'compliance/sources/ for internal use only while the repository is private'),
     'az-53': dict(file='azure-initiative-nist-800-53-r5.json', publisher='Microsoft',
         title='Azure Policy built-in initiative NIST SP 800-53 Rev. 5 (policy-to-control groups; read-only export)',
         url='https://learn.microsoft.com/azure/governance/policy/samples/nist-sp-800-53-r5', license='Microsoft built-in policy metadata'),
-    'az-cis': dict(file='azure-initiative-cis-azure-2.0.0.json', publisher='Microsoft',
-        title='Azure Policy built-in initiative CIS Microsoft Azure Foundations Benchmark v2.0.0 (read-only export)',
-        url='https://learn.microsoft.com/azure/governance/policy/samples/cis-azure-2-0-0', license='Microsoft built-in policy metadata'),
     'az-27017': dict(file='azure-initiative-iso27017-2015.json', publisher='Microsoft',
         title='Azure Policy built-in initiative ISO/IEC 27017 2015 (read-only export)',
         url='https://learn.microsoft.com/azure/governance/policy/samples/', license='Microsoft built-in policy metadata'),
@@ -104,7 +115,8 @@ MCSB_DOMAINS = {
 }
 RETRIEVED = {  # when each source file was downloaded; a refresh updates only the files it replaces
     **{k: '2026-09-29' for k in ('800-53', '800-171', 'csf-oscal', 'csf-refs', 'iso', 'hipaa-list', 'hipaa-map', 'soc2-map', 'pci-std')},
-    **{k: '2026-09-30' for k in ('cis-meta', 'az-53', 'az-cis', 'az-27017', 'az-27001-2013', 'x1631', 'pf-27701', 'pf-53')},
+    **{k: '2026-09-30' for k in ('az-53', 'az-27017', 'az-27001-2013', 'x1631', 'pf-27701', 'pf-53',
+                                 'cis-f6', 'cis-db2', 'cis-st2', 'cis-map')},
 }
 # Edition currency: is each catalog built on the newest edition its publisher
 # has released? Reviewed by hand (a person reads the publisher's page; this
@@ -133,9 +145,12 @@ EDITIONS = {
         evidence='https://www.federalregister.gov/documents/2025/01/06/2024-30983/hipaa-security-rule-to-strengthen-the-cybersecurity-of-electronic-protected-health-information'),
     'FERPA': dict(catalogued='34 CFR Part 99 as in force', latest='Same (last amended 2017-03-21, per eCFR)', checked='2026-09-30', current=True,
         evidence='https://www.ecfr.gov/current/title-34/subtitle-A/part-99'),
-    'CIS-AZURE': dict(catalogued='CIS Microsoft Azure Foundations Benchmark v2.0.0', latest='v6.0.0 (2026-04-19)', checked='2026-09-30', current=False,
-        gap='GAP-PL-CIS-V6', evidence='https://www.cisecurity.org/benchmark/azure',
-        measured='Azure Policy measures v2.0.0 (assigned). Its newest CIS initiative is v3.0.0, and Microsoft publishes only part of it (72 metadata entries)'),
+    'CIS-AZURE': dict(catalogued='CIS Microsoft Azure Foundations Benchmark v6.0.0, plus the sections for services in use of the Database Services '
+                                 'and Storage Services benchmarks v2.0.0',
+        latest='Foundations v6.0.0 (2026-04-19); Database Services and Storage Services v2.0.0', checked='2026-09-30', current=True,
+        evidence='https://www.cisecurity.org/benchmark/azure',
+        measured='Azure Policy can measure only Foundations v2.0.0 (assigned). Its newest CIS initiative is v3.0.0, and Microsoft publishes only '
+                 'part of it (72 metadata entries); none exists for v6.0.0 or the service benchmarks'),
     'ISO27017': dict(catalogued='ISO/IEC 27017:2015 (ITU-T X.1631 07/2015)', latest='ISO/IEC 27017:2026, edition 2 (2026-07-27), also published as ITU-T X.1631 (12/2025); both are sold only',
         checked='2026-09-30', current=False, gap='GAP-PL-ISO27017-2026', evidence='https://webstore.iec.ch/en/publication/115400',
         measured='Azure Policy measures ISO/IEC 27017 2015 (no newer initiative)'),
@@ -691,24 +706,98 @@ def main():
         return {c for pol in groups.get(gid, ()) for c in pol_to_53.get(pol, ())}
     az_sources = [src['az-53'][1]]
 
-    # ---- CIS Microsoft Azure Foundations Benchmark v2.0.0 ---------------------
-    meta = json.load(open(src['cis-meta'][0], encoding='utf-8'))
-    cis_groups = initiative('az-cis', 'CIS_Azure_2.0.0_')
-    sections = {'1': 'Identity and access management', '2': 'Microsoft Defender', '3': 'Storage accounts', '4': 'Database services',
-                '5': 'Logging and monitoring', '6': 'Networking', '7': 'Virtual machines', '8': 'Key Vault', '9': 'App Service', '10': 'Miscellaneous'}
-    unknown = sorted(set(cis_groups) - {r['id'] for r in meta['recommendations']}, key=sort_key)
-    if unknown:
-        fail(f'Azure CIS initiative groups not in the metadata list: {unknown}')
-    cis = []
-    for r in meta['recommendations']:
-        h = hub_list(via_policy(cis_groups, r['id']), r['id'])
-        cis.append({'id': r['id'], 'title': r['title'], 'group': f"{r['id'].split('.')[0]}. {sections[r['id'].split('.')[0]]}", 'hub': h}
-                   | ({'via': 'Azure Policy: shared policy definitions in the CIS v2.0.0 and NIST SP 800-53 Rev. 5 initiatives'} if h else {}))
-    write('CIS-AZURE', 'CIS Microsoft Azure Foundations Benchmark v2.0.0', [src['cis-meta'][1], src['az-cis'][1]] + az_sources, cis,
-          f"All {len(cis)} recommendations with CIS's own titles (CC BY-NC-SA 4.0, attributed to the Center for Internet Security). "
-          'Measured directly by the report-only Azure Policy assignment pa-iaclab-audit-cis-azure-2-0-0. '
-          "Hub is TWO hops via Azure Policy: a recommendation links to the 800-53 controls whose group in Microsoft's 800-53 initiative "
-          'contains the same policy definition. Recommendations Azure has no policy for need a direct assessment.')
+    # ---- CIS Microsoft Azure benchmarks ------------------------------------------
+    # Foundations v6.0.0 in full, plus the Service Category Benchmark sections
+    # for services this environment runs (CIS: apply a service benchmark only
+    # to services in use). Hub = two hops, both published by CIS: each
+    # recommendation's CIS Controls v8 safeguards, then CIS's own v8.1 to
+    # 800-53 mapping (CIS kept the v8 safeguard numbers in v8.1).
+    cis_rows = xlsx_rows(src['cis-map'][0])['All CIS Controls & Safeguards']
+    safeguard_53, safeguard_title, seq, prev = {}, {}, {}, None
+    for r in cis_rows[1:]:
+        if not r.get('C'):
+            continue   # a whole-Control heading row, or its description
+        ctl, title = r['B'].strip(), r['F'].strip()
+        if (ctl, title) != prev:   # next safeguard: number it by its order within its Control
+            seq[ctl] = seq.get(ctl, 0) + 1
+            prev = (ctl, title)
+        sid = f'{ctl}.{seq[ctl]}'
+        if float(sid) != float(r['C']):   # Excel stores 4.10 as the number 4.1; the order disambiguates, this verifies
+            fail(f'CIS mapping: safeguard {sid} ({title}) is numbered {r["C"]} in the workbook - rows out of order?')
+        safeguard_title[sid] = title
+        safeguard_53.setdefault(sid, set()).update([r['L']] if r.get('L') else [])
+    if len(safeguard_title) != 153:
+        fail(f'CIS Controls v8.1 has 153 safeguards; the mapping lists {len(safeguard_title)}')
+
+    def control_level_hub(control, rec_id):
+        """800-53 controls for a recommendation that cites a whole CIS Control instead of a safeguard: none.
+        CIS maps only safeguards to 800-53, and its methodology leans to under-mapping. The union of a
+        Control's safeguards (32 controls for Control 3) would credit e.g. resource locks with encryption
+        and logging evidence, so the row needs a direct assessment instead (decided 2026-09-30)."""
+        return set()
+
+    REC = re.compile(r'^(\d+(?:\.\d+)+) (.+?) \((Automated|Manual)\)\s*$')
+    def cis_benchmark(key, label, prefix, sections):
+        doc = pymupdf.open(src[key][0])
+        toc = doc.get_toc()
+        names = {m[1]: m[2] for t in toc if t[0] == 2 and (m := re.match(r'^(\d+) (.+)$', t[1]))}
+        recs = [(m[1], m[2], t[2]) for t in toc if (m := REC.match(t[1]))]
+        headings = {t[1].strip() for t in toc if not REC.match(t[1])}   # section titles such as '3.1 Virtual Machines'
+        appendix = {t[1]: t[2] for t in toc if t[0] == 1 and t[1].startswith('Appendix')}
+        p0 = appendix['Appendix: CIS Controls v8 Unmapped Recommendations']
+        unmapped = ''.join(doc[p - 1].get_text() for p in range(p0, min(v for v in appendix.values() if v > p0)))
+        out = []
+        for i, (rid, title, page) in enumerate(recs):
+            top = rid.split('.')[0]
+            if sections and top not in sections:
+                continue
+            end = recs[i + 1][2] if i + 1 < len(recs) else appendix['Appendix: Summary Table']
+            text = ''.join(doc[p - 1].get_text() for p in range(page, end + 1))
+            text = text[text.find(rid + ' '):]
+            if i + 1 < len(recs) and ('\n' + recs[i + 1][0] + ' ') in text:
+                text = text[:text.find('\n' + recs[i + 1][0] + ' ')]
+            v8 = re.search(r'CIS Controls:.*?\nv8\s*\n(.*?)(?:\nv7\s*\n|$)', text, re.S)
+            if not v8:
+                fail(f'{label} {rid}: no CIS Controls v8 table')
+            table = []
+            for line in v8[1].split('\n'):   # the table ends at the next section heading or the MITRE ATT&CK table
+                if line.strip() in headings or line.startswith('MITRE ATT&CK'):
+                    break
+                table.append(line)
+            pairs = re.findall(r'(?m)^(\d{1,2}\.\d{1,2}) (\S.*?)\s*$', '\n'.join(table))
+            cited = [s for s, _ in pairs]
+            whole = re.findall(r'(?m)^(\d{1,2}) [A-Z]', '\n'.join(table))
+            for s, t in pairs:   # the benchmark's v8 title must start like CIS's v8.1 title (same safeguard, same number)
+                if s != '0.0' and s in safeguard_title and not safeguard_title[s].lower().startswith(t.lower()[:15]):
+                    fail(f'{label} {rid}: safeguard {s} is titled {t!r} here but {safeguard_title[s]!r} in CIS Controls v8.1')
+            if cited == ['0.0']:   # CIS's own marker: deliberately mapped to no safeguard
+                out.append({'id': prefix + rid, 'title': re.sub(r'\s+', ' ', title), 'group': f'{label}: {top}. {names[top]}',
+                            'hub': [], 'via': 'CIS marks it "Explicitly Not Mapped" to CIS Controls v8'})
+                continue
+            for s in cited:
+                if s not in safeguard_title:
+                    fail(f'{label} {rid}: cites safeguard {s}, not in CIS Controls v8.1')
+            if not cited and not whole and f'{rid} ' not in unmapped:
+                fail(f'{label} {rid}: cites no safeguard, yet is not in the benchmark\'s unmapped appendix')
+            h = set().union(*(safeguard_53[s] for s in cited)) | set().union(*(control_level_hub(c, rid) for c in whole))
+            h = hub_list(h, f'{label} {rid}')
+            via = ('CIS: safeguard' + ('s ' if len(cited) > 1 else ' ') + ', '.join(cited) +
+                   " of CIS Controls v8, then CIS's v8.1 to 800-53 mapping" if cited else
+                   'CIS cites the whole CIS Control ' + ', '.join(whole) + ', not a safeguard; CIS maps only safeguards to 800-53')
+            out.append({'id': prefix + rid, 'title': re.sub(r'\s+', ' ', title),
+                        'group': f'{label}: {top}. {names[top]}', 'hub': h, 'via': via})
+        return out
+    cis = (cis_benchmark('cis-f6', 'Foundations v6.0.0', '', None) +
+           cis_benchmark('cis-db2', 'Database Services v2.0.0', 'DB-', {'9'}) +
+           cis_benchmark('cis-st2', 'Storage Services v2.0.0', 'ST-', {'10', '16'}))
+    write('CIS-AZURE', 'CIS Microsoft Azure Benchmarks: Foundations v6.0.0 + Database and Storage Services v2.0.0 (sections in use)',
+          [src['cis-f6'][1], src['cis-db2'][1], src['cis-st2'][1], src['cis-map'][1]], cis,
+          f'{len(cis)} recommendations with CIS\'s own titles (CC BY-NC-SA 4.0, attributed to the Center for Internet Security): '
+          'all of Foundations v6.0.0, plus Database Services section 9 (Azure SQL Database, IDs DB-) and Storage Services sections 10 '
+          '(Blob Storage) and 16 (Storage Accounts, IDs ST-). CIS applies a service benchmark only to services in use; adding a service '
+          '(e.g. virtual machines) means adding its section here. Hub is TWO hops, both published by CIS: the CIS Controls v8 '
+          'safeguards each recommendation cites, then CIS\'s CIS Controls v8.1 to NIST SP 800-53 Rev. 5 mapping. '
+          'Azure Policy still measures Foundations v2.0.0 (assignment pa-iaclab-audit-cis-azure-2-0-0).')
 
     # ---- ISO/IEC 27017:2015 (ITU-T X.1631) -------------------------------------
     doc = pymupdf.open(src['x1631'][0])
