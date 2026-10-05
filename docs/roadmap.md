@@ -390,7 +390,6 @@ Evidence reaches auditors as one private, time-limited link.
 
 | Item | Why | Notes |
 |---|---|---|
-| Terraform 1.16.2 → 1.16.4 | Bug fixes, two touching features we use (`removed` blocks, `import`) | Waiting for the winget catalog (still 1.16.2 on 2026-09-28). Then: winget upgrade on the PC, and a PR changing `terraformVersion` - see `docs/01-cicd-setup.md`, "Upgrading Terraform" |
 | Nightly drift detection | A scheduled, read-only `terraform plan` of every root that flags any difference from the code - enforces "only Terraform changes things" before the portal is locked down | Discussed 2026-09-28 |
 | A second pipeline agent (or a cloud-hosted fallback) | This PC is the only agent - the one piece that doesn't survive a single failure | Deferred since 06r |
 | Pipeline identity: a managed identity instead of the owner's `az login` | Future state; the owner stays owner/creator of everything for now | Deferred by the owner |
