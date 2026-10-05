@@ -819,7 +819,7 @@ stages:
           steps:
             - pwsh: |
                 $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
-                $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name)
+                $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
                 $values = [ordered]@{}
                 $missing = @()
                 foreach ($n in $names) {
@@ -911,7 +911,7 @@ stages:
                     artifact: tfplan-Prod
                   - pwsh: |
                       $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
-                      $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name)
+                      $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
                       $values = [ordered]@{}
                       $missing = @()
                       foreach ($n in $names) {
@@ -939,7 +939,7 @@ stages:
                       Set-Location "$(prodDir)"
                       $vault = terraform output -raw key_vault_name
                       $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
-                      $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name) + @('sql-connection-string')
+                      $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
                       $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)
                       if ($LASTEXITCODE -ne 0) { Write-Host "##vso[task.logissue type=warning]Could not list the secrets in $vault."; exit 0 }
                       $extra = @($inVault | Where-Object { $_ -and $_ -notin $known })
@@ -1078,7 +1078,7 @@ stages:
         steps:
           - pwsh: |
               $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
-              $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name)
+              $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
               $values = [ordered]@{}
               $missing = @()
               foreach ($n in $names) {
@@ -1170,7 +1170,7 @@ stages:
                   artifact: tfplan-ProdDR
                 - pwsh: |
                     $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
-                    $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name)
+                    $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
                     $values = [ordered]@{}
                     $missing = @()
                     foreach ($n in $names) {
@@ -1198,7 +1198,7 @@ stages:
                     Set-Location "$(prodDrDir)"
                     $vault = terraform output -raw key_vault_name
                     $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
-                    $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name) + @('sql-connection-string')
+                    $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
                     $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)
                     if ($LASTEXITCODE -ne 0) { Write-Host "##vso[task.logissue type=warning]Could not list the secrets in $vault."; exit 0 }
                     $extra = @($inVault | Where-Object { $_ -and $_ -notin $known })

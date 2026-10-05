@@ -204,7 +204,7 @@ def secrets_gather(ind):
     envblock = (f'{ind}  env:\n' + envmap) if envmap else ''
     return (f'''{ind}- pwsh: |
 {ind}    $file = Join-Path "$(System.DefaultWorkingDirectory)" "{SECRETS_FILE}"
-{ind}    $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name)
+{ind}    $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
 {ind}    $values = [ordered]@{{}}
 {ind}    $missing = @()
 {ind}    foreach ($n in $names) {{
@@ -234,7 +234,7 @@ def secrets_drift(dirvar, ind):
 {ind}    Set-Location "$({dirvar})"
 {ind}    $vault = terraform output -raw key_vault_name
 {ind}    $file = Join-Path "$(System.DefaultWorkingDirectory)" "{SECRETS_FILE}"
-{ind}    $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties.Name) + @('sql-connection-string')
+{ind}    $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
 {ind}    $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)
 {ind}    if ($LASTEXITCODE -ne 0) {{ Write-Host "##vso[task.logissue type=warning]Could not list the secrets in $vault."; exit 0 }}
 {ind}    $extra = @($inVault | Where-Object {{ $_ -and $_ -notin $known }})
