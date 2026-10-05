@@ -175,10 +175,15 @@ No PRs, no pipeline. Your local git clone and Azure itself are fine.
   ```powershell
   cd terraform/environments/prod-dr      # the root being changed
   terraform init -reconfigure `
-    -backend-config="resource_group_name=rg-iaclab-tfstate" `
-    -backend-config="storage_account_name=stiaclabtfstated4zp8b" `
-    -backend-config="container_name=tfstate" `
+    -backend-config="resource_group_name=rg-iaclab-tfstate-cnc" `
+    -backend-config="storage_account_name=stiaclabtfstatecnc" `
+    -backend-config="container_name=tfstate-cnc" `
     -backend-config="key=prod-dr.tfstate"
+  # Use the root's HOME (terraform/shared/README.md, "Changing any of
+  # them"): West US chain -> rg-iaclab-tfstate-wus / stiaclabtfstatewus /
+  # tfstate-wus; region-less roots -> rg-iaclab-tfstate /
+  # stiaclabtfstated4zp8b / tfstate. The old copies of moved files in
+  # tfstate are frozen backups - never init against them.
   terraform plan -out=breakglass.tfplan   # read it carefully
   terraform apply breakglass.tfplan
   ```

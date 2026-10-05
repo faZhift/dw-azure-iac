@@ -1,0 +1,42 @@
+# modules/evidence — one copy of the compliance evidence store
+
+Roadmap C3. Called twice, once per regional shared root, so each
+region's copy lives and fails with its own region:
+
+| Caller | Resource group | Storage account | Region |
+|---|---|---|---|
+| [`shared/wus`](../../shared/wus/main.tf) | `rg-iaclab-evidence-wus` | `stiaclabevidencewus` | West US |
+| [`shared/cnc`](../../shared/cnc/main.tf) | `rg-iaclab-evidence-cnc` | `stiaclabevidencecnc` | Canada Central |
+
+Both have one private container, `compliance-evidence`. What goes in it
+and why: [compliance/README.md](../../../compliance/README.md),
+"Evidence storage".
+
+## What each copy enforces
+
+| Setting | Value | Why |
+|---|---|---|
+| Version-level immutability | 365 days, **Unlocked** | A snapshot can't be changed or deleted for a year after it's written, by anyone, including an Owner (NIST AU-9, protection of audit information). Unlocked: the owner can still shorten or remove the policy by PR. Locking is a separate, one-way decision. |
+| Shared keys | Off | Identity-only access. Auditor links are user-delegation SAS (shared access signatures) signed with the owner's Entra ID identity, valid at most 7 days. |
+| Versioning, soft delete (7 days) | On | Versioning is required by the immutability policy; soft delete covers anything outside it (CIS Storage Services benchmark). |
+| Infrastructure encryption | On | A second encryption layer at rest; free; settable only at creation. |
+| Redundancy | LRS (locally redundant) | The other copy is in another region; zone or geo redundancy would add cost, not coverage. |
+| Public network access | On | Auditors open their link from their own network. Every request still needs a signed link or an Entra ID identity, and is logged. |
+| Diagnostic setting `diag-to-log-iaclab-platform-wus` | StorageRead, StorageWrite, StorageDelete | Read records every page an auditor opens, and through which link. Only publishes and auditor visits touch these accounts, so the volume is tiny. |
+| Delete lock `lock-iaclab-cannotdelete` | When the caller's `storage_delete_locks` is true | Same rule as the state and flow-log accounts: turning it off needs the owner's manual verification in the pipeline. |
+| Storage Blob Data Contributor | On the container, for whoever runs Terraform | The pipeline (running as the owner) uploads snapshots; the owner signs auditor links. A link never grants more than its signer holds, and links are read-only. |
+
+## Why not one account replicated to the other
+
+Azure object replication (used for Terraform state) can't be combined
+with immutability on the receiving side: Microsoft documents that
+replicated updates can fail against an immutable destination. So the
+pipeline uploads every snapshot to both accounts directly.
+
+## Deleting it
+
+Not possible on purpose. `prevent_destroy` stops Terraform, the lock
+stops every other tool, and Azure refuses to delete an account holding
+snapshots still inside their retention period. Retiring a copy means
+removing its lock and its immutability policy by PR first, then waiting
+out (or, while the policy is Unlocked, deleting) the retention.

@@ -60,14 +60,17 @@ not in the YAML itself - see [docs/01-cicd-setup.md](../docs/01-cicd-setup.md)).
 ## Working on an environment locally
 
 Same backend the pipeline uses for that environment - initialize it the
-same way, with the state storage's names and that environment's own state key:
+same way, with its chain's state home and that environment's own state key
+(dev, test, prod: West US home below; prod-dr: `rg-iaclab-tfstate-cnc` /
+`stiaclabtfstatecnc` / `tfstate-cnc` - see
+[shared/README.md](shared/README.md), "Changing any of them"):
 
 ```powershell
 cd terraform/environments/dev
 terraform init `
-  -backend-config="resource_group_name=<...>" `
-  -backend-config="storage_account_name=<...>" `
-  -backend-config="container_name=tfstate" `
+  -backend-config="resource_group_name=rg-iaclab-tfstate-wus" `
+  -backend-config="storage_account_name=stiaclabtfstatewus" `
+  -backend-config="container_name=tfstate-wus" `
   -backend-config="key=dev.tfstate"
 terraform plan
 ```
@@ -84,9 +87,13 @@ locally and a `plan` the pipeline runs will agree - there's exactly one
 source of truth for what's actually deployed. Swap `dev` for `test`/`prod`
 (and the matching `key=`) to work against those instead.
 
-Current values (the state storage, created by `terraform/shared/state`):
-`resource_group_name=rg-iaclab-tfstate`, `storage_account_name=stiaclabtfstated4zp8b`,
-`container_name=tfstate`.
+State storage is created by `terraform/shared/state`. Each chain keeps
+its state in its own region (since 2026-10-01): dev, test and prod in
+`rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` / `tfstate-wus` (shown
+above); prod-dr in `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` /
+`tfstate-cnc`. The old copies in `rg-iaclab-tfstate` /
+`stiaclabtfstated4zp8b` / `tfstate` are frozen backups - never use them
+for these environments.
 
 ## Tearing an environment down
 

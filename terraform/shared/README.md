@@ -13,8 +13,8 @@ DNS alias).
 |---|---|---|---|
 | [`state/`](state/README.md) | `bootstrap.tfstate` (the name from its bootstrap days) | Terraform state storage: primary account, two replicas, object replication, data-plane roles, their audit settings | **All three** (North Central US, West US, Canada Central): replication is cross-region by nature |
 | [`subscription/`](subscription/README.md) | `shared-subscription.tfstate` | Cost budget, the subscription Activity Log setting | None; subscription-wide |
-| [`wus/`](wus/README.md) | `shared-wus.tfstate` | `NetworkWatcher_westus`, the platform log workspace `log-iaclab-platform-wus` | West US only |
-| [`cnc/`](cnc/README.md) | `shared-cnc.tfstate` | `NetworkWatcher_canadacentral` | Canada Central only |
+| [`wus/`](wus/README.md) | `shared-wus.tfstate` | `NetworkWatcher_westus`, the platform log workspace `log-iaclab-platform-wus`, the West US copy of the compliance evidence store (`stiaclabevidencewus`, module [`evidence`](../modules/evidence/README.md)) | West US only |
+| [`cnc/`](cnc/README.md) | `shared-cnc.tfstate` | `NetworkWatcher_canadacentral`, the Canada Central copy of the compliance evidence store (`stiaclabevidencecnc`) | Canada Central only |
 | [`sqlalias/`](sqlalias/README.md) | `shared-sqlalias.tfstate` | Prod's fixed database address, the DNS alias `sqlalias-iaclab-prod`, and which server it points at (added in stage 06b) | None at plan time: `azapi` actions, never read back |
 
 ## How the pipeline uses them
@@ -41,14 +41,23 @@ approval. Never `terraform apply` from a PC. A local **plan** is fine
 for checking (read-only):
 
 ```powershell
-cd terraform/shared/wus     # or state, subscription, cnc
+cd terraform/shared/wus
 terraform init -reconfigure `
-  -backend-config="resource_group_name=rg-iaclab-tfstate" `
-  -backend-config="storage_account_name=stiaclabtfstated4zp8b" `
-  -backend-config="container_name=tfstate" `
-  -backend-config="key=shared-wus.tfstate"   # state/ uses key=bootstrap.tfstate
+  -backend-config="resource_group_name=rg-iaclab-tfstate-wus" `
+  -backend-config="storage_account_name=stiaclabtfstatewus" `
+  -backend-config="container_name=tfstate-wus" `
+  -backend-config="key=shared-wus.tfstate"
 terraform plan -lock=false
 ```
+
+Each root's state is in its chain's home (see
+[state/README.md](state/README.md), "State follows its failure domain"):
+
+| Root | Resource group / account / container | Key |
+|---|---|---|
+| `wus/` | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` / `tfstate-wus` | `shared-wus.tfstate` |
+| `cnc/` | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` / `tfstate-cnc` | `shared-cnc.tfstate` |
+| `state/`, `subscription/`, `sqlalias/` | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` / `tfstate` | `bootstrap.tfstate`, `shared-subscription.tfstate`, `shared-sqlalias.tfstate` |
 
 ## Referencing each other without depending on each other
 

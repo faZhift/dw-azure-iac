@@ -1,6 +1,7 @@
 # Canada Central shared infrastructure: the region's Network Watcher,
 # used by the pre-staged Disaster Recovery copy of prod
-# (environments/prod-dr). One of four "shared" roots - see
+# (environments/prod-dr), and the Canada Central copy of the compliance
+# evidence store. One of four "shared" roots - see
 # terraform/shared/README.md. Touches only Canada Central.
 # Changed only through pull requests.
 
@@ -48,4 +49,31 @@ import {
 import {
   to = azurerm_network_watcher.cnc
   id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-networkwatcher-cnc/providers/Microsoft.Network/networkWatchers/NetworkWatcher_canadacentral"
+}
+
+# ---------------------------------------------------------------------
+# Compliance evidence store, Canada Central copy (roadmap C3; module
+# terraform/modules/evidence). The pipeline uploads every deploy's
+# evidence snapshot here and to the West US copy; auditors get a
+# time-limited read-only link (scripts/New-AuditorLink.ps1).
+# ---------------------------------------------------------------------
+
+locals {
+  # CanNotDelete lock on this region's evidence account (owner's rule:
+  # any PR that turns it off waits for manual verification).
+  storage_delete_locks = true
+}
+
+module "evidence" {
+  source = "../../modules/evidence"
+
+  workload_name              = "iaclab"
+  location                   = "canadacentral"
+  location_short             = "cnc"
+  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string, not a data source: planning Canada Central never reads West US
+  storage_delete_lock        = local.storage_delete_locks
+}
+
+output "evidence_url" {
+  value = module.evidence.evidence_url
 }
