@@ -210,7 +210,12 @@ def secrets_gather(ind):
 {ind}    foreach ($n in $names) {{
 {ind}        $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
 {ind}        $v = [Environment]::GetEnvironmentVariable($var)
-{ind}        if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) {{ $missing += "$n ($var)" }} else {{ $values[$n] = $v }}
+{ind}        # Say WHY it's unusable (never the value itself): not set at all,
+{ind}        # set but empty, or Azure DevOps left the macro unresolved.
+{ind}        if ($null -eq $v) {{ $missing += "$n ($var not set)" }}
+{ind}        elseif ($v -eq ('$' + '(' + $var + ')')) {{ $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }}
+{ind}        elseif ($v.Trim() -eq '') {{ $missing += "$n ($var is empty)" }}
+{ind}        else {{ $values[$n] = $v }}
 {ind}    }}
 {ind}    if ($missing.Count) {{
 {ind}        Write-Host "##vso[task.logissue type=error]Declared in {SECRETS_FILE} but no value in the variable group {SECRETS_GROUP}: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
