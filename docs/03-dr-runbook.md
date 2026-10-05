@@ -131,9 +131,15 @@ still be rebuilt in West US (data loss up to about 1 hour).
 
 ## What's been proven, and when
 
+Every drill so far ran with **both regions up**: a regional outage can't be
+staged on demand. The ✅ rows prove the mechanics; the ⚠️ rows are the
+parts only a real outage can confirm.
+
 | Path | Proven? |
 |---|---|
-| Geo-restore West US → Canada Central | ✅ build 57 (2026-09-27): 48m42s; drill 1, build 69 (2026-09-28): 47m46s |
+| Geo-restore West US → Canada Central | ✅ build 57 (2026-09-27): 48m42s; drill 1, build 69 (2026-09-28): 47m46s - both with West US up |
+| Geo-restore while West US is down | ⚠️ can't be drilled. Low risk: it's Microsoft's documented recovery for a regional outage, and it reads the geo-backup copies in East US (West US's pair), not the West US server |
+| Failover PR plans with West US unreachable | ⚠️ can't be drilled. By design: `prod-dr` and `shared/sqlalias` name West US resources only as ID strings; their `data` lookups read only Canada Central's Network Watcher, the signed-in identity and the admin's public IP address, so planning never calls West US |
 | Login through prod's alias | ✅ 2026-09-27 (06b); the pipeline's DNS check since build 67 |
 | Login through the drill alias (pipeline check) | ✅ drill 1, build 69 |
 | Geo backups on a Canada Central database (stored in Canada East, outside the allowed regions) | ✅ drill 1, build 69: requested and current `Geo` |
