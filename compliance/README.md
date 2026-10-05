@@ -42,9 +42,41 @@ can't disagree with each other or with the code.
 - Every run rebuilds the evidence site from that exact commit and publishes it
   as the pipeline artifact `compliance-site`. Generated documents (inventory,
   change log, plan of action, SSP) are never edited.
-- Phase C3 publishes the site to private, versioned storage in Azure; an
+- Phase C3 publishes the site to private, immutable storage in Azure; an
   auditor then receives a single time-limited link to `index.html`, which
   passes its access token on to every document link.
+
+## Evidence storage
+
+An auditor doesn't test the system as it is today: they sample points in
+time across the audit period (a SOC 2 Type II covers 6-12 months; PCI
+DSS and ISO 27001 cycles are annual). The pipeline artifact above is
+deleted with its run after 30 days (Azure DevOps retention), any project
+administrator can delete it, and an auditor would need an account in the
+project to see it. So each deploy's site is also kept as a dated
+**snapshot** (`<date>-build<id>-<commit>/`) in two storage accounts:
+
+| | West US | Canada Central |
+|---|---|---|
+| Account | `stiaclabevidencewus` | `stiaclabevidencecnc` |
+| Container | `compliance-evidence` | `compliance-evidence` |
+
+- **Immutable for 365 days** (write once, read many; PCI DSS's audit-
+  history minimum): nobody, including an Owner, can change or delete a
+  snapshot during that time. The policy is Unlocked, so the owner can
+  still extend or remove it by PR.
+- **Two regions, uploaded separately**, so publishing and auditor access
+  survive either region being down.
+- **Every read is logged** (StorageRead to `log-iaclab-platform-wus`), so
+  you can see exactly which pages an auditor opened.
+- **Access is identity-only**: no shared keys. An auditor link is a
+  read-only user-delegation link signed with the owner's identity, valid
+  at most 7 days.
+
+Built in two parts: the storage (module
+[`terraform/modules/evidence`](../terraform/modules/evidence/README.md)),
+then the pipeline stage that publishes snapshots with the Azure Policy
+compliance results and the script that makes auditor links.
 
 ## Gaps are recorded, not hidden
 

@@ -1,5 +1,6 @@
 # West US shared infrastructure: the region's Network Watcher (used by
-# dev, test and prod) and the platform log workspace. One of four
+# dev, test and prod), the platform log workspace and the West US copy
+# of the compliance evidence store. One of four
 # "shared" roots - see terraform/shared/README.md. Touches only West US,
 # so an outage in another region never blocks it, and it never blocks
 # anything outside West US. Changed only through pull requests.
@@ -121,4 +122,31 @@ import {
 
 output "platform_workspace_id" {
   value = azurerm_log_analytics_workspace.platform.id
+}
+
+# ---------------------------------------------------------------------
+# Compliance evidence store, West US copy (roadmap C3; module
+# terraform/modules/evidence). The pipeline uploads every deploy's
+# evidence snapshot here and to the Canada Central copy; auditors get a
+# time-limited read-only link (scripts/New-AuditorLink.ps1).
+# ---------------------------------------------------------------------
+
+locals {
+  # CanNotDelete lock on this region's evidence account (owner's rule:
+  # any PR that turns it off waits for manual verification).
+  storage_delete_locks = true
+}
+
+module "evidence" {
+  source = "../../modules/evidence"
+
+  workload_name              = "iaclab"
+  location                   = "westus"
+  location_short             = "wus"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+  storage_delete_lock        = local.storage_delete_locks
+}
+
+output "evidence_url" {
+  value = module.evidence.evidence_url
 }

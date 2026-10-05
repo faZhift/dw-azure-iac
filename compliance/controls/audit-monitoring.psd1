@@ -45,8 +45,8 @@
             Title          = 'Protection of audit information'
             Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Logs live in Log Analytics workspaces that only Azure RBAC can read or purge; the workspaces and their settings are Terraform-managed, so any change to logging is a reviewed PR.'
-            Evidence       = @('repo:terraform/modules/monitoring/main.tf', 'repo:terraform/shared/wus/main.tf')
+            Implementation = 'Logs live in Log Analytics workspaces that only Azure RBAC can read or purge; the workspaces and their settings are Terraform-managed, so any change to logging is a reviewed PR. Compliance evidence (dated snapshots of this site) is kept in two storage accounts, stiaclabevidencewus (West US) and stiaclabevidencecnc (Canada Central), each with a 365-day version-level immutability policy (write once, read many; Unlocked state, owner''s decision 2026-10-04): no one, including an Owner, can change or delete a snapshot during that time. Both accounts are identity-only (no shared keys), CanNotDelete-locked, and log every read, write and delete to log-iaclab-platform-wus.'
+            Evidence       = @('repo:terraform/modules/monitoring/main.tf', 'repo:terraform/shared/wus/main.tf', 'repo:terraform/modules/evidence/main.tf')
             Gaps           = @(
                 @{ Id = 'GAP-AU-IMMUTABLE'; Description = 'No immutable (write-once) copy of audit logs; an Owner could purge data.'; Blocker = 'Planned'; Cost = 'Cents/month (export to immutable blob storage; estimate to verify)'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53'); Remediation = 'Export security tables to a storage account with a time-based immutability policy; phase C4.' }
             )
@@ -56,8 +56,8 @@
             Title          = 'Audit record retention'
             Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Retention: prod, prod DR and the platform workspace 90 days; dev and test 30 days; NSG flow logs 30 days (prod) and 7 days (dev/test).'
-            Evidence       = @('repo:terraform/environments/prod/main.tf', 'repo:terraform/shared/wus/main.tf', 'doc:STD-RETENTION')
+            Implementation = 'Retention: prod, prod DR and the platform workspace 90 days; dev and test 30 days; NSG flow logs 30 days (prod) and 7 days (dev/test). Compliance evidence snapshots: 365 days, immutable, in two regions.'
+            Evidence       = @('repo:terraform/environments/prod/main.tf', 'repo:terraform/shared/wus/main.tf', 'repo:terraform/modules/evidence/main.tf', 'doc:STD-RETENTION')
             Gaps           = @(
                 @{ Id = 'GAP-AU-RETENTION'; Description = 'Audit logs are kept 90 days; PCI DSS requires 12 months (3 months immediately available).'; Blocker = 'Planned'; Cost = 'Under $1/month at this volume (retention beyond the included 31 days is about $0.10/GB/month; estimate to verify)'; RequiredBy = @('PCI-DSS', 'SOC2', 'HIPAA'); Remediation = 'Raise security-relevant tables to 365 days (archive tier after 90) in phase C4.' }
             )

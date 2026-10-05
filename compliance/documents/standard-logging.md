@@ -15,6 +15,7 @@ added. Performance telemetry is left out to keep the audit signal clean.
 |---|---|---|
 | Subscription Activity Log | Administrative, Security, Policy, ServiceHealth, Alert | `log-iaclab-platform-wus` |
 | Terraform state storage, all three accounts (blob) | StorageWrite, StorageDelete - each account is the home of one chain's state, so every state write is attributable (replication's own copies are logged too) | `log-iaclab-platform-wus` |
+| Compliance evidence storage, both accounts (blob) | StorageRead, StorageWrite, StorageDelete - Read records every page an auditor opens and through which signed link; only publishes and auditor visits touch these accounts | `log-iaclab-platform-wus` |
 | SQL server (via `master`) | SQLSecurityAuditEvents (logins and every query, all databases), DevOpsOperationsAudit (Microsoft support) | environment workspace |
 | SQL databases | Errors, Deadlocks | environment workspace |
 | Key Vault | AuditEvent | environment workspace |
