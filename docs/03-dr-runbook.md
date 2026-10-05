@@ -42,6 +42,11 @@ Every step works with **any single region** down:
   North Central US, so only a simultaneous outage of North Central US
   and West US would stop the alias move
   ([02-break-glass.md](02-break-glass.md)).
+- Application secrets never depend on one region: each is entered once in
+  Azure DevOps and written to both prod vaults by the pipeline, so
+  prod-dr's vault already holds every secret prod has before any outage
+  (roadmap R2; [01-cicd-setup.md](01-cicd-setup.md), "Application
+  secrets (prod)").
 - A PR's changed folders decide which chains run. So a failover PR that
   touches only `prod-dr/` and `shared/sqlalias/` never plans West US.
 

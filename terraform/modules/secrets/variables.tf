@@ -42,3 +42,33 @@ variable "log_analytics_workspace_id" {
   description = "Workspace the vault's audit log (who read which secret, when) is sent to."
   type        = string
 }
+
+variable "declared_secrets" {
+  description = <<-EOT
+    Application secrets this vault must hold (roadmap R2), by name:
+    { "<name>" = { version = <n>, description = "<text>" } }. Names and
+    versions only - never values. prod and prod-dr both read the same
+    list (terraform/environments/prod-secrets.json), so the DR vault can
+    never be missing a secret prod has. Bump a version to rewrite the
+    value after changing it in the Azure DevOps Library.
+  EOT
+  type = map(object({
+    version     = number
+    description = string
+  }))
+  default = {}
+}
+
+variable "secret_values" {
+  description = <<-EOT
+    The values for declared_secrets, by name. EPHEMERAL: Terraform never
+    writes it to the state or the saved plan file (the plan is a
+    downloadable pipeline artifact), so it must be supplied on every
+    plan and every apply. In the pipeline it comes from the Azure DevOps
+    variable group vg-iaclab-prod-secrets.
+  EOT
+  type        = map(string)
+  default     = {}
+  ephemeral   = true
+  sensitive   = true
+}

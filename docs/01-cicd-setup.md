@@ -237,7 +237,15 @@ just re-running the pipeline.
    Also add **`BUDGET_ALERT_EMAILS`**, marked **secret** (the padlock),
    with the budget alert recipients in Terraform list form, e.g.
    `["you@example.com"]` - see `terraform/shared/subscription/README.md`.
-4. **Now** run it. `Validate` should go green immediately. `PlanDev`
+4. **Create the prod secrets variable group** (roadmap R2): **Pipelines →
+   Library → + Variable group**, name **`vg-iaclab-prod-secrets`**. Add one
+   ordinary variable so it can be saved: `SECRETS_README` =
+   `values for terraform/environments/prod-secrets.json`. Leave **"Allow
+   access to all pipelines"** off. The first run that uses it stops with
+   **"This pipeline needs permission to access a resource"**: click
+   **View → Permit**. Application secret values go here, never into a
+   vault by hand - see "Application secrets (prod)" below.
+5. **Now** run it. `Validate` should go green immediately. `PlanDev`
    onward will only go green once the agent (`.\run-clean.cmd`) is
    running and listening, and Step 5's `az login` is done.
 
@@ -332,6 +340,55 @@ az repos pr create --source-branch <branch-name> --target-branch main `
    doesn't start a deploy either.
 
 Treat merging a PR the same way you'd treat a deploy — because it is one.
+
+## Application secrets (prod)
+
+Any secret prod needs (an API key, a third-party password) must also be
+usable by prod-dr in Canada Central, or a failover resumes with something
+missing (owner's rule, roadmap R2). So a secret is **never typed into a
+Key Vault directly**. It is entered once in Azure DevOps - not in any
+Azure region - and the pipeline writes it into **both**
+`kv-iaclab-prod-wus` and `kv-iaclab-prod-cnc`.
+
+**Add a secret** (example name `payments-api-key`):
+
+1. **Library → `vg-iaclab-prod-secrets` → + Add**: name
+   `SECRET_PAYMENTS_API_KEY` (the rule: `SECRET_` + the name in upper case,
+   `-` becomes `_`), the value, then click the **padlock** to make it
+   secret, and **Save**.
+2. **PR:** add it to `terraform/environments/prod-secrets.json`:
+   `"payments-api-key": { "version": 1, "description": "Card processor API key" }`,
+   run `python scripts/generate-pipeline.py` (the pipeline maps each
+   declared secret by name), commit both files.
+3. The PR's dry run plans prod-dr with the new secret; the merge writes it
+   to both vaults (Apply Prod and Apply Prod DR need your approval).
+
+**Rotate a secret:** change its value in the Library, then a PR raising its
+`"version"` by 1. Terraform can't see the value (it's write-only), so the
+version number is what tells it to rewrite it - in both vaults.
+
+**Remove a secret:** a PR deleting it from `prod-secrets.json` (Terraform
+deletes it from both vaults; soft delete keeps it recoverable for 7 days),
+then delete the Library variable.
+
+**What the pipeline checks:**
+- A declared secret with no value in the Library **fails** the run before
+  Terraform starts, naming the missing variable.
+- After every prod and prod-dr apply, a secret found in the vault that is
+  neither declared nor written by Terraform (today only
+  `sql-connection-string`) raises a **warning**: it was added by hand, and
+  the other region's vault won't have it.
+
+**Where the value lives:** the Library (encrypted, masked in every log) and
+the two vaults - never in Terraform state or the saved plan file. The
+Terraform input is *ephemeral* and the secret is *write-only*
+(`value_wo`); the plan file is a downloadable pipeline artifact, so an
+ordinary "sensitive" variable would have been readable there.
+
+**Accepted risk (owner, 2026-10-04):** PR dry runs plan prod-dr, so they
+receive the values too. Anyone who can open a PR could change the pipeline
+to print them. In a one-person project that is only the owner; with a
+second contributor, keep secrets out of PR runs (see the risk register).
 
 ## Troubleshooting: a stage sits at "pending" forever, never starts
 

@@ -42,6 +42,17 @@ create that finds a soft-deleted vault of the same name recovers it
 instead of failing). The catch-all advice: **delete vaults through
 Terraform, not the portal.**
 
+## Application secrets (prod and prod-dr)
+
+`declared_secrets` (names and versions) and `secret_values` (ephemeral)
+let a root put application secrets in its vault. prod and prod-dr both
+pass the same list, `terraform/environments/prod-secrets.json`, so the
+disaster recovery vault can never be missing a secret prod has. Each is
+written with `value_wo` (write-only): Key Vault gets the value, Terraform's
+state and plan never do. dev and test pass nothing. How to add or rotate
+one: [docs/01-cicd-setup.md](../../../docs/01-cicd-setup.md), "Application
+secrets (prod)".
+
 ## Deliberate lab trade-offs
 
 | Setting | Lab value | Real production value | Why the lab differs |

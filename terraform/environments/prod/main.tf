@@ -114,6 +114,11 @@ module "secrets" {
   location_short             = local.location_short
   resource_group_name        = module.workload.resource_group_name
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+
+  # R2 DR parity: the same declared list in prod and prod-dr, values from
+  # the Azure DevOps variable group (see variable prod_secret_values).
+  declared_secrets = jsondecode(file("${path.module}/../prod-secrets.json")).secrets
+  secret_values    = var.prod_secret_values
 }
 
 module "database" {
@@ -176,4 +181,16 @@ locals {
   # contacts Canada Central at plan time.
   dr_database_id             = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Sql/servers/sql-iaclab-prod-cnc/databases/sqldb-iaclab-prod"
   dr_recoverable_database_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Sql/servers/sql-iaclab-prod-cnc/recoverabledatabases/sqldb-iaclab-prod" # "recoverabledatabases" lowercase: the azurerm provider rejects any other spelling
+}
+
+# R2: values for terraform/environments/prod-secrets.json, by name. Set by
+# the pipeline (TF_VAR_prod_secret_values, built from the Azure DevOps
+# variable group vg-iaclab-prod-secrets) on every plan and apply.
+# Ephemeral: never stored in state or in the saved plan file.
+variable "prod_secret_values" {
+  description = "Application secret values for prod-secrets.json (JSON object, name -> value)."
+  type        = map(string)
+  default     = {}
+  ephemeral   = true
+  sensitive   = true
 }
