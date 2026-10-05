@@ -839,6 +839,8 @@ stages:
                 Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
                 Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
               displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
+              env:
+                SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
             - script: |
                 cd /d "$(prodDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
@@ -931,6 +933,8 @@ stages:
                       Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
                       Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
                     displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
+                    env:
+                      SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
                   - script: |
                       cd /d "$(prodDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
@@ -1098,6 +1102,8 @@ stages:
               Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
               Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
             displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
+            env:
+              SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
           - script: |
               cd /d "$(prodDrDir)"
               terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
@@ -1190,6 +1196,8 @@ stages:
                     Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
                     Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
                   displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
+                  env:
+                    SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
                 - script: |
                     cd /d "$(prodDrDir)"
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
