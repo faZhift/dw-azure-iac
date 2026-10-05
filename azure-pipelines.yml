@@ -167,33 +167,37 @@ stages:
               Write-Host "Terraform $actual - matches terraformVersion."
             displayName: "Check the agent's Terraform version is $(terraformVersion)"
 
+          # -lockfile=readonly: init fails if a root's committed
+          # .terraform.lock.hcl no longer matches what its .tf files require
+          # (a provider added or dropped without the lock file updated in
+          # the same PR), instead of silently fixing the agent's copy.
           - script: |
               terraform -chdir="$(sharedStateDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(sharedStateDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedStateDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(sharedStateDir)" validate || exit /b 1
               terraform -chdir="$(sharedSubscriptionDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(sharedSubscriptionDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedSubscriptionDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(sharedSubscriptionDir)" validate || exit /b 1
               terraform -chdir="$(sharedWusDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(sharedWusDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedWusDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(sharedWusDir)" validate || exit /b 1
               terraform -chdir="$(sharedCncDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(sharedCncDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedCncDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(sharedCncDir)" validate || exit /b 1
               terraform -chdir="$(sharedSqlAliasDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(sharedSqlAliasDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(sharedSqlAliasDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(sharedSqlAliasDir)" validate || exit /b 1
               terraform -chdir="$(devDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(devDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(devDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(devDir)" validate || exit /b 1
               terraform -chdir="$(testDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(testDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(testDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(testDir)" validate || exit /b 1
               terraform -chdir="$(prodDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(prodDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(prodDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(prodDir)" validate || exit /b 1
               terraform -chdir="$(prodDrDir)" fmt -check -diff || exit /b 1
-              terraform -chdir="$(prodDrDir)" init -backend=false -input=false || exit /b 1
+              terraform -chdir="$(prodDrDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(prodDrDir)" validate || exit /b 1
               terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1
             displayName: "terraform fmt -check && terraform validate (every root)"

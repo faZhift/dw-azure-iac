@@ -392,6 +392,10 @@ stages:
               Write-Host "Terraform $actual - matches terraformVersion."
             displayName: "Check the agent's Terraform version is $(terraformVersion)"
 
+          # -lockfile=readonly: init fails if a root's committed
+          # .terraform.lock.hcl no longer matches what its .tf files require
+          # (a provider added or dropped without the lock file updated in
+          # the same PR), instead of silently fixing the agent's copy.
           - script: |
 '''
 
@@ -399,7 +403,7 @@ roots = ['sharedStateDir', 'sharedSubscriptionDir', 'sharedWusDir', 'sharedCncDi
 val = ''
 for r in roots:
     val += f'              terraform -chdir="$({r})" fmt -check -diff || exit /b 1\n'
-    val += f'              terraform -chdir="$({r})" init -backend=false -input=false || exit /b 1\n'
+    val += f'              terraform -chdir="$({r})" init -backend=false -input=false -lockfile=readonly || exit /b 1\n'
     val += f'              terraform -chdir="$({r})" validate || exit /b 1\n'
 val += '              terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1\n'
 val += '            displayName: "terraform fmt -check && terraform validate (every root)"\n'
