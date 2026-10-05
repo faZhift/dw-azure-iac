@@ -497,6 +497,14 @@ older versions may then refuse that state.
    release by days (1.16.4, released 2026-09-23, reached winget between
    2026-09-28 and 2026-10-04: about 1-2 weeks) - wait for it rather than
    mixing install methods.
+   **Then restart the agent**: close its window and start
+   `C:\azagent\run-clean.cmd` again (from Explorer or a fresh `cmd`
+   window, never `pwsh`). The agent keeps the PATH it started with, and
+   winget may change where `terraform.exe` lives: the 1.16.4 upgrade
+   (2026-10-04) removed the `WinGet\Links\terraform.exe` alias and added
+   the package folder to the user PATH instead, so until a restart the
+   agent found no `terraform` at all. Check with `where terraform` in a
+   fresh `cmd` window.
 3. From here until step 4 merges, every run fails at Validate - by
    design. Open a PR changing `terraformVersion`; its dry run passes
    once the PC matches.
