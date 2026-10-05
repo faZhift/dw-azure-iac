@@ -36,15 +36,12 @@ resource "azurerm_storage_account" "evidence" {
   resource_group_name = azurerm_resource_group.evidence.name
   location            = azurerm_resource_group.evidence.location
 
-  # TEMPORARILY no prevent_destroy (build 120 recovery): the first apply
-  # created both accounts but failed checking their blob service with a
-  # shared key (fixed: storage_use_azuread in shared/wus and shared/cnc),
-  # so Terraform marked them tainted. Replacing them needs this off; they
-  # are empty (no container, no snapshots, no lock). The NEXT PR puts it
-  # back:
-  #   lifecycle { prevent_destroy = true }
-  # Azure itself refuses to delete the account while any snapshot is
-  # inside its retention period.
+  # Terraform refuses any plan that would delete it. Azure would refuse
+  # too while any snapshot is still inside its retention period. (Off for
+  # one PR, #56, to replace the accounts build 120 left tainted.)
+  lifecycle {
+    prevent_destroy = true
+  }
 
   account_kind             = "StorageV2"
   account_tier             = "Standard"
