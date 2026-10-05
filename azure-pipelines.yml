@@ -272,6 +272,7 @@ stages:
                       if ($f -like 'terraform/environments/test/*')      { $flags.wus = $true }
                       if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match
                       if ($f -like 'terraform/environments/prod-dr/*')   { $flags.cnc = $true }
+                      if ($f -eq 'terraform/environments/prod-secrets.json') { $flags.wus = $true; $flags.cnc = $true }  # R2: both prod vaults
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
@@ -813,11 +814,31 @@ stages:
         - PlanTest
         - ApplyTest
       condition: and(succeeded('PlanTest'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'), ne(variables['Build.Reason'], 'PullRequest'))
+      variables:
+        - group: vg-iaclab-prod-secrets
       pool:
         name: "local-pc"
       jobs:
         - job: TerraformPlan
           steps:
+            - pwsh: |
+                $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
+                $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
+                $values = [ordered]@{}
+                $missing = @()
+                foreach ($n in $names) {
+                    $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
+                    $v = [Environment]::GetEnvironmentVariable($var)
+                    if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+                }
+                if ($missing.Count) {
+                    Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
+                    exit 1
+                }
+                $json = if ($values.Count) { $values | ConvertTo-Json -Compress } else { '{}' }
+                Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
+                Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
+              displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
             - script: |
                 cd /d "$(prodDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
@@ -828,6 +849,8 @@ stages:
                 exit /b 0
               name: plan
               displayName: "terraform init + plan (prod)"
+              env:
+                TF_VAR_prod_secret_values: $(prodSecretValues)
 
             - pwsh: |
                 Set-Location "$(prodDir)"
@@ -857,6 +880,8 @@ stages:
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
       condition: and(succeeded('PlanProd'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProd.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      variables:
+        - group: vg-iaclab-prod-secrets
       pool:
         name: "local-pc"
       jobs:
@@ -888,12 +913,46 @@ stages:
                 steps:
                   - download: current
                     artifact: tfplan-Prod
+                  - pwsh: |
+                      $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
+                      $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
+                      $values = [ordered]@{}
+                      $missing = @()
+                      foreach ($n in $names) {
+                          $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
+                          $v = [Environment]::GetEnvironmentVariable($var)
+                          if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+                      }
+                      if ($missing.Count) {
+                          Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
+                          exit 1
+                      }
+                      $json = if ($values.Count) { $values | ConvertTo-Json -Compress } else { '{}' }
+                      Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
+                      Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
+                    displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
                   - script: |
                       cd /d "$(prodDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
                       terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Prod/tfplan" || exit /b 1
                     displayName: "terraform apply (prod, from saved plan)"
+                    env:
+                      TF_VAR_prod_secret_values: $(prodSecretValues)
 
+                  - pwsh: |
+                      Set-Location "$(prodDir)"
+                      $vault = terraform output -raw key_vault_name
+                      $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
+                      $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
+                      $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)
+                      if ($LASTEXITCODE -ne 0) { Write-Host "##vso[task.logissue type=warning]Could not list the secrets in $vault."; exit 0 }
+                      $extra = @($inVault | Where-Object { $_ -and $_ -notin $known })
+                      if ($extra.Count) {
+                          Write-Host "##vso[task.logissue type=warning]$vault holds secrets not declared in terraform/environments/prod-secrets.json: $($extra -join ', '). The other region's vault won't have them in a failover. Declare them (and add their values to vg-iaclab-prod-secrets), or remove them."
+                      } else {
+                          Write-Host "${vault}: every secret is declared in terraform/environments/prod-secrets.json or written by Terraform."
+                      }
+                    displayName: "Does the vault hold any undeclared secret? (R2)"
                   # Stage 06c: during a failback drill, prove the database rebuilt
                   # from the Disaster Recovery copy is usable.
                   - powershell: |
@@ -1014,11 +1073,31 @@ stages:
       condition: and(succeeded('PlanSharedCnc'), in(dependencies.ApplySharedCnc.result, 'Succeeded', 'Skipped'))
     ${{ else }}:
       condition: and(and(succeeded('PlanSharedCnc'), in(dependencies.ApplySharedCnc.result, 'Succeeded', 'Skipped')), or(ne(dependencies.DetectChanges.outputs['Detect.flags.wus'], 'true'), eq(variables['Build.Reason'], 'PullRequest'), and(eq(dependencies.PlanTest.result, 'Succeeded'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'))))
+    variables:
+      - group: vg-iaclab-prod-secrets
     pool:
       name: "local-pc"
     jobs:
       - job: TerraformPlan
         steps:
+          - pwsh: |
+              $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
+              $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
+              $values = [ordered]@{}
+              $missing = @()
+              foreach ($n in $names) {
+                  $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
+                  $v = [Environment]::GetEnvironmentVariable($var)
+                  if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+              }
+              if ($missing.Count) {
+                  Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
+                  exit 1
+              }
+              $json = if ($values.Count) { $values | ConvertTo-Json -Compress } else { '{}' }
+              Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
+              Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
+            displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
           - script: |
               cd /d "$(prodDrDir)"
               terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
@@ -1029,6 +1108,8 @@ stages:
               exit /b 0
             name: plan
             displayName: "terraform init + plan (prod dr)"
+            env:
+              TF_VAR_prod_secret_values: $(prodSecretValues)
 
           - pwsh: |
               Set-Location "$(prodDrDir)"
@@ -1058,6 +1139,8 @@ stages:
     # apply that skipped itself (nothing to change) counts as not
     # succeeded - which silently skipped this apply in build 55.
     condition: and(succeeded('PlanProdDR'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProdDR.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    variables:
+      - group: vg-iaclab-prod-secrets
     pool:
       name: "local-pc"
     jobs:
@@ -1089,12 +1172,46 @@ stages:
               steps:
                 - download: current
                   artifact: tfplan-ProdDR
+                - pwsh: |
+                    $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
+                    $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
+                    $values = [ordered]@{}
+                    $missing = @()
+                    foreach ($n in $names) {
+                        $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
+                        $v = [Environment]::GetEnvironmentVariable($var)
+                        if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+                    }
+                    if ($missing.Count) {
+                        Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
+                        exit 1
+                    }
+                    $json = if ($values.Count) { $values | ConvertTo-Json -Compress } else { '{}' }
+                    Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
+                    Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
+                  displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
                 - script: |
                     cd /d "$(prodDrDir)"
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
                     terraform apply -input=false "$(Pipeline.Workspace)/tfplan-ProdDR/tfplan" || exit /b 1
                   displayName: "terraform apply (prod dr, from saved plan)"
+                  env:
+                    TF_VAR_prod_secret_values: $(prodSecretValues)
 
+                - pwsh: |
+                    Set-Location "$(prodDrDir)"
+                    $vault = terraform output -raw key_vault_name
+                    $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
+                    $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
+                    $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)
+                    if ($LASTEXITCODE -ne 0) { Write-Host "##vso[task.logissue type=warning]Could not list the secrets in $vault."; exit 0 }
+                    $extra = @($inVault | Where-Object { $_ -and $_ -notin $known })
+                    if ($extra.Count) {
+                        Write-Host "##vso[task.logissue type=warning]$vault holds secrets not declared in terraform/environments/prod-secrets.json: $($extra -join ', '). The other region's vault won't have them in a failover. Declare them (and add their values to vg-iaclab-prod-secrets), or remove them."
+                    } else {
+                        Write-Host "${vault}: every secret is declared in terraform/environments/prod-secrets.json or written by Terraform."
+                    }
+                  displayName: "Does the vault hold any undeclared secret? (R2)"
                 # Stage 06c: in "drill" or "failover" mode, prove the restored
                 # database is usable - an Entra ID login with full certificate
                 # checking - not just that Terraform created it.

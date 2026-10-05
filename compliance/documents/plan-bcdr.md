@@ -17,6 +17,9 @@
   by database copy (planned) or geo-restore (if Canada Central is down).
 - **Address:** prod's DNS alias moves with the database, so clients keep the
   same connection string.
+- **Secrets:** every application secret is entered once in Azure DevOps and
+  written to both prod vaults, so the recovery site never resumes with one
+  missing.
 - **Control plane:** the pipeline can deploy with any single region down
   without break-glass: each chain keeps its Terraform state in its own
   region, every state container is replicated to the other two regions,

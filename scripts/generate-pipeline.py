@@ -67,7 +67,9 @@ def lock_check(dirvar, ind):
 {ind}          displayName: "Does this plan delete a resource lock?"
 '''
 
-def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None):
+def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None, secrets=False):
+    if secrets:
+        env = {**(env or {}), **SECRETS_ENV}
     envblock = ''
     if env:
         envblock = f'\n{ind}          env:\n' + ''.join(f'{ind}            {k}: {v}\n' for k, v in env.items())
@@ -77,13 +79,13 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}  displayName: "Plan {display} (dry run)"
 {ind}  dependsOn:
 {dep}
-{ind}  condition: {condition}
+{ind}  condition: {condition}{secrets_group(ind) if secrets else ''}
 {ind}  pool:
 {ind}    name: "local-pc"
 {ind}  jobs:
 {ind}    - job: TerraformPlan
 {ind}      steps:
-{ind}        - script: |
+{(secrets_gather(ind + '        ') + chr(10)) if secrets else ''}{ind}        - script: |
 {ind}            cd /d "$({dirvar})"
 {init_cmd(key, ind + '            ', home)}
 {ind}            terraform plan -input=false -detailed-exitcode -out=tfplan
@@ -98,7 +100,10 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}          artifact: tfplan-{sid}
 '''
 
-def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None):
+def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False):
+    if secrets:
+        env = {**(env or {}), **SECRETS_ENV}
+        post_steps = secrets_drift(dirvar, ind + '              ') + post_steps
     envblock = ''
     if env:
         envblock = f'\n{ind}                env:\n' + ''.join(f'{ind}                  {k}: {v}\n' for k, v in env.items())
@@ -111,7 +116,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}  # checks EVERY earlier stage in the dependency graph, and an earlier
 {ind}  # apply that skipped itself (nothing to change) counts as not
 {ind}  # succeeded - which silently skipped this apply in build 55.
-{ind}  condition: and(succeeded('Plan{sid}'), {NOT_PR}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+{ind}  condition: and(succeeded('Plan{sid}'), {NOT_PR}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true')){secrets_group(ind) if secrets else ''}
 {ind}  pool:
 {ind}    name: "local-pc"
 {ind}  jobs:
@@ -143,7 +148,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}            steps:
 {ind}              - download: current
 {ind}                artifact: tfplan-{sid}
-{ind}              - script: |
+{(secrets_gather(ind + '              ') + chr(10)) if secrets else ''}{ind}              - script: |
 {ind}                  cd /d "$({dirvar})"
 {init_cmd(key, ind + '                  ', home)}
 {ind}                  terraform apply -input=false "$(Pipeline.Workspace)/tfplan-{sid}/tfplan" || exit /b 1
@@ -160,6 +165,85 @@ def first(flagname, shared_sid):
     return (f"and(succeeded('Plan{shared_sid}'), in(dependencies.Apply{shared_sid}.result, 'Succeeded', 'Skipped'))")
 
 BUDGET_ENV = {'TF_VAR_budget_alert_emails': '$(BUDGET_ALERT_EMAILS)'}
+
+# ---- R2, DR parity for application secrets (owner, 2026-10-04): every
+# ---- secret is entered once, in the Azure DevOps variable group below,
+# ---- and written to BOTH prod vaults (West US and Canada Central), so the
+# ---- DR region never resumes with a secret missing. Only the prod and
+# ---- prod-dr stages link the group: dev and test never see prod secrets.
+SECRETS_GROUP = 'vg-iaclab-prod-secrets'
+SECRETS_FILE = 'terraform/environments/prod-secrets.json'
+SECRETS_ENV = {'TF_VAR_prod_secret_values': '$(prodSecretValues)'}
+
+
+def secret_var(name):
+    # payments-api-key -> SECRET_PAYMENTS_API_KEY (the Library variable).
+    return 'SECRET_' + name.upper().replace('-', '_')
+
+
+def declared_secrets():
+    import json, pathlib
+    return sorted(json.loads((pathlib.Path(__file__).resolve().parent.parent / SECRETS_FILE)
+                             .read_text(encoding='utf-8'))['secrets'])
+
+
+def secrets_group(ind):
+    # Stage-level variables: the group's values exist only in this stage.
+    return f'\n{ind}  variables:\n{ind}    - group: {SECRETS_GROUP}'
+
+
+def secrets_gather(ind):
+    # Secret variables never reach a script unless mapped into env: by
+    # name, so this mapping is generated from prod-secrets.json (and
+    # --check fails if the file changes without regenerating). An
+    # undefined variable arrives as the literal text $(NAME), so that
+    # counts as missing too. The result is one JSON object, set as a
+    # SECRET pipeline variable (masked in every log) for Terraform's
+    # ephemeral input TF_VAR_prod_secret_values.
+    envmap = ''.join(f'{ind}    {secret_var(n)}: $({secret_var(n)})\n' for n in declared_secrets())
+    envblock = (f'{ind}  env:\n' + envmap) if envmap else ''
+    return (f'''{ind}- pwsh: |
+{ind}    $file = Join-Path "$(System.DefaultWorkingDirectory)" "{SECRETS_FILE}"
+{ind}    $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
+{ind}    $values = [ordered]@{{}}
+{ind}    $missing = @()
+{ind}    foreach ($n in $names) {{
+{ind}        $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
+{ind}        $v = [Environment]::GetEnvironmentVariable($var)
+{ind}        if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) {{ $missing += "$n ($var)" }} else {{ $values[$n] = $v }}
+{ind}    }}
+{ind}    if ($missing.Count) {{
+{ind}        Write-Host "##vso[task.logissue type=error]Declared in {SECRETS_FILE} but no value in the variable group {SECRETS_GROUP}: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
+{ind}        exit 1
+{ind}    }}
+{ind}    $json = if ($values.Count) {{ $values | ConvertTo-Json -Compress }} else {{ '{{}}' }}
+{ind}    Write-Host "##vso[task.setvariable variable=prodSecretValues;issecret=true]$json"
+{ind}    Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
+{ind}  displayName: "Gather declared secrets from {SECRETS_GROUP} (R2)"
+''' + envblock).rstrip('\n')
+
+
+def secrets_drift(dirvar, ind):
+    # After an apply: any secret in the vault that is neither declared nor
+    # written by Terraform's own modules (the database module's connection
+    # string) was added by hand - and the other region's vault won't have
+    # it. A warning, not a failure (owner's choice): it must not block a
+    # deploy, but it is visible on every run until declared or removed.
+    return f'''
+{ind}- pwsh: |
+{ind}    Set-Location "$({dirvar})"
+{ind}    $vault = terraform output -raw key_vault_name
+{ind}    $file = Join-Path "$(System.DefaultWorkingDirectory)" "{SECRETS_FILE}"
+{ind}    $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
+{ind}    $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)
+{ind}    if ($LASTEXITCODE -ne 0) {{ Write-Host "##vso[task.logissue type=warning]Could not list the secrets in $vault."; exit 0 }}
+{ind}    $extra = @($inVault | Where-Object {{ $_ -and $_ -notin $known }})
+{ind}    if ($extra.Count) {{
+{ind}        Write-Host "##vso[task.logissue type=warning]$vault holds secrets not declared in {SECRETS_FILE}: $($extra -join ', '). The other region's vault won't have them in a failover. Declare them (and add their values to {SECRETS_GROUP}), or remove them."
+{ind}    }} else {{
+{ind}        Write-Host "${{vault}}: every secret is declared in {SECRETS_FILE} or written by Terraform."
+{ind}    }}
+{ind}  displayName: "Does the vault hold any undeclared secret? (R2)"'''
 
 # Who the lock-removal verifications notify: the project's team (a group,
 # so no one's email address is written into the repository).
@@ -481,6 +565,7 @@ DETECT = r'''
                       if ($f -like 'terraform/environments/test/*')      { $flags.wus = $true }
                       if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match
                       if ($f -like 'terraform/environments/prod-dr/*')   { $flags.cnc = $true }
+                      if ($f -eq 'terraform/environments/prod-secrets.json') { $flags.wus = $true; $flags.cnc = $true }  # R2: both prod vaults
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
@@ -601,8 +686,8 @@ out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus'
 out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind, home='wus')
 out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus')
 out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus')
-out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus')
-out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '))
+out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True)
+out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True)
 
 # Canada Central chain (always in the YAML)
 out += '''
@@ -636,11 +721,14 @@ out += '''
       condition: ''' + cnc_first + '''
     ${{ else }}:
       condition: and(''' + cnc_first + f''', or(ne({flag('wus')}, 'true'), {PR}, and(eq(dependencies.PlanTest.result, 'Succeeded'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'))))
+    variables:
+      - group: ''' + SECRETS_GROUP + '''
     pool:
       name: "local-pc"
     jobs:
       - job: TerraformPlan
         steps:
+''' + secrets_gather('          ') + '''
           - script: |
               cd /d "$(prodDrDir)"
 ''' + init_cmd('prod-dr.tfstate', '              ', 'cnc') + '''
@@ -651,11 +739,13 @@ out += '''
               exit /b 0
             name: plan
             displayName: "terraform init + plan (prod dr)"
+            env:
+              TF_VAR_prod_secret_values: $(prodSecretValues)
 ''' + lock_check('prodDrDir', '  ') + '''
           - publish: "$(prodDrDir)/tfplan"
             artifact: tfplan-ProdDR
 '''
-out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK, home='cnc')
+out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK, home='cnc', secrets=True)
 
 # SQL alias chain (always in the YAML, including DR-only runs)
 out += '''

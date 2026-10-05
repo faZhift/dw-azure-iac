@@ -26,10 +26,11 @@
             Title          = 'Cryptographic key establishment and management'
             Status         = 'Partially implemented'
             Responsibility = 'Shared'
-            Implementation = 'Encryption keys for data at rest are platform-managed by Microsoft (rotation and protection inherited). Application secrets live in Key Vault (RBAC, soft delete 7 days).'
-            Evidence       = @('repo:terraform/modules/secrets/main.tf', 'doc:STD-CRYPTO')
+            Implementation = 'Encryption keys for data at rest are platform-managed by Microsoft (rotation and protection inherited). Application secrets live in Key Vault (RBAC, soft delete 7 days). Prod''s application secrets are entered once in an Azure DevOps secret variable group and written write-only (never in Terraform state or the saved plan) to both prod vaults; a declared secret with no value fails the pipeline, and a secret found in a vault but not declared raises a warning on every apply.'
+            Evidence       = @('repo:terraform/modules/secrets/main.tf', 'repo:terraform/environments/prod-secrets.json', 'doc:STD-CRYPTO')
             Gaps           = @(
                 @{ Id = 'GAP-SC-KV-PURGE'; Description = 'Key Vault purge protection is off (chosen so the lab can be rebuilt); a deleted vault could be permanently purged within its retention window.'; Blocker = 'Planned'; Cost = '$0 (trade-off: a purged-protected vault name stays reserved for the retention period)'; RequiredBy = @('CIS-AZURE', 'MCSB', 'PCI-DSS'); Remediation = 'Enable purge protection and raise soft-delete retention to 90 days (phase C4, owner decision on the trade-off).' }
+                @{ Id = 'GAP-SC-PR-SECRETS'; Description = 'Pull-request dry runs plan prod-dr and so receive prod secret values; a pull request could change the pipeline to print them.'; Blocker = 'Organizational'; Cost = '$0'; RequiredBy = @('SOC2', 'PCI-DSS', 'NIST-800-53'); Remediation = 'Accepted by the owner (2026-10-04) while the owner is the only person who can open pull requests. With a second contributor: plan prod-dr''s secrets only on merges to main (PR runs skip the secret resources), or require approval before a PR run can use the variable group.' }
                 @{ Id = 'GAP-SC-CMK'; Description = 'No customer-managed keys (CMK) for data at rest.'; Blocker = 'Budget'; Cost = 'Key Vault Premium/HSM keys plus operational overhead; small in dollars, significant in complexity'; RequiredBy = @('PCI-DSS'); Remediation = 'Would use customer-managed keys in Key Vault for SQL TDE (Transparent Data Encryption) and storage, with annual rotation. Platform-managed keys satisfy most frameworks; recorded as a considered option.' }
             )
         }

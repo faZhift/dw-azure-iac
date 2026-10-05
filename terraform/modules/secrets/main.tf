@@ -48,6 +48,27 @@ resource "azurerm_role_assignment" "secrets_officer" {
   principal_id         = data.azurerm_client_config.current.object_id
 }
 
+# Application secrets (roadmap R2: the DR region must resume with NO
+# missing workflows). Each declared secret is written with value_wo, a
+# WRITE-ONLY argument: Key Vault gets the value, Terraform's state and
+# plan never do. Because Terraform can't see the value, it can't tell
+# when it changed - value_wo_version is what triggers a rewrite. A
+# declared secret with no value fails the plan (the lookup below has no
+# fallback), and the pipeline checks the same thing earlier with a
+# clearer message.
+resource "azurerm_key_vault_secret" "declared" {
+  for_each = var.declared_secrets
+
+  name             = each.key
+  key_vault_id     = azurerm_key_vault.this.id
+  value_wo         = var.secret_values[each.key]
+  value_wo_version = each.value.version
+  content_type     = each.value.description
+
+  # The data-plane role must exist first (matters on a fresh build).
+  depends_on = [azurerm_role_assignment.secrets_officer]
+}
+
 resource "azurerm_monitor_diagnostic_setting" "key_vault" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = azurerm_key_vault.this.id

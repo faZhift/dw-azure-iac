@@ -31,8 +31,8 @@
             Title          = 'Alternate processing site'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'A pre-staged copy of prod in Canada Central (network, NSGs, Key Vault, monitoring, SQL server) costs nothing while idle and receives the database by geo-restore on demand; prod''s fixed database address (DNS alias) moves to it in a failover.'
-            Evidence       = @('repo:terraform/environments/prod-dr/main.tf', 'repo:terraform/shared/sqlalias/main.tf', 'doc:REF-DR-RUNBOOK')
+            Implementation = 'A pre-staged copy of prod in Canada Central (network, NSGs, Key Vault, monitoring, SQL server) costs nothing while idle and receives the database by geo-restore on demand; prod''s fixed database address (DNS alias) moves to it in a failover. Application secrets are declared once (terraform/environments/prod-secrets.json), entered once in Azure DevOps (no Azure region) and written by the pipeline to both the West US and Canada Central vaults, so the alternate site resumes with no secret missing (roadmap R2, owner''s requirement 2026-10-04).'
+            Evidence       = @('repo:terraform/environments/prod-dr/main.tf', 'repo:terraform/shared/sqlalias/main.tf', 'repo:terraform/environments/prod-secrets.json', 'repo:scripts/generate-pipeline.py', 'doc:REF-DR-RUNBOOK')
         }
         @{
             Id             = 'CP-9'
