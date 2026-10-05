@@ -20,6 +20,14 @@ terraform {
 # or the pipeline agent, which is signed in as you).
 provider "azurerm" {
   features {}
+
+  # The evidence account (module "evidence") has shared-key access
+  # switched off, so anything Terraform does in its data plane (checking
+  # the blob service, creating the container) must use Microsoft Entra
+  # ID too - by default the provider uses the account key and fails with
+  # KeyBasedAuthenticationNotPermitted (build 120). Same as
+  # terraform/shared/state.
+  storage_use_azuread = true
 }
 
 resource "azurerm_resource_group" "network_watcher_cnc" {
