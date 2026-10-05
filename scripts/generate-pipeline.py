@@ -210,9 +210,12 @@ def secrets_gather(ind):
 {ind}    foreach ($n in $names) {{
 {ind}        $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
 {ind}        $v = [Environment]::GetEnvironmentVariable($var)
-{ind}        # Say WHY it's unusable (never the value itself): not set at all,
-{ind}        # set but empty, or Azure DevOps left the macro unresolved.
-{ind}        if ($null -eq $v) {{ $missing += "$n ($var not set)" }}
+{ind}        # Say WHY it's unusable (never the value itself). On Windows an
+{ind}        # empty value REMOVES the environment variable, so "not set" here
+{ind}        # means the group's value is empty (build 135: the padlock was
+{ind}        # clicked on an empty box); an unknown variable instead arrives
+{ind}        # as the literal $(NAME).
+{ind}        if ($null -eq $v) {{ $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }}
 {ind}        elseif ($v -eq ('$' + '(' + $var + ')')) {{ $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }}
 {ind}        elseif ($v.Trim() -eq '') {{ $missing += "$n ($var is empty)" }}
 {ind}        else {{ $values[$n] = $v }}

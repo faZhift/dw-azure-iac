@@ -829,9 +829,12 @@ stages:
                 foreach ($n in $names) {
                     $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
                     $v = [Environment]::GetEnvironmentVariable($var)
-                    # Say WHY it's unusable (never the value itself): not set at all,
-                    # set but empty, or Azure DevOps left the macro unresolved.
-                    if ($null -eq $v) { $missing += "$n ($var not set)" }
+                    # Say WHY it's unusable (never the value itself). On Windows an
+                    # empty value REMOVES the environment variable, so "not set" here
+                    # means the group's value is empty (build 135: the padlock was
+                    # clicked on an empty box); an unknown variable instead arrives
+                    # as the literal $(NAME).
+                    if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                     elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                     elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
                     else { $values[$n] = $v }
@@ -928,9 +931,12 @@ stages:
                       foreach ($n in $names) {
                           $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
                           $v = [Environment]::GetEnvironmentVariable($var)
-                          # Say WHY it's unusable (never the value itself): not set at all,
-                          # set but empty, or Azure DevOps left the macro unresolved.
-                          if ($null -eq $v) { $missing += "$n ($var not set)" }
+                          # Say WHY it's unusable (never the value itself). On Windows an
+                          # empty value REMOVES the environment variable, so "not set" here
+                          # means the group's value is empty (build 135: the padlock was
+                          # clicked on an empty box); an unknown variable instead arrives
+                          # as the literal $(NAME).
+                          if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                           elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                           elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
                           else { $values[$n] = $v }
@@ -1102,9 +1108,12 @@ stages:
               foreach ($n in $names) {
                   $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
                   $v = [Environment]::GetEnvironmentVariable($var)
-                  # Say WHY it's unusable (never the value itself): not set at all,
-                  # set but empty, or Azure DevOps left the macro unresolved.
-                  if ($null -eq $v) { $missing += "$n ($var not set)" }
+                  # Say WHY it's unusable (never the value itself). On Windows an
+                  # empty value REMOVES the environment variable, so "not set" here
+                  # means the group's value is empty (build 135: the padlock was
+                  # clicked on an empty box); an unknown variable instead arrives
+                  # as the literal $(NAME).
+                  if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                   elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                   elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
                   else { $values[$n] = $v }
@@ -1201,9 +1210,12 @@ stages:
                     foreach ($n in $names) {
                         $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
                         $v = [Environment]::GetEnvironmentVariable($var)
-                        # Say WHY it's unusable (never the value itself): not set at all,
-                        # set but empty, or Azure DevOps left the macro unresolved.
-                        if ($null -eq $v) { $missing += "$n ($var not set)" }
+                        # Say WHY it's unusable (never the value itself). On Windows an
+                        # empty value REMOVES the environment variable, so "not set" here
+                        # means the group's value is empty (build 135: the padlock was
+                        # clicked on an empty box); an unknown variable instead arrives
+                        # as the literal $(NAME).
+                        if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                         elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                         elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
                         else { $values[$n] = $v }
