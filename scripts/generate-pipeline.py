@@ -341,7 +341,7 @@ variables:
   # agent's terraform.exe (whatever is first on the PC's PATH - installed
   # with winget) is anything else. To upgrade: winget upgrade
   # Hashicorp.Terraform on the PC, then a PR changing this value.
-  terraformVersion: "1.16.2"
+  terraformVersion: "1.16.4"
   moduleDir: "terraform/modules"
   sharedStateDir: "terraform/shared/state"
   sharedSubscriptionDir: "terraform/shared/subscription"
