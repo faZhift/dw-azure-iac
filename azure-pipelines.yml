@@ -863,8 +863,15 @@ stages:
                 $missing = @()
                 foreach ($n in $names) {
                     $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                    $v = [Environment]::GetEnvironmentVariable($var)
-                    if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+                    $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
+                    # Say WHY it's unusable (never the value itself). On Windows an
+                    # empty value REMOVES the environment variable, so "not set" here
+                    # means the group's value is empty; an unknown variable instead
+                    # arrives as the literal $(NAME).
+                    if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
+                    elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
+                    elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
+                    else { $values[$n] = $v }
                 }
                 if ($missing.Count) {
                     Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
@@ -955,8 +962,15 @@ stages:
                       $missing = @()
                       foreach ($n in $names) {
                           $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                          $v = [Environment]::GetEnvironmentVariable($var)
-                          if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+                          $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
+                          # Say WHY it's unusable (never the value itself). On Windows an
+                          # empty value REMOVES the environment variable, so "not set" here
+                          # means the group's value is empty; an unknown variable instead
+                          # arrives as the literal $(NAME).
+                          if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
+                          elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
+                          elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
+                          else { $values[$n] = $v }
                       }
                       if ($missing.Count) {
                           Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
@@ -1122,8 +1136,15 @@ stages:
               $missing = @()
               foreach ($n in $names) {
                   $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                  $v = [Environment]::GetEnvironmentVariable($var)
-                  if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+                  $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
+                  # Say WHY it's unusable (never the value itself). On Windows an
+                  # empty value REMOVES the environment variable, so "not set" here
+                  # means the group's value is empty; an unknown variable instead
+                  # arrives as the literal $(NAME).
+                  if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
+                  elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
+                  elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
+                  else { $values[$n] = $v }
               }
               if ($missing.Count) {
                   Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
@@ -1214,8 +1235,15 @@ stages:
                     $missing = @()
                     foreach ($n in $names) {
                         $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                        $v = [Environment]::GetEnvironmentVariable($var)
-                        if ([string]::IsNullOrEmpty($v) -or $v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var)" } else { $values[$n] = $v }
+                        $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
+                        # Say WHY it's unusable (never the value itself). On Windows an
+                        # empty value REMOVES the environment variable, so "not set" here
+                        # means the group's value is empty; an unknown variable instead
+                        # arrives as the literal $(NAME).
+                        if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
+                        elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
+                        elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
+                        else { $values[$n] = $v }
                     }
                     if ($missing.Count) {
                         Write-Host "##vso[task.logissue type=error]Declared in terraform/environments/prod-secrets.json but no value in the variable group vg-iaclab-prod-secrets: $($missing -join ', '). Add each as a SECRET variable (Pipelines -> Library), then re-run."
