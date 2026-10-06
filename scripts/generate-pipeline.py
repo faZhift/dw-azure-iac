@@ -243,6 +243,15 @@ def secret_var(name):
     return 'SECRET_' + name.upper().replace('-', '_')
 
 
+def secret_env(name):
+    # The environment variable the gather step reads it from. It must NOT
+    # start with SECRET_: the task library inside the PowerShell task
+    # treats every SECRET_* environment variable as its own, takes it and
+    # deletes it before pwsh starts, so the script saw nothing (builds 133,
+    # 135, 140 - the value was there all along).
+    return 'PRODSECRET_' + name.upper().replace('-', '_')
+
+
 def declared_secrets():
     import json, pathlib
     return sorted(json.loads((pathlib.Path(__file__).resolve().parent.parent / SECRETS_FILE)
@@ -262,7 +271,7 @@ def secrets_gather(ind):
     # counts as missing too. The result is one JSON object, set as a
     # SECRET pipeline variable (masked in every log) for Terraform's
     # ephemeral input TF_VAR_prod_secret_values.
-    envmap = ''.join(f'{ind}    {secret_var(n)}: $({secret_var(n)})\n' for n in declared_secrets())
+    envmap = ''.join(f'{ind}    {secret_env(n)}: $({secret_var(n)})\n' for n in declared_secrets())
     envblock = (f'{ind}  env:\n' + envmap) if envmap else ''
     return (f'''{ind}- pwsh: |
 {ind}    $file = Join-Path "$(System.DefaultWorkingDirectory)" "{SECRETS_FILE}"
@@ -271,12 +280,11 @@ def secrets_gather(ind):
 {ind}    $missing = @()
 {ind}    foreach ($n in $names) {{
 {ind}        $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-{ind}        $v = [Environment]::GetEnvironmentVariable($var)
+{ind}        $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
 {ind}        # Say WHY it's unusable (never the value itself). On Windows an
 {ind}        # empty value REMOVES the environment variable, so "not set" here
-{ind}        # means the group's value is empty (build 135: the padlock was
-{ind}        # clicked on an empty box); an unknown variable instead arrives
-{ind}        # as the literal $(NAME).
+{ind}        # means the group's value is empty; an unknown variable instead
+{ind}        # arrives as the literal $(NAME).
 {ind}        if ($null -eq $v) {{ $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }}
 {ind}        elseif ($v -eq ('$' + '(' + $var + ')')) {{ $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }}
 {ind}        elseif ($v.Trim() -eq '') {{ $missing += "$n ($var is empty)" }}

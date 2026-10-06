@@ -856,12 +856,11 @@ stages:
                 $missing = @()
                 foreach ($n in $names) {
                     $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                    $v = [Environment]::GetEnvironmentVariable($var)
+                    $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
                     # Say WHY it's unusable (never the value itself). On Windows an
                     # empty value REMOVES the environment variable, so "not set" here
-                    # means the group's value is empty (build 135: the padlock was
-                    # clicked on an empty box); an unknown variable instead arrives
-                    # as the literal $(NAME).
+                    # means the group's value is empty; an unknown variable instead
+                    # arrives as the literal $(NAME).
                     if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                     elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                     elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
@@ -876,7 +875,7 @@ stages:
                 Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
               displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
               env:
-                SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
+                PRODSECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
             - script: |
                 cd /d "$(prodDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
@@ -958,12 +957,11 @@ stages:
                       $missing = @()
                       foreach ($n in $names) {
                           $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                          $v = [Environment]::GetEnvironmentVariable($var)
+                          $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
                           # Say WHY it's unusable (never the value itself). On Windows an
                           # empty value REMOVES the environment variable, so "not set" here
-                          # means the group's value is empty (build 135: the padlock was
-                          # clicked on an empty box); an unknown variable instead arrives
-                          # as the literal $(NAME).
+                          # means the group's value is empty; an unknown variable instead
+                          # arrives as the literal $(NAME).
                           if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                           elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                           elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
@@ -978,7 +976,7 @@ stages:
                       Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
                     displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
                     env:
-                      SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
+                      PRODSECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
                   - script: |
                       cd /d "$(prodDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
@@ -1135,12 +1133,11 @@ stages:
               $missing = @()
               foreach ($n in $names) {
                   $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                  $v = [Environment]::GetEnvironmentVariable($var)
+                  $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
                   # Say WHY it's unusable (never the value itself). On Windows an
                   # empty value REMOVES the environment variable, so "not set" here
-                  # means the group's value is empty (build 135: the padlock was
-                  # clicked on an empty box); an unknown variable instead arrives
-                  # as the literal $(NAME).
+                  # means the group's value is empty; an unknown variable instead
+                  # arrives as the literal $(NAME).
                   if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                   elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                   elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
@@ -1155,7 +1152,7 @@ stages:
               Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
             displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
             env:
-              SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
+              PRODSECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
           - script: |
               cd /d "$(prodDrDir)"
               terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
@@ -1237,12 +1234,11 @@ stages:
                     $missing = @()
                     foreach ($n in $names) {
                         $var = 'SECRET_' + $n.ToUpper().Replace('-', '_')
-                        $v = [Environment]::GetEnvironmentVariable($var)
+                        $v = [Environment]::GetEnvironmentVariable('PROD' + $var)
                         # Say WHY it's unusable (never the value itself). On Windows an
                         # empty value REMOVES the environment variable, so "not set" here
-                        # means the group's value is empty (build 135: the padlock was
-                        # clicked on an empty box); an unknown variable instead arrives
-                        # as the literal $(NAME).
+                        # means the group's value is empty; an unknown variable instead
+                        # arrives as the literal $(NAME).
                         if ($null -eq $v) { $missing += "$n ($var is empty in the group - unlock it, type the value, lock it, Save)" }
                         elseif ($v -eq ('$' + '(' + $var + ')')) { $missing += "$n ($var unresolved: not found in the group, or the group isn't linked to this stage)" }
                         elseif ($v.Trim() -eq '') { $missing += "$n ($var is empty)" }
@@ -1257,7 +1253,7 @@ stages:
                     Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
                   displayName: "Gather declared secrets from vg-iaclab-prod-secrets (R2)"
                   env:
-                    SECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
+                    PRODSECRET_R2_TEST_SECRET: $(SECRET_R2_TEST_SECRET)
                 - script: |
                     cd /d "$(prodDrDir)"
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
