@@ -600,6 +600,13 @@ val += '''
           # generator changed without regenerating it.
           - script: python scripts/generate-pipeline.py --check
             displayName: "azure-pipelines.yml matches scripts/generate-pipeline.py"
+
+          # Owner's "no keys" rule (build 120): a root that manages a
+          # storage account with shared keys off must use Entra ID for its
+          # data plane (storage_use_azuread = true), or creating the account
+          # leaves it tainted.
+          - script: python scripts/check-storage-auth.py
+            displayName: "Key-less storage: every root that manages one uses Entra ID"
 '''
 val += '''
           # Roadmap R2: prod-dr must build everything prod does (same
