@@ -608,6 +608,13 @@ val += '''
           - script: python scripts/check-storage-auth.py
             displayName: "Key-less storage: every root that manages one uses Entra ID"
 '''
+val += '''
+          # Roadmap R2: prod-dr must build everything prod does (same
+          # modules, arguments, settings, variables, outputs), apart from
+          # the intended differences listed in the script.
+          - script: python scripts/check-dr-parity.py
+            displayName: "DR parity: prod-dr builds everything prod does"
+'''
 val += r'''
       # The compliance catalog must be complete and consistent (every new
       # resource type mapped to controls, every evidence link valid), and

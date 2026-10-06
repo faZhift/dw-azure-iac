@@ -559,6 +559,16 @@ python scripts/generate-pipeline.py --check  # what Validate runs: exit 1 if the
 Commit both files in the same PR. Validate runs `--check`, so a hand edit
 to the YAML, or a script change that wasn't regenerated, fails the PR.
 
+Validate also runs **`python scripts/check-dr-parity.py`** (roadmap R2):
+`terraform/environments/prod` and `terraform/environments/prod-dr` must be
+the same build - same provider settings, modules, module arguments,
+variables and outputs - so the DR region can take over with nothing
+missing. A change to one without the other fails the PR, naming what
+differs. The intended differences (the region, prod-dr's network ranges,
+the database restore wiring, each side's own DR switches) are listed in
+the script's `ALLOWED` table, each with its reason; adding one is a
+reviewed line of a PR. Run it locally the same way before pushing.
+
 ## Operating the pipeline from the command line
 
 Useful once you don't want to click through the UI for every run:
