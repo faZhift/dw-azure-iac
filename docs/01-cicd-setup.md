@@ -431,6 +431,50 @@ in `--top N`. That made a running merge run (build 59) look missing on
 az pipelines runs list --top 3 --query-order QueueTimeDesc -o table
 ```
 
+## Troubleshooting: "Error acquiring the state lock"
+
+Every plan and apply takes a lock (a lease on its state file) so two runs
+can't write the same state at once.
+
+**Two runs overlapping** (for example a push to a PR while its previous
+dry run is still going) is normal: every plan and apply waits up to 15
+minutes for the lock (`-lock-timeout=15m`) before giving up.
+
+**A stale lock** is different: a run that was **canceled or crashed**
+mid-plan can leave its lock behind, and then every run of that root
+fails, forever, with:
+
+```
+Error: Error acquiring the state lock
+  ID:   00000000-0000-0000-0000-000000000009
+  Path: tfstate-cnc/shared-cnc.tfstate
+```
+
+That happened on 2026-10-05: build 136 was canceled while planning
+`shared/cnc`, which blocked the whole Canada Central chain (prod-dr
+included) until the lock was released.
+
+1. **Make sure it's stale:** no pipeline run is in progress
+   (**Pipelines → Runs**), and the lock's "Created" time is from a run that
+   has ended. Never release a lock a running job holds - that is exactly
+   the write collision the lock prevents.
+2. **Release it with the pipeline:** **Run pipeline** (branch `main`) →
+   **Release a stale state lock - root**: the root from the error's
+   `Path` (`shared-cnc.tfstate` → `shared-cnc`, `prod-dr.tfstate` →
+   `prod-dr`, `bootstrap.tfstate` → `shared-state`, and so on) and **lock
+   ID**: the `ID` from the error → **Run**. The release stage waits for
+   your approval (production environment), then runs before anything
+   else; the rest of the run proves the root plans again.
+3. Only if the pipeline itself can't run (Azure DevOps down): from the PC,
+   `terraform init` the root against its state home (see
+   `terraform/shared/README.md`, "Changing any of them"), then
+   `terraform force-unlock <ID>` - a break-glass action, owner's decision.
+
+A plan never writes state, so releasing a plan's stale lock loses
+nothing. A stale lock from an **apply** may mean the apply stopped
+partway: release it, then read the next run's plan carefully before
+approving anything (see the next section).
+
 ## Troubleshooting: an Apply fails partway through
 
 Terraform is not all-or-nothing. If an Apply creates 9 of 10 resources
