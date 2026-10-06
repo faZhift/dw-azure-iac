@@ -110,6 +110,32 @@ parameters:
     displayName: "Run all chains, whatever changed"
     type: boolean
     default: false
+  # Release a STALE Terraform state lock: one left behind by a run that was
+  # canceled or crashed mid-plan (build 136, 2026-10-05). Every other run
+  # then fails with "Error acquiring the state lock" for that root. Pick
+  # the root and paste the lock ID from that error; the release waits for
+  # the owner's approval (production environment) and runs before any
+  # other stage. See docs/01-cicd-setup.md, "Troubleshooting: Error
+  # acquiring the state lock".
+  - name: unlockRoot
+    displayName: "Release a stale state lock - root (none = don't)"
+    type: string
+    default: none
+    values:
+      - none
+      - shared-state
+      - shared-subscription
+      - shared-sqlalias
+      - shared-wus
+      - dev
+      - test
+      - prod
+      - shared-cnc
+      - prod-dr
+  - name: unlockLockId
+    displayName: "Release a stale state lock - lock ID (from the error)"
+    type: string
+    default: "-"
 
 variables:
   # The ONE Terraform version this project runs. Validate fails if the
@@ -235,7 +261,9 @@ stages:
   # ---------------------------------------------------------------------
   - stage: DetectChanges
     displayName: "Detect Changes (which chains to run)"
-    dependsOn: []
+    dependsOn:
+      - ${{ if ne(parameters.unlockRoot, 'none') }}:
+          - ReleaseStaleLock
     pool:
       name: "local-pc"
     jobs:
@@ -374,7 +402,7 @@ stages:
             - script: |
                 cd /d "$(sharedStateDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=bootstrap.tfstate" || exit /b 1
-                terraform plan -input=false -detailed-exitcode -out=tfplan
+                terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
                 set rc=%ERRORLEVEL%
                 if "%rc%"=="1" exit /b 1
                 if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -444,7 +472,7 @@ stages:
                   - script: |
                       cd /d "$(sharedStateDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=bootstrap.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedState/tfplan" || exit /b 1
+                      terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedState/tfplan" || exit /b 1
                     displayName: "terraform apply (shared state, from saved plan)"
 
     # -------------------------------------------------------------------
@@ -466,7 +494,7 @@ stages:
             - script: |
                 cd /d "$(sharedSubscriptionDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-subscription.tfstate" || exit /b 1
-                terraform plan -input=false -detailed-exitcode -out=tfplan
+                terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
                 set rc=%ERRORLEVEL%
                 if "%rc%"=="1" exit /b 1
                 if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -538,7 +566,7 @@ stages:
                   - script: |
                       cd /d "$(sharedSubscriptionDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-subscription.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedSubscription/tfplan" || exit /b 1
+                      terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedSubscription/tfplan" || exit /b 1
                     displayName: "terraform apply (shared subscription, from saved plan)"
                     env:
                       TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
@@ -561,7 +589,7 @@ stages:
             - script: |
                 cd /d "$(sharedWusDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=shared-wus.tfstate" || exit /b 1
-                terraform plan -input=false -detailed-exitcode -out=tfplan
+                terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
                 set rc=%ERRORLEVEL%
                 if "%rc%"=="1" exit /b 1
                 if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -631,7 +659,7 @@ stages:
                   - script: |
                       cd /d "$(sharedWusDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=shared-wus.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedWus/tfplan" || exit /b 1
+                      terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedWus/tfplan" || exit /b 1
                     displayName: "terraform apply (shared west us, from saved plan)"
 
     - stage: PlanDev
@@ -648,7 +676,7 @@ stages:
             - script: |
                 cd /d "$(devDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=dev.tfstate" || exit /b 1
-                terraform plan -input=false -detailed-exitcode -out=tfplan
+                terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
                 set rc=%ERRORLEVEL%
                 if "%rc%"=="1" exit /b 1
                 if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -718,7 +746,7 @@ stages:
                   - script: |
                       cd /d "$(devDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=dev.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Dev/tfplan" || exit /b 1
+                      terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-Dev/tfplan" || exit /b 1
                     displayName: "terraform apply (dev, from saved plan)"
 
     - stage: PlanTest
@@ -735,7 +763,7 @@ stages:
             - script: |
                 cd /d "$(testDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=test.tfstate" || exit /b 1
-                terraform plan -input=false -detailed-exitcode -out=tfplan
+                terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
                 set rc=%ERRORLEVEL%
                 if "%rc%"=="1" exit /b 1
                 if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -805,7 +833,7 @@ stages:
                   - script: |
                       cd /d "$(testDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=test.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Test/tfplan" || exit /b 1
+                      terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-Test/tfplan" || exit /b 1
                     displayName: "terraform apply (test, from saved plan)"
 
     - stage: PlanProd
@@ -852,7 +880,7 @@ stages:
             - script: |
                 cd /d "$(prodDir)"
                 terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
-                terraform plan -input=false -detailed-exitcode -out=tfplan
+                terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
                 set rc=%ERRORLEVEL%
                 if "%rc%"=="1" exit /b 1
                 if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -954,7 +982,7 @@ stages:
                   - script: |
                       cd /d "$(prodDir)"
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
-                      terraform apply -input=false "$(Pipeline.Workspace)/tfplan-Prod/tfplan" || exit /b 1
+                      terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-Prod/tfplan" || exit /b 1
                     displayName: "terraform apply (prod, from saved plan)"
                     env:
                       TF_VAR_prod_secret_values: $(prodSecretValues)
@@ -1004,7 +1032,7 @@ stages:
           - script: |
               cd /d "$(sharedCncDir)"
               terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=shared-cnc.tfstate" || exit /b 1
-              terraform plan -input=false -detailed-exitcode -out=tfplan
+              terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
               set rc=%ERRORLEVEL%
               if "%rc%"=="1" exit /b 1
               if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -1074,7 +1102,7 @@ stages:
                 - script: |
                     cd /d "$(sharedCncDir)"
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=shared-cnc.tfstate" || exit /b 1
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedCnc/tfplan" || exit /b 1
+                    terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedCnc/tfplan" || exit /b 1
                   displayName: "terraform apply (shared canada central, from saved plan)"
 
   - stage: PlanProdDR
@@ -1131,7 +1159,7 @@ stages:
           - script: |
               cd /d "$(prodDrDir)"
               terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
-              terraform plan -input=false -detailed-exitcode -out=tfplan
+              terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
               set rc=%ERRORLEVEL%
               if "%rc%"=="1" exit /b 1
               if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -1233,7 +1261,7 @@ stages:
                 - script: |
                     cd /d "$(prodDrDir)"
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-ProdDR/tfplan" || exit /b 1
+                    terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-ProdDR/tfplan" || exit /b 1
                   displayName: "terraform apply (prod dr, from saved plan)"
                   env:
                     TF_VAR_prod_secret_values: $(prodSecretValues)
@@ -1288,7 +1316,7 @@ stages:
           - script: |
               cd /d "$(sharedSqlAliasDir)"
               terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-sqlalias.tfstate" || exit /b 1
-              terraform plan -input=false -detailed-exitcode -out=tfplan
+              terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
               set rc=%ERRORLEVEL%
               if "%rc%"=="1" exit /b 1
               if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -1358,7 +1386,7 @@ stages:
                 - script: |
                     cd /d "$(sharedSqlAliasDir)"
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-sqlalias.tfstate" || exit /b 1
-                    terraform apply -input=false "$(Pipeline.Workspace)/tfplan-SharedSqlAlias/tfplan" || exit /b 1
+                    terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedSqlAlias/tfplan" || exit /b 1
                   displayName: "terraform apply (shared sql alias, from saved plan)"
 
                 # Stage 06c: prove the alias really points where the switch says.
@@ -1381,3 +1409,103 @@ stages:
                         Start-Sleep -Seconds 20
                     }
                   displayName: "Check where prod's alias points"
+
+  # ---------------------------------------------------------------------
+  # Release a stale state lock (manual runs with unlockRoot set). Exists
+  # in the run only then; every other stage starts after it.
+  # ---------------------------------------------------------------------
+  - ${{ if ne(parameters.unlockRoot, 'none') }}:
+    - stage: ReleaseStaleLock
+      displayName: "Release a stale state lock (${{ parameters.unlockRoot }})"
+      dependsOn: []
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: ForceUnlock
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+                  - pwsh: |
+                      if ($env:LOCK_ID -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') {
+                          Write-Host "##vso[task.logissue type=error]unlockLockId must be the lock ID (a GUID) from the 'Error acquiring the state lock' message."
+                          exit 1
+                      }
+                      Write-Host "Releasing lock $env:LOCK_ID on ${{ parameters.unlockRoot }}."
+                    displayName: "Check the lock ID"
+                    env:
+                      LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'shared-state') }}:
+                    - script: |
+                        cd /d "$(sharedStateDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=bootstrap.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on bootstrap.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'shared-subscription') }}:
+                    - script: |
+                        cd /d "$(sharedSubscriptionDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-subscription.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on shared-subscription.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'shared-sqlalias') }}:
+                    - script: |
+                        cd /d "$(sharedSqlAliasDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-sqlalias.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on shared-sqlalias.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'shared-wus') }}:
+                    - script: |
+                        cd /d "$(sharedWusDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=shared-wus.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on shared-wus.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'dev') }}:
+                    - script: |
+                        cd /d "$(devDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=dev.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on dev.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'test') }}:
+                    - script: |
+                        cd /d "$(testDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=test.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on test.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'prod') }}:
+                    - script: |
+                        cd /d "$(prodDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=prod.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on prod.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'shared-cnc') }}:
+                    - script: |
+                        cd /d "$(sharedCncDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=shared-cnc.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on shared-cnc.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'prod-dr') }}:
+                    - script: |
+                        cd /d "$(prodDrDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=prod-dr.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on prod-dr.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
