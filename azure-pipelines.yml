@@ -143,6 +143,10 @@ variables:
   # with winget) is anything else. To upgrade: winget upgrade
   # Hashicorp.Terraform on the PC, then a PR changing this value.
   terraformVersion: "1.16.4"
+  # The ONE Checkov version the IaC security scan runs (roadmap C4, owner
+  # 2026-10-06): pinned, from PyPI, chosen at least a week after release.
+  # To upgrade: a PR changing this value; the agent installs it once.
+  checkovVersion: "3.3.20"
   moduleDir: "terraform/modules"
   sharedStateDir: "terraform/shared/state"
   sharedSubscriptionDir: "terraform/shared/subscription"
@@ -245,6 +249,39 @@ stages:
           # the intended differences listed in the script.
           - script: python scripts/check-dr-parity.py
             displayName: "DR parity: prod-dr builds everything prod does"
+
+          # Static security scan of every root and module (roadmap C4,
+          # owner 2026-10-06). Fails on ANY finding: each accepted one is a
+          # "#checkov:skip=ID:reason" comment on its resource, reviewed in a
+          # PR like any other line. Checkov is installed once per version
+          # into the agent's tools folder (a Python virtual environment) and
+          # reused; it reads only the .tf files (--skip-download: no
+          # external modules; BC_SKIP_MAPPING: no call to the vendor's API).
+          - pwsh: |
+              $version = '$(checkovVersion)'
+              $venv = Join-Path '$(Agent.ToolsDirectory)' "checkov-$version"
+              # Run through the environment's own Python (python -m
+              # checkov.main): the checkov.cmd launcher needs a .py file
+              # association the agent doesn't have.
+              $python = Join-Path $venv 'Scripts/python.exe'
+              if (-not (Test-Path $python) -or -not (& $python -m pip show checkov 2>$null)) {
+                  if (Test-Path $venv) { Remove-Item -Recurse -Force $venv }
+                  Write-Host "Installing Checkov $version (first run of this version on this agent)."
+                  python -m venv $venv
+                  if ($LASTEXITCODE -ne 0) { exit 1 }
+                  & $python -m pip install --disable-pip-version-check --quiet "checkov==$version"
+                  if ($LASTEXITCODE -ne 0) { Remove-Item -Recurse -Force $venv; exit 1 }
+              }
+              $actual = "$(& $python -m checkov.main --version)".Trim()
+              if ($actual -ne $version) { Write-Host "##vso[task.logissue type=error]Checkov in $venv is $actual, expected $version."; exit 1 }
+              & $python -m checkov.main -d terraform --framework terraform --skip-download --compact --quiet
+              if ($LASTEXITCODE -ne 0) {
+                  Write-Host "##vso[task.logissue type=error]Checkov found insecure settings (listed above). Fix them - or, if one is an accepted risk, add #checkov:skip=<ID>:<reason> inside that resource. See docs/01-cicd-setup.md, IaC security scanning."
+                  exit 1
+              }
+            displayName: "IaC security scan (Checkov $(checkovVersion)): no unreviewed findings"
+            env:
+              BC_SKIP_MAPPING: "TRUE"
 
       # The compliance catalog must be complete and consistent (every new
       # resource type mapped to controls, every evidence link valid), and

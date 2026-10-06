@@ -74,6 +74,15 @@ resource "azurerm_monitor_diagnostic_setting" "vnet" {
 # ---------------------------------------------------------------------
 
 resource "azurerm_storage_account" "flow_logs" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_59:Public endpoint needed: the pipeline agent is the owner's PC outside Azure; access is Entra ID only
+  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each) - the agent outside Azure could not reach it
+  #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
+  #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
+  #checkov:skip=CKV_AZURE_206:Short-lived network telemetry; traffic analytics summaries are also kept in Log Analytics
+  #checkov:skip=CKV2_AZURE_38:Raw flow-log files are telemetry; prod and prod DR accounts carry a CanNotDelete lock
+  #checkov:skip=CKV2_AZURE_40:Planned: turn shared keys off once flow logs are confirmed to write without them (roadmap: flow-log shared keys)
+  #checkov:skip=CKV2_AZURE_41:No SAS tokens are issued for this account; goes away with shared keys (roadmap: flow-log shared keys)
   name                     = var.flow_log_storage_account_name
   resource_group_name      = var.resource_group_name
   location                 = var.location
@@ -141,6 +150,7 @@ data "azurerm_network_watcher" "this" {
 # removes them.
 
 resource "azurerm_network_watcher_flow_log" "dmz" {
+  #checkov:skip=CKV_AZURE_12:Retention is per environment: prod and prod DR 365 days (their main.tf), dev and test 7 days (no audit evidence; owner, 2026-10-06)
   name                 = "flowlog-${var.dmz_vnet.name}"
   network_watcher_name = data.azurerm_network_watcher.this.name
   resource_group_name  = data.azurerm_network_watcher.this.resource_group_name
@@ -169,6 +179,7 @@ resource "azurerm_network_watcher_flow_log" "dmz" {
 
 # Identical to "dmz" above except the target - keep the two in sync.
 resource "azurerm_network_watcher_flow_log" "internal" {
+  #checkov:skip=CKV_AZURE_12:Retention is per environment: prod and prod DR 365 days (their main.tf), dev and test 7 days (no audit evidence; owner, 2026-10-06)
   name                 = "flowlog-${var.internal_vnet.name}"
   network_watcher_name = data.azurerm_network_watcher.this.name
   resource_group_name  = data.azurerm_network_watcher.this.resource_group_name

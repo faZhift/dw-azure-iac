@@ -7,6 +7,12 @@
 data "azurerm_client_config" "current" {}
 
 resource "azurerm_key_vault" "this" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_189:Public endpoint needed: the pipeline agent is outside Azure; access is RBAC (Entra ID) only
+  #checkov:skip=CKV_AZURE_109:No firewall rules: the agent's home IP changes; access is RBAC (Entra ID) only
+  #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month) - the agent outside Azure could not reach it
+  #checkov:skip=CKV_AZURE_110:Purge protection off on purpose: DR rebuilds must destroy and recreate vaults at once (see this module)
+  #checkov:skip=CKV_AZURE_42:Soft delete is on (Azure default, 90 days); only purge protection is off, see CKV_AZURE_110
   # Globally unique across ALL of Azure (it becomes
   # https://<name>.vault.azure.net), 3-24 characters.
   name                = "kv-${var.workload_name}-${var.environment}-${var.location_short}"
@@ -57,6 +63,8 @@ resource "azurerm_role_assignment" "secrets_officer" {
 # fallback), and the pipeline checks the same thing earlier with a
 # clearer message.
 resource "azurerm_key_vault_secret" "declared" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_41:Rotation is by pull request (a version bump); a hard expiry would silently break whatever uses it
   for_each = var.declared_secrets
 
   name             = each.key
