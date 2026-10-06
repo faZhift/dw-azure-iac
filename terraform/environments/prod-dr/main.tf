@@ -66,6 +66,10 @@ provider "azapi" {}
 # prod's database is restored onto this server; nothing else has to be
 # built. See docs/roadmap.md, stage 06.
 #
+# Must stay the SAME BUILD as environments/prod (roadmap R2): Validate runs
+# scripts/check-dr-parity.py, which fails on any difference not in its
+# list of intended ones (ALLOWED) - change both in the same PR.
+#
 # Must stay SELF-CONTAINED: no reference of any kind to West US
 # resources (no data sources, no remote state, no peering to prod's
 # VNets). It has to deploy at the one moment West US is unreachable.

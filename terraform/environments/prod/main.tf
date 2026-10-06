@@ -54,6 +54,11 @@ provider "azurerm" {
 # Same sign-in as azurerm: whatever `az login` is using.
 provider "azapi" {}
 
+# DR PARITY (roadmap R2): environments/prod-dr builds this same environment
+# in Canada Central. Make every change here there too, in the same PR -
+# Validate runs scripts/check-dr-parity.py, which fails if the two differ
+# anywhere except its list of intended differences (ALLOWED).
+
 # Where this environment lives. Every resource name ends in
 # location_short, so moving regions is these two lines (plus the
 # flow-log storage account name below, which has to be spelled out).
