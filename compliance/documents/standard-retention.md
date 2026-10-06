@@ -16,7 +16,8 @@
 |---|---|---|
 | Compliance evidence snapshots (this site, per deploy) | 365 days, immutable (write once, read many), in two regions | Owner, 2026-10-04 (phase C3): PCI DSS's 12 months |
 | Audit logs (Log Analytics: prod, prod DR, platform incl. the Activity Log) | 365 days, all instantly searchable | Owner, 2026-10-06 (phase C4): PCI DSS 10.5.1 |
-| Dev and test logs; raw NSG flow-log files | 30 days (flow logs: 30 prod, 7 dev/test) | No audit evidence; flow summaries are kept 365 days in the workspace |
+| Raw NSG flow-log files, prod and prod DR | 365 days | Owner, 2026-10-06 (phase C4): CIS Azure, more than 90 days |
+| Dev and test logs; their raw flow-log files | 30 days (flow logs 7) | No audit evidence |
 
 The snapshots are copies. The policies, procedures and documents they are
 generated from live in the git repository, whose history is never

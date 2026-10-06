@@ -32,7 +32,7 @@ added. Performance telemetry is left out to keep the audit signal clean.
 | prod, prod DR, platform | 365 days, all instantly searchable | 1.5 GB |
 | dev, test | 30 days | 0.5 GB |
 
-365 days (owner, 2026-10-06) meets PCI DSS 10.5.1: 12 months of history, the last 3 immediately available. Interactive retention for the whole workspace was chosen over 90 days plus archive: at this volume it costs about $0.10/month today (about $1.45/month at 1 GB/month), and old data stays searchable without search jobs. Dev and test stay at 30 days (no audit evidence). NSG flow logs: raw files 30 days (prod, prod DR) and 7 (dev, test) in storage; their traffic analytics summaries land in the workspace, so they are kept 365 days too.
+365 days (owner, 2026-10-06) meets PCI DSS 10.5.1: 12 months of history, the last 3 immediately available. Interactive retention for the whole workspace was chosen over 90 days plus archive: at this volume it costs about $0.10/month today (about $1.45/month at 1 GB/month), and old data stays searchable without search jobs. Dev and test stay at 30 days (no audit evidence). NSG flow logs: raw files 365 days for prod and prod DR (CIS Azure: more than 90 days; about $0.03/month) and 7 days for dev and test, in storage; their traffic analytics summaries land in the workspace, so they are kept 365 days too.
 ☐ Alert when a daily cap is reached - phase C4.
 
 ## 4. Review
