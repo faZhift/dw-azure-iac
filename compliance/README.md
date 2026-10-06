@@ -73,10 +73,32 @@ project to see it. So each deploy's site is also kept as a dated
   read-only user-delegation link signed with the owner's identity, valid
   at most 7 days.
 
-Built in two parts: the storage (module
-[`terraform/modules/evidence`](../terraform/modules/evidence/README.md)),
-then the pipeline stage that publishes snapshots with the Azure Policy
-compliance results and the script that makes auditor links.
+The storage is module
+[`terraform/modules/evidence`](../terraform/modules/evidence/README.md).
+
+**Publishing (pipeline stage "Publish Evidence").** After every deploy to
+main, the stage exports the Azure Policy results of the ten report-only
+assignments (`compliance/tools/Export-PolicyResults.ps1`), rebuilds the
+site with them (document GEN-POLICY, plus the raw `policy-results.json`),
+and uploads it to both accounts as `<date>-build<id>-<commit>/`. A region
+declared in `regions-down.txt` is skipped; if one upload fails the run is
+"succeeded with issues", and only a failure in both regions fails the
+stage. It runs after every apply, so it never blocks a deploy.
+
+**Giving an auditor access:**
+
+```powershell
+pwsh -NoProfile -File scripts/New-AuditorLink.ps1               # newest snapshot, West US, 7 days
+pwsh -NoProfile -File scripts/New-AuditorLink.ps1 -Region cnc   # the Canada Central copy
+```
+
+It prints one link to `index.html`, signed with your Entra ID identity,
+read-only, valid up to 7 days (Azure's maximum). Every page passes the
+link's token on to every document link, so it opens the whole site. It can
+read every snapshot in the container, not only the newest. Every page the
+auditor opens is logged (StorageRead). Revoking all outstanding links for
+an account at once: `az storage account revoke-delegation-keys` (in the
+script's header; a break-glass, your decision).
 
 ## Gaps are recorded, not hidden
 
