@@ -43,6 +43,68 @@ def init_cmd(key, ind, home=None):
             f'-backend-config="storage_account_name={sa}" '
             f'-backend-config="container_name={c}" -backend-config="key={key}" || exit /b 1')
 
+# Every root: (run-parameter name, directory variable, state key, home).
+ROOTS = [
+    ('shared-state', 'sharedStateDir', 'bootstrap.tfstate', None),
+    ('shared-subscription', 'sharedSubscriptionDir', 'shared-subscription.tfstate', None),
+    ('shared-sqlalias', 'sharedSqlAliasDir', 'shared-sqlalias.tfstate', None),
+    ('shared-wus', 'sharedWusDir', 'shared-wus.tfstate', 'wus'),
+    ('dev', 'devDir', 'dev.tfstate', 'wus'),
+    ('test', 'testDir', 'test.tfstate', 'wus'),
+    ('prod', 'prodDir', 'prod.tfstate', 'wus'),
+    ('shared-cnc', 'sharedCncDir', 'shared-cnc.tfstate', 'cnc'),
+    ('prod-dr', 'prodDrDir', 'prod-dr.tfstate', 'cnc'),
+]
+
+
+def release_lock_stage():
+    """Manual runs only, when the unlockRoot parameter names a root. A
+    deployment job, so it waits for the production environment's approval;
+    the lock ID reaches the script as an environment variable and must be a
+    GUID, so nothing pasted into the parameter can run as a command."""
+    steps = ''
+    for name, dirvar, key, home in ROOTS:
+        steps += f"""                  - ${{{{ if eq(parameters.unlockRoot, '{name}') }}}}:
+                    - script: |
+                        cd /d "$({dirvar})"
+{init_cmd(key, '                        ', home)}
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on {key}"
+                      env:
+                        LOCK_ID: ${{{{ parameters.unlockLockId }}}}
+"""
+    return f"""
+  # ---------------------------------------------------------------------
+  # Release a stale state lock (manual runs with unlockRoot set). Exists
+  # in the run only then; every other stage starts after it.
+  # ---------------------------------------------------------------------
+  - ${{{{ if ne(parameters.unlockRoot, 'none') }}}}:
+    - stage: ReleaseStaleLock
+      displayName: "Release a stale state lock (${{{{ parameters.unlockRoot }}}})"
+      dependsOn: []
+      pool:
+        name: "local-pc"
+      jobs:
+        - deployment: ForceUnlock
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+                  - pwsh: |
+                      if ($env:LOCK_ID -notmatch '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$') {{
+                          Write-Host "##vso[task.logissue type=error]unlockLockId must be the lock ID (a GUID) from the 'Error acquiring the state lock' message."
+                          exit 1
+                      }}
+                      Write-Host "Releasing lock $env:LOCK_ID on ${{{{ parameters.unlockRoot }}}}."
+                    displayName: "Check the lock ID"
+                    env:
+                      LOCK_ID: ${{{{ parameters.unlockLockId }}}}
+{steps.rstrip(chr(10))}
+"""
+
+
 def lock_check(dirvar, ind):
     """A step after `terraform plan`: does the saved plan delete (or replace)
     any resource lock - by a switch, a removed module, or a replaced
@@ -88,7 +150,7 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {(secrets_gather(ind + '        ') + chr(10)) if secrets else ''}{ind}        - script: |
 {ind}            cd /d "$({dirvar})"
 {init_cmd(key, ind + '            ', home)}
-{ind}            terraform plan -input=false -detailed-exitcode -out=tfplan
+{ind}            terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
 {ind}            set rc=%ERRORLEVEL%
 {ind}            if "%rc%"=="1" exit /b 1
 {ind}            if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -151,7 +213,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {(secrets_gather(ind + '              ') + chr(10)) if secrets else ''}{ind}              - script: |
 {ind}                  cd /d "$({dirvar})"
 {init_cmd(key, ind + '                  ', home)}
-{ind}                  terraform apply -input=false "$(Pipeline.Workspace)/tfplan-{sid}/tfplan" || exit /b 1
+{ind}                  terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-{sid}/tfplan" || exit /b 1
 {ind}                displayName: "terraform apply ({display.lower()}, from saved plan)"{envblock}
 ''' + post_steps
 
@@ -419,6 +481,32 @@ parameters:
     displayName: "Run all chains, whatever changed"
     type: boolean
     default: false
+  # Release a STALE Terraform state lock: one left behind by a run that was
+  # canceled or crashed mid-plan (build 136, 2026-10-05). Every other run
+  # then fails with "Error acquiring the state lock" for that root. Pick
+  # the root and paste the lock ID from that error; the release waits for
+  # the owner's approval (production environment) and runs before any
+  # other stage. See docs/01-cicd-setup.md, "Troubleshooting: Error
+  # acquiring the state lock".
+  - name: unlockRoot
+    displayName: "Release a stale state lock - root (none = don't)"
+    type: string
+    default: none
+    values:
+      - none
+      - shared-state
+      - shared-subscription
+      - shared-sqlalias
+      - shared-wus
+      - dev
+      - test
+      - prod
+      - shared-cnc
+      - prod-dr
+  - name: unlockLockId
+    displayName: "Release a stale state lock - lock ID (from the error)"
+    type: string
+    default: "-"
 
 variables:
   # The ONE Terraform version this project runs. Validate fails if the
@@ -528,7 +616,9 @@ DETECT = r'''
   # ---------------------------------------------------------------------
   - stage: DetectChanges
     displayName: "Detect Changes (which chains to run)"
-    dependsOn: []
+    dependsOn:
+      - ${{ if ne(parameters.unlockRoot, 'none') }}:
+          - ReleaseStaleLock
     pool:
       name: "local-pc"
     jobs:
@@ -732,7 +822,7 @@ out += '''
           - script: |
               cd /d "$(prodDrDir)"
 ''' + init_cmd('prod-dr.tfstate', '              ', 'cnc') + '''
-              terraform plan -input=false -detailed-exitcode -out=tfplan
+              terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
               set rc=%ERRORLEVEL%
               if "%rc%"=="1" exit /b 1
               if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
@@ -761,6 +851,7 @@ out += plan_stage('SharedSqlAlias', 'Shared SQL Alias', 'sharedSqlAliasDir', 'sh
                   ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('sqlalias')}, 'true'))")
 out += '\n' + apply_stage('SharedSqlAlias', 'Shared SQL Alias', 'sharedSqlAliasDir', 'shared-sqlalias.tfstate', 'production', 'manual approval gate', post_steps=ALIAS_CHECK)
 
+out += release_lock_stage()
 
 if '--check' in sys.argv:
     with open('azure-pipelines.yml', encoding='utf-8') as f:
