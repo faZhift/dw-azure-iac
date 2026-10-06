@@ -62,6 +62,7 @@
         @{ Id = 'GEN-EVIDENCE';      Type = 'Generated';   Title = 'Evidence register (control to evidence)';        Source = 'Evidence';                    Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-SSP';           Type = 'Generated';   Title = 'System security plan (NIST SP 800-53 / 800-171)'; Source = 'Ssp';                        Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-CSF-PROFILE';   Type = 'Generated';   Title = 'NIST CSF 2.0 current profile';                   Source = 'CsfProfile';                  Owner = 'System owner'; Review = 'Every merge' }
+        @{ Id = 'GEN-POLICY';        Type = 'Generated';   Title = 'Azure Policy compliance results';                Source = 'Policy';                      Owner = 'System owner'; Review = 'Every deploy' }
         @{ Id = 'GEN-CIS';           Type = 'Generated';   Title = 'CIS Azure Foundations benchmark results';        Source = 'Cis';                         Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-SOC2-MATRIX';   Type = 'Generated';   Title = 'SOC 2 control matrix';                           Source = 'FrameworkMatrix:SOC2';        Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'GEN-PCI-MATRIX';    Type = 'Generated';   Title = 'PCI DSS requirement matrix';                     Source = 'FrameworkMatrix:PCI-DSS';     Owner = 'System owner'; Review = 'Every merge' }

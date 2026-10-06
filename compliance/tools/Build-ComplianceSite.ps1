@@ -15,6 +15,7 @@
 param(
     [string] $OutDir,
     [string] $InventoryPath,  # optional JSON from the pipeline: [{ root, address, type, name, location }]
+    [string] $PolicyResultsPath,  # optional JSON from Export-PolicyResults.ps1 (Publish Evidence stage)
     [string] $RepoUrl = 'https://dev.azure.com/ETSU-WATSOND4/dw-azure-iac/_git/dw-azure-iac',
     [string] $BuildUrl = 'https://dev.azure.com/ETSU-WATSOND4/dw-azure-iac/_build/results?buildId='
 )
@@ -188,8 +189,24 @@ function Gen-Changelog {
     }
     $md
 }
+function Gen-Policy {
+    if (-not ($PolicyResultsPath -and (Test-Path $PolicyResultsPath))) {
+        return "> Azure Policy results are exported into this page by the pipeline's **Publish Evidence** stage after every deploy to main, and kept in the immutable evidence snapshots. This build had no access to Azure, so the page is empty here. Live results: Azure portal > Policy > Compliance.`n"
+    }
+    $r = Get-Content $PolicyResultsPath -Raw | ConvertFrom-Json
+    $md = "Results of the report-only Azure Policy assignments (compliance phase C2) in subscription **$($r.subscription)**, exported **$($r.exportedAt)** for this snapshot. Report-only: nothing is denied or changed; non-compliant results are triaged in phase C4 and recorded as gaps in $(DocLink 'GEN-POAM').`n`n" +
+        "| Assignment | Non-compliant resources | Compliant resources | Non-compliant policies |`n|---|---|---|---|`n" +
+        (($r.assignments | ForEach-Object { "| $(Cell $_.displayName) | $($_.nonCompliantResources) | $($_.compliantResources) | $($_.nonCompliantPolicies) |" }) -join "`n") + "`n"
+    foreach ($a in $r.assignments) {
+        $md += "`n## $(Cell $a.displayName)`n`n"
+        if (-not @($a.nonCompliant).Count) { $md += "No non-compliant resources.`n"; continue }
+        $md += "| Policy | Framework sections | Non-compliant resources |`n|---|---|---|`n" +
+            ((@($a.nonCompliant) | ForEach-Object { "| $(Cell $_.policy) | $(Cell ((@($_.sections) | Select-Object -Unique) -join ', ')) | $($_.resources) |" }) -join "`n") + "`n"
+    }
+    $md
+}
 function Gen-Cis {
-    "This catalog follows CIS Microsoft Azure Foundations Benchmark **v6.0.0**, plus the sections of the Database Services and Storage Services benchmarks (v2.0.0) for services this environment runs (IDs ``DB-`` and ``ST-``). Azure Policy cannot measure v6.0.0 yet: the report-only assignment ``pa-iaclab-audit-cis-azure-2-0-0`` measures the older Foundations v2.0.0 continuously (subscription scope; in the Azure portal: Policy > Compliance), and Microsoft's newest CIS initiative, v3.0.0, is published only in part. Those results are machine evidence for the many settings both editions share; live results are copied into this page by the publishing stage (phase C3). Below: every v6.0.0 recommendation, with the 800-53 controls CIS links it to through the CIS Controls.`n`n" +
+    "This catalog follows CIS Microsoft Azure Foundations Benchmark **v6.0.0**, plus the sections of the Database Services and Storage Services benchmarks (v2.0.0) for services this environment runs (IDs ``DB-`` and ``ST-``). Azure Policy cannot measure v6.0.0 yet: the report-only assignment ``pa-iaclab-audit-cis-azure-2-0-0`` measures the older Foundations v2.0.0 continuously (subscription scope; in the Azure portal: Policy > Compliance), and Microsoft's newest CIS initiative, v3.0.0, is published only in part. Those results are machine evidence for the many settings both editions share; each deploy's results are published in $(DocLink 'GEN-POLICY'). Below: every v6.0.0 recommendation, with the 800-53 controls CIS links it to through the CIS Controls.`n`n" +
     (Gen-FrameworkMatrix 'CIS-AZURE')
 }
 
@@ -240,6 +257,7 @@ foreach ($doc in $data.Documents) {
             $md = switch ($g) {
                 'SoA' { Gen-SoA }; 'Inventory' { Gen-Inventory }; 'Poam' { Gen-Poam }; 'Changelog' { Gen-Changelog }
                 'Evidence' { Gen-Evidence }; 'Ssp' { Gen-Ssp }; 'CsfProfile' { Gen-CsfProfile }; 'Cis' { Gen-Cis }
+                'Policy' { Gen-Policy }
                 'FrameworkMatrix' { Gen-FrameworkMatrix $arg }
             }
             $md = "# $($doc.Title)`n`n> **Generated** on every merge from the control catalog, the Terraform code and git history. Never edited by hand.`n`n" + $md

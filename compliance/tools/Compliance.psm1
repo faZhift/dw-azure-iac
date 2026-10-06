@@ -7,7 +7,7 @@ $script:ValidStatus = @('Implemented', 'Partially implemented', 'Planned', 'Risk
 $script:ValidResponsibility = @('Customer', 'Shared', 'Inherited')
 $script:ValidBlocker = @('Budget', 'Organizational', 'Planned', 'Technical')
 $script:ValidDocType = @('Policy', 'Standard', 'Procedure', 'Plan', 'Register', 'Record', 'Statement', 'Description', 'Generated', 'Reference')
-$script:Generators = @('SoA', 'Inventory', 'Poam', 'Changelog', 'Evidence', 'Ssp', 'CsfProfile', 'Cis')   # plus FrameworkMatrix:<Id>
+$script:Generators = @('SoA', 'Inventory', 'Poam', 'Changelog', 'Evidence', 'Ssp', 'CsfProfile', 'Cis', 'Policy')   # plus FrameworkMatrix:<Id>
 
 function Get-RepoRoot {
     (Resolve-Path (Join-Path $PSScriptRoot '..' '..')).Path

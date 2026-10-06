@@ -860,6 +860,78 @@ out += '\n' + apply_stage('SharedSqlAlias', 'Shared SQL Alias', 'sharedSqlAliasD
 
 out += release_lock_stage()
 
+# ---- Publish Evidence (roadmap C3 part 2). After every deploy to main: the
+# ---- compliance site with that moment's Azure Policy results, uploaded as a
+# ---- dated snapshot to BOTH immutable evidence accounts (module evidence).
+EVIDENCE_ACCOUNTS = {'wus': 'stiaclabevidencewus', 'cnc': 'stiaclabevidencecnc'}
+out += """
+  # ---------------------------------------------------------------------
+  # Publish Evidence: after every deploy to main (never on a PR), whether
+  # each apply ran, had nothing to do or failed - the evidence records the
+  # run either way. Needs Validate (the compliance check) to have passed.
+  # Uploads to each region's evidence account separately; a region
+  # declared in regions-down.txt is skipped, one failed upload makes the
+  # run "succeeded with issues", and only both failing fails the stage.
+  # Runs after every apply, so it can never block a deploy.
+  # ---------------------------------------------------------------------
+  - stage: PublishEvidence
+    displayName: "Publish Evidence (immutable snapshot in both regions)"
+    dependsOn:
+      - Validate
+      - DetectChanges
+      - ApplySharedCnc
+      - ApplyProdDR
+      - ApplySharedSqlAlias
+      - ${{ if not(parameters.drOnly) }}:
+          - ApplySharedState
+          - ApplySharedSubscription
+          - ApplySharedWus
+          - ApplyDev
+          - ApplyTest
+          - ApplyProd
+    condition: and(not(canceled()), eq(dependencies.Validate.result, 'Succeeded'), ne(variables['Build.Reason'], 'PullRequest'))
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: Publish
+        steps:
+          - checkout: self
+            fetchDepth: 0
+          # If Azure Policy can't be read, publish anyway: GEN-POLICY then
+          # says the results weren't available for this snapshot.
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Export-PolicyResults.ps1" -OutPath "$(Agent.TempDirectory)/policy-results.json"
+            displayName: "Export Azure Policy results"
+            continueOnError: true
+          - pwsh: |
+              $site = "$(Agent.TempDirectory)/evidence-site"
+              $policy = "$(Agent.TempDirectory)/policy-results.json"
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir $site -PolicyResultsPath $policy
+              if (Test-Path $policy) { Copy-Item $policy (Join-Path $site 'policy-results.json') }
+            displayName: "Build the evidence site with the policy results"
+          - pwsh: |
+              $site = "$(Agent.TempDirectory)/evidence-site"
+              # <date>-build<id>-<commit> (owner-approved); a re-run gets its
+              # own folder - immutable blobs can't be overwritten.
+              $snap = '{0}-build{1}-{2}' -f (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd'), '$(Build.BuildId)', '$(Build.SourceVersion)'.Substring(0, 7)
+              if ([int]'$(System.JobAttempt)' -gt 1) { $snap += '-attempt$(System.JobAttempt)' }
+              $down = @()
+              if (Test-Path regions-down.txt) { $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ }) }
+              $stored = @(); $failed = @()
+              foreach ($r in @(""" + ', '.join(f"'{k}'" for k in EVIDENCE_ACCOUNTS) + """)) {
+                  $account = 'stiaclabevidence' + $r
+                  if ($r -in $down) { Write-Host "##vso[task.logissue type=warning]regions-down.txt declares $r down: snapshot $snap not stored in $account."; $failed += $r; continue }
+                  az storage blob upload-batch --auth-mode login --account-name $account --destination compliance-evidence --destination-path $snap --source $site --no-progress --only-show-errors -o none
+                  if ($LASTEXITCODE -eq 0) { $stored += $account; Write-Host "Snapshot $snap stored in $account (immutable for 365 days)." }
+                  else { Write-Host "##vso[task.logissue type=warning]Upload of $snap to $account failed."; $failed += $r }
+              }
+              if (-not $stored) { Write-Host "##vso[task.logissue type=error]Snapshot $snap was stored in no region."; exit 1 }
+              if ($failed) { Write-Host "##vso[task.complete result=SucceededWithIssues;]Stored in $($stored -join ', ') only." }
+              Write-Host "Auditor link: scripts/New-AuditorLink.ps1 -Snapshot $snap"
+            displayName: "Upload the snapshot to both evidence accounts"
+"""
+
+
 if '--check' in sys.argv:
     with open('azure-pipelines.yml', encoding='utf-8') as f:
         current = f.read().replace('\r\n', '\n')
