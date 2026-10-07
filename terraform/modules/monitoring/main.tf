@@ -96,6 +96,23 @@ resource "azurerm_storage_account" "flow_logs" {
   tags = local.common_tags
 }
 
+# Identity-based access to the flow-log account for whoever runs Terraform
+# (the owner, locally or as the pipeline agent) - the first of two steps to
+# turning its shared keys off (GAP-IA-SHAREDKEY-FLOWLOGS). Today Terraform
+# reads the account's blob settings with the account key; once a root sets
+# storage_use_azuread = true it reads them as this identity instead, which
+# needs a data-plane role. Granted first, in its own pull request, so the
+# role exists (and has propagated) before any root depends on it.
+# Network Watcher itself writes with Azure's trusted-service token when
+# keys are off (Network Watcher FAQ) - it needs no role here.
+data "azurerm_client_config" "current" {}
+
+resource "azurerm_role_assignment" "flow_logs_blob_contributor" {
+  scope                = azurerm_storage_account.flow_logs.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
 # Only deletes. Network Watcher writes flow logs here continuously, so
 # reads and writes would be pure noise; a delete means someone removing
 # network evidence.
