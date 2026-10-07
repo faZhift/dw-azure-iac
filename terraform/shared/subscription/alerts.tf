@@ -1,0 +1,141 @@
+# ---------------------------------------------------------------------
+# Alerting (roadmap C4, owner's decisions 2026-10-07): email the owner -
+# the same address as the budget alerts (var.budget_alert_emails, kept
+# out of the repo) - when something security-relevant changes, and when
+# a Log Analytics workspace hits its daily cap (logs would be dropped for
+# the rest of the day). Closes GAP-AU-CAP-ALERT and the free part of
+# GAP-AU-REVIEW.
+#
+# Costs: activity-log alerts and the first 1,000 emails a month are free;
+# the log search alert (every 15 minutes) is $0.50/month.
+#
+# No diagnostic settings: action groups and alert rules have no log
+# categories. Creating, changing or firing them is in the subscription
+# Activity Log (categories Administrative and Alert, platform workspace).
+#
+# The resource group lives in West US, like the platform workspace. The
+# alerts themselves are global: they keep firing during a West US outage;
+# only changing them waits for West US to come back.
+# ---------------------------------------------------------------------
+
+resource "azurerm_resource_group" "alerts" {
+  name     = "rg-iaclab-alerts-wus"
+  location = "westus"
+
+  tags = {
+    workload  = "iaclab"
+    purpose   = "alerting"
+    managedBy = "terraform"
+  }
+}
+
+resource "azurerm_monitor_action_group" "owner" {
+  name                = "ag-iaclab-owner"
+  resource_group_name = azurerm_resource_group.alerts.name
+  short_name          = "iaclabowner" # shown as the sender of SMS/push; 12 characters at most
+  tags                = azurerm_resource_group.alerts.tags
+
+  # A sensitive list (the variable is marked sensitive): every receiver
+  # shows as "(sensitive value)" in plans - tested 2026-10-07.
+  dynamic "email_receiver" {
+    for_each = var.budget_alert_emails
+
+    content {
+      name                    = "owner-${email_receiver.key + 1}"
+      email_address           = email_receiver.value
+      use_common_alert_schema = true
+    }
+  }
+}
+
+# Security-relevant changes, from the subscription Activity Log: one rule,
+# any of these operations, only once they succeeded (each operation also
+# logs a "Started" event - alerting on both would double every email).
+# Expected changes made by the pipeline email too: that is the point - the
+# owner sees every change to who-can-do-what, policy, locks, firewalls and
+# logging, including their own.
+locals {
+  security_operations = {
+    "Microsoft.Authorization/roleAssignments/write"                = "a role assignment created or changed"
+    "Microsoft.Authorization/roleAssignments/delete"               = "a role assignment removed"
+    "Microsoft.Authorization/policyAssignments/write"              = "a policy assignment created or changed"
+    "Microsoft.Authorization/policyAssignments/delete"             = "a policy assignment removed"
+    "Microsoft.Authorization/locks/delete"                         = "a resource lock removed"
+    "Microsoft.KeyVault/vaults/delete"                             = "a Key Vault deleted"
+    "Microsoft.Network/networkSecurityGroups/securityRules/write"  = "a network security rule created or changed"
+    "Microsoft.Network/networkSecurityGroups/securityRules/delete" = "a network security rule removed"
+    "Microsoft.Insights/diagnosticSettings/delete"                 = "a diagnostic setting (log export) removed"
+  }
+}
+
+# azapi, not azurerm: azurerm's activity-log alert takes ONE operation
+# per rule; Azure's own format (anyOf) takes a list, so one rule covers
+# them all under the owner-approved name.
+resource "azapi_resource" "security_changes" {
+  type      = "Microsoft.Insights/activityLogAlerts@2020-10-01"
+  name      = "alert-iaclab-security-changes"
+  parent_id = azurerm_resource_group.alerts.id
+  location  = "global"
+  tags      = azurerm_resource_group.alerts.tags
+
+  body = {
+    properties = {
+      enabled     = true
+      description = "Security-relevant change in subscription iaclab: ${join("; ", values(local.security_operations))}. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
+      scopes      = [data.azurerm_subscription.current.id]
+      condition = {
+        allOf = [
+          { field = "category", equals = "Administrative" },
+          { field = "status", equals = "Succeeded" },
+          { anyOf = [for op in keys(local.security_operations) : { field = "operationName", equals = op }] },
+        ]
+      }
+      actions = {
+        actionGroups = [{ actionGroupId = azurerm_monitor_action_group.owner.id }]
+      }
+    }
+  }
+}
+
+# A daily cap reached in ANY of the five workspaces: one rule, one query
+# across all of them (tested 2026-10-07). Workspace IDs are plain strings,
+# so this root still plans with no region reachable.
+locals {
+  capped_workspaces = {
+    platform = local.platform_workspace_id
+    dev      = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-dev-wus"
+    test     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-test-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-test-wus"
+    prod     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-prod-wus"
+    prod_dr  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-prod-cnc"
+  }
+}
+
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "log_daily_cap" {
+  name                = "alert-iaclab-log-daily-cap"
+  resource_group_name = azurerm_resource_group.alerts.name
+  location            = azurerm_resource_group.alerts.location
+  description         = "A Log Analytics workspace reached its daily ingestion cap: logs are being dropped until the daily reset. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
+  severity            = 1
+  enabled             = true
+  tags                = azurerm_resource_group.alerts.tags
+
+  # Runs in the platform workspace and reads the other four with workspace().
+  scopes               = [local.capped_workspaces.platform]
+  evaluation_frequency = "PT15M"
+  window_duration      = "PT15M"
+
+  criteria {
+    query                   = <<-KQL
+      union isfuzzy=true _LogOperation, ${join(", ", [for k, id in local.capped_workspaces : "workspace('${id}')._LogOperation" if k != "platform"])}
+      | where Category =~ "Ingestion"
+      | where Detail contains "OverQuota"
+    KQL
+    time_aggregation_method = "Count"
+    operator                = "GreaterThan"
+    threshold               = 0
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.owner.id]
+  }
+}

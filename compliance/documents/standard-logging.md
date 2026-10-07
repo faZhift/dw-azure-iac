@@ -33,11 +33,17 @@ added. Performance telemetry is left out to keep the audit signal clean.
 | dev, test | 30 days | 0.5 GB |
 
 365 days (owner, 2026-10-06) meets PCI DSS 10.5.1: 12 months of history, the last 3 immediately available. Interactive retention for the whole workspace was chosen over 90 days plus archive: at this volume it costs about $0.10/month today (about $1.45/month at 1 GB/month), and old data stays searchable without search jobs. Dev and test stay at 30 days (no audit evidence). NSG flow logs: raw files 365 days for prod and prod DR (CIS Azure: more than 90 days; about $0.03/month) and 7 days for dev and test, in storage; their traffic analytics summaries land in the workspace, so they are kept 365 days too.
-☐ Alert when a daily cap is reached - phase C4.
+A daily cap reached in any workspace emails the owner within 15 minutes (`alert-iaclab-log-daily-cap`, one query across all five; phase C4, 2026-10-07).
 
 ## 4. Review
 
-☐ Automated review and alerting - phase C4.
+Security-relevant control-plane changes email the owner as they happen
+(`alert-iaclab-security-changes`, free): role assignments, policy
+assignments, resource-lock deletions, Key Vault deletions, network
+security rules and diagnostic-setting deletions - including the
+pipeline's own, so every such change is seen. Changes made outside
+Terraform are caught by the nightly drift run. ☐ Automated review of log
+content (failed logins, SQL audit, Key Vault access) - GAP-AU-REVIEW.
 
 ## 5. Related controls
 
