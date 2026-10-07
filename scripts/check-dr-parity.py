@@ -43,6 +43,9 @@ ALLOWED = {
             'create_database', 'restore_from_recoverable_database_id',
             # prod's failback drill (rebuilds from the DR copy).
             'restore_test_database',
+            # Same schedule, but prod-dr only keeps long-term backups in a
+            # failover: a drill's copy must not leave 12 months behind.
+            'long_term_retention',
         },
     },
     # Each side's own DR switches and the ID strings they use.
