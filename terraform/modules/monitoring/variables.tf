@@ -55,6 +55,12 @@ variable "flow_log_storage_account_name" {
   }
 }
 
+variable "flow_log_shared_key_access" {
+  description = "Allow shared-key (account key) access to the flow-log storage account. false = identity only: Network Watcher writes with Azure's trusted-service token, Terraform reads as the identity running it (the root must set storage_use_azuread = true). Rolled out per environment, dev first (GAP-IA-SHAREDKEY-FLOWLOGS)."
+  type        = bool
+  default     = true
+}
+
 variable "flow_log_retention_days" {
   description = "How many days raw flow logs are kept in the storage account before Azure deletes them."
   type        = number
