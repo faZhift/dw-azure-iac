@@ -159,6 +159,18 @@ resource "azurerm_mssql_database" "basic" {
     retention_days = 7 # point-in-time restore window; Basic's maximum
   }
 
+  # Long-term backups (GAP-CP-LTR): full backups kept for weeks or months,
+  # beyond the 7-day point-in-time window. They outlive the database - a
+  # deleted database's long-term backups stay restorable until they expire.
+  dynamic "long_term_retention_policy" {
+    for_each = var.long_term_retention == null ? [] : [var.long_term_retention]
+
+    content {
+      weekly_retention  = long_term_retention_policy.value.weekly
+      monthly_retention = long_term_retention_policy.value.monthly
+    }
+  }
+
   tags = local.common_tags
 }
 

@@ -122,6 +122,20 @@ variable "restore_test_database" {
   }
 }
 
+variable "long_term_retention" {
+  description = <<-EOT
+    Long-term backup retention for the Basic database, as ISO 8601
+    durations: weekly (e.g. "P4W" = keep each week's backup 4 weeks) and
+    monthly (e.g. "P12M" = keep the first backup of each month 12 months).
+    null = none (dev and test: the free offer has no long-term backups).
+  EOT
+  type = object({
+    weekly  = string
+    monthly = string
+  })
+  default = null
+}
+
 variable "backup_storage_redundancy" {
   description = <<-EOT
     Where a Basic database's backups are kept: "Geo" (copied to the
