@@ -32,6 +32,12 @@ resource "azurerm_resource_group" "evidence" {
 }
 
 resource "azurerm_storage_account" "evidence" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_59:Public endpoint needed: the pipeline agent is the owner's PC outside Azure; access is Entra ID only
+  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each) - the agent outside Azure could not reach it
+  #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
+  #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
+  #checkov:skip=CKV_AZURE_206:Two copies by design: every snapshot is uploaded to West US and Canada Central separately (C3)
   name                = "st${var.workload_name}evidence${var.location_short}"
   resource_group_name = azurerm_resource_group.evidence.name
   location            = azurerm_resource_group.evidence.location
@@ -95,6 +101,8 @@ resource "azurerm_storage_account" "evidence" {
 }
 
 resource "azurerm_storage_container" "evidence" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV2_AZURE_21:Blob read logging is on: the account's diagnostic setting sends StorageRead to Log Analytics
   name                  = "compliance-evidence"
   storage_account_id    = azurerm_storage_account.evidence.id
   container_access_type = "private"

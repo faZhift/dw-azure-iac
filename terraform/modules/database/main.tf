@@ -38,6 +38,11 @@ data "external" "admin_ip" {
 }
 
 resource "azurerm_mssql_server" "this" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_113:Public endpoint needed until stage 07 (agent outside Azure); Entra-only login, firewall allows only the admin IP
+  #checkov:skip=CKV2_AZURE_45:Private endpoint planned for prod in stage 07; the agent outside Azure needs the public endpoint until then
+  #checkov:skip=CKV2_AZURE_2:Vulnerability assessment needs Defender for SQL (about $15/server/month): budget (GAP-RA-SQL-VA)
+  #checkov:skip=CKV_AZURE_24:Auditing goes to Log Analytics, kept 365 days; retention_in_days only applies to a storage target
   # Globally unique across ALL of Azure (it becomes
   # <name>.database.windows.net).
   name                = "sql-${var.workload_name}-${var.environment}-${var.location_short}"
@@ -121,6 +126,9 @@ resource "azapi_resource" "database_free" {
 # rebuild the database from them in any region (stage 06 targets Canada
 # Central).
 resource "azurerm_mssql_database" "basic" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_224:Ledger (tamper-evidence) not needed for this data; auditing records every change
+  #checkov:skip=CKV_AZURE_229:Zone redundancy is not available on the Basic tier (budget); geo-restore covers region loss
   count = var.create_database && !var.use_free_offer ? 1 : 0
 
   name      = local.database_name
@@ -160,6 +168,9 @@ resource "azurerm_mssql_database" "basic" {
 # database. Exists only while restore_test_database is set; removing it
 # deletes this copy. Local backups: it's thrown away after the drill.
 resource "azurerm_mssql_database" "restore_test" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_224:Ledger (tamper-evidence) not needed for this data; auditing records every change
+  #checkov:skip=CKV_AZURE_229:Zone redundancy is not available on the Basic tier (budget); geo-restore covers region loss
   count = var.restore_test_database == null ? 0 : 1
 
   name      = var.restore_test_database.name
@@ -220,6 +231,8 @@ resource "azurerm_mssql_virtual_network_rule" "app_subnet" {
 # ---------------------------------------------------------------------
 
 resource "azurerm_key_vault_secret" "connection_string" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_41:Rotation is by pull request (a version bump); a hard expiry would silently break whatever uses it
   name         = "sql-connection-string"
   key_vault_id = var.key_vault_id
   content_type = "ADO.NET connection string (Entra ID auth, no password)"

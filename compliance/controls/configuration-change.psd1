@@ -74,13 +74,10 @@
         @{
             Id             = 'SA-11'
             Title          = 'Developer testing and evaluation'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Every PR runs terraform fmt and validate on every root, the compliance completeness check, and a real plan against Azure; changes promote dev then test then prod; disaster recovery paths are proven by drills with automatic login checks.'
-            Evidence       = @('repo:azure-pipelines.yml', 'doc:REF-DR-RUNBOOK')
-            Gaps           = @(
-                @{ Id = 'GAP-SA-IAC-SCAN'; Description = 'No static security scanning of the Terraform code.'; Blocker = 'Planned'; Cost = '$0 (Checkov, open source)'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53', 'ISO27001'); Remediation = 'Phase C4: Checkov in the Validate stage; findings either fixed or recorded as accepted risks.' }
-            )
+            Implementation = 'Every PR runs terraform fmt and validate on every root, the compliance completeness check, and a real plan against Azure, and a static security scan of every root and module (Checkov, pinned version; it fails on any finding not fixed or accepted with a written reason on the resource itself - owner, 2026-10-06); changes promote dev then test then prod; disaster recovery paths are proven by drills with automatic login checks.'
+            Evidence       = @('repo:azure-pipelines.yml', 'repo:scripts/generate-pipeline.py', 'doc:STD-SECDEV', 'doc:REF-DR-RUNBOOK')
         }
         @{
             Id             = 'SI-2'

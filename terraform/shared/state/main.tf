@@ -57,6 +57,12 @@ resource "azurerm_resource_group" "state" {
 }
 
 resource "azurerm_storage_account" "state" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_59:Public endpoint needed: the pipeline agent is the owner's PC outside Azure; access is Entra ID only
+  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each) - the agent outside Azure could not reach it
+  #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
+  #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
+  #checkov:skip=CKV_AZURE_206:Redundancy is three regions: state is copied to all three state accounts (roadmap R1)
   name                = "stiaclabtfstate${random_string.suffix.result}"
   resource_group_name = azurerm_resource_group.state.name
   location            = azurerm_resource_group.state.location
@@ -77,6 +83,10 @@ resource "azurerm_storage_account" "state" {
   #   az storage account update -n <name> --allow-shared-key-access true
   shared_access_key_enabled = false
 
+  # No container can ever be made public (anonymous read) - the replicas
+  # already said so; the primary didn't (Checkov CKV_AZURE_190, 2026-10-06).
+  allow_nested_items_to_be_public = false
+
   # Blob versioning means an accidental `terraform apply` that corrupts
   # state isn't unrecoverable — previous blob versions are still there.
   # Change feed (a log of every blob change) is what object replication
@@ -84,12 +94,24 @@ resource "azurerm_storage_account" "state" {
   blob_properties {
     versioning_enabled  = true
     change_feed_enabled = true
+
+    # Soft delete (Checkov CKV2_AZURE_38, 2026-10-06): a deleted state blob
+    # or a whole deleted container can be restored for 7 days. The delete
+    # lock protects the account, not what's inside it.
+    delete_retention_policy {
+      days = 7
+    }
+    container_delete_retention_policy {
+      days = 7
+    }
   }
 
   tags = azurerm_resource_group.state.tags
 }
 
 resource "azurerm_storage_container" "tfstate" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV2_AZURE_21:Blob read logging is on: the account's diagnostic setting sends StorageRead to Log Analytics
   name                  = "tfstate"
   storage_account_id    = azurerm_storage_account.state.id
   container_access_type = "private"
@@ -141,6 +163,12 @@ resource "azurerm_resource_group" "state_replica" {
 }
 
 resource "azurerm_storage_account" "state_replica" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV_AZURE_59:Public endpoint needed: the pipeline agent is the owner's PC outside Azure; access is Entra ID only
+  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each) - the agent outside Azure could not reach it
+  #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
+  #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
+  #checkov:skip=CKV_AZURE_206:Redundancy is three regions: state is copied to all three state accounts (roadmap R1)
   for_each = local.state_replicas
 
   name                = "stiaclabtfstate${each.key}"
@@ -164,12 +192,22 @@ resource "azurerm_storage_account" "state_replica" {
   blob_properties {
     versioning_enabled  = true
     change_feed_enabled = true
+
+    # Soft delete, as on the primary.
+    delete_retention_policy {
+      days = 7
+    }
+    container_delete_retention_policy {
+      days = 7
+    }
   }
 
   tags = azurerm_resource_group.state_replica[each.key].tags
 }
 
 resource "azurerm_storage_container" "tfstate_replica" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV2_AZURE_21:Blob read logging is on: the account's diagnostic setting sends StorageRead to Log Analytics
   for_each = local.state_replicas
 
   name                  = "tfstate"
@@ -230,6 +268,8 @@ locals {
 }
 
 resource "azurerm_storage_container" "chain" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV2_AZURE_21:Blob read logging is on: the account's diagnostic setting sends StorageRead to Log Analytics
   for_each = local.chain_containers
 
   name                  = "tfstate-${each.value.chain}"

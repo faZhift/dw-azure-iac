@@ -589,6 +589,30 @@ subscription* -> *Build* -> *A build fails*, filtered to this pipeline.
 `scripts/generate-pipeline.py` (UTC, minute hour day month weekday) by PR.
 A pipeline whose triggers are overridden in the web UI ignores YAML
 schedules - leave the UI triggers on "YAML".
+## IaC security scanning
+
+Validate runs **Checkov** (an open-source static scanner for Terraform)
+over every root and module, before anything reaches Azure. It flags
+insecure settings - a storage account that allows anonymous access, a
+database without auditing, and hundreds more.
+
+- **Version:** pinned by the pipeline variable `checkovVersion`
+  (`scripts/generate-pipeline.py`), from PyPI, chosen at least a week
+  after its release. The first run of a version installs it into the
+  agent's tools folder (a Python virtual environment, about 260 MB, about
+  a minute); later runs reuse it (about 12 seconds). It reads only the
+  `.tf` files: no external modules are downloaded and nothing is sent to
+  the vendor.
+- **Any finding fails the PR.** Each one is either **fixed**, or
+  **accepted** with a comment inside that resource:
+  `#checkov:skip=<CHECK_ID>:<why this is acceptable>`. The reason is
+  reviewed in the PR like any other line, and a *new* resource of the
+  same type is still checked.
+- **Run it locally** before pushing (optional; same version):
+  `python -m venv .ckv` then `.ckv\Scripts\python -m pip install checkov==<checkovVersion>`
+  then `.ckv\Scripts\python -m checkov.main -d terraform --framework terraform --skip-download --compact --quiet`.
+- **Upgrading:** a PR changing `checkovVersion`. New versions add checks,
+  so expect to triage a few new findings in that PR.
 
 ## Changing the pipeline itself
 
