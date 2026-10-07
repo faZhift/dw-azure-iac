@@ -15,10 +15,20 @@ every production apply; immutable git and pipeline history; nightly drift
 detection, which flags any change made outside the pipeline (phase C4). **Would do:** a second person as required reviewer and
 production approver.
 
-## 2. Gaps blocked by budget or organization
+## 2. Tenant administrators' root access (exception)
+
+Two ETSU tenant administrators hold User Access Administrator at the
+tenant root, inherited by this subscription (found by the first access
+review, 2026-10-07). ETSU will not remove it; the owner accepted it as an
+exception the same day. **Compensating controls:** the security-change
+alert emails the owner on every role-assignment change here, and the
+quarterly access review re-checks the root assignments. **Would do:**
+remove standing elevated access (Microsoft's guidance).
+
+## 3. Gaps blocked by budget or organization
 
 {{accepted-risks}}
 
-## 3. Approval
+## 4. Approval
 
 ☐ Owner approval of each acceptance, annually (phase C5).
