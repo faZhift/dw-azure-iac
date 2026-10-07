@@ -35,7 +35,7 @@ Every quarter (owner's cadence, 2026-10-07), in a pull request:
 
 | Date | Outcome | Follow-ups |
 |---|---|---|
-| 2026-10-07 | Export prepared (20 assignments). Owner is the only Owner. Two accounts outside this project hold **User Access Administrator at the tenant root**, inherited by this subscription (tenant administrators' "elevate access"). Data-plane roles (Storage Blob Data Contributor, Key Vault Secrets Officer) are the owner's, as declared in Terraform; two management-group roles belong to a Microsoft monitoring service principal. **Awaiting the owner's sign-off.** | Owner: confirm, and decide whether to ask ETSU to remove the root-level elevated access (GAP-AC-ROOT-ACCESS). |
+| 2026-10-07 | Export prepared (20 assignments). Owner is the only Owner. Two accounts outside this project hold **User Access Administrator at the tenant root**, inherited by this subscription (tenant administrators' "elevate access"). Data-plane roles (Storage Blob Data Contributor, Key Vault Secrets Officer) are the owner's, as declared in Terraform; two management-group roles belong to a Microsoft monitoring service principal. **Awaiting the owner's sign-off.** | Owner: confirm the assignments (GAP-AC-REVIEW). Root-level access: ETSU will not remove it - accepted as an exception by the owner, 2026-10-07 (GAP-AC-ROOT-ACCESS, compensated by the security-change alert). |
 
 ## 4. Related controls
 
