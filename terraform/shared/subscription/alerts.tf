@@ -35,11 +35,13 @@ resource "azurerm_monitor_action_group" "owner" {
   short_name          = "iaclabowner" # shown as the sender of SMS/push; 12 characters at most
   tags                = azurerm_resource_group.alerts.tags
 
+  # A sensitive list (the variable is marked sensitive): every receiver
+  # shows as "(sensitive value)" in plans - tested 2026-10-07.
   dynamic "email_receiver" {
-    for_each = { for i, email in var.budget_alert_emails : "owner-${i + 1}" => email }
+    for_each = var.budget_alert_emails
 
     content {
-      name                    = email_receiver.key
+      name                    = "owner-${email_receiver.key + 1}"
       email_address           = email_receiver.value
       use_common_alert_schema = true
     }
