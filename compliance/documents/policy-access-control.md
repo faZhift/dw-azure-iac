@@ -15,10 +15,29 @@
 ## 2. Known gaps
 
 - Standing Owner rights; the pipeline runs as the owner (see {{control:AC-6}}).
-- ☐ Quarterly access review recorded as a PR (phase C5).
 - ☐ Evidence of ETSU's MFA requirement (owner action).
 
-## 3. Related controls
+## 3. Quarterly access review
+
+Every quarter (owner's cadence, 2026-10-07), in a pull request:
+
+1. Run `pwsh -NoProfile -File scripts/Export-AccessReview.ps1`. It lists
+   every Azure role assignment on the subscription and everything in it,
+   including assignments inherited from above (management groups, the
+   tenant root), privileged roles first. People appear by sign-in name
+   without the domain.
+2. The owner confirms each assignment is still needed. Anything not needed
+   is removed - in Terraform by PR if Terraform created it, or by asking
+   whoever granted it (e.g. ETSU) if it comes from outside.
+3. Record the review below; the PR that adds the row is the record.
+
+### Review log
+
+| Date | Outcome | Follow-ups |
+|---|---|---|
+| 2026-10-07 | Export prepared (20 assignments). Owner is the only Owner. Two accounts outside this project hold **User Access Administrator at the tenant root**, inherited by this subscription (tenant administrators' "elevate access"). Data-plane roles (Storage Blob Data Contributor, Key Vault Secrets Officer) are the owner's, as declared in Terraform; two management-group roles belong to a Microsoft monitoring service principal. **Awaiting the owner's sign-off.** | Owner: confirm, and decide whether to ask ETSU to remove the root-level elevated access (GAP-AC-ROOT-ACCESS). |
+
+## 4. Related controls
 
 {{control:AC-2}}
 

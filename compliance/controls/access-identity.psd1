@@ -7,9 +7,10 @@
             Status         = 'Partially implemented'
             Responsibility = 'Shared'
             Implementation = 'Human identities are Microsoft Entra ID accounts managed by the ETSU tenant (joiner/mover/leaver is ETSU''s process). The environment itself creates no local accounts: SQL servers are Entra-only (azuread_authentication_only = true), Key Vaults use Azure RBAC, and Terraform state storage has shared keys disabled. The single human account (the system owner) holds every role; access is granted only through Terraform-managed role assignments.'
-            Evidence       = @('repo:terraform/modules/database/main.tf', 'repo:terraform/modules/secrets/main.tf', 'repo:terraform/shared/state/main.tf', 'doc:POL-ACCESS')
+            Evidence       = @('repo:terraform/modules/database/main.tf', 'repo:terraform/modules/secrets/main.tf', 'repo:terraform/shared/state/main.tf', 'doc:POL-ACCESS', 'repo:scripts/Export-AccessReview.ps1')
             Gaps           = @(
-                @{ Id = 'GAP-AC-REVIEW'; Description = 'No periodic, recorded access review.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'HIPAA', 'NIST-800-53'); Remediation = 'Quarterly access review recorded in a PR (role assignments exported from Terraform state and Azure), phase C5.' }
+                @{ Id = 'GAP-AC-REVIEW'; Description = 'The quarterly access review is defined (owner''s cadence, 2026-10-07; scripts/Export-AccessReview.ps1, procedure in POL-ACCESS) and the first export is prepared, but no review has been signed off by the owner yet.'; Blocker = 'Organizational'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'HIPAA', 'NIST-800-53'); Remediation = 'Owner reviews the 2026-10-07 export and records the sign-off in the POL-ACCESS review log by PR; then every quarter.' }
+                @{ Id = 'GAP-AC-ROOT-ACCESS'; Description = 'Found by the first access review (2026-10-07): two accounts outside this project hold User Access Administrator at the tenant root, inherited by this subscription (tenant administrators'' elevated access), which lets them grant themselves any role here.'; Blocker = 'Organizational'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'NIST-800-53'); Remediation = 'Owner asks ETSU to remove the elevated access when not in use (Microsoft''s guidance); otherwise accept it as a risk of the ETSU tenant.' }
             )
         }
         @{

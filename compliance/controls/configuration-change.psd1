@@ -82,13 +82,10 @@
         @{
             Id             = 'SI-2'
             Title          = 'Flaw remediation'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Shared'
-            Implementation = 'All services are platform-as-a-service: Microsoft patches the underlying systems. The owner manages the tool chain: provider versions are pinned and upgraded by PR; the pipeline enforces the Terraform version, which is upgraded through a documented procedure.'
-            Evidence       = @('doc:PROC-VULN', 'doc:REF-CICD', 'doc:STMT-SHARED-RESP')
-            Gaps           = @(
-                @{ Id = 'GAP-SI-UPDATE-CADENCE'; Description = 'No defined cadence for reviewing provider and tool updates.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('PCI-DSS', 'ISO27001', 'NIST-800-53'); Remediation = 'Monthly update review recorded in a PR (phase C5 procedure).' }
-            )
+            Implementation = 'All services are platform-as-a-service: Microsoft patches the underlying systems. The owner manages the tool chain: provider versions are pinned and upgraded by PR; the pipeline enforces the Terraform version, which is upgraded through a documented procedure. A monthly update review (owner''s cadence, 2026-10-07) compares every pinned tool and provider with its newest release (scripts/Get-UpdateReport.ps1) and is recorded in a PR; security fixes are upgraded promptly, other releases after a 7-day cool-down, new major versions planned as migrations.'
+            Evidence       = @('doc:PROC-VULN', 'doc:REF-CICD', 'doc:STMT-SHARED-RESP', 'repo:scripts/Get-UpdateReport.ps1')
         }
     )
 }
