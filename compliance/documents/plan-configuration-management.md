@@ -29,7 +29,16 @@ prod and the disaster-recovery copy are structurally identical.
 
 ## 4. Changes and drift
 
-Changes follow {{link:PROC-CHANGE}}. ☐ Nightly drift detection (phase C4).
+Changes follow {{link:PROC-CHANGE}}.
+
+**Nightly drift detection** (phase C4): every night at 07:00 UTC the
+pipeline plans every Terraform root and applies nothing. The main branch
+is always what is deployed, so any planned change is drift: something was
+changed or deleted outside Terraform. The run then fails, its Drift Report
+names each drifted root, and each plan lists the resources (changed
+outside Terraform, and what the plan would do about it). The response is
+in {{link:REF-CICD}}: either bring the code in line by pull request, or
+let the next deploy put Azure back.
 
 ## 5. Related controls
 

@@ -393,7 +393,7 @@ Evidence reaches auditors as one private, time-limited link.
 
 | Item | Why | Notes |
 |---|---|---|
-| Nightly drift detection | A scheduled, read-only `terraform plan` of every root that flags any difference from the code - enforces "only Terraform changes things" before the portal is locked down | Discussed 2026-09-28 |
+| Nightly drift detection | A scheduled, read-only `terraform plan` of every root that flags any difference from the code - enforces "only Terraform changes things" before the portal is locked down. Built (owner, 2026-10-06): schedule 07:00 UTC, every chain planned, nothing applied; the Drift Report stage fails the run naming drifted roots and resources | ✅ done (PR #67) |
 | A second pipeline agent (or a cloud-hosted fallback) | This PC is the only agent - the one piece that doesn't survive a single failure | Deferred since 06r |
 | Pipeline identity: a managed identity instead of the owner's `az login` | Future state; the owner stays owner/creator of everything for now | Deferred by the owner |
 | Logic Apps (Consumption) | A possible future integration/automation layer | Discussed 2026-09-28, nothing decided: managed identity and HTTP actions keep it Terraform-only; OAuth-consent connectors wouldn't; SQL access would need a firewall rule for shared Logic Apps IPs |
