@@ -100,9 +100,9 @@ module "monitoring" {
   location_short                = local.location_short
   resource_group_name           = module.workload.resource_group_name
   flow_log_storage_account_name = "stiaclabflowlogsprodwus"
-  flow_log_retention_days       = 30
+  flow_log_retention_days       = 365 # CIS Azure: NSG flow log retention greater than 90 days (owner, 2026-10-06)
   storage_delete_lock           = local.storage_delete_locks
-  log_retention_days            = 90
+  log_retention_days            = 365 # PCI DSS 10.5.1: 12 months, all instantly searchable (owner, 2026-10-06)
   log_daily_quota_gb            = 1.5
 
   dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }

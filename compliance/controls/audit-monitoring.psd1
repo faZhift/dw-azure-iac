@@ -54,13 +54,10 @@
         @{
             Id             = 'AU-11'
             Title          = 'Audit record retention'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Retention: prod, prod DR and the platform workspace 90 days; dev and test 30 days; NSG flow logs 30 days (prod) and 7 days (dev/test). Compliance evidence snapshots: 365 days, immutable, in two regions.'
+            Implementation = 'Retention (owner, 2026-10-06): prod, prod DR and the platform workspace (which holds the subscription Activity Log) 365 days, all instantly searchable - meets PCI DSS 10.5.1 (12 months, last 3 immediately available); dev and test 30 days; raw NSG flow-log files 365 days for prod and prod DR (CIS Azure: more than 90 days) and 7 days for dev/test, their traffic analytics summaries 365 days in the workspace. Compliance evidence snapshots: 365 days, immutable, in two regions.'
             Evidence       = @('repo:terraform/environments/prod/main.tf', 'repo:terraform/shared/wus/main.tf', 'repo:terraform/modules/evidence/main.tf', 'doc:STD-RETENTION')
-            Gaps           = @(
-                @{ Id = 'GAP-AU-RETENTION'; Description = 'Audit logs are kept 90 days; PCI DSS requires 12 months (3 months immediately available).'; Blocker = 'Planned'; Cost = 'Under $1/month at this volume (retention beyond the included 31 days is about $0.10/GB/month; estimate to verify)'; RequiredBy = @('PCI-DSS', 'SOC2', 'HIPAA'); Remediation = 'Raise security-relevant tables to 365 days (archive tier after 90) in phase C4.' }
-            )
         }
         @{
             Id             = 'AU-12'
