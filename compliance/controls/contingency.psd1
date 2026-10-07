@@ -39,11 +39,8 @@
             Title          = 'System backup'
             Status         = 'Implemented'
             Responsibility = 'Shared'
-            Implementation = 'Azure SQL automated backups (full, differential, log) with 7-day point-in-time restore; prod geo-redundant; state blob versioning; infrastructure itself is reproducible from code.'
+            Implementation = 'Azure SQL automated backups (full, differential, log) with 7-day point-in-time restore; prod geo-redundant; prod long-term backups (owner, 2026-10-07): each week''s full backup kept 4 weeks and the first of each month kept 12 months, also in prod DR while it serves as prod (a failover) - never for a drill copy; state blob versioning; infrastructure itself is reproducible from code.'
             Evidence       = @('repo:terraform/modules/database/main.tf', 'repo:terraform/shared/state/main.tf')
-            Gaps           = @(
-                @{ Id = 'GAP-CP-LTR'; Description = 'Point-in-time restore window is 7 days (Basic tier maximum); no long-term backup retention.'; Blocker = 'Budget'; Cost = 'Long-term retention storage, cents to a few dollars/month depending on schedule (estimate to verify); a higher tier for 35-day PITR adds about $10+/month'; RequiredBy = @('HIPAA', 'SOC2'); Remediation = 'Would add weekly/monthly long-term retention backups per the retention standard.' }
-            )
         }
         @{
             Id             = 'CP-10'
