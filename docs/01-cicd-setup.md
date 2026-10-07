@@ -544,6 +544,51 @@ path works. To force a run without a new commit:
 The full outage runbooks (West US, Canada Central, North Central US, and
 Azure DevOps itself) are in [docs/02-break-glass.md](02-break-glass.md).
 
+## Nightly drift detection
+
+Every night at **07:00 UTC** (midnight Pacific daylight time, 11 PM
+standard time) the pipeline runs on its own schedule (`schedules:` in
+`azure-pipelines.yml`) and checks that Azure still matches the code:
+
+- **Every chain is planned, nothing is applied.** Detect Changes treats a
+  scheduled run like *runAll*, and every Apply stage and Publish Evidence
+  skip themselves when the run's reason is "Schedule" - so no approval
+  ever appears at night. `regions-down.txt` still applies.
+- **Any plan with changes is drift.** `main` is always what's deployed, so
+  a plan that wants to change something means Azure was changed outside
+  Terraform (portal, CLI) or something was deleted under it.
+- **The Drift Report stage** lists every root as `no drift` or `DRIFT`, and
+  fails the run if anything drifted or a plan couldn't run. In each
+  drifted root's Plan stage, the step *"Drift: what differs from the
+  code?"* names the resources: `Changed outside Terraform: <address>` and
+  `Plan would <action>: <address>`.
+- **This PC is the agent.** If it's off at 07:00 UTC, the run waits in the
+  queue and starts when the agent is back.
+
+**When a drift run fails:**
+
+1. Open the run, read the Drift Report, then the drift step of each
+   drifted root.
+2. Find out who changed it and when: the Activity Log, kept 365 days in
+   `log-iaclab-platform-wus` (portal: the workspace -> Logs):
+   `AzureActivity | where _ResourceId contains "<resource name>" | order by TimeGenerated desc`
+3. Decide:
+   - **The change should stay:** write it into the Terraform code in a PR.
+     The next plan shows no changes.
+   - **The change should go:** queue the pipeline by hand with *Run all
+     chains* ticked. The plan shows Terraform putting it back; approve
+     the apply as usual.
+4. The next night's run should be green.
+
+**Getting an email when it fails:** a scheduled run isn't "requested by"
+anyone, so Azure DevOps' default notifications may not email you. To be
+sure: your profile picture -> *Notification settings* -> *New
+subscription* -> *Build* -> *A build fails*, filtered to this pipeline.
+
+**Turning it off or moving it:** change the `cron` line in
+`scripts/generate-pipeline.py` (UTC, minute hour day month weekday) by PR.
+A pipeline whose triggers are overridden in the web UI ignores YAML
+schedules - leave the UI triggers on "YAML".
 ## IaC security scanning
 
 Validate runs **Checkov** (an open-source static scanner for Terraform)

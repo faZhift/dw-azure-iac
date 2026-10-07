@@ -54,13 +54,10 @@
         @{
             Id             = 'AU-11'
             Title          = 'Audit record retention'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Retention: prod, prod DR and the platform workspace 90 days; dev and test 30 days; NSG flow logs 30 days (prod) and 7 days (dev/test). Compliance evidence snapshots: 365 days, immutable, in two regions.'
+            Implementation = 'Retention (owner, 2026-10-06): prod, prod DR and the platform workspace (which holds the subscription Activity Log) 365 days, all instantly searchable - meets PCI DSS 10.5.1 (12 months, last 3 immediately available); dev and test 30 days; raw NSG flow-log files 365 days for prod and prod DR (CIS Azure: more than 90 days) and 7 days for dev/test, their traffic analytics summaries 365 days in the workspace. Compliance evidence snapshots: 365 days, immutable, in two regions.'
             Evidence       = @('repo:terraform/environments/prod/main.tf', 'repo:terraform/shared/wus/main.tf', 'repo:terraform/modules/evidence/main.tf', 'doc:STD-RETENTION')
-            Gaps           = @(
-                @{ Id = 'GAP-AU-RETENTION'; Description = 'Audit logs are kept 90 days; PCI DSS requires 12 months (3 months immediately available).'; Blocker = 'Planned'; Cost = 'Under $1/month at this volume (retention beyond the included 31 days is about $0.10/GB/month; estimate to verify)'; RequiredBy = @('PCI-DSS', 'SOC2', 'HIPAA'); Remediation = 'Raise security-relevant tables to 365 days (archive tier after 90) in phase C4.' }
-            )
         }
         @{
             Id             = 'AU-12'
@@ -86,10 +83,10 @@
             Title          = 'Continuous monitoring'
             Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Ten Microsoft built-in regulatory-compliance initiatives are assigned to the subscription in report-only mode (CIS Azure v2.0.0, NIST CSF 2.0, ISO/IEC 27001:2022, 27002:2022, 27017:2015, NIST SP 800-53 Rev. 5, 800-171 Rev. 3, SOC 2 Type 2, PCI DSS v4.0.1, HITRUST/HIPAA): Azure Policy evaluates every resource against them continuously, at no cost. The Microsoft Cloud Security Benchmark is assessed by Defender for Cloud (free tier). Every merge re-plans the affected Terraform roots (showing any drift in what it touches) and regenerates this compliance evidence. After every deploy, the Publish Evidence stage exports each assignment''s results (non-compliant resources and policies, by framework section) into GEN-POLICY and stores the whole site as a dated, immutable snapshot in two regions, so results over time are kept for a year.'
+            Implementation = 'Ten Microsoft built-in regulatory-compliance initiatives are assigned to the subscription in report-only mode (CIS Azure v2.0.0, NIST CSF 2.0, ISO/IEC 27001:2022, 27002:2022, 27017:2015, NIST SP 800-53 Rev. 5, 800-171 Rev. 3, SOC 2 Type 2, PCI DSS v4.0.1, HITRUST/HIPAA): Azure Policy evaluates every resource against them continuously, at no cost. The Microsoft Cloud Security Benchmark is assessed by Defender for Cloud (free tier). Every merge re-plans the affected Terraform roots and regenerates this compliance evidence; and every night at 07:00 UTC a scheduled run plans every root and applies nothing, so any difference between Azure and the code (a portal or CLI change, a deletion) fails the run and names the root and resources (drift detection, phase C4, owner 2026-10-06). After every deploy, the Publish Evidence stage exports each assignment''s results (non-compliant resources and policies, by framework section) into GEN-POLICY and stores the whole site as a dated, immutable snapshot in two regions, so results over time are kept for a year.'
             Evidence       = @('repo:terraform/shared/subscription/main.tf', 'policy:pa-iaclab-audit-* (10 assignments)', 'repo:azure-pipelines.yml', 'repo:compliance/tools/Export-PolicyResults.ps1', 'doc:GEN-POLICY', 'doc:GEN-EVIDENCE')
             Gaps           = @(
-                @{ Id = 'GAP-CA-DRIFT'; Description = 'No scheduled drift detection across all roots.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'NIST-800-53'); Remediation = 'Phase C4: nightly read-only plan of every root, alerting on any difference.' }
+                @{ Id = 'GAP-CA-NOTIFY'; Description = 'Drift and Azure Policy results are recorded (a failed nightly run, GEN-POLICY in every snapshot) but nothing notifies the owner automatically: a scheduled run emails no one unless the owner subscribes, and a worsening policy result raises no alert.'; Blocker = 'Planned'; Cost = '$0 (an Azure DevOps notification subscription; an Azure Policy activity-log alert is free)'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'NIST-800-53'); Remediation = 'Phase C4 alerting: owner subscribes to failed runs of this pipeline (docs/01-cicd-setup.md, Nightly drift detection); alert on policy compliance changes.' }
             )
         }
     )

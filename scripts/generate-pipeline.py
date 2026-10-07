@@ -19,6 +19,10 @@ os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))  # repo
 
 PR = "eq(variables['Build.Reason'], 'PullRequest')"
 NOT_PR = "ne(variables['Build.Reason'], 'PullRequest')"
+SCHEDULE = "eq(variables['Build.Reason'], 'Schedule')"
+# Applies (and evidence) only on real deploys: never on a PR's dry run,
+# never on the nightly drift-detection run, which only plans.
+DEPLOY = "notIn(variables['Build.Reason'], 'PullRequest', 'Schedule')"
 
 def flag(name):
     return f"dependencies.DetectChanges.outputs['Detect.flags.{name}']"
@@ -129,6 +133,24 @@ def lock_check(dirvar, ind):
 {ind}          displayName: "Does this plan delete a resource lock?"
 '''
 
+def drift_list(dirvar, ind):
+    """Nightly drift run only, and only when the plan has changes: name
+    every resource the plan would change, and every resource Terraform saw
+    changed outside Terraform (the plan's resource_drift), as warnings on
+    the run. The Drift Report stage then fails the run."""
+    return f'''
+{ind}        - pwsh: |
+{ind}            Set-Location "$({dirvar})"
+{ind}            $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+{ind}            if ($LASTEXITCODE -ne 0) {{ exit 1 }}
+{ind}            foreach ($r in @($plan.resource_drift)) {{ if ($r) {{ Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" }} }}
+{ind}            foreach ($r in @($plan.resource_changes | Where-Object {{ $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' }})) {{
+{ind}                Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+{ind}            }}
+{ind}          condition: and(succeeded(), {SCHEDULE}, eq(variables['plan.hasChanges'], 'true'))
+{ind}          displayName: "Drift: what differs from the code? (nightly run)"
+'''
+
 def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None, secrets=False):
     if secrets:
         env = {**(env or {}), **SECRETS_ENV}
@@ -157,7 +179,7 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}            exit /b 0
 {ind}          name: plan
 {ind}          displayName: "terraform init + plan ({display.lower()})"{envblock}
-{lock_check(dirvar, ind)}
+{lock_check(dirvar, ind)}{drift_list(dirvar, ind)}
 {ind}        - publish: "$({dirvar})/tfplan"
 {ind}          artifact: tfplan-{sid}
 '''
@@ -173,12 +195,13 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
     return f'''{ind}- stage: Apply{sid}
 {ind}  displayName: "Apply {display} ({gate_note})"
 {ind}  dependsOn: Plan{sid}
-{ind}  # Real merges only, and only when the plan has something to change.
+{ind}  # Real merges only (never a PR dry run or the nightly drift run), and
+{ind}  # only when the plan has something to change.
 {ind}  # succeeded('Plan{sid}'), NOT a bare succeeded(): with no arguments it
 {ind}  # checks EVERY earlier stage in the dependency graph, and an earlier
 {ind}  # apply that skipped itself (nothing to change) counts as not
 {ind}  # succeeded - which silently skipped this apply in build 55.
-{ind}  condition: and(succeeded('Plan{sid}'), {NOT_PR}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true')){secrets_group(ind) if secrets else ''}
+{ind}  condition: and(succeeded('Plan{sid}'), {DEPLOY}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true')){secrets_group(ind) if secrets else ''}
 {ind}  pool:
 {ind}    name: "local-pc"
 {ind}  jobs:
@@ -469,6 +492,22 @@ trigger:
       - docs/**
       - scripts/generate-pipeline.py
 
+# NIGHTLY DRIFT DETECTION (roadmap C4, owner 2026-10-06): every night at
+# 07:00 UTC (midnight Pacific daylight time) this pipeline plans EVERY
+# chain and applies nothing. Main is always what's deployed, so any plan
+# with changes is drift - something changed outside Terraform (portal,
+# CLI) or deleted under it. The Drift Report stage names each drifted root
+# and fails the run; each plan's warnings name the resources. always: true
+# runs it even when main hasn't changed. The agent is the owner's PC: if
+# it's off, the run waits in the queue and starts when it's back.
+schedules:
+  - cron: "0 7 * * *"
+    displayName: "Nightly drift detection (plans only, never applies)"
+    branches:
+      include:
+        - main
+    always: true
+
 # No `pr:` block on purpose: YAML pr: triggers only work for GitHub and
 # Bitbucket. PR dry runs come from a build-validation branch policy on
 # main (docs/01-cicd-setup.md Step 9), path filter
@@ -696,15 +735,17 @@ DETECT = r'''
           - powershell: |
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
+              $drift = '$(Build.Reason)' -eq 'Schedule'
               $flags = [ordered]@{ state = $false; subscription = $false; wus = $false; cnc = $false; sqlalias = $false }
 
               if ($drOnly) {
                   $flags.cnc = $true
                   $flags.sqlalias = $true
                   Write-Host "DR-only run: Canada Central and SQL alias chains only."
-              } elseif ($runAll) {
+              } elseif ($runAll -or $drift) {
                   foreach ($k in @($flags.Keys)) { $flags[$k] = $true }
-                  Write-Host "runAll: every chain."
+                  if ($drift) { Write-Host "Nightly drift detection: every chain is planned, nothing is applied." }
+                  else { Write-Host "runAll: every chain." }
               } else {
                   # HEAD~1 is the first parent: for a PR build, main as it is
                   # now; for a merge to main, main before the merge.
@@ -898,7 +939,7 @@ out += '''
             displayName: "terraform init + plan (prod dr)"
             env:
               TF_VAR_prod_secret_values: $(prodSecretValues)
-''' + lock_check('prodDrDir', '  ') + '''
+''' + lock_check('prodDrDir', '  ') + drift_list('prodDrDir', '  ') + '''
           - publish: "$(prodDrDir)/tfplan"
             artifact: tfplan-ProdDR
 '''
@@ -949,7 +990,7 @@ out += """
           - ApplyDev
           - ApplyTest
           - ApplyProd
-    condition: and(not(canceled()), eq(dependencies.Validate.result, 'Succeeded'), ne(variables['Build.Reason'], 'PullRequest'))
+    condition: and(not(canceled()), eq(dependencies.Validate.result, 'Succeeded'), """ + DEPLOY + """)
     pool:
       name: "local-pc"
     jobs:
@@ -990,6 +1031,65 @@ out += """
               Write-Host "Auditor link: scripts/New-AuditorLink.ps1 -Snapshot $snap"
             displayName: "Upload the snapshot to both evidence accounts"
 """
+
+
+# ---- Drift Report (roadmap C4). The nightly scheduled run only: every
+# ---- chain was planned (Detect Changes treats a schedule like runAll) and
+# ---- nothing applied. Reads each plan's result and hasChanges output.
+DRIFT_ROOTS = [  # (stage id, display, West US-or-region-less: left out of drOnly YAML)
+    ('SharedState', 'shared/state', True), ('SharedSubscription', 'shared/subscription', True),
+    ('SharedWus', 'shared/wus', True), ('Dev', 'environments/dev', True),
+    ('Test', 'environments/test', True), ('Prod', 'environments/prod', True),
+    ('SharedCnc', 'shared/cnc', False), ('ProdDR', 'environments/prod-dr', False),
+    ('SharedSqlAlias', 'shared/sqlalias', False),
+]
+dep_always = ''.join(f'      - Plan{s}' + chr(10) for s, d, g in DRIFT_ROOTS if not g)
+dep_wus = ''.join(f'          - Plan{s}' + chr(10) for s, d, g in DRIFT_ROOTS if g)
+def _vars(guarded, ind):
+    return ''.join(
+        f"{ind}{kind}_{s}: $[ stageDependencies.Plan{s}.TerraformPlan.{expr} ]" + chr(10)
+        for s, d, g in DRIFT_ROOTS if g == guarded
+        for kind, expr in (('res', 'result'), ('chg', "outputs['plan.hasChanges']")))
+roots_ps = ', '.join(f"@('{s}', '{d}')" for s, d, g in DRIFT_ROOTS)
+out += """
+  # ---------------------------------------------------------------------
+  # Drift Report: the nightly run's verdict. A root whose plan has changes
+  # has DRIFTED (main is what's deployed, so the difference was made
+  # outside Terraform); a root whose plan failed couldn't be checked. Both
+  # fail the run. A skipped root (its region declared down in
+  # regions-down.txt) is a warning. What to do: docs/01-cicd-setup.md,
+  # "Nightly drift detection".
+  # ---------------------------------------------------------------------
+  - stage: DriftReport
+    displayName: "Drift Report (nightly: does Azure still match the code?)"
+    dependsOn:
+""" + dep_always + """      - ${{ if not(parameters.drOnly) }}:
+""" + dep_wus + """    condition: and(not(canceled()), """ + SCHEDULE + """)
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: Report
+        variables:
+""" + _vars(False, '          ') + """          ${{ if not(parameters.drOnly) }}:
+""" + _vars(True, '            ') + """        steps:
+          - checkout: none
+          - pwsh: |
+              $drifted = @(); $failed = @()
+              foreach ($root in @(""" + roots_ps + """)) {
+                  $id, $name = $root
+                  $res = [Environment]::GetEnvironmentVariable("RES_$id")
+                  $chg = [Environment]::GetEnvironmentVariable("CHG_$id")
+                  if ($res -eq 'Succeeded' -and $chg -eq 'true') { $drifted += $name; Write-Host "DRIFT     $name" }
+                  elseif ($res -eq 'Succeeded') { Write-Host "no drift  $name" }
+                  elseif ($res -in @('Skipped', '') -or $res -like '$(*') { Write-Host "##vso[task.logissue type=warning]$name was not checked (its chain was skipped - region declared down?)." }
+                  else { $failed += $name; Write-Host "##vso[task.logissue type=error]$name could not be checked: its plan $res." }
+              }
+              if ($drifted) { Write-Host "##vso[task.logissue type=error]Drift in: $($drifted -join ', '). Azure no longer matches the code - see the Drift steps in those Plan stages for the resources, and docs/01-cicd-setup.md (Nightly drift detection) for what to do." }
+              if ($drifted -or $failed) { exit 1 }
+              Write-Host "No drift: every checked root matches the code."
+            displayName: "Which roots drifted?"
+            env:
+""" + ''.join(f"              RES_{s}: $(res_{s})" + chr(10) + f"              CHG_{s}: $(chg_{s})" + chr(10) for s, d, g in DRIFT_ROOTS)
 
 
 if '--check' in sys.argv:

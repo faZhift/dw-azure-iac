@@ -82,6 +82,22 @@ trigger:
       - docs/**
       - scripts/generate-pipeline.py
 
+# NIGHTLY DRIFT DETECTION (roadmap C4, owner 2026-10-06): every night at
+# 07:00 UTC (midnight Pacific daylight time) this pipeline plans EVERY
+# chain and applies nothing. Main is always what's deployed, so any plan
+# with changes is drift - something changed outside Terraform (portal,
+# CLI) or deleted under it. The Drift Report stage names each drifted root
+# and fails the run; each plan's warnings name the resources. always: true
+# runs it even when main hasn't changed. The agent is the owner's PC: if
+# it's off, the run waits in the queue and starts when it's back.
+schedules:
+  - cron: "0 7 * * *"
+    displayName: "Nightly drift detection (plans only, never applies)"
+    branches:
+      include:
+        - main
+    always: true
+
 # No `pr:` block on purpose: YAML pr: triggers only work for GitHub and
 # Bitbucket. PR dry runs come from a build-validation branch policy on
 # main (docs/01-cicd-setup.md Step 9), path filter
@@ -324,15 +340,17 @@ stages:
           - powershell: |
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
+              $drift = '$(Build.Reason)' -eq 'Schedule'
               $flags = [ordered]@{ state = $false; subscription = $false; wus = $false; cnc = $false; sqlalias = $false }
 
               if ($drOnly) {
                   $flags.cnc = $true
                   $flags.sqlalias = $true
                   Write-Host "DR-only run: Canada Central and SQL alias chains only."
-              } elseif ($runAll) {
+              } elseif ($runAll -or $drift) {
                   foreach ($k in @($flags.Keys)) { $flags[$k] = $true }
-                  Write-Host "runAll: every chain."
+                  if ($drift) { Write-Host "Nightly drift detection: every chain is planned, nothing is applied." }
+                  else { Write-Host "runAll: every chain." }
               } else {
                   # HEAD~1 is the first parent: for a PR build, main as it is
                   # now; for a merge to main, main before the merge.
@@ -476,18 +494,30 @@ stages:
               name: locks
               displayName: "Does this plan delete a resource lock?"
 
+            - pwsh: |
+                Set-Location "$(sharedStateDir)"
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+                foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                    Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+                }
+              condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+              displayName: "Drift: what differs from the code? (nightly run)"
+
             - publish: "$(sharedStateDir)/tfplan"
               artifact: tfplan-SharedState
 
     - stage: ApplySharedState
       displayName: "Apply Shared State (manual approval gate)"
       dependsOn: PlanSharedState
-      # Real merges only, and only when the plan has something to change.
+      # Real merges only (never a PR dry run or the nightly drift run), and
+      # only when the plan has something to change.
       # succeeded('PlanSharedState'), NOT a bare succeeded(): with no arguments it
       # checks EVERY earlier stage in the dependency graph, and an earlier
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
-      condition: and(succeeded('PlanSharedState'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedState.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      condition: and(succeeded('PlanSharedState'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedState.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -570,18 +600,30 @@ stages:
               name: locks
               displayName: "Does this plan delete a resource lock?"
 
+            - pwsh: |
+                Set-Location "$(sharedSubscriptionDir)"
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+                foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                    Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+                }
+              condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+              displayName: "Drift: what differs from the code? (nightly run)"
+
             - publish: "$(sharedSubscriptionDir)/tfplan"
               artifact: tfplan-SharedSubscription
 
     - stage: ApplySharedSubscription
       displayName: "Apply Shared Subscription (manual approval gate)"
       dependsOn: PlanSharedSubscription
-      # Real merges only, and only when the plan has something to change.
+      # Real merges only (never a PR dry run or the nightly drift run), and
+      # only when the plan has something to change.
       # succeeded('PlanSharedSubscription'), NOT a bare succeeded(): with no arguments it
       # checks EVERY earlier stage in the dependency graph, and an earlier
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
-      condition: and(succeeded('PlanSharedSubscription'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedSubscription.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      condition: and(succeeded('PlanSharedSubscription'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedSubscription.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -663,18 +705,30 @@ stages:
               name: locks
               displayName: "Does this plan delete a resource lock?"
 
+            - pwsh: |
+                Set-Location "$(sharedWusDir)"
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+                foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                    Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+                }
+              condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+              displayName: "Drift: what differs from the code? (nightly run)"
+
             - publish: "$(sharedWusDir)/tfplan"
               artifact: tfplan-SharedWus
 
     - stage: ApplySharedWus
       displayName: "Apply Shared West US (manual approval gate)"
       dependsOn: PlanSharedWus
-      # Real merges only, and only when the plan has something to change.
+      # Real merges only (never a PR dry run or the nightly drift run), and
+      # only when the plan has something to change.
       # succeeded('PlanSharedWus'), NOT a bare succeeded(): with no arguments it
       # checks EVERY earlier stage in the dependency graph, and an earlier
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
-      condition: and(succeeded('PlanSharedWus'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedWus.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      condition: and(succeeded('PlanSharedWus'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedWus.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -750,18 +804,30 @@ stages:
               name: locks
               displayName: "Does this plan delete a resource lock?"
 
+            - pwsh: |
+                Set-Location "$(devDir)"
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+                foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                    Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+                }
+              condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+              displayName: "Drift: what differs from the code? (nightly run)"
+
             - publish: "$(devDir)/tfplan"
               artifact: tfplan-Dev
 
     - stage: ApplyDev
       displayName: "Apply Dev (auto)"
       dependsOn: PlanDev
-      # Real merges only, and only when the plan has something to change.
+      # Real merges only (never a PR dry run or the nightly drift run), and
+      # only when the plan has something to change.
       # succeeded('PlanDev'), NOT a bare succeeded(): with no arguments it
       # checks EVERY earlier stage in the dependency graph, and an earlier
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
-      condition: and(succeeded('PlanDev'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanDev.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      condition: and(succeeded('PlanDev'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanDev.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -837,18 +903,30 @@ stages:
               name: locks
               displayName: "Does this plan delete a resource lock?"
 
+            - pwsh: |
+                Set-Location "$(testDir)"
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+                foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                    Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+                }
+              condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+              displayName: "Drift: what differs from the code? (nightly run)"
+
             - publish: "$(testDir)/tfplan"
               artifact: tfplan-Test
 
     - stage: ApplyTest
       displayName: "Apply Test (auto)"
       dependsOn: PlanTest
-      # Real merges only, and only when the plan has something to change.
+      # Real merges only (never a PR dry run or the nightly drift run), and
+      # only when the plan has something to change.
       # succeeded('PlanTest'), NOT a bare succeeded(): with no arguments it
       # checks EVERY earlier stage in the dependency graph, and an earlier
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
-      condition: and(succeeded('PlanTest'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanTest.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      condition: and(succeeded('PlanTest'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanTest.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -953,18 +1031,30 @@ stages:
               name: locks
               displayName: "Does this plan delete a resource lock?"
 
+            - pwsh: |
+                Set-Location "$(prodDir)"
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+                foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                    Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+                }
+              condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+              displayName: "Drift: what differs from the code? (nightly run)"
+
             - publish: "$(prodDir)/tfplan"
               artifact: tfplan-Prod
 
     - stage: ApplyProd
       displayName: "Apply Prod (manual approval gate)"
       dependsOn: PlanProd
-      # Real merges only, and only when the plan has something to change.
+      # Real merges only (never a PR dry run or the nightly drift run), and
+      # only when the plan has something to change.
       # succeeded('PlanProd'), NOT a bare succeeded(): with no arguments it
       # checks EVERY earlier stage in the dependency graph, and an earlier
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
-      condition: and(succeeded('PlanProd'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProd.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      condition: and(succeeded('PlanProd'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanProd.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       variables:
         - group: vg-iaclab-prod-secrets
       pool:
@@ -1100,18 +1190,30 @@ stages:
             name: locks
             displayName: "Does this plan delete a resource lock?"
 
+          - pwsh: |
+              Set-Location "$(sharedCncDir)"
+              $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+              foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                  Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+              }
+            condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+            displayName: "Drift: what differs from the code? (nightly run)"
+
           - publish: "$(sharedCncDir)/tfplan"
             artifact: tfplan-SharedCnc
 
   - stage: ApplySharedCnc
     displayName: "Apply Shared Canada Central (manual approval gate)"
     dependsOn: PlanSharedCnc
-    # Real merges only, and only when the plan has something to change.
+    # Real merges only (never a PR dry run or the nightly drift run), and
+    # only when the plan has something to change.
     # succeeded('PlanSharedCnc'), NOT a bare succeeded(): with no arguments it
     # checks EVERY earlier stage in the dependency graph, and an earlier
     # apply that skipped itself (nothing to change) counts as not
     # succeeded - which silently skipped this apply in build 55.
-    condition: and(succeeded('PlanSharedCnc'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    condition: and(succeeded('PlanSharedCnc'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'))
     pool:
       name: "local-pc"
     jobs:
@@ -1226,18 +1328,30 @@ stages:
             name: locks
             displayName: "Does this plan delete a resource lock?"
 
+          - pwsh: |
+              Set-Location "$(prodDrDir)"
+              $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+              foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                  Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+              }
+            condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+            displayName: "Drift: what differs from the code? (nightly run)"
+
           - publish: "$(prodDrDir)/tfplan"
             artifact: tfplan-ProdDR
 
   - stage: ApplyProdDR
     displayName: "Apply Prod DR (manual approval gate)"
     dependsOn: PlanProdDR
-    # Real merges only, and only when the plan has something to change.
+    # Real merges only (never a PR dry run or the nightly drift run), and
+    # only when the plan has something to change.
     # succeeded('PlanProdDR'), NOT a bare succeeded(): with no arguments it
     # checks EVERY earlier stage in the dependency graph, and an earlier
     # apply that skipped itself (nothing to change) counts as not
     # succeeded - which silently skipped this apply in build 55.
-    condition: and(succeeded('PlanProdDR'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanProdDR.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    condition: and(succeeded('PlanProdDR'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanProdDR.outputs['TerraformPlan.plan.hasChanges'], 'true'))
     variables:
       - group: vg-iaclab-prod-secrets
     pool:
@@ -1378,18 +1492,30 @@ stages:
             name: locks
             displayName: "Does this plan delete a resource lock?"
 
+          - pwsh: |
+              Set-Location "$(sharedSqlAliasDir)"
+              $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+              foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                  Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+              }
+            condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+            displayName: "Drift: what differs from the code? (nightly run)"
+
           - publish: "$(sharedSqlAliasDir)/tfplan"
             artifact: tfplan-SharedSqlAlias
 
   - stage: ApplySharedSqlAlias
     displayName: "Apply Shared SQL Alias (manual approval gate)"
     dependsOn: PlanSharedSqlAlias
-    # Real merges only, and only when the plan has something to change.
+    # Real merges only (never a PR dry run or the nightly drift run), and
+    # only when the plan has something to change.
     # succeeded('PlanSharedSqlAlias'), NOT a bare succeeded(): with no arguments it
     # checks EVERY earlier stage in the dependency graph, and an earlier
     # apply that skipped itself (nothing to change) counts as not
     # succeeded - which silently skipped this apply in build 55.
-    condition: and(succeeded('PlanSharedSqlAlias'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.PlanSharedSqlAlias.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    condition: and(succeeded('PlanSharedSqlAlias'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedSqlAlias.outputs['TerraformPlan.plan.hasChanges'], 'true'))
     pool:
       name: "local-pc"
     jobs:
@@ -1572,7 +1698,7 @@ stages:
           - ApplyDev
           - ApplyTest
           - ApplyProd
-    condition: and(not(canceled()), eq(dependencies.Validate.result, 'Succeeded'), ne(variables['Build.Reason'], 'PullRequest'))
+    condition: and(not(canceled()), eq(dependencies.Validate.result, 'Succeeded'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'))
     pool:
       name: "local-pc"
     jobs:
@@ -1612,3 +1738,86 @@ stages:
               if ($failed) { Write-Host "##vso[task.complete result=SucceededWithIssues;]Stored in $($stored -join ', ') only." }
               Write-Host "Auditor link: scripts/New-AuditorLink.ps1 -Snapshot $snap"
             displayName: "Upload the snapshot to both evidence accounts"
+
+  # ---------------------------------------------------------------------
+  # Drift Report: the nightly run's verdict. A root whose plan has changes
+  # has DRIFTED (main is what's deployed, so the difference was made
+  # outside Terraform); a root whose plan failed couldn't be checked. Both
+  # fail the run. A skipped root (its region declared down in
+  # regions-down.txt) is a warning. What to do: docs/01-cicd-setup.md,
+  # "Nightly drift detection".
+  # ---------------------------------------------------------------------
+  - stage: DriftReport
+    displayName: "Drift Report (nightly: does Azure still match the code?)"
+    dependsOn:
+      - PlanSharedCnc
+      - PlanProdDR
+      - PlanSharedSqlAlias
+      - ${{ if not(parameters.drOnly) }}:
+          - PlanSharedState
+          - PlanSharedSubscription
+          - PlanSharedWus
+          - PlanDev
+          - PlanTest
+          - PlanProd
+    condition: and(not(canceled()), eq(variables['Build.Reason'], 'Schedule'))
+    pool:
+      name: "local-pc"
+    jobs:
+      - job: Report
+        variables:
+          res_SharedCnc: $[ stageDependencies.PlanSharedCnc.TerraformPlan.result ]
+          chg_SharedCnc: $[ stageDependencies.PlanSharedCnc.TerraformPlan.outputs['plan.hasChanges'] ]
+          res_ProdDR: $[ stageDependencies.PlanProdDR.TerraformPlan.result ]
+          chg_ProdDR: $[ stageDependencies.PlanProdDR.TerraformPlan.outputs['plan.hasChanges'] ]
+          res_SharedSqlAlias: $[ stageDependencies.PlanSharedSqlAlias.TerraformPlan.result ]
+          chg_SharedSqlAlias: $[ stageDependencies.PlanSharedSqlAlias.TerraformPlan.outputs['plan.hasChanges'] ]
+          ${{ if not(parameters.drOnly) }}:
+            res_SharedState: $[ stageDependencies.PlanSharedState.TerraformPlan.result ]
+            chg_SharedState: $[ stageDependencies.PlanSharedState.TerraformPlan.outputs['plan.hasChanges'] ]
+            res_SharedSubscription: $[ stageDependencies.PlanSharedSubscription.TerraformPlan.result ]
+            chg_SharedSubscription: $[ stageDependencies.PlanSharedSubscription.TerraformPlan.outputs['plan.hasChanges'] ]
+            res_SharedWus: $[ stageDependencies.PlanSharedWus.TerraformPlan.result ]
+            chg_SharedWus: $[ stageDependencies.PlanSharedWus.TerraformPlan.outputs['plan.hasChanges'] ]
+            res_Dev: $[ stageDependencies.PlanDev.TerraformPlan.result ]
+            chg_Dev: $[ stageDependencies.PlanDev.TerraformPlan.outputs['plan.hasChanges'] ]
+            res_Test: $[ stageDependencies.PlanTest.TerraformPlan.result ]
+            chg_Test: $[ stageDependencies.PlanTest.TerraformPlan.outputs['plan.hasChanges'] ]
+            res_Prod: $[ stageDependencies.PlanProd.TerraformPlan.result ]
+            chg_Prod: $[ stageDependencies.PlanProd.TerraformPlan.outputs['plan.hasChanges'] ]
+        steps:
+          - checkout: none
+          - pwsh: |
+              $drifted = @(); $failed = @()
+              foreach ($root in @(@('SharedState', 'shared/state'), @('SharedSubscription', 'shared/subscription'), @('SharedWus', 'shared/wus'), @('Dev', 'environments/dev'), @('Test', 'environments/test'), @('Prod', 'environments/prod'), @('SharedCnc', 'shared/cnc'), @('ProdDR', 'environments/prod-dr'), @('SharedSqlAlias', 'shared/sqlalias'))) {
+                  $id, $name = $root
+                  $res = [Environment]::GetEnvironmentVariable("RES_$id")
+                  $chg = [Environment]::GetEnvironmentVariable("CHG_$id")
+                  if ($res -eq 'Succeeded' -and $chg -eq 'true') { $drifted += $name; Write-Host "DRIFT     $name" }
+                  elseif ($res -eq 'Succeeded') { Write-Host "no drift  $name" }
+                  elseif ($res -in @('Skipped', '') -or $res -like '$(*') { Write-Host "##vso[task.logissue type=warning]$name was not checked (its chain was skipped - region declared down?)." }
+                  else { $failed += $name; Write-Host "##vso[task.logissue type=error]$name could not be checked: its plan $res." }
+              }
+              if ($drifted) { Write-Host "##vso[task.logissue type=error]Drift in: $($drifted -join ', '). Azure no longer matches the code - see the Drift steps in those Plan stages for the resources, and docs/01-cicd-setup.md (Nightly drift detection) for what to do." }
+              if ($drifted -or $failed) { exit 1 }
+              Write-Host "No drift: every checked root matches the code."
+            displayName: "Which roots drifted?"
+            env:
+              RES_SharedState: $(res_SharedState)
+              CHG_SharedState: $(chg_SharedState)
+              RES_SharedSubscription: $(res_SharedSubscription)
+              CHG_SharedSubscription: $(chg_SharedSubscription)
+              RES_SharedWus: $(res_SharedWus)
+              CHG_SharedWus: $(chg_SharedWus)
+              RES_Dev: $(res_Dev)
+              CHG_Dev: $(chg_Dev)
+              RES_Test: $(res_Test)
+              CHG_Test: $(chg_Test)
+              RES_Prod: $(res_Prod)
+              CHG_Prod: $(chg_Prod)
+              RES_SharedCnc: $(res_SharedCnc)
+              CHG_SharedCnc: $(chg_SharedCnc)
+              RES_ProdDR: $(res_ProdDR)
+              CHG_ProdDR: $(chg_ProdDR)
+              RES_SharedSqlAlias: $(res_SharedSqlAlias)
+              CHG_SharedSqlAlias: $(chg_SharedSqlAlias)

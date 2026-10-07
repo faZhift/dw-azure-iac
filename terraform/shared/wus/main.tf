@@ -91,7 +91,7 @@ resource "azurerm_log_analytics_workspace" "platform" {
   resource_group_name = azurerm_resource_group.platform.name
   location            = azurerm_resource_group.platform.location
   sku                 = "PerGB2018"
-  retention_in_days   = 90  # audit trail: longer than the 30-day included window, costs cents at this volume
+  retention_in_days   = 365 # audit trail incl. the Activity Log: PCI DSS 10.5.1 12 months, instantly searchable (owner, 2026-10-06); cents/month at this volume
   daily_quota_gb      = 1.5 # cost guard, same as prod's; ingestion stops for the day if reached
   tags                = azurerm_resource_group.platform.tags
 }

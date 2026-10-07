@@ -28,7 +28,7 @@
             Mappings       = @{ 'CIS-AZURE' = @('9.3.9', '9.3.10', 'ST-16.14', 'ST-16.15') }
             MappingSource  = 'The four CIS lock recommendations cite the whole CIS Control 3, which CIS maps to no 800-53 control. Assessed directly 2026-09-30: CanNotDelete locks on the critical storage accounts (9.3.9, ST-16.14); ReadOnly locks considered and rejected (9.3.10, ST-16.15 ask only that they be considered).'
             Gaps           = @(
-                @{ Id = 'GAP-CM-PORTAL'; Description = 'The owner could still change resources in the portal or CLI (policy, not technology, prevents it).'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53'); Remediation = 'Owner decision (future state): pipeline managed identity holds write access; humans become Reader. Until then drift detection (GAP-CA-DRIFT) detects out-of-band changes.' }
+                @{ Id = 'GAP-CM-PORTAL'; Description = 'The owner could still change resources in the portal or CLI (policy, not technology, prevents it).'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53'); Remediation = 'Owner decision (future state): pipeline managed identity holds write access; humans become Reader. Until then nightly drift detection (phase C4, done) detects out-of-band changes within a day.' }
             )
         }
         @{
