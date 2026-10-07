@@ -386,11 +386,7 @@ Evidence reaches auditors as one private, time-limited link.
 | R1 part 2 | Move the West US chain's state (shared/wus, dev, test, prod) to `tfstate-wus`: the merge run copies each state file if newer (serial/lineage checked), PR runs only read; the North Central US copies stay as frozen backups | ✅ done (PR #50) |
 | R1 part 3 | Move the Canada Central chain's state (shared/cnc, prod-dr) to `tfstate-cnc`, same tested step (part 2 moved shared/wus, dev, test, prod in build 108: every plan "No changes", replicas in all 3 accounts) | ✅ done (PR #51) |
 | R1 part 4 | Remove the one-time migration code (part 3 moved shared/cnc and prod-dr in build 111: every plan "No changes", replicas in all 3 accounts within 45 seconds); every root inits straight at its home; break-glass North Central US section becomes "a region is lost for good"; backend comments, state README and compliance texts describe the per-region homes | ✅ done (PR #52) |
-<<<<<<< HEAD
-| C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | in progress: 365-day retention ✅ PR #66, nightly drift detection ✅ PR #67, IaC scanning (Checkov) ✅ PR #68, SQL long-term backups ✅ PR #71; next: alerting (GAP-CA-NOTIFY, GAP-AU-CAP-ALERT, GAP-AU-REVIEW), flow-log shared keys, Key Vault hardening, classification tags |
-=======
-| C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | in progress: 365-day retention ✅ PR #66, nightly drift detection ✅ PR #67, IaC scanning (Checkov) ✅ PR #68; alerting part 1 ✅ PR #70 (daily-cap alert, security-change alert); next: log-content alerting (GAP-AU-REVIEW), flow-log shared keys, Key Vault hardening, classification tags |
->>>>>>> origin/main
+| C4 | Technical gaps: drift detection, IaC scanning, 365-day log retention, alerting, classification tags, Key Vault hardening, flow-log shared keys | in progress: 365-day retention ✅ PR #66, nightly drift detection ✅ PR #67, IaC scanning (Checkov) ✅ PR #68, SQL long-term backups ✅ PR #71; alerting part 1 ✅ PR #70 (daily-cap alert, security-change alert); next: log-content alerting (GAP-AU-REVIEW), flow-log shared keys, Key Vault hardening, classification tags |
 | C5 | Organizational documents with the owner | planned |
 
 ## Backlog (not scheduled; each needs the owner's go-ahead)
