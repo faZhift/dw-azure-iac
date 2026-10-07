@@ -8,7 +8,7 @@
 | Audit logs | 12 months (3 immediately available) | PCI DSS |
 | Security documentation (policies, risk analyses) | 6 years | HIPAA |
 | FERPA disclosure records | As long as the education record | FERPA |
-| Database backups | ☐ | Business need |
+| Database backups | 7 days point-in-time (Basic maximum); prod long-term: weekly kept 4 weeks, monthly kept 12 months | Business need; owner, 2026-10-07 |
 
 ## Settled so far
 
@@ -25,4 +25,4 @@ rewritten, so HIPAA's 6 years for security documentation is met by the
 repository. ☐ Confirm in C5 whether evidence snapshots themselves need
 longer than 365 days (an Unlocked policy can be extended by PR).
 
-Log workspace retention is aligned (phase C4, above). ☐ Backups: see GAP-CP-LTR.
+Log workspace retention and database backups are aligned (phase C4, 2026-10-07).

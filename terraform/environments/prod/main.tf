@@ -147,6 +147,11 @@ module "database" {
   # use_free_offer replaces the database, data included.
   use_free_offer = false
 
+  # Long-term backups (owner, 2026-10-07; GAP-CP-LTR): each week's full
+  # backup kept 4 weeks, the first of each month kept 12 months - the
+  # 12-month audit horizon. Cents a month at this database's size.
+  long_term_retention = { weekly = "P4W", monthly = "P12M" }
+
   # A real FAILBACK sets copy_from_database_id (planned, both regions up)
   # or restore_from_recoverable_database_id (Canada Central down) here -
   # which REPLACES this database. See docs/03-dr-runbook.md; never

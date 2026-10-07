@@ -1,5 +1,6 @@
-# Subscription-wide settings that belong to no region: the cost budget
-# and the subscription Activity Log's diagnostic setting. One of four
+# Subscription-wide settings that belong to no region: the cost budget,
+# the subscription Activity Log's diagnostic setting, and alerting
+# (alerts.tf). One of four
 # "shared" roots - see terraform/shared/README.md. Reads no regional
 # resource, so no single region's outage blocks it.
 # Changed only through pull requests.
@@ -12,6 +13,12 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    # Only for the security-changes alert (alerts.tf): one activity-log
+    # alert with a list of operations, which azurerm can't express.
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
 }
 
@@ -20,6 +27,9 @@ terraform {
 provider "azurerm" {
   features {}
 }
+
+# Same sign-in as azurerm.
+provider "azapi" {}
 
 data "azurerm_subscription" "current" {}
 
@@ -61,8 +71,12 @@ resource "azurerm_monitor_diagnostic_setting" "activity_log" {
 # ---------------------------------------------------------------------
 
 variable "budget_alert_emails" {
-  description = "Who gets the budget alert emails. Set in budget.auto.tfvars (gitignored) - see example.tfvars."
+  description = "Who gets the budget alert emails (and, since C4, the alert emails). Set in budget.auto.tfvars (gitignored) - see example.tfvars."
   type        = list(string)
+  # Kept out of plan output and the pipeline logs: the pipeline secret
+  # masks only its exact value (the whole list), not an address inside
+  # it - PR #70's first dry run printed the address before this was set.
+  sensitive = true
 
   validation {
     condition     = length(var.budget_alert_emails) > 0
