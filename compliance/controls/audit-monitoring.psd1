@@ -13,23 +13,20 @@
         @{
             Id             = 'AU-5'
             Title          = 'Response to audit logging process failures'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Log Analytics workspaces have daily ingestion caps (cost guard: 0.5 GB dev/test, 1.5 GB prod and platform). If a cap is reached, ingestion stops until the next day.'
-            Evidence       = @('repo:terraform/modules/monitoring/main.tf', 'repo:terraform/shared/wus/main.tf')
-            Gaps           = @(
-                @{ Id = 'GAP-AU-CAP-ALERT'; Description = 'No alert when a daily cap is reached - security logs could be silently dropped for the rest of the day.'; Blocker = 'Planned'; Cost = 'About $0.10/month (one log-search alert rule; estimate to verify)'; RequiredBy = @('PCI-DSS', 'NIST-800-53', 'NIST-800-171', 'SOC2'); Remediation = 'Alert on the workspace "daily cap reached" operation to the owner; phase C4.' }
-            )
+            Implementation = 'Log Analytics workspaces have daily ingestion caps (cost guard: 0.5 GB dev/test, 1.5 GB prod and platform). If a cap is reached, ingestion stops until the next day - so the log search alert alert-iaclab-log-daily-cap checks all five workspaces every 15 minutes (one cross-workspace query) and emails the owner through action group ag-iaclab-owner (owner, 2026-10-07).'
+            Evidence       = @('repo:terraform/modules/monitoring/main.tf', 'repo:terraform/shared/wus/main.tf', 'repo:terraform/shared/subscription/alerts.tf')
         }
         @{
             Id             = 'AU-6'
             Title          = 'Audit record review, analysis and reporting'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Logs are centralized and queryable in Log Analytics, but nothing reviews them automatically yet.'
-            Evidence       = @('doc:STD-LOGGING')
+            Implementation = 'Logs are centralized and queryable in Log Analytics (365 days for prod, prod DR and the platform workspace). The free activity-log alert alert-iaclab-security-changes emails the owner on every successful role-assignment, policy-assignment, resource-lock deletion, Key Vault deletion, network-security-rule or diagnostic-setting deletion change in the subscription (owner, 2026-10-07); nightly drift detection flags changes made outside Terraform.'
+            Evidence       = @('doc:STD-LOGGING', 'repo:terraform/shared/subscription/alerts.tf')
             Gaps           = @(
-                @{ Id = 'GAP-AU-REVIEW'; Description = 'No automated review or alerting on security events (role changes, failed logins, policy denials, Key Vault access).'; Blocker = 'Planned'; Cost = 'Free option: activity-log alerts ($0). Full option: Microsoft Sentinel at this log volume, a few dollars/month (estimate to verify)'; RequiredBy = @('PCI-DSS', 'HIPAA', 'SOC2', 'ISO27001', 'NIST-800-53', 'NIST-800-171'); Remediation = 'Phase C4: free activity-log alerts first; Sentinel analytics rules if the owner approves the cost. PCI 10.4.1 expects daily automated review.' }
+                @{ Id = 'GAP-AU-REVIEW'; Description = 'Control-plane security changes are alerted (free activity-log alert), but log content is not reviewed automatically: failed logins, SQL audit events, Key Vault data access and policy denials raise nothing.'; Blocker = 'Planned'; Cost = 'Free option: activity-log alerts ($0). Full option: Microsoft Sentinel at this log volume, a few dollars/month (estimate to verify)'; RequiredBy = @('PCI-DSS', 'HIPAA', 'SOC2', 'ISO27001', 'NIST-800-53', 'NIST-800-171'); Remediation = 'Free activity-log alerts done (2026-10-07). Next: log search alerts on failed logins and Key Vault access, or Microsoft Sentinel analytics rules if the owner approves the cost. PCI 10.4.1 expects daily automated review.' }
             )
         }
         @{

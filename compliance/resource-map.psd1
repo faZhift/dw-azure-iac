@@ -24,7 +24,7 @@
         @{ Type = 'azurerm_key_vault_secret';                     Controls = @('SC-12', 'IA-5');          Note = 'Password-free connection string' }
         @{ Type = 'azurerm_mssql_server';                         Controls = @('IA-2', 'SC-8', 'AC-3');   Note = 'Entra-only authentication, TLS 1.2' }
         @{ Type = 'azurerm_mssql_database';                       Controls = @('CP-9', 'SC-28', 'CP-10'); Note = 'Backups, TDE, geo-restore / copy for DR' }
-        @{ Type = 'azapi_resource';                               Controls = @('CP-9', 'SC-28');          Note = 'Free-offer databases (dev, test)' }
+        @{ Type = 'azapi_resource';                               Controls = @('CP-9', 'SC-28', 'AU-6');  Note = 'Free-offer databases (dev, test); the security-changes activity-log alert (AU-6)' }
         @{ Type = 'azurerm_mssql_firewall_rule';                  Controls = @('SC-7');                   Note = 'Admin IP only' }
         @{ Type = 'azurerm_mssql_virtual_network_rule';           Controls = @('SC-7');                   Note = 'App subnet only' }
         @{ Type = 'azurerm_mssql_server_extended_auditing_policy'; Controls = @('AU-2', 'AU-12');         Note = 'Server-wide audit of logins and queries' }
@@ -33,6 +33,8 @@
         @{ Type = 'azapi_resource_action';                        Controls = @('CP-7', 'CP-10');          Note = 'Prod DNS alias create / failover / failback' }
         @{ Type = 'azurerm_consumption_budget_subscription';      Controls = @('CA-7');                   Note = 'Cost anomaly detection (availability / capacity)' }
         @{ Type = 'azurerm_subscription_policy_assignment';       Controls = @('CA-7', 'CM-6');           Note = 'Report-only compliance initiatives (10 frameworks); no log categories - decisions reach the Activity Log' }
+        @{ Type = 'azurerm_monitor_action_group';                 Controls = @('AU-5', 'AU-6', 'IR-6');   Note = 'Emails the owner when an alert fires; no log categories (changes reach the Activity Log)' }
+        @{ Type = 'azurerm_monitor_scheduled_query_rules_alert_v2'; Controls = @('AU-5');                 Note = 'Daily-cap alert across all five workspaces; no log categories' }
         @{ Type = 'random_string';                                Controls = @('CM-8');                   Note = 'Unique storage account name suffix' }
     )
 }

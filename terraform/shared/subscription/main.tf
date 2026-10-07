@@ -1,5 +1,6 @@
-# Subscription-wide settings that belong to no region: the cost budget
-# and the subscription Activity Log's diagnostic setting. One of four
+# Subscription-wide settings that belong to no region: the cost budget,
+# the subscription Activity Log's diagnostic setting, and alerting
+# (alerts.tf). One of four
 # "shared" roots - see terraform/shared/README.md. Reads no regional
 # resource, so no single region's outage blocks it.
 # Changed only through pull requests.
@@ -12,6 +13,12 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    # Only for the security-changes alert (alerts.tf): one activity-log
+    # alert with a list of operations, which azurerm can't express.
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
 }
 
@@ -20,6 +27,9 @@ terraform {
 provider "azurerm" {
   features {}
 }
+
+# Same sign-in as azurerm.
+provider "azapi" {}
 
 data "azurerm_subscription" "current" {}
 
