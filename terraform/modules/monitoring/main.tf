@@ -11,7 +11,11 @@ resource "azurerm_log_analytics_workspace" "this" {
   sku                 = "PerGB2018" # pay-per-GB (gigabyte) ingested - the only current SKU for new workspaces
   retention_in_days   = var.log_retention_days
   daily_quota_gb      = var.log_daily_quota_gb
-  tags                = local.common_tags
+  # Entra ID ingestion only: no workspace-key (shared key) senders. Every
+  # diagnostic setting and traffic analytics already use Entra ID (Azure
+  # Policy: "block non-Azure Active Directory based ingestion", 2026-10-08).
+  local_authentication_enabled = false
+  tags                         = local.common_tags
 }
 
 # Who queried this workspace. Reading the audit trail is itself worth

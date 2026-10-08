@@ -89,13 +89,14 @@ resource "azurerm_resource_group" "platform" {
 }
 
 resource "azurerm_log_analytics_workspace" "platform" {
-  name                = "log-iaclab-platform-wus"
-  resource_group_name = azurerm_resource_group.platform.name
-  location            = azurerm_resource_group.platform.location
-  sku                 = "PerGB2018"
-  retention_in_days   = 365                                                                                   # audit trail incl. the Activity Log: PCI DSS 10.5.1 12 months, instantly searchable (owner, 2026-10-06); cents/month at this volume
-  daily_quota_gb      = 1.5                                                                                   # cost guard, same as prod's; ingestion stops for the day if reached
-  tags                = merge(azurerm_resource_group.platform.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
+  name                         = "log-iaclab-platform-wus"
+  resource_group_name          = azurerm_resource_group.platform.name
+  location                     = azurerm_resource_group.platform.location
+  sku                          = "PerGB2018"
+  retention_in_days            = 365                                                                                   # audit trail incl. the Activity Log: PCI DSS 10.5.1 12 months, instantly searchable (owner, 2026-10-06); cents/month at this volume
+  local_authentication_enabled = false                                                                                 # Entra ID ingestion only, like the environment workspaces (2026-10-08)
+  daily_quota_gb               = 1.5                                                                                   # cost guard, same as prod's; ingestion stops for the day if reached
+  tags                         = merge(azurerm_resource_group.platform.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
 }
 
 # The subscription's Activity Log: every control-plane action (create,
