@@ -93,6 +93,8 @@ module "networking" {
 module "monitoring" {
   source = "../../modules/monitoring"
 
+  data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
+
   workload_name                 = "iaclab"
   environment                   = "dev"
   location                      = local.location
@@ -114,6 +116,8 @@ module "monitoring" {
 module "secrets" {
   source = "../../modules/secrets"
 
+  data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
+
   workload_name              = "iaclab"
   environment                = "dev"
   location                   = local.location
@@ -124,6 +128,8 @@ module "secrets" {
 
 module "database" {
   source = "../../modules/database"
+
+  data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
 
   workload_name              = "iaclab"
   environment                = "dev"

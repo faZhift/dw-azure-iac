@@ -182,3 +182,13 @@ variable "log_analytics_workspace_id" {
   description = "Workspace the server's audit log (logins and queries) is sent to."
   type        = string
 }
+
+variable "data_classification" {
+  description = "Data classification tag for this module's resources (POL-DATA classes; owner, 2026-10-08): restricted (regulated data - prod and prod-dr data stores), confidential, internal (all of dev and test) or public. Audited by policy pa-iaclab-audit-data-classification."
+  type        = string
+
+  validation {
+    condition     = contains(["restricted", "confidential", "internal", "public"], var.data_classification)
+    error_message = "data_classification must be restricted, confidential, internal or public."
+  }
+}

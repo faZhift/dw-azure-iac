@@ -25,9 +25,10 @@ resource "azurerm_resource_group" "evidence" {
   location = var.location
 
   tags = {
-    workload  = var.workload_name
-    purpose   = "compliance-evidence"
-    managedBy = "terraform"
+    workload            = var.workload_name
+    purpose             = "compliance-evidence"
+    managedBy           = "terraform"
+    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
   }
 }
 
@@ -97,7 +98,7 @@ resource "azurerm_storage_account" "evidence" {
     }
   }
 
-  tags = azurerm_resource_group.evidence.tags
+  tags = merge(azurerm_resource_group.evidence.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
 }
 
 resource "azurerm_storage_container" "evidence" {

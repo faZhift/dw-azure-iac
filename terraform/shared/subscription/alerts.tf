@@ -23,9 +23,10 @@ resource "azurerm_resource_group" "alerts" {
   location = "westus"
 
   tags = {
-    workload  = "iaclab"
-    purpose   = "alerting"
-    managedBy = "terraform"
+    workload            = "iaclab"
+    purpose             = "alerting"
+    managedBy           = "terraform"
+    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
   }
 }
 

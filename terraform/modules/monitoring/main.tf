@@ -242,5 +242,7 @@ locals {
     environment = var.environment
     managedBy   = "terraform"
     repo        = "azure-iac-lab"
+    # POL-DATA class, set per environment (audited by Azure Policy).
+    data_classification = var.data_classification
   }
 }

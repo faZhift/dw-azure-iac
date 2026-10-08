@@ -12,5 +12,8 @@ resource "azurerm_resource_group" "this" {
     environment = var.environment
     managedBy   = "terraform"
     repo        = "azure-iac-lab"
+    # POL-DATA class: a resource group is a container; its resources carry
+    # their own class (owner, 2026-10-08).
+    data_classification = "internal"
   }
 }

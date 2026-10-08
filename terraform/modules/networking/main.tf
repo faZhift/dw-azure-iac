@@ -301,5 +301,7 @@ locals {
     environment = var.environment
     managedBy   = "terraform"
     repo        = "azure-iac-lab"
+    # POL-DATA class: networks hold no data themselves (owner, 2026-10-08).
+    data_classification = "internal"
   }
 }

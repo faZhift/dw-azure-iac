@@ -72,3 +72,13 @@ variable "secret_values" {
   ephemeral   = true
   sensitive   = true
 }
+
+variable "data_classification" {
+  description = "Data classification tag for this module's resources (POL-DATA classes; owner, 2026-10-08): restricted (regulated data - prod and prod-dr data stores), confidential, internal (all of dev and test) or public. Audited by policy pa-iaclab-audit-data-classification."
+  type        = string
+
+  validation {
+    condition     = contains(["restricted", "confidential", "internal", "public"], var.data_classification)
+    error_message = "data_classification must be restricted, confidential, internal or public."
+  }
+}
