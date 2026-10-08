@@ -5,7 +5,11 @@
 # blocked by budget or by the organization (ETSU's tenant), or legacy
 # checks that look for an older shape of something we do another way.
 # Design trade-offs are NOT waived here: they get fixed (owner's rule,
-# 2026-10-08 - best practice wherever it's feasible). Each such check is
+# 2026-10-08 - best practice wherever it's feasible), unless the owner
+# explicitly deferred the fix ("deferred-*" groups, reason given).
+#
+# Every reason follows the same four parts (owner's standard): the
+# best-practice fix, its cost, the blocker, and when it's revisited. Each such check is
 # recorded here as an Azure Policy EXEMPTION with a category and a reason:
 #
 #   Waiver    - we don't meet the check and accept the risk (reason given)
@@ -37,7 +41,7 @@ locals {
   exemption_groups = {
     "budget-defender" = {
       category = "Waiver"
-      reason   = "Paid Microsoft Defender for Cloud plans (about $5-15 per resource per month each); together they exceed the $100/month budget. Tracked as Budget gaps in the risk register."
+      reason   = "Best practice: Microsoft Defender for Cloud plans on every resource type. Cost: Key Vault about $1/month (4 vaults), Resource Manager about $5/month, SQL about $15/server/month, Storage about $10/account/month, CSPM about $5/resource/month. Blocker: budget (owner declined 2026-10-08); would be implemented if budget allowed, Key Vault and Resource Manager first. Revisit: annual review."
       policies = [
         "a1181c5f-672a-477a-979a-7d58aa086233", # Security Center standard pricing tier should be selected
         "2913021d-f2fd-4f3d-b958-22354e2bdbcb", # Defender for App Service
@@ -60,7 +64,7 @@ locals {
 
     "budget-network" = {
       category = "Waiver"
-      reason   = "Paid network features: DDoS (Distributed Denial of Service) Protection is about $2,900/month; private endpoints for storage, Key Vault and SQL about $120/month in total. Over the $100/month budget."
+      reason   = "Best practice: DDoS (Distributed Denial of Service) Network Protection and private endpoints for storage, Key Vault and SQL. Cost: DDoS about $2,900/month; private endpoints about $7.30 each, roughly $120/month in total. Blocker: budget ($100/month); would be implemented if budget allowed. Revisit: annual review."
       policies = [
         "a7aca53f-2ed4-4466-a25e-0b45ade68efd", # Azure DDoS Protection should be enabled
         "6edd7eda-6dd8-40f7-810d-67160c639cd9", # Storage accounts should use private link
@@ -71,7 +75,7 @@ locals {
 
     "budget-private-access" = {
       category = "Waiver"
-      reason   = "Best practice is a pipeline agent inside Azure reaching every service over private endpoints (roadmap stage 07: agent VM plus about 13 private endpoints, roughly $100+/month) - over budget. Until then the agent runs outside Azure and these networks must stay reachable; access is Entra ID only (no keys or SQL logins), TLS 1.2, every access logged for 365 days."
+      reason   = "Best practice: a pipeline agent inside Azure reaching every service over private endpoints, with public access off. Cost: agent VM plus about 13 private endpoints, roughly $100+/month (roadmap stage 07). Blocker: budget; the agent runs outside Azure, so these networks must stay reachable - access is Entra ID only, TLS 1.2, every access logged 365 days. Revisit: annual review."
       policies = [
         "55615ac9-af46-4a59-874e-391cc3dfb490", # Key Vault firewall / public network access
         "1b8ca024-1d5c-4dec-8995-b1a932b41780", # Public network access on Azure SQL Database
@@ -87,7 +91,7 @@ locals {
 
     "scope-nonprod-backup" = {
       category        = "Waiver"
-      reason          = "Dev and test hold no real data and are rebuilt from code; only prod keeps long-term backups (weekly 4 weeks, monthly 12 months). Prod is still measured by this check."
+      reason          = "Best practice: long-term geo-redundant backups for databases holding real data - prod has them (weekly 4 weeks, monthly 12 months) and stays measured. Cost avoided: LTR storage for dev and test. Blocker: none needed - dev and test hold no real data and are rebuilt from code (standard enterprise scoping). Revisit: annual review."
       resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus"]
       policies = [
         "d38fc420-0735-4ef3-ac11-c806f651a570", # Long-term geo-redundant backup for Azure SQL Databases
@@ -95,9 +99,29 @@ locals {
     }
 
 
+    "deferred-keyvault" = {
+      category = "Waiver"
+      reason   = "Best practice: purge protection on every vault, and an expiry date on every secret with a near-expiry alert. Cost: $0. Blocker: deferred by the owner (2026-10-08) - purge protection can never be turned off and changes DR rebuilds (recover the soft-deleted vault, not recreate it), so it waits for a DR drill proving that path; secrets rotate by PR today. Soft delete (90 days) and delete locks protect vaults meanwhile. Revisit: next DR drill or annual review."
+      policies = [
+        "0b60c0b2-2dc2-4e1c-b5c9-abbed971de53", # Key vaults should have deletion protection enabled
+        "98728c90-32c7-4049-8429-847dc0f4fe37", # Key Vault secrets should have an expiration date
+      ]
+    }
+
+    "deferred-encryption" = {
+      category = "Waiver"
+      reason   = "Best practice: customer-managed keys (CMK) in Key Vault for storage, SQL and saved queries, plus infrastructure (double) encryption. Cost: about $1-3/month in key operations; infrastructure encryption only at account creation (rebuild). Blocker: deferred by the owner (2026-10-08) to a later phase; CMK needs purge protection first (deferred-keyvault). Microsoft-managed AES-256 keys encrypt all data at rest meanwhile. Revisit: with deferred-keyvault."
+      policies = [
+        "0a370ff3-6cab-4e85-8995-295fd854c5b8", # SQL servers customer-managed keys
+        "6fac406b-40ca-413b-bf8e-0bf964659c25", # Storage customer-managed keys
+        "4733ea7b-a883-42fe-8cac-97454c2a9e4a", # Storage infrastructure encryption
+        "fa298e57-9444-42ba-bf04-86e8470e32c7", # Saved queries in a customer storage account
+      ]
+    }
+
     "org-ownership" = {
       category = "Waiver"
-      reason   = "Best practice is a second owner: an emergency-access (break-glass) account. Accounts in the ETSU tenant are created only by ETSU, so this subscription has one owner; every change goes through PRs and the pipeline, and the security-change alert reports any role change."
+      reason   = "Best practice: at least two owners, one an emergency-access (break-glass) account. Cost: $0. Blocker: organization - only ETSU creates accounts in its tenant. Meanwhile every change goes through PRs and the pipeline, and the security-change alert reports any role change. Revisit: annual review or if ETSU provides an account."
       policies = [
         "09024ccc-0c5f-475e-9457-b7c0d9ed487b", # More than one owner assigned to your subscription
       ]
@@ -105,7 +129,7 @@ locals {
 
     "org-tenant-accounts" = {
       category = "Waiver"
-      reason   = "Guest and blocked accounts are ETSU tenant administrators inherited at the root management group, outside this subscription's control. Accepted exception GAP-AC-ROOT-ACCESS (REG-RISK-ACCEPT)."
+      reason   = "Best practice: no guest or blocked accounts with access. Cost: $0. Blocker: organization - these are ETSU tenant administrators inherited from the tenant root, outside this subscription's control (accepted exception GAP-AC-ROOT-ACCESS, REG-RISK-ACCEPT). The security-change alert and quarterly access review compensate. Revisit: quarterly access review."
       policies = [
         "0cfea604-3201-4e14-88fc-fae4c427a6c5", # Blocked accounts with owner permissions
         "8d7e1fde-fe26-4b5f-8108-f8e432cbc2be", # Blocked accounts with read and write permissions
@@ -117,7 +141,7 @@ locals {
 
     "legacy-activity-log" = {
       category = "Mitigated"
-      reason   = "Met another way: log profiles are retired; a diagnostic setting streams all Activity Log categories to log-iaclab-platform-wus, kept 365 days. alert-iaclab-security-changes covers the administrative, security and policy operations in one rule (these checks only recognise one alert per operation). The Security and Audit solution is deprecated."
+      reason   = "Intent met another way (Mitigated). These checks look for retired log profiles and one alert per operation. Here a diagnostic setting streams every Activity Log category to log-iaclab-platform-wus (365 days), and alert-iaclab-security-changes covers the administrative, security and policy operations in one rule; the Security and Audit solution is deprecated. Cost: $0. Revisit: annual review."
       policies = [
         "b02aacc0-b073-424e-8298-42b22829ee0a", # Activity log retained for at least one year
         "b954148f-4c11-4c38-8221-be76711e194a", # Activity log alert for Administrative operations
@@ -132,7 +156,7 @@ locals {
 
     "legacy-network" = {
       category = "Mitigated"
-      reason   = "Met another way: virtual network flow logs (365 days in prod) replace NSG flow logs; Network Watcher runs in every used region under Terraform's own resource group names; every subnet has an NSG (verified 2026-10-08) - that finding is a Defender assessment that never ran."
+      reason   = "Intent met another way (Mitigated). Virtual network flow logs (365 days in prod) replace the retired NSG flow logs; Network Watcher runs in every used region under Terraform-managed resource groups; every subnet has an NSG (verified 2026-10-08) - that finding is a Defender assessment that never ran. Cost: $0. Revisit: annual review."
       policies = [
         "c251913d-7d24-4958-af87-478ed3b9ba41", # Flow logs for every network security group
         "b6e2945c-0b7b-40f5-9233-7a5323b5cdc6", # Network Watcher should be enabled
