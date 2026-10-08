@@ -21,13 +21,10 @@
         @{
             Id             = 'AU-6'
             Title          = 'Audit record review, analysis and reporting'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Logs are centralized and queryable in Log Analytics (365 days for prod, prod DR and the platform workspace). The free activity-log alert alert-iaclab-security-changes emails the owner on every successful role-assignment, policy-assignment, resource-lock deletion, Key Vault deletion, network-security-rule or diagnostic-setting deletion change in the subscription (owner, 2026-10-07); nightly drift detection flags changes made outside Terraform.'
+            Implementation = 'Logs are centralized and queryable in Log Analytics (365 days for prod, prod DR and the platform workspace). The free activity-log alert alert-iaclab-security-changes emails the owner on every successful role-assignment, policy-assignment, resource-lock deletion, Key Vault deletion, network-security-rule or diagnostic-setting deletion change in the subscription (owner, 2026-10-07); nightly drift detection flags changes made outside Terraform. Log content is reviewed automatically every 15 minutes by alert-iaclab-security-denials (owner, 2026-10-08): failed SQL logins, denied Key Vault secret operations, Azure Policy denials and refused requests to the state and evidence storage, across all five workspaces - tuned against 14 days of real logs so routine noise (sign-in handshakes, Terraform''s own refresh) does not alert.'
             Evidence       = @('doc:STD-LOGGING', 'repo:terraform/shared/subscription/alerts.tf')
-            Gaps           = @(
-                @{ Id = 'GAP-AU-REVIEW'; Description = 'Control-plane security changes are alerted (free activity-log alert), but log content is not reviewed automatically: failed logins, SQL audit events, Key Vault data access and policy denials raise nothing.'; Blocker = 'Planned'; Cost = 'Free option: activity-log alerts ($0). Full option: Microsoft Sentinel at this log volume, a few dollars/month (estimate to verify)'; RequiredBy = @('PCI-DSS', 'HIPAA', 'SOC2', 'ISO27001', 'NIST-800-53', 'NIST-800-171'); Remediation = 'Free activity-log alerts done (2026-10-07). Next: log search alerts on failed logins and Key Vault access, or Microsoft Sentinel analytics rules if the owner approves the cost. PCI 10.4.1 expects daily automated review.' }
-            )
         }
         @{
             Id             = 'AU-8'
@@ -72,7 +69,7 @@
             Implementation = 'NSG flow logs with traffic analytics, VNet protection alerts, SQL auditing and the Activity Log feed Log Analytics; Microsoft Defender for Cloud''s free posture management scores the environment against the Microsoft Cloud Security Benchmark.'
             Evidence       = @('repo:terraform/modules/monitoring/main.tf', 'doc:STD-LOGGING')
             Gaps           = @(
-                @{ Id = 'GAP-SI-THREAT-DETECTION'; Description = 'No threat detection on data services (anomalous SQL access, SQL injection, Key Vault/storage anomalies).'; Blocker = 'Budget'; Cost = 'Defender for SQL about $15/server/month; Defender for Key Vault and Storage extra (estimates to verify)'; RequiredBy = @('PCI-DSS', 'HIPAA', 'NIST-800-53'); Remediation = 'Would enable Microsoft Defender for SQL on the prod server (and Key Vault/Storage) with alerts to the owner. Compensating: SQL auditing of every login and query, reviewed via alert rules (GAP-AU-REVIEW).' }
+                @{ Id = 'GAP-SI-THREAT-DETECTION'; Description = 'No threat detection on data services (anomalous SQL access, SQL injection, Key Vault/storage anomalies).'; Blocker = 'Budget'; Cost = 'Defender for SQL about $15/server/month; Defender for Key Vault and Storage extra (estimates to verify)'; RequiredBy = @('PCI-DSS', 'HIPAA', 'NIST-800-53'); Remediation = 'Would enable Microsoft Defender for SQL on the prod server (and Key Vault/Storage) with alerts to the owner. Compensating: SQL auditing of every login and query; failed logins and denied Key Vault secret access alert the owner within 15 minutes (alert-iaclab-security-denials).' }
             )
         }
         @{

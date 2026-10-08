@@ -140,3 +140,52 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "log_daily_cap" {
     action_groups = [azurerm_monitor_action_group.owner.id]
   }
 }
+
+# Log CONTENT that means someone was refused (owner's design, 2026-10-08;
+# GAP-AU-REVIEW): one rule, four signals, each row labelled with which one
+# fired. Tested on 14 days of real logs: quiet - its only match was a
+# deliberate write attempt with a read-only auditor link (2026-10-06).
+# Deliberately NOT alerted (noise, measured): Key Vault "Authentication /
+# Unauthorized" (every client's sign-in handshake) and
+# "CertificateContactsGet / Forbidden" (Terraform's own refresh).
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
+  name                = "alert-iaclab-security-denials"
+  resource_group_name = azurerm_resource_group.alerts.name
+  location            = azurerm_resource_group.alerts.location
+  description         = "Access was refused: a SQL login failed, a Key Vault secret operation was denied, Azure Policy denied a change, or state/evidence storage refused a request. The Signal column says which. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
+  severity            = 2
+  enabled             = true
+  tags                = azurerm_resource_group.alerts.tags
+
+  # Runs in the platform workspace (Activity Log, storage logs) and reads
+  # the four environment workspaces (SQL and Key Vault audit) with workspace().
+  scopes               = [local.capped_workspaces.platform]
+  evaluation_frequency = "PT15M"
+  window_duration      = "PT15M"
+
+  criteria {
+    query                   = <<-KQL
+      let diag = union isfuzzy=true AzureDiagnostics, ${join(", ", [for k, id in local.capped_workspaces : "workspace('${id}').AzureDiagnostics" if k != "platform"])};
+      let sqlFailed = diag
+          | where Category == "SQLSecurityAuditEvents" and column_ifexists("action_name_s", "") == "DATABASE AUTHENTICATION FAILED"
+          | project TimeGenerated, Signal = "SQL failed login", Target = Resource, Detail = strcat(column_ifexists("server_principal_name_s", ""), " from ", column_ifexists("client_ip_s", ""));
+      let kvDenied = diag
+          | where ResourceProvider == "MICROSOFT.KEYVAULT" and Category == "AuditEvent" and OperationName startswith "Secret" and ResultSignature == "Forbidden"
+          | project TimeGenerated, Signal = "Key Vault secret access denied", Target = Resource, Detail = strcat(OperationName, " by ", column_ifexists("identity_claim_upn_s", ""), column_ifexists("identity_claim_oid_g", ""), " from ", CallerIPAddress);
+      let policyDenied = AzureActivity
+          | where CategoryValue == "Policy" and OperationNameValue =~ "Microsoft.Authorization/policies/deny/action"
+          | project TimeGenerated, Signal = "Azure Policy denied a change", Target = _ResourceId, Detail = Caller;
+      let storageDenied = StorageBlobLogs
+          | where StatusCode in (401, 403) and (AccountName startswith "stiaclabtfstate" or AccountName startswith "stiaclabevidence")
+          | project TimeGenerated, Signal = "State/evidence storage access denied", Target = AccountName, Detail = strcat(OperationName, " ", StatusText, " via ", AuthenticationType, " from ", CallerIpAddress);
+      union sqlFailed, kvDenied, policyDenied, storageDenied
+    KQL
+    time_aggregation_method = "Count"
+    operator                = "GreaterThan"
+    threshold               = 0
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.owner.id]
+  }
+}

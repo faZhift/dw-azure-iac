@@ -42,8 +42,12 @@ Security-relevant control-plane changes email the owner as they happen
 assignments, resource-lock deletions, Key Vault deletions, network
 security rules and diagnostic-setting deletions - including the
 pipeline's own, so every such change is seen. Changes made outside
-Terraform are caught by the nightly drift run. ☐ Automated review of log
-content (failed logins, SQL audit, Key Vault access) - GAP-AU-REVIEW.
+Terraform are caught by the nightly drift run. Log content that means
+someone was refused - failed SQL logins, denied Key Vault secret
+operations, Azure Policy denials, refused state/evidence storage requests
+- emails the owner within 15 minutes (`alert-iaclab-security-denials`,
+2026-10-08). Measured noise is excluded: Key Vault sign-in handshakes
+("Unauthorized") and Terraform's own certificate-contacts reads.
 
 ## 5. Related controls
 
