@@ -35,7 +35,7 @@ resource "azurerm_policy_definition" "data_classification" {
   metadata     = jsonencode({ category = "Tags" })
 
   policy_rule = jsonencode({
-    if = {
+    "if" = {
       allOf = [
         {
           anyOf = [
@@ -55,7 +55,7 @@ resource "azurerm_policy_definition" "data_classification" {
         },
       ]
     }
-    then = { effect = "audit" }
+    "then" = { effect = "audit" }
   })
 }
 
