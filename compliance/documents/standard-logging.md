@@ -9,6 +9,13 @@ inherited from a parent), with categories chosen for security value. New
 settings and their categories are approved by the system owner before they're
 added. Performance telemetry is left out to keep the audit signal clean.
 
+Platform **metrics** are not exported (every setting has AllMetrics
+`enabled = false`). Azure Monitor keeps platform metrics for 93 days at no
+cost, which covers operational troubleshooting, and the audit evidence lives
+in the 365-day logs. The HITRUST/HIPAA policy assignment is set to match:
+its "audit diagnostic setting" check runs with `metricsEnabled = false`
+(system owner's decision, 2026-10-08).
+
 ## 2. What is logged
 
 | Source | Categories | Destination |

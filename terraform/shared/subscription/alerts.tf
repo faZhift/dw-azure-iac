@@ -189,3 +189,18 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
     action_groups = [azurerm_monitor_action_group.owner.id]
   }
 }
+
+# Microsoft Defender for Cloud's security contact (free; Azure Policy
+# "Subscriptions should have a contact email address for security issues"
+# and the two "email notification for high severity alerts" checks,
+# 2026-10-08): Defender emails the owner - the same address as every other
+# alert, kept out of the repo - about high-severity security alerts, and
+# also notifies the subscription's owners. Azure requires the name
+# "default" (one contact per subscription).
+resource "azurerm_security_center_contact" "owner" {
+  #checkov:skip=CKV_AZURE_20:No phone number - a personal number would be personal data in the repo, and Defender alerts by email only
+  name                = "default"
+  email               = join(";", var.budget_alert_emails)
+  alert_notifications = true
+  alerts_to_admins    = true
+}
