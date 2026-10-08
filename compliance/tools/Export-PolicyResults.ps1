@@ -1,6 +1,7 @@
 # Exports the subscription's Azure Policy compliance results for the
-# report-only assignments (pa-iaclab-audit-*, compliance phase C2) to one
-# JSON file, which Build-ComplianceSite.ps1 renders as GEN-POLICY. Run by
+# project's policy assignments (pa-iaclab-*: the report-only compliance
+# initiatives of phase C2, the data_classification audit and the deny
+# guardrails) to one JSON file, which Build-ComplianceSite.ps1 renders as GEN-POLICY. Run by
 # the pipeline's Publish Evidence stage after every deploy, so each
 # evidence snapshot carries the policy results of that moment. Read-only:
 # it only queries Azure Policy.
@@ -10,7 +11,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $OutPath,
-    [string] $Prefix = 'pa-iaclab-audit-'
+    [string] $Prefix = 'pa-iaclab-'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,7 +60,7 @@ $exemptions = @(Invoke-AzJson @('policy', 'exemption', 'list', '--disable-scope-
             category    = $_.Group[0].category
             reason      = $_.Group[0].reason
             expiresOn   = ([datetime]$_.Group[0].expiresOn).ToUniversalTime().ToString('yyyy-MM-dd')
-            initiatives = @($_.Group | ForEach-Object { ($_.assignment -split '/')[-1] -replace "^$Prefix" } | Sort-Object -Unique)
+            initiatives = @($_.Group | ForEach-Object { ($_.assignment -split '/')[-1] -replace '^pa-iaclab-(audit-)?' } | Sort-Object -Unique)
             checks      = [int]($_.Group | Measure-Object checks -Sum).Sum
         }
     })
