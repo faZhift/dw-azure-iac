@@ -45,9 +45,10 @@ resource "azurerm_resource_group" "network_watcher_wus" {
   location = "westus"
 
   tags = {
-    workload  = "iaclab"
-    purpose   = "network-watcher"
-    managedBy = "terraform-bootstrap"
+    workload            = "iaclab"
+    purpose             = "network-watcher"
+    managedBy           = "terraform-bootstrap"
+    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
   }
 }
 
@@ -80,9 +81,10 @@ resource "azurerm_resource_group" "platform" {
   location = "westus"
 
   tags = {
-    workload  = "iaclab"
-    purpose   = "platform-logging"
-    managedBy = "terraform-bootstrap"
+    workload            = "iaclab"
+    purpose             = "platform-logging"
+    managedBy           = "terraform-bootstrap"
+    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
   }
 }
 
@@ -91,9 +93,9 @@ resource "azurerm_log_analytics_workspace" "platform" {
   resource_group_name = azurerm_resource_group.platform.name
   location            = azurerm_resource_group.platform.location
   sku                 = "PerGB2018"
-  retention_in_days   = 365 # audit trail incl. the Activity Log: PCI DSS 10.5.1 12 months, instantly searchable (owner, 2026-10-06); cents/month at this volume
-  daily_quota_gb      = 1.5 # cost guard, same as prod's; ingestion stops for the day if reached
-  tags                = azurerm_resource_group.platform.tags
+  retention_in_days   = 365                                                                                   # audit trail incl. the Activity Log: PCI DSS 10.5.1 12 months, instantly searchable (owner, 2026-10-06); cents/month at this volume
+  daily_quota_gb      = 1.5                                                                                   # cost guard, same as prod's; ingestion stops for the day if reached
+  tags                = merge(azurerm_resource_group.platform.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
 }
 
 # The subscription's Activity Log: every control-plane action (create,

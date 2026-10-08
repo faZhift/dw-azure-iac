@@ -50,9 +50,10 @@ resource "azurerm_resource_group" "state" {
   location = "northcentralus"
 
   tags = {
-    workload  = "iaclab"
-    purpose   = "terraform-remote-state"
-    managedBy = "terraform-bootstrap"
+    workload            = "iaclab"
+    purpose             = "terraform-remote-state"
+    managedBy           = "terraform-bootstrap"
+    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
   }
 }
 
@@ -106,7 +107,7 @@ resource "azurerm_storage_account" "state" {
     }
   }
 
-  tags = azurerm_resource_group.state.tags
+  tags = merge(azurerm_resource_group.state.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
 }
 
 resource "azurerm_storage_container" "tfstate" {
@@ -156,9 +157,10 @@ resource "azurerm_resource_group" "state_replica" {
   location = each.value
 
   tags = {
-    workload  = "iaclab"
-    purpose   = "terraform-remote-state-replica"
-    managedBy = "terraform-bootstrap"
+    workload            = "iaclab"
+    purpose             = "terraform-remote-state-replica"
+    managedBy           = "terraform-bootstrap"
+    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
   }
 }
 
@@ -202,7 +204,7 @@ resource "azurerm_storage_account" "state_replica" {
     }
   }
 
-  tags = azurerm_resource_group.state_replica[each.key].tags
+  tags = merge(azurerm_resource_group.state_replica[each.key].tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
 }
 
 resource "azurerm_storage_container" "tfstate_replica" {

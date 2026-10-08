@@ -35,9 +35,10 @@ resource "azurerm_resource_group" "network_watcher_cnc" {
   location = "canadacentral"
 
   tags = {
-    workload  = "iaclab"
-    purpose   = "network-watcher"
-    managedBy = "terraform-bootstrap"
+    workload            = "iaclab"
+    purpose             = "network-watcher"
+    managedBy           = "terraform-bootstrap"
+    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
   }
 }
 

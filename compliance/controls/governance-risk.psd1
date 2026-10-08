@@ -38,6 +38,14 @@
             )
         }
         @{
+            Id             = 'RA-2'
+            Title          = 'Security categorization'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'Every taggable resource carries a data_classification tag from POL-DATA''s classes (owner, 2026-10-08): restricted for the prod and prod DR databases and Key Vaults (built to hold regulated data), confidential for log workspaces and the flow-log, state and evidence storage, internal for resource groups, networks and alerting and for all of dev and test (regulated data never goes there). The classes are set in Terraform per environment, and a custom audit-only Azure Policy (pa-iaclab-audit-data-classification) reports any resource whose tag is missing or invalid; its results are in GEN-POLICY.'
+            Evidence       = @('doc:POL-DATA', 'repo:terraform/shared/subscription/data-classification.tf', 'repo:terraform/environments/prod/main.tf', 'policy:pa-iaclab-audit-data-classification', 'doc:GEN-POLICY')
+        }
+        @{
             Id             = 'RA-3'
             Title          = 'Risk assessment'
             Status         = 'Planned'
