@@ -90,8 +90,9 @@ resource "azurerm_storage_account" "flow_logs" {
   account_replication_type = "LRS" # Locally Redundant Storage - cheapest; losing lab logs to a datacenter outage is acceptable
 
   https_traffic_only_enabled      = true
-  min_tls_version                 = "TLS1_2" # Transport Layer Security
-  allow_nested_items_to_be_public = false    # no anonymous blob access, ever
+  min_tls_version                 = "TLS1_2"                       # Transport Layer Security
+  allow_nested_items_to_be_public = false                          # no anonymous blob access, ever
+  shared_access_key_enabled       = var.flow_log_shared_key_access # false = identity only (dev first)
 
   tags = local.common_tags
 }

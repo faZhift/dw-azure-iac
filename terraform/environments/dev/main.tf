@@ -24,6 +24,10 @@ terraform {
 # this - your PC locally, or the self-hosted agent in CI. See
 # docs/01-cicd-setup.md for why.
 provider "azurerm" {
+  # The flow-log account has shared keys off (identity only), so the
+  # provider reaches its data plane with Entra ID, not the account key.
+  storage_use_azuread = true
+
   features {
     # Stated explicitly (these are also the provider defaults) because
     # they're what makes Key Vault soft-delete a non-issue for Terraform:
@@ -96,8 +100,11 @@ module "monitoring" {
   resource_group_name           = module.workload.resource_group_name
   flow_log_storage_account_name = "stiaclabflowlogsdevwus"
   flow_log_retention_days       = 7
-  log_retention_days            = 30
-  log_daily_quota_gb            = 0.5
+  # Identity-only flow-log storage, dev first (owner, 2026-10-07): keys
+  # off; test and prod follow once dev's flow logs keep arriving.
+  flow_log_shared_key_access = false
+  log_retention_days         = 30
+  log_daily_quota_gb         = 0.5
 
   dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
   internal_vnet = { id = module.networking.internal_vnet_id, name = module.networking.internal_vnet_name }
