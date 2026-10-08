@@ -1,6 +1,6 @@
 # ---------------------------------------------------------------------
 # Alerting (roadmap C4, owner's decisions 2026-10-07): email the owner -
-# the same address as the budget alerts (var.budget_alert_emails, kept
+# the same address as the budget alerts (var.owner_alert_emails, kept
 # out of the repo) - when something security-relevant changes, and when
 # a Log Analytics workspace hits its daily cap (logs would be dropped for
 # the rest of the day). Closes GAP-AU-CAP-ALERT and the free part of
@@ -39,7 +39,7 @@ resource "azurerm_monitor_action_group" "owner" {
   # A sensitive list (the variable is marked sensitive): every receiver
   # shows as "(sensitive value)" in plans - tested 2026-10-07.
   dynamic "email_receiver" {
-    for_each = var.budget_alert_emails
+    for_each = var.owner_alert_emails
 
     content {
       name                    = "owner-${email_receiver.key + 1}"
@@ -196,11 +196,14 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
 # 2026-10-08): Defender emails the owner - the same address as every other
 # alert, kept out of the repo - about high-severity security alerts, and
 # also notifies the subscription's owners. Azure requires the name
-# "default" (one contact per subscription).
+# "default" (one contact per subscription). The phone number is for
+# Microsoft's security team to call about a confirmed compromise (alerts
+# themselves are email). Both values are secrets in the Azure DevOps
+# variable group vg-iaclab-contacts - never in the repo or the plans.
 resource "azurerm_security_center_contact" "owner" {
-  #checkov:skip=CKV_AZURE_20:No phone number - a personal number would be personal data in the repo, and Defender alerts by email only
   name                = "default"
-  email               = join(";", var.budget_alert_emails)
+  email               = join(";", var.owner_alert_emails)
+  phone               = var.security_contact_phone
   alert_notifications = true
   alerts_to_admins    = true
 }

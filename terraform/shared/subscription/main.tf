@@ -62,16 +62,17 @@ resource "azurerm_monitor_diagnostic_setting" "activity_log" {
 # checks spend about once a day, so an alert can lag the spend by up to
 # a day or so. Emails come from azure-noreply@microsoft.com.
 #
-# The recipient address is kept out of the repo: it comes from
-# budget.auto.tfvars in this folder, which git ignores (*.tfvars) and
-# Terraform loads automatically. See example.tfvars for the format.
+# The recipient address is kept out of the repo: it's the secret
+# variable OWNER_ALERT_EMAILS in the Azure DevOps variable group
+# vg-iaclab-contacts, passed in as TF_VAR_owner_alert_emails (see
+# docs/01-cicd-setup.md and this folder's README).
 #
 # No diagnostic setting: budgets don't offer any. Budget changes are in
 # the subscription Activity Log (platform workspace).
 # ---------------------------------------------------------------------
 
-variable "budget_alert_emails" {
-  description = "Who gets the budget alert emails (and, since C4, the alert emails). Set in budget.auto.tfvars (gitignored) - see example.tfvars."
+variable "owner_alert_emails" {
+  description = "Who gets every alert email: budget, security changes, log alerts and Defender for Cloud. From the secret OWNER_ALERT_EMAILS in the Azure DevOps variable group vg-iaclab-contacts (never in the repo)."
   type        = list(string)
   # Kept out of plan output and the pipeline logs: the pipeline secret
   # masks only its exact value (the whole list), not an address inside
@@ -79,8 +80,20 @@ variable "budget_alert_emails" {
   sensitive = true
 
   validation {
-    condition     = length(var.budget_alert_emails) > 0
-    error_message = "Set at least one address in budget.auto.tfvars (see example.tfvars)."
+    condition     = length(var.owner_alert_emails) > 0
+    error_message = "Set at least one address: OWNER_ALERT_EMAILS in the variable group vg-iaclab-contacts, in Terraform list form, e.g. [\"you@example.com\"]."
+  }
+}
+
+variable "security_contact_phone" {
+  description = "Phone number Microsoft's security team calls about a confirmed compromise (Defender for Cloud security contact). From the secret SECURITY_CONTACT_PHONE in the variable group vg-iaclab-contacts (never in the repo)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    # International (E.164) format: + then up to 15 digits, e.g. +14235550100.
+    condition     = can(regex("^\\+[1-9][0-9]{6,14}$", var.security_contact_phone))
+    error_message = "SECURITY_CONTACT_PHONE must be in international format: + then country code and number, digits only (e.g. +14235550100)."
   }
 }
 
@@ -106,7 +119,7 @@ resource "azurerm_consumption_budget_subscription" "monthly" {
       threshold      = notification.value
       threshold_type = "Actual"
       operator       = "GreaterThanOrEqualTo"
-      contact_emails = var.budget_alert_emails
+      contact_emails = var.owner_alert_emails
     }
   }
 

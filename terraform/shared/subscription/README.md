@@ -30,15 +30,17 @@ day, so an email can lag the spend by up to a day. Emails come from
 `azure-noreply@microsoft.com` - allow-list it so they don't land in
 spam.
 
-The recipient address is **not in the repo**: it's in
-the secret pipeline variable `BUDGET_ALERT_EMAILS` (**Pipelines → the
-pipeline → Edit → Variables**; value in Terraform list form, e.g.
-`["you@example.com"]`), which the pipeline passes in as
-`TF_VAR_budget_alert_emails`. For a local plan, `budget.auto.tfvars` in
-this folder does the same job: git ignores it (`*.tfvars`) and Terraform
-loads it automatically. On a fresh PC, copy `example.tfvars` to
-`budget.auto.tfvars` and fill in the address before running `plan` -
-without it, the plan stops with a message saying so.
+The owner's contact details are **not in the repo**: they're secret
+variables in the Azure DevOps variable group **`vg-iaclab-contacts`**
+(**Pipelines → Library**; set-up steps in
+[docs/01-cicd-setup.md](../../../docs/01-cicd-setup.md), Step 8):
+`OWNER_ALERT_EMAILS` (Terraform list form, e.g. `["you@example.com"]`) and
+`SECURITY_CONTACT_PHONE` (international format, e.g. `+14235550100`). Only
+this root's stages link the group; the pipeline passes them in as
+`TF_VAR_owner_alert_emails` and `TF_VAR_security_contact_phone`, both
+`sensitive`, so plans and logs never show them. Without them, the plan
+stops with a message saying which is missing. `example.tfvars` shows the
+format only.
 
 
 ## Compliance measurement (report-only policy assignments)
