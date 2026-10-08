@@ -1,0 +1,203 @@
+# ---------------------------------------------------------------------
+# Accepted policy findings (roadmap C4 "triage of the C2 findings";
+# owner's decisions 2026-10-08). The ten report-only initiatives in
+# main.tf are Microsoft's complete checklists; some of their checks are
+# blocked by budget or by the organization (ETSU's tenant), or legacy
+# checks that look for an older shape of something we do another way.
+# Design trade-offs are NOT waived here: they get fixed (owner's rule,
+# 2026-10-08 - best practice wherever it's feasible). Each such check is
+# recorded here as an Azure Policy EXEMPTION with a category and a reason:
+#
+#   Waiver    - we don't meet the check and accept the risk (reason given)
+#   Mitigated - the check's intent is met another way (reason given)
+#
+# The portal and GEN-POLICY then show "Exempt" with the reason instead of
+# non-compliant, so anything NEW that fails still stands out. Same idea as
+# the "#checkov:skip=ID:reason" comments, one layer up.
+#
+# How it's built: each group lists policy DEFINITION ids. For every
+# initiative that contains one of them, one exemption named
+# ex-iaclab-<group>-<initiative> covers exactly those checks (an
+# initiative can hold the same definition several times, e.g. one per
+# activity-log operation - all of its references are included). Groups
+# with resource_groups are scoped to those resource groups only, so the
+# same check stays measured everywhere else (prod).
+#
+# Every exemption expires on exemption_expiry: the annual review renews
+# them by PR (new date) or lets them lapse, so nothing is waived forever.
+#
+# Exemptions cost nothing and have no log categories: their creation,
+# change and deletion reach the Activity Log (Administrative, Policy).
+# ---------------------------------------------------------------------
+
+locals {
+  # Annual re-review (REG-RISK-ACCEPT). Renew by PR before this date.
+  exemption_expiry = "2027-10-08T00:00:00Z"
+
+  exemption_groups = {
+    "budget-defender" = {
+      category = "Waiver"
+      reason   = "Paid Microsoft Defender for Cloud plans (about $5-15 per resource per month each); together they exceed the $100/month budget. Tracked as Budget gaps in the risk register."
+      policies = [
+        "a1181c5f-672a-477a-979a-7d58aa086233", # Security Center standard pricing tier should be selected
+        "2913021d-f2fd-4f3d-b958-22354e2bdbcb", # Defender for App Service
+        "7fe3b40f-802b-4cdd-8bd4-fd799c948cc2", # Defender for Azure SQL Database servers
+        "0e6763cc-5078-4e64-889d-ff4d9a839047", # Defender for Key Vault
+        "c3d20c29-b36d-48fe-808b-99a87530ad99", # Defender for Resource Manager
+        "6581d072-105e-4418-827f-bd446d56421b", # Defender for SQL servers on machines
+        "abfb4388-5bf4-4ad7-ba82-2cd2f41ceae9", # Defender for SQL on unprotected Azure SQL servers
+        "0a9fbe0d-c5c4-4da8-87d8-f4fd77338835", # Defender for open-source relational databases
+        "4da35fc9-c9e7-4960-aec9-797fe7d9051d", # Defender for servers
+        "1f90fc71-a595-4066-8974-d4d0802e8ef0", # Defender CSPM (Cloud Security Posture Management)
+        "7926a6d1-b268-4586-8197-e8ae90c877d7", # Defender for APIs
+        "adbe85b5-83e6-4350-ab58-bf3a4f736e5e", # Defender for Azure Cosmos DB
+        "1c988dd6-ade4-430f-a608-2a3e5b0a6d38", # Defender for Containers
+        "640d2586-54d2-465f-877f-9ffc1d2109f4", # Defender for Storage
+        "ef2a8f2a-b3d9-49cd-a8a8-9a3aaaf647d9", # SQL vulnerability assessment (needs Defender for SQL)
+        "feedbf84-6b99-488c-acc2-71c829aa5ffc", # SQL vulnerability findings resolved (needs Defender for SQL)
+      ]
+    }
+
+    "budget-network" = {
+      category = "Waiver"
+      reason   = "Paid network features: DDoS (Distributed Denial of Service) Protection is about $2,900/month; private endpoints for storage, Key Vault and SQL about $120/month in total. Over the $100/month budget."
+      policies = [
+        "a7aca53f-2ed4-4466-a25e-0b45ade68efd", # Azure DDoS Protection should be enabled
+        "6edd7eda-6dd8-40f7-810d-67160c639cd9", # Storage accounts should use private link
+        "a6abeaec-4d90-4a02-805f-6b26c4d3fbe9", # Key Vaults should use private link
+        "7698e800-9299-47a6-b3b6-5a0fee576eed", # Private endpoint connections on Azure SQL Database
+      ]
+    }
+
+    "budget-private-access" = {
+      category = "Waiver"
+      reason   = "Best practice is a pipeline agent inside Azure reaching every service over private endpoints (roadmap stage 07: agent VM plus about 13 private endpoints, roughly $100+/month) - over budget. Until then the agent runs outside Azure and these networks must stay reachable; access is Entra ID only (no keys or SQL logins), TLS 1.2, every access logged for 365 days."
+      policies = [
+        "55615ac9-af46-4a59-874e-391cc3dfb490", # Key Vault firewall / public network access
+        "1b8ca024-1d5c-4dec-8995-b1a932b41780", # Public network access on Azure SQL Database
+        "6c53d030-cc64-46f0-906d-2bc061cd1334", # Log Analytics public ingestion and query
+        "ea4d6841-2173-4317-9747-ff522a45120f", # Key Vault virtual network service endpoint
+        "60d21c4f-21a3-4d94-85f4-b924e6aeeda4", # Storage virtual network service endpoint
+        "34c877ad-507e-4c82-993e-3452a6e0ad3c", # Storage accounts should restrict network access
+        "2a1a9cdf-e04d-429a-8416-3bfb72a1b26f", # Storage network access via virtual network rules
+      ]
+    }
+
+
+
+    "scope-nonprod-backup" = {
+      category        = "Waiver"
+      reason          = "Dev and test hold no real data and are rebuilt from code; only prod keeps long-term backups (weekly 4 weeks, monthly 12 months). Prod is still measured by this check."
+      resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus"]
+      policies = [
+        "d38fc420-0735-4ef3-ac11-c806f651a570", # Long-term geo-redundant backup for Azure SQL Databases
+      ]
+    }
+
+
+    "org-ownership" = {
+      category = "Waiver"
+      reason   = "Best practice is a second owner: an emergency-access (break-glass) account. Accounts in the ETSU tenant are created only by ETSU, so this subscription has one owner; every change goes through PRs and the pipeline, and the security-change alert reports any role change."
+      policies = [
+        "09024ccc-0c5f-475e-9457-b7c0d9ed487b", # More than one owner assigned to your subscription
+      ]
+    }
+
+    "org-tenant-accounts" = {
+      category = "Waiver"
+      reason   = "Guest and blocked accounts are ETSU tenant administrators inherited at the root management group, outside this subscription's control. Accepted exception GAP-AC-ROOT-ACCESS (REG-RISK-ACCEPT)."
+      policies = [
+        "0cfea604-3201-4e14-88fc-fae4c427a6c5", # Blocked accounts with owner permissions
+        "8d7e1fde-fe26-4b5f-8108-f8e432cbc2be", # Blocked accounts with read and write permissions
+        "339353f6-2387-4a45-abe4-7f529d121046", # Guest accounts with owner permissions
+        "e9ac8f8e-ce22-4355-8f04-99b911d6be52", # Guest accounts with read permissions
+        "94e1c2ac-cbbe-4cac-a2b5-389c812dee87", # Guest accounts with write permissions
+      ]
+    }
+
+    "legacy-activity-log" = {
+      category = "Mitigated"
+      reason   = "Met another way: log profiles are retired; a diagnostic setting streams all Activity Log categories to log-iaclab-platform-wus, kept 365 days. alert-iaclab-security-changes covers the administrative, security and policy operations in one rule (these checks only recognise one alert per operation). The Security and Audit solution is deprecated."
+      policies = [
+        "b02aacc0-b073-424e-8298-42b22829ee0a", # Activity log retained for at least one year
+        "b954148f-4c11-4c38-8221-be76711e194a", # Activity log alert for Administrative operations
+        "c5447c04-a4d7-4ba8-a263-c9ee321a6858", # Activity log alert for Policy operations
+        "3b980d31-7904-4bb7-8575-5665739a8052", # Activity log alert for Security operations
+        "1a4e592a-6a6e-44a5-9814-e36264ca96e7", # Log profile categories write, delete, action
+        "41388f1c-2db0-4c25-95b2-35d7f5ccbfa9", # Collect activity logs from all regions (log profile)
+        "7796937f-307b-4598-941c-67d3a05ebfe7", # Subscription should have a log profile
+        "3e596b57-105f-48a6-be97-03e9243bad6e", # Security and Audit solution must be deployed
+      ]
+    }
+
+    "legacy-network" = {
+      category = "Mitigated"
+      reason   = "Met another way: virtual network flow logs (365 days in prod) replace NSG flow logs; Network Watcher runs in every used region under Terraform's own resource group names; every subnet has an NSG (verified 2026-10-08) - that finding is a Defender assessment that never ran."
+      policies = [
+        "c251913d-7d24-4958-af87-478ed3b9ba41", # Flow logs for every network security group
+        "b6e2945c-0b7b-40f5-9233-7a5323b5cdc6", # Network Watcher should be enabled
+        "e71308d3-144b-4262-b144-efdc3cc90517", # Subnets associated with a Network Security Group
+      ]
+    }
+  }
+}
+
+# Each initiative's member policies, to find which references to exempt.
+data "azurerm_policy_set_definition" "audit" {
+  for_each = local.audit_initiatives
+  name     = each.value.id
+}
+
+locals {
+  # "<group>-<initiative>" => the initiative's reference ids for that
+  # group's policies; pairs with no match are dropped.
+  exemptions = {
+    for pair in flatten([
+      for g, group in local.exemption_groups : [
+        for i, initiative in local.audit_initiatives : {
+          key        = "${g}-${i}"
+          group      = g
+          initiative = i
+          refs = [
+            for r in data.azurerm_policy_set_definition.audit[i].policy_definition_reference :
+            r.reference_id if contains(group.policies, lower(basename(r.policy_definition_id)))
+          ]
+        }
+      ]
+    ]) : pair.key => pair if length(pair.refs) > 0
+  }
+
+  subscription_exemptions = { for k, e in local.exemptions : k => e if length(lookup(local.exemption_groups[e.group], "resource_groups", [])) == 0 }
+
+  resource_group_exemptions = merge([
+    for k, e in local.exemptions : {
+      for rg in lookup(local.exemption_groups[e.group], "resource_groups", []) : "${k}/${rg}" => merge(e, { name = k, resource_group = rg })
+    }
+  ]...)
+}
+
+resource "azurerm_subscription_policy_exemption" "accepted" {
+  for_each = local.subscription_exemptions
+
+  name                            = "ex-iaclab-${each.key}"
+  subscription_id                 = data.azurerm_subscription.current.id
+  policy_assignment_id            = azurerm_subscription_policy_assignment.audit[each.value.initiative].id
+  policy_definition_reference_ids = each.value.refs
+  exemption_category              = local.exemption_groups[each.value.group].category
+  display_name                    = "${local.exemption_groups[each.value.group].category}: ${each.value.group}"
+  description                     = local.exemption_groups[each.value.group].reason
+  expires_on                      = local.exemption_expiry
+}
+
+resource "azurerm_resource_group_policy_exemption" "accepted" {
+  for_each = local.resource_group_exemptions
+
+  name                            = "ex-iaclab-${each.value.name}"
+  resource_group_id               = "${data.azurerm_subscription.current.id}/resourceGroups/${each.value.resource_group}"
+  policy_assignment_id            = azurerm_subscription_policy_assignment.audit[each.value.initiative].id
+  policy_definition_reference_ids = each.value.refs
+  exemption_category              = local.exemption_groups[each.value.group].category
+  display_name                    = "${local.exemption_groups[each.value.group].category}: ${each.value.group}"
+  description                     = local.exemption_groups[each.value.group].reason
+  expires_on                      = local.exemption_expiry
+}

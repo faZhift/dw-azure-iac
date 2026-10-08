@@ -10,9 +10,13 @@
 # Mode "Indexed": only resource types that support tags are evaluated, so
 # diagnostic settings, role assignments and other untaggable types are
 # never flagged. Resource groups aren't evaluated in this mode either;
-# Terraform tags them anyway. Azure-managed resources Terraform doesn't own
-# (e.g. traffic analytics' NWTA data collection rules) will show as
-# non-compliant - expected, and visible in GEN-POLICY.
+# Terraform tags them anyway.
+#
+# Resources Azure creates on its own, which Terraform can't tag, are left
+# out by the rule itself (owner's decision 2026-10-08) rather than by
+# exemptions, because their names are generated:
+#   - traffic analytics' data collection rules and endpoints, NWTA-<guid>
+#   - each SQL server's system database "master"
 #
 # No diagnostic settings: policy definitions and assignments have no log
 # categories; their changes and decisions reach the Activity Log.
@@ -32,9 +36,23 @@ resource "azurerm_policy_definition" "data_classification" {
 
   policy_rule = jsonencode({
     if = {
-      anyOf = [
-        { field = "tags['data_classification']", exists = "false" },
-        { field = "tags['data_classification']", notIn = local.data_classes },
+      allOf = [
+        {
+          anyOf = [
+            { field = "tags['data_classification']", exists = "false" },
+            { field = "tags['data_classification']", notIn = local.data_classes },
+          ]
+        },
+        # Azure-created, not taggable through Terraform (see above).
+        { field = "name", notLike = "NWTA-*" },
+        {
+          not = {
+            allOf = [
+              { field = "type", equals = "Microsoft.Sql/servers/databases" },
+              { field = "name", equals = "master" },
+            ]
+          }
+        },
       ]
     }
     then = { effect = "audit" }

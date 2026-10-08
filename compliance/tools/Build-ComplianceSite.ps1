@@ -203,6 +203,11 @@ function Gen-Policy {
         $md += "| Policy | Framework sections | Non-compliant resources |`n|---|---|---|`n" +
             ((@($a.nonCompliant) | ForEach-Object { "| $(Cell $_.policy) | $(Cell ((@($_.sections) | Select-Object -Unique) -join ', ')) | $($_.resources) |" }) -join "`n") + "`n"
     }
+    if (@($r.exemptions).Count) {
+        $md += "`n## Accepted findings (exemptions)`n`nChecks the owner accepted, recorded as Azure Policy exemptions in ``terraform/shared/subscription/exemptions.tf`` (see $(DocLink 'REG-RISK-ACCEPT')). Their resources show as **Exempt** above, not as non-compliant. *Waiver*: the check is not met and the risk is accepted. *Mitigated*: its intent is met another way. Each one expires and is renewed only by a reviewed PR.`n`n" +
+            "| Group | Category | Reason | Initiatives | Checks | Expires |`n|---|---|---|---|---|---|`n" +
+            ((@($r.exemptions) | ForEach-Object { "| $(Cell ($_.group -replace '^[^:]+: ')) | $($_.category) | $(Cell $_.reason) | $(Cell (@($_.initiatives) -join ', ')) | $($_.checks) | $($_.expiresOn) |" }) -join "`n") + "`n"
+    }
     $md
 }
 function Gen-Cis {

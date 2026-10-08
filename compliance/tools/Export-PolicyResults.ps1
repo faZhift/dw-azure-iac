@@ -48,9 +48,26 @@ $rows = foreach ($a in $assignments | Sort-Object name) {
     }
 }
 
+# Accepted findings (terraform/shared/subscription/exemptions.tf): their
+# resources show as Exempt, not non-compliant, so GEN-POLICY lists the
+# exemptions with their reasons. One row per group ("Waiver: <group>"),
+# across initiatives and scopes (subscription and resource groups).
+$exemptions = @(Invoke-AzJson @('policy', 'exemption', 'list', '--disable-scope-strict-match', '--query', "[?starts_with(name, 'ex-iaclab-')].{group:displayName, category:exemptionCategory, reason:description, expiresOn:expiresOn, assignment:policyAssignmentId, checks:length(policyDefinitionReferenceIds)}") |
+    Group-Object group | Sort-Object Name | ForEach-Object {
+        [ordered]@{
+            group       = $_.Name
+            category    = $_.Group[0].category
+            reason      = $_.Group[0].reason
+            expiresOn   = ([datetime]$_.Group[0].expiresOn).ToUniversalTime().ToString('yyyy-MM-dd')
+            initiatives = @($_.Group | ForEach-Object { ($_.assignment -split '/')[-1] -replace "^$Prefix" } | Sort-Object -Unique)
+            checks      = [int]($_.Group | Measure-Object checks -Sum).Sum
+        }
+    })
+
 [ordered]@{
     exportedAt   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
     subscription = $sub.name
     assignments  = @($rows)
+    exemptions   = $exemptions
 } | ConvertTo-Json -Depth 10 | Set-Content -Path $OutPath -Encoding utf8
-Write-Host "Exported $(@($rows).Count) policy assignments to $OutPath."
+Write-Host "Exported $(@($rows).Count) policy assignments and $($exemptions.Count) exemption groups to $OutPath."
