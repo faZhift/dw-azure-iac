@@ -61,6 +61,17 @@ variable "flow_log_shared_key_access" {
   default     = true
 }
 
+variable "flow_log_replication_type" {
+  description = "Redundancy of the flow-log storage account: LRS (3 copies in one datacenter) or GRS (geo-redundant: 3 more copies in the region's Azure pair, e.g. East US for West US). Best practice and Azure Policy want GRS; rolled out dev first (owner, 2026-10-08) to prove the subscription's offer allows the paired region - the allowed-regions policy checks only the account's own location."
+  type        = string
+  default     = "LRS"
+
+  validation {
+    condition     = contains(["LRS", "GRS"], var.flow_log_replication_type)
+    error_message = "flow_log_replication_type must be LRS or GRS."
+  }
+}
+
 variable "flow_log_retention_days" {
   description = "How many days raw flow logs are kept in the storage account before Azure deletes them."
   type        = number

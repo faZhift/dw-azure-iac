@@ -105,6 +105,7 @@ module "monitoring" {
   # Identity-only flow-log storage, dev first (owner, 2026-10-07): keys
   # off; test and prod follow once dev's flow logs keep arriving.
   flow_log_shared_key_access = false
+  flow_log_replication_type  = "GRS" # geo-redundant, dev first (owner, 2026-10-08)
   log_retention_days         = 30
   log_daily_quota_gb         = 0.5
 
