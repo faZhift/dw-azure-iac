@@ -9,6 +9,7 @@ region's outage blocks changing them:
 | Cost budget | `budget-iaclab-monthly` | Emails at 50%, 80%, 90% of $100/month actual spend |
 | Activity Log diagnostic setting | `activity-log-to-log-iaclab-platform-wus` | Sends the subscription's Activity Log (every create, change, delete and role assignment, by whom) to the platform workspace |
 | 10 report-only policy assignments | `pa-iaclab-audit-*` | Measure the subscription against CIS Azure, NIST CSF, ISO 27001/27002/27017, NIST 800-53/800-171, SOC 2, PCI DSS and HITRUST/HIPAA (see below) |
+| 2 resource provider registrations | `Microsoft.DevOpsInfrastructure`, `Microsoft.DevCenter` | Lets the subscription use Managed DevOps Pools (Azure-hosted pipeline agents that exist only while a job runs) - see `resource-providers.tf` |
 
 The Activity Log setting refers to the workspace (in [`../wus`](../wus/README.md))
 by its resource ID as a string, so planning this root never reads West US.
