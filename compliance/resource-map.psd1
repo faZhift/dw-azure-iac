@@ -38,6 +38,7 @@
         @{ Type = 'azurerm_resource_group_policy_exemption';      Controls = @('CA-7', 'PM-9');           Note = 'Accepted policy findings scoped to dev/test resource groups only; no log categories' }
         @{ Type = 'azurerm_monitor_action_group';                 Controls = @('AU-5', 'AU-6', 'IR-6');   Note = 'Emails the owner when an alert fires; no log categories (changes reach the Activity Log)' }
         @{ Type = 'azurerm_monitor_scheduled_query_rules_alert_v2'; Controls = @('AU-5');                 Note = 'Daily-cap alert across all five workspaces; no log categories' }
+        @{ Type = 'azurerm_security_center_contact';              Controls = @('IR-6', 'SI-4');           Note = 'Defender for Cloud emails the owner on high-severity alerts; no log categories' }
         @{ Type = 'random_string';                                Controls = @('CM-8');                   Note = 'Unique storage account name suffix' }
     )
 }
