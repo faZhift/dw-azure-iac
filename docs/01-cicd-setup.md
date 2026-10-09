@@ -242,8 +242,9 @@ just re-running the pipeline.
    subscription-wide root must keep working when any region is down.
    Add two variables, each marked **secret** (the padlock):
    - **`OWNER_ALERT_EMAILS`**: every alert's recipients (budget, security
-     changes, log alerts, Defender for Cloud) in Terraform list form,
-     e.g. `["you@example.com"]`;
+     changes, log alerts, Defender for Cloud) as plain text, separated by
+     commas: e.g. `you@example.com` or `a@example.com, b@example.com`
+     (no brackets or quotes needed; Terraform validates each address);
    - **`SECURITY_CONTACT_PHONE`**: the number Microsoft's security team
      calls about a confirmed compromise, in international (E.164)
      format, e.g. `+14235550100` (Terraform rejects any other format).

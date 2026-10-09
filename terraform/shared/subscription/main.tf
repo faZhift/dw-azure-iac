@@ -72,17 +72,30 @@ resource "azurerm_monitor_diagnostic_setting" "activity_log" {
 # ---------------------------------------------------------------------
 
 variable "owner_alert_emails" {
-  description = "Who gets every alert email: budget, security changes, log alerts and Defender for Cloud. From the secret OWNER_ALERT_EMAILS in the Azure DevOps variable group vg-iaclab-contacts (never in the repo)."
-  type        = list(string)
+  description = "Who gets every alert email: budget, security changes, log alerts and Defender for Cloud. From the secret OWNER_ALERT_EMAILS in the Azure DevOps variable group vg-iaclab-contacts (never in the repo): one or more addresses separated by commas, e.g. you@example.com or a@x.com, b@y.com."
+  # A plain string, not list(string): Terraform reads a string variable's
+  # environment value literally, so the Library holds plain text and no
+  # Terraform syntax (a list variable's value must be HCL, and a bare
+  # address fails to parse - PR #80's first dry run). The old list form
+  # ["a@x.com"] is still accepted: brackets and quotes are ignored.
+  type = string
   # Kept out of plan output and the pipeline logs: the pipeline secret
-  # masks only its exact value (the whole list), not an address inside
-  # it - PR #70's first dry run printed the address before this was set.
+  # masks only its exact value, not an address inside it - PR #70's first
+  # dry run printed the address before this was set.
   sensitive = true
 
   validation {
-    condition     = length(var.owner_alert_emails) > 0
-    error_message = "Set at least one address: OWNER_ALERT_EMAILS in the variable group vg-iaclab-contacts, in Terraform list form, e.g. [\"you@example.com\"]."
+    condition = length([for e in split(",", replace(var.owner_alert_emails, "/[\\[\\]\"]/", "")) : trimspace(e) if trimspace(e) != ""]) > 0 && alltrue([
+      for e in split(",", replace(var.owner_alert_emails, "/[\\[\\]\"]/", "")) : can(regex("^[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}$", trimspace(e))) if trimspace(e) != ""
+    ])
+    error_message = "OWNER_ALERT_EMAILS (variable group vg-iaclab-contacts) must be one or more email addresses separated by commas, e.g. you@example.com."
   }
+}
+
+locals {
+  # The addresses as a list, for the action group, budget and security
+  # contact (still sensitive, since it comes from a sensitive variable).
+  owner_alert_emails = [for e in split(",", replace(var.owner_alert_emails, "/[\\[\\]\"]/", "")) : trimspace(e) if trimspace(e) != ""]
 }
 
 variable "security_contact_phone" {
@@ -119,7 +132,7 @@ resource "azurerm_consumption_budget_subscription" "monthly" {
       threshold      = notification.value
       threshold_type = "Actual"
       operator       = "GreaterThanOrEqualTo"
-      contact_emails = var.owner_alert_emails
+      contact_emails = local.owner_alert_emails
     }
   }
 

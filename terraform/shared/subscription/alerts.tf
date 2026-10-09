@@ -1,6 +1,6 @@
 # ---------------------------------------------------------------------
 # Alerting (roadmap C4, owner's decisions 2026-10-07): email the owner -
-# the same address as the budget alerts (var.owner_alert_emails, kept
+# the same address as the budget alerts (local.owner_alert_emails, kept
 # out of the repo) - when something security-relevant changes, and when
 # a Log Analytics workspace hits its daily cap (logs would be dropped for
 # the rest of the day). Closes GAP-AU-CAP-ALERT and the free part of
@@ -39,7 +39,7 @@ resource "azurerm_monitor_action_group" "owner" {
   # A sensitive list (the variable is marked sensitive): every receiver
   # shows as "(sensitive value)" in plans - tested 2026-10-07.
   dynamic "email_receiver" {
-    for_each = var.owner_alert_emails
+    for_each = local.owner_alert_emails
 
     content {
       name                    = "owner-${email_receiver.key + 1}"
@@ -202,7 +202,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
 # variable group vg-iaclab-contacts - never in the repo or the plans.
 resource "azurerm_security_center_contact" "owner" {
   name                = "default"
-  email               = join(";", var.owner_alert_emails)
+  email               = join(";", local.owner_alert_emails)
   phone               = var.security_contact_phone
   alert_notifications = true
   alerts_to_admins    = true

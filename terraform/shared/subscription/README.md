@@ -34,7 +34,7 @@ The owner's contact details are **not in the repo**: they're secret
 variables in the Azure DevOps variable group **`vg-iaclab-contacts`**
 (**Pipelines → Library**; set-up steps in
 [docs/01-cicd-setup.md](../../../docs/01-cicd-setup.md), Step 8):
-`OWNER_ALERT_EMAILS` (Terraform list form, e.g. `["you@example.com"]`) and
+`OWNER_ALERT_EMAILS` (plain text, comma-separated, e.g. `you@example.com`) and
 `SECURITY_CONTACT_PHONE` (international format, e.g. `+14235550100`). Only
 this root's stages link the group; the pipeline passes them in as
 `TF_VAR_owner_alert_emails` and `TF_VAR_security_contact_phone`, both
