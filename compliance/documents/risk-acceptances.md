@@ -25,10 +25,24 @@ alert emails the owner on every role-assignment change here, and the
 quarterly access review re-checks the root assignments. **Would do:**
 remove standing elevated access (Microsoft's guidance).
 
-## 3. Gaps blocked by budget or organization
+## 3. Accepted Azure Policy findings (exemptions)
+
+The report-only policy initiatives check far more than this environment
+can or should meet. Findings that are **blocked** - by budget, by ETSU's
+tenant, or because the check looks for a retired way of doing something we
+do another way - are recorded as Azure Policy exemptions in
+`terraform/shared/subscription/exemptions.tf`, each with a category
+(*Waiver*: risk accepted; *Mitigated*: intent met another way), the reason,
+and the best-practice fix it would otherwise get. Every exemption expires
+after one year and is renewed only by a reviewed PR. Design trade-offs are
+**not** waived: the owner's rule (2026-10-08) is to fix them the
+best-practice way wherever feasible. The live list, with reasons, is in
+GEN-POLICY under "Accepted findings".
+
+## 4. Gaps blocked by budget or organization
 
 {{accepted-risks}}
 
-## 4. Approval
+## 5. Approval
 
 ☐ Owner approval of each acceptance, annually (phase C5).

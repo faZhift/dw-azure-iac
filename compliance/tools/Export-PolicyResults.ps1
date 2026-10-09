@@ -1,6 +1,7 @@
 # Exports the subscription's Azure Policy compliance results for the
-# report-only assignments (pa-iaclab-audit-*, compliance phase C2) to one
-# JSON file, which Build-ComplianceSite.ps1 renders as GEN-POLICY. Run by
+# project's policy assignments (pa-iaclab-*: the report-only compliance
+# initiatives of phase C2, the data_classification audit and the deny
+# guardrails) to one JSON file, which Build-ComplianceSite.ps1 renders as GEN-POLICY. Run by
 # the pipeline's Publish Evidence stage after every deploy, so each
 # evidence snapshot carries the policy results of that moment. Read-only:
 # it only queries Azure Policy.
@@ -10,7 +11,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $OutPath,
-    [string] $Prefix = 'pa-iaclab-audit-'
+    [string] $Prefix = 'pa-iaclab-'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,9 +49,26 @@ $rows = foreach ($a in $assignments | Sort-Object name) {
     }
 }
 
+# Accepted findings (terraform/shared/subscription/exemptions.tf): their
+# resources show as Exempt, not non-compliant, so GEN-POLICY lists the
+# exemptions with their reasons. One row per group ("Waiver: <group>"),
+# across initiatives and scopes (subscription and resource groups).
+$exemptions = @(Invoke-AzJson @('policy', 'exemption', 'list', '--disable-scope-strict-match', '--query', "[?starts_with(name, 'ex-iaclab-')].{group:displayName, category:exemptionCategory, reason:description, expiresOn:expiresOn, assignment:policyAssignmentId, checks:length(policyDefinitionReferenceIds)}") |
+    Group-Object group | Sort-Object Name | ForEach-Object {
+        [ordered]@{
+            group       = $_.Name
+            category    = $_.Group[0].category
+            reason      = $_.Group[0].reason
+            expiresOn   = ([datetime]$_.Group[0].expiresOn).ToUniversalTime().ToString('yyyy-MM-dd')
+            initiatives = @($_.Group | ForEach-Object { ($_.assignment -split '/')[-1] -replace '^pa-iaclab-(audit-)?' } | Sort-Object -Unique)
+            checks      = [int]($_.Group | Measure-Object checks -Sum).Sum
+        }
+    })
+
 [ordered]@{
     exportedAt   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
     subscription = $sub.name
     assignments  = @($rows)
+    exemptions   = $exemptions
 } | ConvertTo-Json -Depth 10 | Set-Content -Path $OutPath -Encoding utf8
-Write-Host "Exported $(@($rows).Count) policy assignments to $OutPath."
+Write-Host "Exported $(@($rows).Count) policy assignments and $($exemptions.Count) exemption groups to $OutPath."

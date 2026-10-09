@@ -194,7 +194,7 @@ function Gen-Policy {
         return "> Azure Policy results are exported into this page by the pipeline's **Publish Evidence** stage after every deploy to main, and kept in the immutable evidence snapshots. This build had no access to Azure, so the page is empty here. Live results: Azure portal > Policy > Compliance.`n"
     }
     $r = Get-Content $PolicyResultsPath -Raw | ConvertFrom-Json
-    $md = "Results of the report-only Azure Policy assignments (compliance phase C2) in subscription **$($r.subscription)**, exported **$($r.exportedAt)** for this snapshot. Report-only: nothing is denied or changed; non-compliant results are triaged in phase C4 and recorded as gaps in $(DocLink 'GEN-POAM').`n`n" +
+    $md = "Results of this project's Azure Policy assignments in subscription **$($r.subscription)**, exported **$($r.exportedAt)** for this snapshot. The ``Audit only`` assignments (compliance phase C2 and the data_classification audit) are report-only: they never deny or change anything; non-compliant results are triaged in phase C4 and recorded as gaps in $(DocLink 'GEN-POAM') or as accepted findings below. The deny guardrails assignment, if present, **blocks** any create or update that would break its rules, so it should always show zero non-compliant resources.`n`n" +
         "| Assignment | Non-compliant resources | Compliant resources | Non-compliant policies |`n|---|---|---|---|`n" +
         (($r.assignments | ForEach-Object { "| $(Cell $_.displayName) | $($_.nonCompliantResources) | $($_.compliantResources) | $($_.nonCompliantPolicies) |" }) -join "`n") + "`n"
     foreach ($a in $r.assignments) {
@@ -202,6 +202,11 @@ function Gen-Policy {
         if (-not @($a.nonCompliant).Count) { $md += "No non-compliant resources.`n"; continue }
         $md += "| Policy | Framework sections | Non-compliant resources |`n|---|---|---|`n" +
             ((@($a.nonCompliant) | ForEach-Object { "| $(Cell $_.policy) | $(Cell ((@($_.sections) | Select-Object -Unique) -join ', ')) | $($_.resources) |" }) -join "`n") + "`n"
+    }
+    if (@($r.exemptions).Count) {
+        $md += "`n## Accepted findings (exemptions)`n`nChecks the owner accepted, recorded as Azure Policy exemptions in ``terraform/shared/subscription/exemptions.tf`` (see $(DocLink 'REG-RISK-ACCEPT')). Their resources show as **Exempt** above, not as non-compliant. *Waiver*: the check is not met and the risk is accepted. *Mitigated*: its intent is met another way. Each one expires and is renewed only by a reviewed PR.`n`n" +
+            "| Group | Category | Reason | Initiatives | Checks | Expires |`n|---|---|---|---|---|---|`n" +
+            ((@($r.exemptions) | ForEach-Object { "| $(Cell ($_.group -replace '^[^:]+: ')) | $($_.category) | $(Cell $_.reason) | $(Cell (@($_.initiatives) -join ', ')) | $($_.checks) | $($_.expiresOn) |" }) -join "`n") + "`n"
     }
     $md
 }
