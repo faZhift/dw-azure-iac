@@ -170,6 +170,19 @@ locals {
       "cpuLimit-e345eecc-fa47-480f-9e88-67dcc122b164"                    = { value = "200m" }
       "memoryLimit-e345eecc-fa47-480f-9e88-67dcc122b164"                 = { value = "1Gi" }
     }
+
+    # HITRUST/HIPAA's "Audit diagnostic setting for selected resource types"
+    # (7f89b1eb) by default requires every diagnostic setting to ship
+    # METRICS to the workspace as well as logs. Our standard (STD-LOGGING,
+    # owner's decision 2026-10-08, option A) is logs only: platform metrics
+    # are kept free for 93 days by Azure Monitor itself, and the audit
+    # evidence HITRUST 09.aa asks for is in the 365-day logs. Exporting
+    # metrics would add ~1.5-2 GB/month of ingestion for no audit value.
+    # Setting the parameter to false makes the check match what we deploy
+    # (AllMetrics enabled = false) instead of exempting it.
+    "hipaa-hitrust" = {
+      "metricsEnabled-7f89b1eb-583c-429a-8828-af049802c1d9" = { value = false }
+    }
   }
 }
 
