@@ -41,7 +41,7 @@ resource "azurerm_storage_account" "flow_logs" {
   resource_group_name      = var.resource_group_name
   location                 = var.location
   account_tier             = "Standard"
-  account_replication_type = "GRS" # geo-redundant, as the environments' accounts are moving to
+  account_replication_type = "GRS" # geo-redundant, like every storage account here (2026-10-14)
 
   https_traffic_only_enabled      = true
   min_tls_version                 = "TLS1_2"

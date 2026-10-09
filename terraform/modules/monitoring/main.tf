@@ -89,14 +89,13 @@ resource "azurerm_storage_account" "flow_logs" {
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
   #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
-  #checkov:skip=CKV_AZURE_206:Short-lived network telemetry; traffic analytics summaries are also kept in Log Analytics
   #checkov:skip=CKV2_AZURE_38:Raw flow-log files are telemetry; prod and prod DR accounts carry a CanNotDelete lock
   #checkov:skip=CKV2_AZURE_41:No SAS tokens can be issued for this account: shared keys are off
   name                     = var.flow_log_storage_account_name
   resource_group_name      = var.resource_group_name
   location                 = var.location
   account_tier             = "Standard"
-  account_replication_type = var.flow_log_replication_type # GRS = geo-redundant (dev first, then all)
+  account_replication_type = "GRS" # geo-redundant: 3 more copies in the paired region (dev 2026-10-09, all 2026-10-14)
 
   https_traffic_only_enabled      = true
   min_tls_version                 = "TLS1_2" # Transport Layer Security

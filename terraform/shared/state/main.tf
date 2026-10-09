@@ -63,7 +63,6 @@ resource "azurerm_storage_account" "state" {
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
   #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
-  #checkov:skip=CKV_AZURE_206:Redundancy is three regions: state is copied to all three state accounts (roadmap R1)
   name                = "stiaclabtfstate${random_string.suffix.result}"
   resource_group_name = azurerm_resource_group.state.name
   location            = azurerm_resource_group.state.location
@@ -82,7 +81,7 @@ resource "azurerm_storage_account" "state" {
   }
 
   account_tier             = "Standard"
-  account_replication_type = "LRS" # local-only redundancy is fine for a lab's state file
+  account_replication_type = "GRS" # geo-redundant: 3 more copies in the paired region (2026-10-14)
   min_tls_version          = "TLS1_2"
 
   # No shared-key access: every request must carry a Microsoft Entra ID
@@ -141,10 +140,17 @@ resource "azurerm_storage_container" "tfstate" {
 # State replicas: read-only copies of the state container in two more
 # regions, so losing North Central US never means losing Terraform state.
 #
-# Azure's built-in geo-redundant storage (GRS) can only copy to a
-# region's official pair - South Central US for North Central US, which
-# this subscription's allowed-regions policy blocks. Object replication
-# can target any region, up to two destinations per source account.
+# Two layers of redundancy (owner, 2026-10-09; GRS applied 2026-10-14):
+#   - every state account is also geo-redundant (GRS): Azure keeps three
+#     more copies in the region's official pair (South Central US for
+#     North Central US, East US for West US, Canada East for Canada
+#     Central). The allowed-regions policy checks only an account's own
+#     location, so the pair is allowed - proven in dev first.
+#   - object replication (below) keeps a live, read-only copy in our own
+#     other two regions. GRS alone would not do: reaching a GRS copy
+#     needs a customer-initiated failover that takes hours, while a
+#     replica is usable at once. Object replication can target any
+#     region, up to two destinations per source account.
 #
 # Each replica has its own resource group IN ITS OWN REGION: a resource
 # group's region holds the metadata for everything in it, and if that
@@ -185,7 +191,6 @@ resource "azurerm_storage_account" "state_replica" {
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
   #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
-  #checkov:skip=CKV_AZURE_206:Redundancy is three regions: state is copied to all three state accounts (roadmap R1)
   for_each = local.state_replicas
 
   name                = "stiaclabtfstate${each.key}"
@@ -204,7 +209,7 @@ resource "azurerm_storage_account" "state_replica" {
   }
 
   account_tier                    = "Standard"
-  account_replication_type        = "LRS" # redundancy comes from having three regions, not from each copy
+  account_replication_type        = "GRS" # geo-redundant: 3 more copies in the paired region (2026-10-14)
   min_tls_version                 = "TLS1_2"
   shared_access_key_enabled       = false # same as the primary - identity-only access
   allow_nested_items_to_be_public = false

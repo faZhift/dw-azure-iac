@@ -96,7 +96,6 @@ module "monitoring" {
   resource_group_name           = module.workload.resource_group_name
   flow_log_storage_account_name = "stiaclabflowlogsdevwus"
   flow_log_retention_days       = 7
-  flow_log_replication_type     = "GRS" # geo-redundant, dev first (owner, 2026-10-08)
   log_retention_days            = 30
   log_daily_quota_gb            = 0.5
 
