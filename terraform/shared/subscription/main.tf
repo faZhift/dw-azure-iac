@@ -62,25 +62,51 @@ resource "azurerm_monitor_diagnostic_setting" "activity_log" {
 # checks spend about once a day, so an alert can lag the spend by up to
 # a day or so. Emails come from azure-noreply@microsoft.com.
 #
-# The recipient address is kept out of the repo: it comes from
-# budget.auto.tfvars in this folder, which git ignores (*.tfvars) and
-# Terraform loads automatically. See example.tfvars for the format.
+# The recipient address is kept out of the repo: it's the secret
+# variable OWNER_ALERT_EMAILS in the Azure DevOps variable group
+# vg-iaclab-contacts, passed in as TF_VAR_owner_alert_emails (see
+# docs/01-cicd-setup.md and this folder's README).
 #
 # No diagnostic setting: budgets don't offer any. Budget changes are in
 # the subscription Activity Log (platform workspace).
 # ---------------------------------------------------------------------
 
-variable "budget_alert_emails" {
-  description = "Who gets the budget alert emails (and, since C4, the alert emails). Set in budget.auto.tfvars (gitignored) - see example.tfvars."
-  type        = list(string)
+variable "owner_alert_emails" {
+  description = "Who gets every alert email: budget, security changes, log alerts and Defender for Cloud. From the secret OWNER_ALERT_EMAILS in the Azure DevOps variable group vg-iaclab-contacts (never in the repo): one or more addresses separated by commas, e.g. you@example.com or a@x.com, b@y.com."
+  # A plain string, not list(string): Terraform reads a string variable's
+  # environment value literally, so the Library holds plain text and no
+  # Terraform syntax (a list variable's value must be HCL, and a bare
+  # address fails to parse - PR #80's first dry run). The old list form
+  # ["a@x.com"] is still accepted: brackets and quotes are ignored.
+  type = string
   # Kept out of plan output and the pipeline logs: the pipeline secret
-  # masks only its exact value (the whole list), not an address inside
-  # it - PR #70's first dry run printed the address before this was set.
+  # masks only its exact value, not an address inside it - PR #70's first
+  # dry run printed the address before this was set.
   sensitive = true
 
   validation {
-    condition     = length(var.budget_alert_emails) > 0
-    error_message = "Set at least one address in budget.auto.tfvars (see example.tfvars)."
+    condition = length([for e in split(",", replace(var.owner_alert_emails, "/[\\[\\]\"]/", "")) : trimspace(e) if trimspace(e) != ""]) > 0 && alltrue([
+      for e in split(",", replace(var.owner_alert_emails, "/[\\[\\]\"]/", "")) : can(regex("^[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}$", trimspace(e))) if trimspace(e) != ""
+    ])
+    error_message = "OWNER_ALERT_EMAILS (variable group vg-iaclab-contacts) must be one or more email addresses separated by commas, e.g. you@example.com."
+  }
+}
+
+locals {
+  # The addresses as a list, for the action group, budget and security
+  # contact (still sensitive, since it comes from a sensitive variable).
+  owner_alert_emails = [for e in split(",", replace(var.owner_alert_emails, "/[\\[\\]\"]/", "")) : trimspace(e) if trimspace(e) != ""]
+}
+
+variable "security_contact_phone" {
+  description = "Phone number Microsoft's security team calls about a confirmed compromise (Defender for Cloud security contact). From the secret SECURITY_CONTACT_PHONE in the variable group vg-iaclab-contacts (never in the repo)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    # International (E.164) format: + then up to 15 digits, e.g. +14235550100.
+    condition     = can(regex("^\\+[1-9][0-9]{6,14}$", var.security_contact_phone))
+    error_message = "SECURITY_CONTACT_PHONE must be in international format: + then country code and number, digits only (e.g. +14235550100)."
   }
 }
 
@@ -106,7 +132,7 @@ resource "azurerm_consumption_budget_subscription" "monthly" {
       threshold      = notification.value
       threshold_type = "Actual"
       operator       = "GreaterThanOrEqualTo"
-      contact_emails = var.budget_alert_emails
+      contact_emails = local.owner_alert_emails
     }
   }
 

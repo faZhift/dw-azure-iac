@@ -151,7 +151,8 @@ def drift_list(dirvar, ind):
 {ind}          displayName: "Drift: what differs from the code? (nightly run)"
 '''
 
-def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None, secrets=False):
+def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None, secrets=False, groups=()):
+    groups = list(groups) + ([SECRETS_GROUP] if secrets else [])
     if secrets:
         env = {**(env or {}), **SECRETS_ENV}
     envblock = ''
@@ -163,7 +164,7 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}  displayName: "Plan {display} (dry run)"
 {ind}  dependsOn:
 {dep}
-{ind}  condition: {condition}{secrets_group(ind) if secrets else ''}
+{ind}  condition: {condition}{stage_groups(ind, groups)}
 {ind}  pool:
 {ind}    name: "local-pc"
 {ind}  jobs:
@@ -184,7 +185,8 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}          artifact: tfplan-{sid}
 '''
 
-def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False):
+def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False, groups=()):
+    groups = list(groups) + ([SECRETS_GROUP] if secrets else [])
     if secrets:
         env = {**(env or {}), **SECRETS_ENV}
         post_steps = secrets_drift(dirvar, ind + '              ') + post_steps
@@ -201,7 +203,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}  # checks EVERY earlier stage in the dependency graph, and an earlier
 {ind}  # apply that skipped itself (nothing to change) counts as not
 {ind}  # succeeded - which silently skipped this apply in build 55.
-{ind}  condition: and(succeeded('Plan{sid}'), {DEPLOY}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true')){secrets_group(ind) if secrets else ''}
+{ind}  condition: and(succeeded('Plan{sid}'), {DEPLOY}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true')){stage_groups(ind, groups)}
 {ind}  pool:
 {ind}    name: "local-pc"
 {ind}  jobs:
@@ -249,7 +251,16 @@ def after(prev):
 def first(flagname, shared_sid):
     return (f"and(succeeded('Plan{shared_sid}'), in(dependencies.Apply{shared_sid}.result, 'Succeeded', 'Skipped'))")
 
-BUDGET_ENV = {'TF_VAR_budget_alert_emails': '$(BUDGET_ALERT_EMAILS)'}
+# ---- Owner contact details (owner, 2026-10-08): kept out of the repo in
+# ---- the Azure DevOps variable group below, as SECRET variables, and
+# ---- linked only to the Shared Subscription stages. Secret variables
+# ---- never reach a step unless mapped into env: by name; Terraform reads
+# ---- them as sensitive TF_VAR_* inputs, so plans show (sensitive value).
+CONTACTS_GROUP = 'vg-iaclab-contacts'
+CONTACTS_ENV = {
+    'TF_VAR_owner_alert_emails': '$(OWNER_ALERT_EMAILS)',
+    'TF_VAR_security_contact_phone': '$(SECURITY_CONTACT_PHONE)',
+}
 
 # ---- R2, DR parity for application secrets (owner, 2026-10-04): every
 # ---- secret is entered once, in the Azure DevOps variable group below,
@@ -281,9 +292,12 @@ def declared_secrets():
                              .read_text(encoding='utf-8'))['secrets'])
 
 
-def secrets_group(ind):
-    # Stage-level variables: the group's values exist only in this stage.
-    return f'\n{ind}  variables:\n{ind}    - group: {SECRETS_GROUP}'
+def stage_groups(ind, groups):
+    # Stage-level variables: a group's values exist only in the stages
+    # that link it (least privilege - dev and test never see them).
+    if not groups:
+        return ''
+    return f'\n{ind}  variables:' + ''.join(f'\n{ind}    - group: {g}' for g in groups)
 
 
 def secrets_gather(ind):
@@ -862,14 +876,14 @@ out += plan_stage('SharedState', 'Shared State', 'sharedStateDir', 'bootstrap.tf
 out += '\n' + apply_stage('SharedState', 'Shared State', 'sharedStateDir', 'bootstrap.tfstate', 'production', 'manual approval gate', ind=ind)
 out += f'''
 {ind}# -------------------------------------------------------------------
-{ind}# Shared subscription: budget, Activity Log setting (no region). The
-{ind}# budget's recipient is the secret pipeline variable
-{ind}# BUDGET_ALERT_EMAILS - secret variables must be mapped into env: by hand.
+{ind}# Shared subscription: budget, Activity Log setting, alerts, policy (no
+{ind}# region). The owner's contact details come from the variable group
+{ind}# vg-iaclab-contacts (secret variables, mapped into env: by name).
 {ind}# -------------------------------------------------------------------
 '''
 out += plan_stage('SharedSubscription', 'Shared Subscription', 'sharedSubscriptionDir', 'shared-subscription.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('subscription')}, 'true'))", env=BUDGET_ENV, ind=ind)
-out += '\n' + apply_stage('SharedSubscription', 'Shared Subscription', 'sharedSubscriptionDir', 'shared-subscription.tfstate', 'production', 'manual approval gate', env=BUDGET_ENV, ind=ind)
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('subscription')}, 'true'))", env=CONTACTS_ENV, ind=ind, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('SharedSubscription', 'Shared Subscription', 'sharedSubscriptionDir', 'shared-subscription.tfstate', 'production', 'manual approval gate', env=CONTACTS_ENV, ind=ind, groups=[CONTACTS_GROUP])
 
 out += f'''
 {ind}# -------------------------------------------------------------------

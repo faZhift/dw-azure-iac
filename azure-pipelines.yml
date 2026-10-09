@@ -556,9 +556,9 @@ stages:
                     displayName: "terraform apply (shared state, from saved plan)"
 
     # -------------------------------------------------------------------
-    # Shared subscription: budget, Activity Log setting (no region). The
-    # budget's recipient is the secret pipeline variable
-    # BUDGET_ALERT_EMAILS - secret variables must be mapped into env: by hand.
+    # Shared subscription: budget, Activity Log setting, alerts, policy (no
+    # region). The owner's contact details come from the variable group
+    # vg-iaclab-contacts (secret variables, mapped into env: by name).
     # -------------------------------------------------------------------
     - stage: PlanSharedSubscription
       displayName: "Plan Shared Subscription (dry run)"
@@ -566,6 +566,8 @@ stages:
         - Validate
         - DetectChanges
       condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.subscription'], 'true'))
+      variables:
+        - group: vg-iaclab-contacts
       pool:
         name: "local-pc"
       jobs:
@@ -582,7 +584,8 @@ stages:
               name: plan
               displayName: "terraform init + plan (shared subscription)"
               env:
-                TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+                TF_VAR_owner_alert_emails: $(OWNER_ALERT_EMAILS)
+                TF_VAR_security_contact_phone: $(SECURITY_CONTACT_PHONE)
 
             - pwsh: |
                 Set-Location "$(sharedSubscriptionDir)"
@@ -624,6 +627,8 @@ stages:
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
       condition: and(succeeded('PlanSharedSubscription'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedSubscription.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      variables:
+        - group: vg-iaclab-contacts
       pool:
         name: "local-pc"
       jobs:
@@ -661,7 +666,8 @@ stages:
                       terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedSubscription/tfplan" || exit /b 1
                     displayName: "terraform apply (shared subscription, from saved plan)"
                     env:
-                      TF_VAR_budget_alert_emails: $(BUDGET_ALERT_EMAILS)
+                      TF_VAR_owner_alert_emails: $(OWNER_ALERT_EMAILS)
+                      TF_VAR_security_contact_phone: $(SECURITY_CONTACT_PHONE)
 
     # -------------------------------------------------------------------
     # West US chain: shared/wus (Network Watcher, platform workspace), then
