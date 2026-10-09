@@ -144,4 +144,9 @@ module "database" {
   # backups only (no geo-restore - rebuilt from code instead). Changing
   # use_free_offer replaces the database, data included.
   use_free_offer = true
+
+  # Measurement (owner, 2026-10-09): every SQL log category for a few
+  # days, to price Azure Policy's all-categories diagnostic check.
+  # Turned off again by the follow-up PR.
+  database_all_logs = true
 }
