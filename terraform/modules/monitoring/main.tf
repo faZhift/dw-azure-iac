@@ -91,7 +91,7 @@ resource "azurerm_storage_account" "flow_logs" {
   resource_group_name      = var.resource_group_name
   location                 = var.location
   account_tier             = "Standard"
-  account_replication_type = "LRS" # Locally Redundant Storage - cheapest; losing lab logs to a datacenter outage is acceptable
+  account_replication_type = var.flow_log_replication_type # GRS = geo-redundant (dev first, then all)
 
   https_traffic_only_enabled      = true
   min_tls_version                 = "TLS1_2"                       # Transport Layer Security
