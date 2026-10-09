@@ -183,6 +183,12 @@ variable "log_analytics_workspace_id" {
   type        = string
 }
 
+variable "database_all_logs" {
+  description = "Send the database's whole allLogs category group to Log Analytics instead of only Errors and Deadlocks. A measurement switch (owner, 2026-10-09): on in dev only, to measure the volume and cost of every SQL log category before deciding how to meet Azure Policy's all-categories diagnostic check."
+  type        = bool
+  default     = false
+}
+
 variable "data_classification" {
   description = "Data classification tag for this module's resources (POL-DATA classes; owner, 2026-10-08): restricted (regulated data - prod and prod-dr data stores), confidential, internal (all of dev and test) or public. Audited by policy pa-iaclab-audit-data-classification."
   type        = string

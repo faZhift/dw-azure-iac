@@ -306,6 +306,12 @@ resource "azurerm_mssql_server_microsoft_support_auditing_policy" "this" {
 # showed up there), so adding it here would only risk duplicates.
 # Left out as performance telemetry, not audit: Query Store statistics,
 # SQLInsights, DatabaseWaitStatistics, Blocks, Timeouts, AutomaticTuning.
+#
+# database_all_logs = true sends the whole "allLogs" category group instead
+# - a MEASUREMENT in dev (owner, 2026-10-09): Azure Policy's HITRUST
+# diagnostic check passes only when every log category is on, so before
+# deciding we measure what all of them cost (and whether SQLSecurityAuditEvents
+# here duplicates master's). Off everywhere else.
 resource "azurerm_monitor_diagnostic_setting" "database" {
   count = var.create_database ? 1 : 0
 
@@ -313,12 +319,21 @@ resource "azurerm_monitor_diagnostic_setting" "database" {
   target_resource_id         = local.database_id
   log_analytics_workspace_id = var.log_analytics_workspace_id
 
-  enabled_log {
-    category = "Errors" # error number, severity and message - the audit only says a query failed, not why
+  dynamic "enabled_log" {
+    for_each = var.database_all_logs ? ["allLogs"] : []
+    content {
+      category_group = enabled_log.value # every category, current and future
+    }
   }
 
-  enabled_log {
-    category = "Deadlocks" # two sessions blocking each other until SQL kills one; rare, and always worth knowing
+  dynamic "enabled_log" {
+    for_each = var.database_all_logs ? [] : ["Errors", "Deadlocks"]
+    content {
+      # Errors: error number, severity and message - the audit only says a
+      # query failed, not why. Deadlocks: two sessions blocking each other
+      # until SQL kills one; rare, and always worth knowing.
+      category = enabled_log.value
+    }
   }
 }
 
