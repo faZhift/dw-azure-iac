@@ -86,3 +86,34 @@ module "evidence" {
 output "evidence_url" {
   value = module.evidence.evidence_url
 }
+
+# ---------------------------------------------------------------------
+# Pipeline agents: Managed DevOps Pool for this region (module
+# terraform/modules/agent-pool; owner, 2026-10-09). Azure VMs that exist
+# only while a pipeline job runs - replacing the agent on the owner's PC.
+# One pool per region, so a regional outage never stops deployments.
+# Idle (and free) until the pipeline is switched to it.
+# ---------------------------------------------------------------------
+
+module "agent_pool" {
+  source = "../../modules/agent-pool"
+
+  workload_name                 = "iaclab"
+  location                      = "canadacentral"
+  location_short                = "cnc"
+  log_analytics_workspace_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string, not a data source: planning Canada Central never reads West US
+  azure_devops_organization_url = "https://dev.azure.com/ETSU-WATSOND4"
+  azure_devops_projects         = ["dw-azure-iac"]
+}
+
+output "agent_pool_name" {
+  value = module.agent_pool.pool_name
+}
+
+output "pipeline_identity_client_id" {
+  value = module.agent_pool.pipeline_identity_client_id
+}
+
+output "pipeline_identity_principal_id" {
+  value = module.agent_pool.pipeline_identity_principal_id
+}
