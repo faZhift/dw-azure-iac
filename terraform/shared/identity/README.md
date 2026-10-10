@@ -35,6 +35,16 @@ must be able to run any chain during an outage.
 | Storage Blob Data Contributor | The 9 state containers, the 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09) |
 | Key Vault Secrets Officer | The 4 Key Vaults | Terraform writes connection strings and prod's Library secrets |
 
+## The SQL admin group (stage 08c)
+
+`grp-iaclab-sql-admins` (Microsoft Entra security group, `azuread` provider)
+is the Microsoft Entra admin of every SQL server. Members: the owner and
+both pipeline identities; owner: the owner. Only tier 0 can manage it: it
+runs as the owner, who may create security groups (tenant setting checked
+2026-10-09), while the pipeline identities have no Microsoft Graph
+permissions. Output `sql_admin_group_object_id` feeds the environments'
+database module.
+
 The identities are referred to by **object ID strings**, so planning this
 root reads no region, and no regional outage blocks it.
 

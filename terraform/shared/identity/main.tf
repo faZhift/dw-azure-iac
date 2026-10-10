@@ -23,6 +23,13 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    # Microsoft Entra ID objects (Microsoft Graph): the SQL admin group.
+    # Only tier 0 can do this - it runs as the owner, who may create
+    # security groups; the pipeline identities have no Graph permissions.
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.0"
+    }
   }
 }
 
@@ -31,6 +38,9 @@ terraform {
 provider "azurerm" {
   features {}
 }
+
+# Same sign-in (the owner's `az login`), for Microsoft Graph.
+provider "azuread" {}
 
 locals {
   subscription_id = "/subscriptions/00000000-0000-0000-0000-000000000000"
@@ -179,4 +189,32 @@ resource "azurerm_role_assignment" "pipeline_key_vault" {
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = local.pipeline_identities[each.value.identity]
   principal_type       = "ServicePrincipal"
+}
+
+# ---------------------------------------------------------------------
+# grp-iaclab-sql-admins (stage 08c, owner 2026-10-10): the Microsoft Entra
+# admin of every SQL server. Admin rights go to a group, not a person
+# (Microsoft's guidance): changing who is admin is a membership change
+# here, reviewed in a pull request, not a server change. Members: the owner
+# and both pipeline identities (the pipeline's post-deploy checks sign in to
+# SQL). From stage 08g the owner's membership becomes PIM-eligible.
+# ---------------------------------------------------------------------
+
+data "azuread_client_config" "current" {}
+
+resource "azuread_group" "sql_admins" {
+  display_name            = "grp-iaclab-sql-admins"
+  description             = "Microsoft Entra admin of the iaclab SQL servers (terraform/modules/database). Managed by terraform/shared/identity (tier 0)."
+  security_enabled        = true
+  mail_enabled            = false
+  assignable_to_role      = false # it only needs SQL rights, no Entra roles
+  prevent_duplicate_names = true
+
+  owners  = [data.azuread_client_config.current.object_id]
+  members = concat([data.azuread_client_config.current.object_id], values(local.pipeline_identities))
+}
+
+output "sql_admin_group_object_id" {
+  description = "Object ID of grp-iaclab-sql-admins - the environments' database module takes it (stage 08c)."
+  value       = azuread_group.sql_admins.object_id
 }
