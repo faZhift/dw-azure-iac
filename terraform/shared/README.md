@@ -13,6 +13,7 @@ DNS alias).
 |---|---|---|---|
 | [`state/`](state/README.md) | `bootstrap.tfstate` (the name from its bootstrap days) | Terraform state storage: primary account, two replicas, object replication, data-plane roles, their audit settings | **All three** (North Central US, West US, Canada Central): replication is cross-region by nature |
 | [`subscription/`](subscription/README.md) | `shared-subscription.tfstate` | Cost budget, the subscription Activity Log setting | None; subscription-wide |
+| [`identity/`](identity/README.md) | `shared-identity.tfstate` | **Tier 0** (stage 08b): the pipeline identities' permissions - least-privilege roles, the custom lock role, the conditional role-granting right. Runs only on the owner's PC agent, as the owner | None; subscription-wide |
 | [`wus/`](wus/README.md) | `shared-wus.tfstate` | `NetworkWatcher_westus`, the platform log workspace `log-iaclab-platform-wus`, the West US copy of the compliance evidence store (`stiaclabevidencewus`, module [`evidence`](../modules/evidence/README.md)) | West US only |
 | [`cnc/`](cnc/README.md) | `shared-cnc.tfstate` | `NetworkWatcher_canadacentral`, the Canada Central copy of the compliance evidence store (`stiaclabevidencecnc`) | Canada Central only |
 | [`sqlalias/`](sqlalias/README.md) | `shared-sqlalias.tfstate` | Prod's fixed database address, the DNS alias `sqlalias-iaclab-prod`, and which server it points at (added in stage 06b) | None at plan time: `azapi` actions, never read back |
@@ -26,8 +27,8 @@ belongs to a chain:
 - **Canada Central chain:** `shared/cnc` → prod-dr.
 - **SQL alias chain:** `shared/sqlalias` on its own; nothing waits for
   it. Also part of **DR only** runs, because a failover moves the alias.
-- **`shared/state`** and **`shared/subscription`:** on their own; nothing
-  waits for them.
+- **`shared/state`**, **`shared/subscription`** and **`shared/identity`:** on
+  their own; nothing waits for them.
 
 The **Detect Changes** stage only runs the chains a change touches. The
 Apply stages only run (and only ask for approval) when their plan has

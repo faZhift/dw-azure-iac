@@ -31,6 +31,18 @@ variable "log_analytics_workspace_id" {
   type        = string
 }
 
+variable "dev_center_project_id" {
+  description = <<-EOT
+    null (default): create this region's own Dev Center and project.
+    A project's resource ID: use that project instead and create none - for
+    regions where Dev Center isn't offered (West US uses Canada Central's
+    dcp-iaclab-cicd-cnc; owner, 2026-10-10). Pass it as a string, not from a
+    data source, so planning one region never reads another.
+  EOT
+  type        = string
+  default     = null
+}
+
 variable "azure_devops_organization_url" {
   description = "The Azure DevOps organization the pool's agents register with, e.g. https://dev.azure.com/<org>."
   type        = string

@@ -40,6 +40,7 @@
         @{ Type = 'azurerm_monitor_action_group';                 Controls = @('AU-5', 'AU-6', 'IR-6');   Note = 'Emails the owner when an alert fires; no log categories (changes reach the Activity Log)' }
         @{ Type = 'azurerm_monitor_scheduled_query_rules_alert_v2'; Controls = @('AU-5');                 Note = 'Daily-cap alert across all five workspaces; no log categories' }
         @{ Type = 'azurerm_security_center_contact';              Controls = @('IR-6', 'SI-4');           Note = 'Defender for Cloud emails the owner on high-severity alerts; no log categories' }
+        @{ Type = 'azurerm_role_definition';                      Controls = @('AC-6', 'AC-5');           Note = 'Custom role: management locks only, for the pipeline identities (tier 0); no log categories (changes reach the Activity Log)' }
         @{ Type = 'azurerm_managed_devops_pool';                  Controls = @('CM-2', 'SA-10', 'CP-7');  Note = 'Pipeline agents as short-lived VMs from a fixed image, one pool per region; ProvisioningLogs to the platform workspace' }
         @{ Type = 'azurerm_dev_center';                           Controls = @('CM-8');                   Note = 'Container required by Managed DevOps Pools; all five log categories to the platform workspace' }
         @{ Type = 'azurerm_dev_center_project';                   Controls = @('CM-8');                   Note = 'Container required by Managed DevOps Pools; no log categories' }

@@ -13,7 +13,7 @@ complete, independent pool. Roadmap: stage 08 in
 |---|---|---|
 | Resource group | `rg-iaclab-cicd-<r>` | Holds the rest; same region as its contents |
 | User-assigned managed identity | `id-iaclab-pipeline-<r>` | The pipeline's identity on this pool's agents (`az login --identity`). No secret, no App Registration. Permissions are granted separately (stage 08b) |
-| Dev Center | `dc-iaclab-cicd-<r>` | Required parent of the project; free |
+| Dev Center | `dc-iaclab-cicd-<r>` | Required parent of the project; free. **Canada Central only**: Dev Center isn't offered in West US, so the West US pool uses Canada Central's project (`dev_center_project_id`; Microsoft allows a project in another region) |
 | Dev Center project | `dcp-iaclab-cicd-<r>` | Required parent of the pool; free |
 | Managed DevOps Pool | `mdp-iaclab-cicd-<r>` | The agent pool. Same name in Azure DevOps (Organization settings → Agent pools) |
 
@@ -28,7 +28,7 @@ complete, independent pool. Roadmap: stage 08 in
 | Standby agents | None | Zero VMs while idle - the point of the move |
 | Projects | `dw-azure-iac` only | Least privilege: no other project in the organization can use the pool |
 | Permissions | Inherited from the organization | No personal account name in the repository |
-| Interactive sign-in | Off | Agents only run pipeline jobs |
+| Interactive sign-in | Off (Azure's default, so not written out: Azure doesn't return defaults and the plan would never be clean) | Agents only run pipeline jobs |
 
 ## Logs
 

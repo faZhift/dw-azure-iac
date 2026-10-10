@@ -62,7 +62,16 @@ resource "azurerm_user_assigned_identity" "pipeline" {
 
 # Every pool belongs to a Dev Center project. Both are free grouping
 # resources; nothing else (Dev Boxes, environments) is used.
+#
+# Dev Center isn't offered in every region - not in West US (found when
+# PR #87's apply failed, 2026-10-10). Microsoft: "the dev center project
+# isn't required to be in the same region or the same subscription as your
+# Managed DevOps Pool". So a region without Dev Center passes an existing
+# project's ID (var.dev_center_project_id) and creates none of its own
+# (owner, 2026-10-10: West US uses Canada Central's project).
 resource "azurerm_dev_center" "cicd" {
+  count = var.dev_center_project_id == null ? 1 : 0
+
   name                = "dc-${var.workload_name}-cicd-${var.location_short}"
   resource_group_name = azurerm_resource_group.cicd.name
   location            = azurerm_resource_group.cicd.location
@@ -70,18 +79,37 @@ resource "azurerm_dev_center" "cicd" {
 }
 
 resource "azurerm_dev_center_project" "cicd" {
+  count = var.dev_center_project_id == null ? 1 : 0
+
   name                = "dcp-${var.workload_name}-cicd-${var.location_short}"
   resource_group_name = azurerm_resource_group.cicd.name
   location            = azurerm_resource_group.cicd.location
-  dev_center_id       = azurerm_dev_center.cicd.id
+  dev_center_id       = azurerm_dev_center.cicd[0].id
   tags                = local.tags
+}
+
+# Re-label the Canada Central Dev Center and project (created by PR #87
+# before the count existed) in state - nothing is recreated.
+moved {
+  from = azurerm_dev_center.cicd
+  to   = azurerm_dev_center.cicd[0]
+}
+
+moved {
+  from = azurerm_dev_center_project.cicd
+  to   = azurerm_dev_center_project.cicd[0]
+}
+
+moved {
+  from = azurerm_monitor_diagnostic_setting.dev_center
+  to   = azurerm_monitor_diagnostic_setting.dev_center[0]
 }
 
 resource "azurerm_managed_devops_pool" "cicd" {
   name                  = "mdp-${var.workload_name}-cicd-${var.location_short}" # also the agent pool's name in Azure DevOps
   resource_group_name   = azurerm_resource_group.cicd.name
   location              = azurerm_resource_group.cicd.location
-  dev_center_project_id = azurerm_dev_center_project.cicd.id
+  dev_center_project_id = coalesce(var.dev_center_project_id, one(azurerm_dev_center_project.cicd[*].id))
 
   # One agent at a time: the organization has one free self-hosted
   # parallel job, so a second agent could never run a job anyway.
@@ -94,12 +122,12 @@ resource "azurerm_managed_devops_pool" "cicd" {
       parallelism = var.maximum_agents
     }
 
-    # Pool administrators and users are inherited from the organization's
-    # agent-pool permissions (the owner), not listed here - so no personal
-    # account name lands in the repository.
-    permission {
-      kind = "Inherit"
-    }
+    # No permission block: pool administrators and users are inherited from
+    # the organization's agent-pool permissions (the owner) - Azure's
+    # default, so no personal account name lands in the repository. Not
+    # written out as `permission { kind = "Inherit" }`: Azure doesn't return
+    # the default, so the provider saw a difference on every plan and wanted
+    # to replace the pool (found 2026-10-10, before the nightly drift check).
   }
 
   # Stateful: after a job, the agent VM waits up to grace_period for the
@@ -122,10 +150,9 @@ resource "azurerm_managed_devops_pool" "cicd" {
       aliases = ["ubuntu-24.04-arm64"]
     }
 
-    # No interactive sign-in to agent VMs: they only ever run pipeline jobs.
-    security {
-      interactive_logon_enabled = false
-    }
+    # No interactive sign-in to agent VMs (they only ever run pipeline jobs):
+    # Azure's default, so no security block - written out with `false`, Azure
+    # doesn't return it and every plan showed a change (2026-10-10).
   }
 
   identity {
@@ -144,8 +171,10 @@ resource "azurerm_managed_devops_pool" "cicd" {
 # ---------------------------------------------------------------------
 
 resource "azurerm_monitor_diagnostic_setting" "dev_center" {
+  count = var.dev_center_project_id == null ? 1 : 0
+
   name                       = "diag-to-log-${var.workload_name}-platform-wus"
-  target_resource_id         = azurerm_dev_center.cicd.id
+  target_resource_id         = azurerm_dev_center.cicd[0].id
   log_analytics_workspace_id = var.log_analytics_workspace_id
 
   # DataplaneAuditEvent and ResourceOperation are the audit trail; the
