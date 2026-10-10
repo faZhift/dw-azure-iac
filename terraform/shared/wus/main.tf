@@ -173,9 +173,12 @@ output "evidence_url" {
 module "agent_pool" {
   source = "../../modules/agent-pool"
 
-  workload_name                 = "iaclab"
-  location                      = "westus"
-  location_short                = "wus"
+  workload_name  = "iaclab"
+  location       = "westus"
+  location_short = "wus"
+  # Dev Center isn't offered in West US: the pool uses Canada Central's
+  # project (owner, 2026-10-10). A string, so planning West US never reads Canada Central.
+  dev_center_project_id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.DevCenter/projects/dcp-iaclab-cicd-cnc"
   log_analytics_workspace_id    = azurerm_log_analytics_workspace.platform.id
   azure_devops_organization_url = "https://dev.azure.com/ETSU-WATSOND4"
   azure_devops_projects         = ["dw-azure-iac"]

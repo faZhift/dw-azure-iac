@@ -14,6 +14,9 @@
 #
 #   Shared state         Plan -> Apply           (terraform/shared/state: spans all 3 regions)
 #   Shared subscription  Plan -> Apply           (terraform/shared/subscription: no region)
+#   Shared identity      Plan -> Apply           (terraform/shared/identity: no region; TIER 0 -
+#                                                 the pipeline identities' permissions; runs
+#                                                 only on the owner's PC agent, as the owner)
 #   West US              shared/wus -> dev -> test -> prod
 #   Canada Central (DR)  shared/cnc -> prod-dr   (prod-dr also waits for test,
 #                                                 when the West US chain ran)
@@ -141,6 +144,7 @@ parameters:
       - none
       - shared-state
       - shared-subscription
+      - shared-identity
       - shared-sqlalias
       - shared-wus
       - dev
@@ -166,6 +170,7 @@ variables:
   moduleDir: "terraform/modules"
   sharedStateDir: "terraform/shared/state"
   sharedSubscriptionDir: "terraform/shared/subscription"
+  sharedIdentityDir: "terraform/shared/identity"
   sharedWusDir: "terraform/shared/wus"
   sharedCncDir: "terraform/shared/cnc"
   sharedSqlAliasDir: "terraform/shared/sqlalias"
@@ -224,6 +229,9 @@ stages:
               terraform -chdir="$(sharedSubscriptionDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(sharedSubscriptionDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(sharedSubscriptionDir)" validate || exit /b 1
+              terraform -chdir="$(sharedIdentityDir)" fmt -check -diff || exit /b 1
+              terraform -chdir="$(sharedIdentityDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
+              terraform -chdir="$(sharedIdentityDir)" validate || exit /b 1
               terraform -chdir="$(sharedWusDir)" fmt -check -diff || exit /b 1
               terraform -chdir="$(sharedWusDir)" init -backend=false -input=false -lockfile=readonly || exit /b 1
               terraform -chdir="$(sharedWusDir)" validate || exit /b 1
@@ -320,8 +328,8 @@ stages:
             displayName: "Publish the site as a pipeline artifact (download to review)"
 
   # ---------------------------------------------------------------------
-  # Detect Changes: which chains does this commit touch? Sets six output
-  # flags (true/false): state, subscription, wus, cnc, sqlalias, and
+  # Detect Changes: which chains does this commit touch? Sets seven output
+  # flags (true/false): state, subscription, identity, wus, cnc, sqlalias, and
   # lockremoval (PRs only). Needs git history one commit deep
   # (fetchDepth: 2) to compare with the parent.
   # ---------------------------------------------------------------------
@@ -341,7 +349,7 @@ stages:
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
               $drift = '$(Build.Reason)' -eq 'Schedule'
-              $flags = [ordered]@{ state = $false; subscription = $false; wus = $false; cnc = $false; sqlalias = $false }
+              $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; wus = $false; cnc = $false; sqlalias = $false }
 
               if ($drOnly) {
                   $flags.cnc = $true
@@ -372,6 +380,7 @@ stages:
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
+                      if ($f -like 'terraform/shared/identity/*')        { $flags.identity = $true }
                       if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
                       if ($f -like 'terraform/shared/sqlalias/*')        { $flags.sqlalias = $true }
                   }
@@ -388,7 +397,7 @@ stages:
                   switch ($r) {
                       'wus'   { $flags.wus = $false }
                       'cnc'   { $flags.cnc = $false }
-                      'ncus'  { $flags.state = $false; $flags.subscription = $false; $flags.sqlalias = $false }
+                      'ncus'  { $flags.state = $false; $flags.subscription = $false; $flags.identity = $false; $flags.sqlalias = $false }
                       default { Write-Host "##vso[task.logissue type=error]regions-down.txt: unknown region '$r' - use wus, cnc or ncus."; exit 1 }
                   }
                   Write-Host "##vso[task.logissue type=warning]regions-down.txt declares $r down: its chains are skipped in this run."
@@ -668,6 +677,112 @@ stages:
                     env:
                       TF_VAR_owner_alert_emails: $(OWNER_ALERT_EMAILS)
                       TF_VAR_security_contact_phone: $(SECURITY_CONTACT_PHONE)
+
+    # -------------------------------------------------------------------
+    # Shared identity - TIER 0 (owner, 2026-10-09): the pipeline
+    # identities' own permissions. Separation of duties: the identity that
+    # deploys may not change what it is allowed to do, so this root runs on
+    # the owner's PC agent (local-pc), signed in as the owner, never on the
+    # Managed DevOps Pools. Region-less, like shared/subscription.
+    # -------------------------------------------------------------------
+    - stage: PlanSharedIdentity
+      displayName: "Plan Shared Identity (tier 0) (dry run)"
+      dependsOn:
+        - Validate
+        - DetectChanges
+      condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.identity'], 'true'))
+      pool:
+        name: "local-pc"
+      jobs:
+        - job: TerraformPlan
+          steps:
+            - script: |
+                cd /d "$(sharedIdentityDir)"
+                terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-identity.tfstate" || exit /b 1
+                terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
+                set rc=%ERRORLEVEL%
+                if "%rc%"=="1" exit /b 1
+                if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+                exit /b 0
+              name: plan
+              displayName: "terraform init + plan (shared identity (tier 0))"
+
+            - pwsh: |
+                Set-Location "$(sharedIdentityDir)"
+                $json = terraform show -json -no-color tfplan
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
+                if ($locks.Count) {
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
+                    Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
+                } else {
+                    Write-Host "This plan deletes no resource lock."
+                    Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]false"
+                }
+              name: locks
+              displayName: "Does this plan delete a resource lock?"
+
+            - pwsh: |
+                Set-Location "$(sharedIdentityDir)"
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                foreach ($r in @($plan.resource_drift)) { if ($r) { Write-Host "##vso[task.logissue type=warning]Changed outside Terraform: $($r.address) ($($r.change.actions -join '/'))" } }
+                foreach ($r in @($plan.resource_changes | Where-Object { $_.change.actions -notcontains 'no-op' -and $_.change.actions -notcontains 'read' })) {
+                    Write-Host "##vso[task.logissue type=warning]Plan would $($r.change.actions -join '/'): $($r.address)"
+                }
+              condition: and(succeeded(), eq(variables['Build.Reason'], 'Schedule'), eq(variables['plan.hasChanges'], 'true'))
+              displayName: "Drift: what differs from the code? (nightly run)"
+
+            - publish: "$(sharedIdentityDir)/tfplan"
+              artifact: tfplan-SharedIdentity
+
+    - stage: ApplySharedIdentity
+      displayName: "Apply Shared Identity (tier 0) (manual approval gate)"
+      dependsOn: PlanSharedIdentity
+      # Real merges only (never a PR dry run or the nightly drift run), and
+      # only when the plan has something to change.
+      # succeeded('PlanSharedIdentity'), NOT a bare succeeded(): with no arguments it
+      # checks EVERY earlier stage in the dependency graph, and an earlier
+      # apply that skipped itself (nothing to change) counts as not
+      # succeeded - which silently skipped this apply in build 55.
+      condition: and(succeeded('PlanSharedIdentity'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedIdentity.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      pool:
+        name: "local-pc"
+      jobs:
+        # Owner's rule: deleting a resource lock needs a manual verification,
+        # in every environment (even dev/test, which otherwise apply
+        # automatically). Runs only when this stage's own plan deletes one.
+        - job: VerifyLockDeletion
+          displayName: "Manual verification: this plan deletes resource locks"
+          pool: server
+          timeoutInMinutes: 4320
+          condition: eq(stageDependencies.PlanSharedIdentity.TerraformPlan.outputs['locks.deletesLocks'], 'true')
+          variables:
+            lockList: $[ stageDependencies.PlanSharedIdentity.TerraformPlan.outputs['locks.lockList'] ]
+          steps:
+            - task: ManualValidation@1
+              timeoutInMinutes: 4320
+              inputs:
+                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
+                instructions: "The Shared Identity (tier 0) plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
+                onTimeout: reject
+
+        - deployment: TerraformApply
+          dependsOn: VerifyLockDeletion
+          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: current
+                    artifact: tfplan-SharedIdentity
+                  - script: |
+                      cd /d "$(sharedIdentityDir)"
+                      terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-identity.tfstate" || exit /b 1
+                      terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedIdentity/tfplan" || exit /b 1
+                    displayName: "terraform apply (shared identity (tier 0), from saved plan)"
 
     # -------------------------------------------------------------------
     # West US chain: shared/wus (Network Watcher, platform workspace), then
@@ -1623,6 +1738,14 @@ stages:
                       displayName: "Release the stale lock on shared-subscription.tfstate"
                       env:
                         LOCK_ID: ${{ parameters.unlockLockId }}
+                  - ${{ if eq(parameters.unlockRoot, 'shared-identity') }}:
+                    - script: |
+                        cd /d "$(sharedIdentityDir)"
+                        terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-identity.tfstate" || exit /b 1
+                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                      displayName: "Release the stale lock on shared-identity.tfstate"
+                      env:
+                        LOCK_ID: ${{ parameters.unlockLockId }}
                   - ${{ if eq(parameters.unlockRoot, 'shared-sqlalias') }}:
                     - script: |
                         cd /d "$(sharedSqlAliasDir)"
@@ -1700,6 +1823,7 @@ stages:
       - ${{ if not(parameters.drOnly) }}:
           - ApplySharedState
           - ApplySharedSubscription
+          - ApplySharedIdentity
           - ApplySharedWus
           - ApplyDev
           - ApplyTest
@@ -1762,6 +1886,7 @@ stages:
       - ${{ if not(parameters.drOnly) }}:
           - PlanSharedState
           - PlanSharedSubscription
+          - PlanSharedIdentity
           - PlanSharedWus
           - PlanDev
           - PlanTest
@@ -1783,6 +1908,8 @@ stages:
             chg_SharedState: $[ stageDependencies.PlanSharedState.TerraformPlan.outputs['plan.hasChanges'] ]
             res_SharedSubscription: $[ stageDependencies.PlanSharedSubscription.TerraformPlan.result ]
             chg_SharedSubscription: $[ stageDependencies.PlanSharedSubscription.TerraformPlan.outputs['plan.hasChanges'] ]
+            res_SharedIdentity: $[ stageDependencies.PlanSharedIdentity.TerraformPlan.result ]
+            chg_SharedIdentity: $[ stageDependencies.PlanSharedIdentity.TerraformPlan.outputs['plan.hasChanges'] ]
             res_SharedWus: $[ stageDependencies.PlanSharedWus.TerraformPlan.result ]
             chg_SharedWus: $[ stageDependencies.PlanSharedWus.TerraformPlan.outputs['plan.hasChanges'] ]
             res_Dev: $[ stageDependencies.PlanDev.TerraformPlan.result ]
@@ -1795,7 +1922,7 @@ stages:
           - checkout: none
           - pwsh: |
               $drifted = @(); $failed = @()
-              foreach ($root in @(@('SharedState', 'shared/state'), @('SharedSubscription', 'shared/subscription'), @('SharedWus', 'shared/wus'), @('Dev', 'environments/dev'), @('Test', 'environments/test'), @('Prod', 'environments/prod'), @('SharedCnc', 'shared/cnc'), @('ProdDR', 'environments/prod-dr'), @('SharedSqlAlias', 'shared/sqlalias'))) {
+              foreach ($root in @(@('SharedState', 'shared/state'), @('SharedSubscription', 'shared/subscription'), @('SharedIdentity', 'shared/identity'), @('SharedWus', 'shared/wus'), @('Dev', 'environments/dev'), @('Test', 'environments/test'), @('Prod', 'environments/prod'), @('SharedCnc', 'shared/cnc'), @('ProdDR', 'environments/prod-dr'), @('SharedSqlAlias', 'shared/sqlalias'))) {
                   $id, $name = $root
                   $res = [Environment]::GetEnvironmentVariable("RES_$id")
                   $chg = [Environment]::GetEnvironmentVariable("CHG_$id")
@@ -1813,6 +1940,8 @@ stages:
               CHG_SharedState: $(chg_SharedState)
               RES_SharedSubscription: $(res_SharedSubscription)
               CHG_SharedSubscription: $(chg_SharedSubscription)
+              RES_SharedIdentity: $(res_SharedIdentity)
+              CHG_SharedIdentity: $(chg_SharedIdentity)
               RES_SharedWus: $(res_SharedWus)
               CHG_SharedWus: $(chg_SharedWus)
               RES_Dev: $(res_Dev)

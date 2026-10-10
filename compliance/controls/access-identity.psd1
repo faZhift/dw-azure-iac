@@ -26,8 +26,8 @@
             Title          = 'Separation of duties'
             Status         = 'Risk accepted'
             Responsibility = 'Customer'
-            Implementation = 'One person writes, approves and applies every change. This is a documented, accepted risk (REG-RISK-ACCEPT) with compensating controls: every change is a pull request with a pipeline dry run and a recorded approval; production applies need an explicit approval in Azure DevOps; history is immutable in git and the pipeline; drift detection (planned) catches out-of-band changes.'
-            Evidence       = @('doc:REG-RISK-ACCEPT', 'doc:PROC-CHANGE', 'repo:azure-pipelines.yml')
+            Implementation = 'One person writes, approves and applies every change. This is a documented, accepted risk (REG-RISK-ACCEPT) with compensating controls: every change is a pull request with a pipeline dry run and a recorded approval; production applies need an explicit approval in Azure DevOps; history is immutable in git and the pipeline; nightly drift detection catches out-of-band changes. Separation between deploying and access administration (stage 08b, owner 2026-10-09): the pipeline identities cannot change their own permissions - those live only in terraform/shared/identity (tier 0), applied as the owner from the PC agent, and the identities'' conditional role-granting right excludes themselves.'
+            Evidence       = @('doc:REG-RISK-ACCEPT', 'doc:PROC-CHANGE', 'repo:azure-pipelines.yml', 'repo:terraform/shared/identity/main.tf')
             Gaps           = @(
                 @{ Id = 'GAP-AC-SOD'; Description = 'No second person to review or approve changes.'; Blocker = 'Organizational'; Cost = 'A second qualified person'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'NIST-800-53', 'NIST-800-171'); Remediation = 'Would add a second reviewer as a required PR approver and production approver in Azure DevOps. Accepted as a risk for a one-person environment.' }
             )
@@ -40,8 +40,8 @@
             Implementation = 'Data-plane roles are scoped narrowly (e.g. Storage Blob Data Contributor on the state accounts only; Key Vault Secrets Officer on each vault). The owner, however, holds standing subscription Owner rights, and the pipeline runs as that same identity.'
             Evidence       = @('repo:terraform/shared/state/main.tf', 'repo:terraform/modules/secrets/main.tf')
             Gaps           = @(
-                @{ Id = 'GAP-AC-STANDING-OWNER'; Description = 'Standing (always-on) Owner rights for the human account; no just-in-time elevation.'; Blocker = 'Budget'; Cost = 'Microsoft Entra ID P2 licence for PIM (Privileged Identity Management); controlled by the ETSU tenant'; RequiredBy = @('PCI-DSS', 'NIST-800-53', 'SOC2'); Remediation = 'Would make Owner an eligible (not active) PIM role with approval, time limit and justification; day-to-day work with Reader.' }
-                @{ Id = 'GAP-AC-PIPELINE-ID'; Description = 'The pipeline runs as the owner''s account instead of a dedicated identity.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'PCI-DSS', 'NIST-800-53', 'SOC2'); Remediation = 'Dedicated managed identity with only the roles Terraform needs (owner decision: future state).' }
+                @{ Id = 'GAP-AC-STANDING-OWNER'; Description = 'Standing (always-on) Owner rights and data roles for the human account; no just-in-time elevation.'; Blocker = 'Planned'; Cost = '$0 (Microsoft Entra ID P2 is included in the owner''s A5 student licence, checked 2026-10-09)'; RequiredBy = @('PCI-DSS', 'NIST-800-53', 'SOC2'); Remediation = 'Stage 08c: the owner''s data roles become PIM-eligible (up to 4 hours, reason and MFA), SQL admin becomes a group with PIM for Groups. Owner itself stays permanent as the break-glass account (owner''s rule), watched by the security-change alert and the quarterly access review.' }
+                @{ Id = 'GAP-AC-PIPELINE-ID'; Description = 'The pipeline runs as the owner''s account instead of a dedicated identity.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'PCI-DSS', 'NIST-800-53', 'SOC2'); Remediation = 'Stage 08 (owner, 2026-10-09): managed identities id-iaclab-pipeline-wus/-cnc (08a) with least-privilege roles defined in tier 0 (08b); the pipeline switches to them in 08d.' }
             )
         }
         @{
