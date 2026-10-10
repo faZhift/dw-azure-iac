@@ -1,0 +1,86 @@
+variable "workload_name" {
+  description = "Short name for the workload. Becomes part of every resource name."
+  type        = string
+}
+
+variable "location" {
+  description = "Azure region for this pool, e.g. \"westus\"."
+  type        = string
+}
+
+variable "location_short" {
+  description = <<-EOT
+    Short code for var.location, used in resource names ("wus" for West
+    US, "cnc" for Canada Central). Stated by the calling root so names
+    are predictable from its main.tf alone.
+  EOT
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z]{2,5}$", var.location_short))
+    error_message = "location_short must be 2-5 lowercase letters."
+  }
+}
+
+variable "log_analytics_workspace_id" {
+  description = <<-EOT
+    Resource ID of the workspace that receives the Dev Center's and the
+    pool's logs (log-iaclab-platform-wus). Pass it as a string, not from a
+    data source, so planning one region never reads another.
+  EOT
+  type        = string
+}
+
+variable "azure_devops_organization_url" {
+  description = "The Azure DevOps organization the pool's agents register with, e.g. https://dev.azure.com/<org>."
+  type        = string
+
+  validation {
+    condition     = can(regex("^https://dev\\.azure\\.com/[A-Za-z0-9-]+$", var.azure_devops_organization_url))
+    error_message = "azure_devops_organization_url must look like https://dev.azure.com/<organization>."
+  }
+}
+
+variable "azure_devops_projects" {
+  description = "Azure DevOps projects allowed to use the pool. Empty would mean every project in the organization; this repository's project only is least privilege."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.azure_devops_projects) > 0
+    error_message = "List at least one project - an empty list would open the pool to every project in the organization."
+  }
+}
+
+variable "vm_size" {
+  description = <<-EOT
+    Azure VM size for each agent. Standard_D2ps_v5 = 2 vCPUs, 8 GiB,
+    ARM64 (Ampere Altra), about $0.09/hour in West US - the subscription's
+    default Managed DevOps Pools quota covers only the ARM64 Dpsv5 families
+    (5 vCPUs each, checked 2026-10-09). Must be ARM64 to match the image.
+  EOT
+  type        = string
+  default     = "Standard_D2ps_v5"
+}
+
+variable "maximum_agents" {
+  description = "Most agent VMs at once. 1 = the organization's one free self-hosted parallel job; more agents would only wait for a job slot."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.maximum_agents >= 1 && var.maximum_agents <= 2
+    error_message = "maximum_agents must be 1 or 2: the default pool quota is 5 vCPUs and each agent takes 2."
+  }
+}
+
+variable "agent_grace_period" {
+  description = "How long an idle agent VM waits for the next job before it is deleted (d.hh:mm:ss). Long enough to cover a run's approval gates between stages, short enough to cost little when no one approves."
+  type        = string
+  default     = "00:15:00"
+}
+
+variable "agent_maximum_lifetime" {
+  description = "Hard limit on any one agent VM's life (d.hh:mm:ss), after which it is replaced by a fresh VM from the image."
+  type        = string
+  default     = "04:00:00"
+}

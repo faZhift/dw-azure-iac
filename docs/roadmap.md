@@ -15,6 +15,7 @@ and approved before any stage is committed.
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and DR drills toggled by PR | ✅ done (06a, 06r, 06b, 06c; first full drill passed 2026-09-28) |
 | 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
+| 08 | **Pipeline agents off the owner's PC**: Managed DevOps Pools (Azure VMs that exist only while a job runs), one per region; the pipeline's own managed identity with least privilege; owner access just-in-time through PIM | in progress (08a) |
 | C | **Compliance program** (decided 2026-09-28): audit-ready evidence for ISO/IEC 27001 (+27017/27018/27701), CIS Azure, NIST CSF 2.0, 800-53, 800-171, SOC 2, PCI DSS, HIPAA, FERPA, MCSB - see `compliance/README.md` | in progress (C1–C3 ✅, C4a ✅; next: C4, C5) |
 
 ---
@@ -358,6 +359,40 @@ stage 07 gives prod something that serves requests.
   app's real-world side effects (outbound email, scheduled jobs) in the
   Canada Central copy - the old `dr_test_mode` idea from stage 06.
 
+## 08 — Pipeline agents: Managed DevOps Pools
+
+Decided 2026-10-09 (owner): the pipeline must stop depending on the
+owner's PC being on, and nothing may run (or cost) when no pipeline is
+running. **Managed DevOps Pools** creates an Azure VM for each pipeline job
+and deletes it afterwards; Microsoft runs the VMs, the subscription pays
+per minute (about $5-8/month at today's volume, $0 idle).
+
+Read-only checks (2026-10-09): the Azure DevOps organization is connected
+to the ETSU Entra tenant and the owner is a Project Collection
+Administrator; azurerm 4.81 has `azurerm_managed_devops_pool`; West US and
+Canada Central both offer it. After registering the providers (PR #86) the
+pool quota showed **only ARM64 families** (Dpsv5/Dplsv5/Dpldsv5, 5 vCPUs
+each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
+"Azure Pipelines" images (tools preinstalled) are out.
+
+| Decision (owner, 2026-10-09) | Choice |
+|---|---|
+| Operating system | Ubuntu 24.04 LTS, ARM64 (Canonical marketplace image, `latest`) |
+| Agent size | `Standard_D2ps_v5` (2 vCPUs, 8 GiB, about $0.09/hour), 1 agent per pool |
+| Regions | One pool per region (`wus`, `cnc`): a regional outage moves the pipeline to the other pool. The PC agent stays registered, switched off, as break-glass |
+| Pipeline identity | Its own user-assigned managed identity per region, **least privilege**: Contributor + Resource Policy Contributor + Role Based Access Control Administrator with a condition that blocks granting Owner / User Access Administrator / Role Based Access Control Administrator, plus a small custom role for locks |
+| Owner access | Stays permanent Owner (break-glass). Data roles (state, Key Vault secrets, evidence) become **PIM-eligible** (Entra ID P2 via the A5 student benefit): activated for up to 4 hours with a reason and MFA. SQL admin becomes the group `grp-iaclab-sql-admins` with PIM for Groups |
+| SQL firewall | `ADMIN_IP_ADDRESS` (Library secret in `vg-iaclab-contacts`) instead of detecting the agent's IP; **blank = no rule** (no standing network path) |
+
+| Phase | Scope | Status |
+|---|---|---|
+| 08a | Pools, idle: per region `rg-iaclab-cicd-<r>`, `id-iaclab-pipeline-<r>`, `dc-iaclab-cicd-<r>`, `dcp-iaclab-cicd-<r>`, `mdp-iaclab-cicd-<r>` (module `agent-pool`); Dev Center and pool logs to the platform workspace | in progress |
+| 08b | The identities' permissions (least privilege, above) and data roles; the custom role | planned |
+| 08c | "Who is who": `azurerm_client_config` stops meaning "the owner" - SQL admin group, PIM-eligible owner roles, `ADMIN_IP_ADDRESS`; runbook for creating the group | planned |
+| 08d | Pipeline ported to Linux (PowerShell 7 steps), pinned + SHA-256-verified toolchain (Terraform, Checkov, Azure CLI, PowerShell 7) installed per agent, `az login --identity`; switch to the pools; PC agent becomes break-glass | planned |
+| 08e | **Golden image** (owner, 2026-10-09): bake the toolchain into our own Azure Compute Gallery image with Packer, rebuilt on a schedule and by PR, so agents boot ready (no install step) and every agent runs an image version that was scanned and approved. Needs a gallery (cents/month) and quota for the build VM | later |
+| 08f | VNet injection: pools run inside our network, so state, Key Vault and SQL can drop their public endpoints for private endpoints (with stage 07) | later |
+
 ## C - Compliance program
 
 Decided 2026-09-28 (owner): **alignment with evidence** for every framework
@@ -394,7 +429,7 @@ Evidence reaches auditors as one private, time-limited link.
 | Item | Why | Notes |
 |---|---|---|
 | Nightly drift detection | A scheduled, read-only `terraform plan` of every root that flags any difference from the code - enforces "only Terraform changes things" before the portal is locked down. Built (owner, 2026-10-06): schedule 07:00 UTC, every chain planned, nothing applied; the Drift Report stage fails the run naming drifted roots and resources | ✅ done (PR #67) |
-| A second pipeline agent (or a cloud-hosted fallback) | This PC is the only agent - the one piece that doesn't survive a single failure | Deferred since 06r |
-| Pipeline identity: a managed identity instead of the owner's `az login` | Future state; the owner stays owner/creator of everything for now | Deferred by the owner |
+| A second pipeline agent (or a cloud-hosted fallback) | This PC is the only agent - the one piece that doesn't survive a single failure | Scheduled: stage 08 (Managed DevOps Pools, one per region) |
+| Pipeline identity: a managed identity instead of the owner's `az login` | Future state; the owner stays owner/creator of everything for now | Scheduled: stage 08 (08b-08d) |
 | Logic Apps (Consumption) | A possible future integration/automation layer | Discussed 2026-09-28, nothing decided: managed identity and HTTP actions keep it Terraform-only; OAuth-consent connectors wouldn't; SQL access would need a firewall rule for shared Logic Apps IPs |
 | Flow-log storage accounts: shared keys off | Hardening | Candidate |

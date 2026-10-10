@@ -1,0 +1,47 @@
+# terraform/modules/agent-pool — pipeline agents (Managed DevOps Pools)
+
+One region's **Managed DevOps Pool**: Azure DevOps pipeline agents that
+are Azure virtual machines (VMs), created when a pipeline job needs one and
+deleted afterwards. Nothing runs - and nothing is billed - while no
+pipeline is running. Called once by each regional shared root
+([`../../shared/wus`](../../shared/wus/README.md),
+[`../../shared/cnc`](../../shared/cnc/README.md)), so each region has a
+complete, independent pool. Roadmap: stage 08 in
+[docs/roadmap.md](../../../docs/roadmap.md).
+
+| Resource | Name (`<r>` = wus / cnc) | Purpose |
+|---|---|---|
+| Resource group | `rg-iaclab-cicd-<r>` | Holds the rest; same region as its contents |
+| User-assigned managed identity | `id-iaclab-pipeline-<r>` | The pipeline's identity on this pool's agents (`az login --identity`). No secret, no App Registration. Permissions are granted separately (stage 08b) |
+| Dev Center | `dc-iaclab-cicd-<r>` | Required parent of the project; free |
+| Dev Center project | `dcp-iaclab-cicd-<r>` | Required parent of the pool; free |
+| Managed DevOps Pool | `mdp-iaclab-cicd-<r>` | The agent pool. Same name in Azure DevOps (Organization settings → Agent pools) |
+
+## Pool settings (owner, 2026-10-09)
+
+| Setting | Value | Why |
+|---|---|---|
+| Image | Canonical Ubuntu 24.04 LTS, **ARM64**, `latest` | The subscription's default pool quota is ARM64-only (Dpsv5 families, 5 vCPUs); `latest` means every new agent boots Canonical's newest patched image |
+| Agent size | `Standard_D2ps_v5` (2 vCPUs, 8 GiB) | About $0.09/hour while a job runs |
+| Maximum agents | 1 | The organization has one free self-hosted parallel job |
+| Agent mode | Stateful, 15-minute grace period, 4-hour maximum life | One run's stages reuse one VM (one boot per run, not per stage); no VM lives long enough to drift |
+| Standby agents | None | Zero VMs while idle - the point of the move |
+| Projects | `dw-azure-iac` only | Least privilege: no other project in the organization can use the pool |
+| Permissions | Inherited from the organization | No personal account name in the repository |
+| Interactive sign-in | Off | Agents only run pipeline jobs |
+
+## Logs
+
+| Resource | Diagnostic setting | Categories |
+|---|---|---|
+| Dev Center | `diag-to-log-iaclab-platform-wus` | DataplaneAuditEvent, ResourceOperation, AgentHealthStatus, ConnectionEvent, Usage (the last three describe Dev Boxes, which aren't used, so they stay empty) |
+| Pool | `diag-to-log-iaclab-platform-wus` | ProvisioningLogs (each agent VM's creation and deletion, with errors; table `MDPResourceLog`) |
+
+The resource group, identity and Dev Center project have no log
+categories; their changes reach the Activity Log.
+
+## Cost
+
+Compute only while a job runs: about 30-45 agent-hours a month at today's
+pipeline volume, plus grace periods - roughly **$5-8/month**, $0 idle.
+Dev Center, project, identity and resource group are free.
