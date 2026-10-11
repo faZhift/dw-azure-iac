@@ -383,7 +383,13 @@ agent is offline"), so the rest of the run isn't held up. A pull request
 that changes tier-0 code still runs its tier-0 stages, and they wait for
 this PC: changing who can do what needs the owner at this machine. Detect
 Changes asks Azure DevOps whether the agent is online (read-only, with
-the run's own token); if it can't tell, nothing is skipped.
+the run's own token); if it can't tell, nothing is skipped. **One-time
+setup** for that: **Organization settings** → **Agent pools** →
+`local-pc` → **Security** → **Add** → user
+`dw-azure-iac Build Service (ETSU-WATSOND4)`, role **Reader** → **Add**.
+Reader can only view the pool and its agents' status. Without it the run
+warns "this pipeline can't see the agent pool local-pc" and tier 0 waits
+for the PC.
 
 **First run on a pool:** Azure DevOps asks the owner to allow the pipeline
 to use each pool. The run shows "This pipeline needs permission to access

@@ -468,6 +468,9 @@ stages:
                   try {
                       $h = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
                       $pool = (Invoke-RestMethod -Headers $h -Uri '$(System.CollectionUri)_apis/distributedtask/pools?poolName=local-pc&api-version=7.1').value | Select-Object -First 1
+                      # The run's token sees an organization-level pool only
+                      # with Reader on it (docs/01-cicd-setup.md, Step 10).
+                      if (-not $pool) { throw "this pipeline can't see the agent pool local-pc - give 'dw-azure-iac Build Service (ETSU-WATSOND4)' the Reader role on it (Organization settings > Agent pools > local-pc > Security)" }
                       $agents = (Invoke-RestMethod -Headers $h -Uri ('$(System.CollectionUri)_apis/distributedtask/pools/{0}/agents?api-version=7.1' -f $pool.id)).value
                       $online = [bool]($agents | Where-Object { $_.enabled -and $_.status -eq 'online' })
                   } catch {
