@@ -110,7 +110,7 @@ locals {
 
   # Every (identity, role or scope) pair, keyed for stable for_each addresses.
   control_plane = { for p in setproduct(keys(local.pipeline_identities), local.control_plane_roles) : "${p[0]}-${p[1]}" => { identity = p[0], role = p[1] } }
-  blob_data     = { for p in setproduct(keys(local.pipeline_identities), keys(local.data_scopes)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.data_scopes[p[1]], state = startswith(p[1], "state-") } }
+  blob_data     = { for p in setproduct(keys(local.pipeline_identities), keys(local.data_scopes)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.data_scopes[p[1]] } }
   vault_data    = { for p in setproduct(keys(local.pipeline_identities), keys(local.key_vaults)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.key_vaults[p[1]] } }
 
   # What role-iaclab-pipeline-deployer takes away from Contributor (owner,
@@ -217,39 +217,8 @@ resource "azurerm_role_assignment" "pipeline_locks" {
   principal_type     = "ServicePrincipal"
 }
 
-# ---- Tier-0 state is off limits to the pipeline (stage 08g-1, owner
-# ---- 2026-10-11). The pipeline identities write every tier-1 state file,
-# ---- which live in the same containers as tier 0's (shared/identity,
-# ---- shared/cicd-wus, shared/cicd-cnc). Without this condition a hijacked
-# ---- pipeline run could read tier 0's state, or rewrite it so the owner's
-# ---- next tier-0 apply does something unexpected. An Azure attribute-based
-# ---- access control condition on their state roles: every blob operation
-# ---- except listing names must be on a path that is NOT a tier-0 state
-# ---- file. (Listing stays allowed: Terraform lists a container on init,
-# ---- and a name reveals nothing.) The names match the state keys in
-# ---- azure-pipelines.yml; a new tier-0 root's key must be added here.
-locals {
-  tier0_state_paths = ["shared-identity.tfstate*", "shared-cicd-*"]
-  blob_actions = [
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
-  ]
-  not_tier0_state = join("\n", [
-    "(",
-    " (",
-    "  !(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read'} AND NOT SubOperationMatches{'Blob.List'})",
-    join("\n", [for a in local.blob_actions : "  AND !(ActionMatches{'${a}'})"]),
-    " )",
-    " OR",
-    " (",
-    join("\n  AND\n", [for path in local.tier0_state_paths : "  @Resource[Microsoft.Storage/storageAccounts/blobServices/containers/blobs:path] StringNotLike '${path}'"]),
-    " )",
-    ")",
-  ])
-}
-
+# The state-container assignments (the 9 "state-*" keys) are retired by
+# stage 08g PR C, once the resource-group-scope ones below are live.
 resource "azurerm_role_assignment" "pipeline_blob_data" {
   for_each = local.blob_data
 
@@ -257,10 +226,125 @@ resource "azurerm_role_assignment" "pipeline_blob_data" {
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = local.pipeline_identities[each.value.identity]
   principal_type       = "ServicePrincipal"
+}
 
-  # State containers only: evidence and flow-log accounts hold no tier-0 data.
-  condition_version = each.value.state ? "2.0" : null
-  condition         = each.value.state ? local.not_tier0_state : null
+# ---------------------------------------------------------------------
+# Tier-0 state belongs to tier 0 (stage 08g, owner 2026-10-11).
+#
+# The pipeline identities write every tier-1 state file, which live in the
+# same containers as tier 0's (shared/identity, shared/cicd-wus,
+# shared/cicd-cnc). Unrestricted, a hijacked pipeline run could read tier
+# 0's state, or rewrite it so the owner's next tier-0 apply does something
+# unexpected. So both sides get an Azure attribute-based access control
+# condition on the blob path:
+#   the pipeline identities - every blob operation except listing names
+#                             must be on a path that is NOT tier-0 state;
+#   the owner (always on)   - every blob operation except listing names
+#                             must be on a path that IS tier-0 state; the
+#                             rest of the owner's data access is PIM-eligible
+#                             (below).
+# Listing stays allowed: Terraform lists a container on init, and a name
+# reveals nothing. The paths match the state keys in azure-pipelines.yml; a
+# new tier-0 root's key must be added here.
+#
+# Why resource-group scope, not the containers (deploy #20261011.12): the
+# state accounts carry CanNotDelete locks, and a lock refuses deleting
+# anything beneath it - role assignments included. A role assignment on a
+# container could then never be replaced or removed while the lock is on,
+# and PIM removes an assignment whenever an activation ends. The locks sit
+# on the accounts, so assignments on their resource groups stay manageable.
+# Each state resource group holds exactly one storage account (checked
+# 2026-10-11), so the access is the same.
+# ---------------------------------------------------------------------
+locals {
+  state_resource_groups = {
+    "rg-iaclab-tfstate"     = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate"
+    "rg-iaclab-tfstate-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-wus"
+    "rg-iaclab-tfstate-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-cnc"
+  }
+  pipeline_state = { for p in setproduct(keys(local.pipeline_identities), keys(local.state_resource_groups)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.state_resource_groups[p[1]] } }
+
+  tier0_state_paths = ["shared-identity.tfstate*", "shared-cicd-*"]
+
+  # The blob data actions other than read, per role: each condition names
+  # exactly the data actions its role grants. The owner's role is the
+  # azurerm state backend's needs; Storage Blob Data Contributor adds move.
+  tier0_state_writes = [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+  ]
+  blob_contributor_writes = concat(local.tier0_state_writes, ["Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action"])
+
+  # The clause each condition starts from: true unless the request is a blob
+  # operation other than listing names (Microsoft's documented pattern -
+  # listing carries no blob path to test).
+  blob_read = "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"
+  only_listing = { for role, writes in { pipeline = local.blob_contributor_writes, owner = local.tier0_state_writes } : role => join("\n", concat(
+    ["  !(ActionMatches{'${local.blob_read}'} AND NOT SubOperationMatches{'Blob.List'})"],
+    [for a in writes : "  AND !(ActionMatches{'${a}'})"],
+  )) }
+  blob_path = "@Resource[Microsoft.Storage/storageAccounts/blobServices/containers/blobs:path]"
+
+  not_tier0_state = join("\n", [
+    "(",
+    " (",
+    local.only_listing.pipeline,
+    " )",
+    " OR",
+    " (",
+    join("\n  AND\n", [for path in local.tier0_state_paths : "  ${local.blob_path} StringNotLike '${path}'"]),
+    " )",
+    ")",
+  ])
+  only_tier0_state = join("\n", [
+    "(",
+    " (",
+    local.only_listing.owner,
+    " )",
+    " OR",
+    " (",
+    join("\n  OR\n", [for path in local.tier0_state_paths : "  ${local.blob_path} StringLike '${path}'"]),
+    " )",
+    ")",
+  ])
+}
+
+resource "azurerm_role_assignment" "pipeline_state" {
+  for_each = local.pipeline_state
+
+  scope                = each.value.scope
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = local.pipeline_identities[each.value.identity]
+  principal_type       = "ServicePrincipal"
+  condition_version    = "2.0"
+  condition            = local.not_tier0_state
+}
+
+# The owner's standing access to tier-0 state: the blob operations the
+# azurerm state backend uses, and nothing else (no Storage Blob Data
+# Contributor - its other rights stay PIM-eligible).
+resource "azurerm_role_definition" "tier0_state" {
+  name        = "role-iaclab-tier0-state"
+  scope       = local.subscription_id
+  description = "Read and write blobs (Terraform state) - assigned to the owner on the state resource groups with a condition limiting it to tier-0 state files. Managed in terraform/shared/identity (tier 0)."
+
+  permissions {
+    data_actions = concat([local.blob_read], local.tier0_state_writes)
+  }
+
+  assignable_scopes = [local.subscription_id]
+}
+
+resource "azurerm_role_assignment" "owner_tier0_state" {
+  for_each = local.state_resource_groups
+
+  scope              = each.value
+  role_definition_id = azurerm_role_definition.tier0_state.role_definition_resource_id
+  principal_id       = data.azurerm_client_config.current.object_id
+  principal_type     = "User"
+  condition_version  = "2.0"
+  condition          = local.only_tier0_state
 }
 
 resource "azurerm_role_assignment" "pipeline_key_vault" {
@@ -277,8 +361,8 @@ resource "azurerm_role_assignment" "pipeline_key_vault" {
 # tier-1 module granted them to "whoever runs Terraform"; those modules now
 # drop them from their state (removed, destroy = false) and this root adopts
 # the same assignments, unchanged in Azure (import blocks below). Same scopes
-# as the pipeline identities. Stage 08g turns them into PIM-eligible roles
-# (activated when needed) once the pipeline no longer runs as the owner.
+# as the pipeline identities. Stage 08g replaces them with PIM-eligible
+# roles (below) and a standing role on tier-0 state only.
 # ---------------------------------------------------------------------
 
 locals {
@@ -336,12 +420,96 @@ import {
 }
 
 # ---------------------------------------------------------------------
+# The owner's data roles become just-in-time (stage 08g, owner 2026-10-11):
+# Privileged Identity Management (PIM) ELIGIBLE assignments. The owner holds
+# no standing access to tier-1 state, evidence, flow logs or secrets; when
+# needed (break-glass, an investigation, runOnPc) they activate the role in
+# the Azure portal for at most 4 hours, giving a reason and passing
+# multi-factor authentication. Activation, reason and expiry are recorded in
+# the Microsoft Entra audit log. The standing assignments above are removed
+# by stage 08g PR C, once these are live.
+#
+# Resource-group scope: an activation ends by deleting a role assignment,
+# which a CanNotDelete lock on the storage account would refuse (see "Tier-0
+# state belongs to tier 0"). Each resource group holds exactly one storage
+# account and at most one Key Vault (checked 2026-10-11), so the access is
+# the same as on the resources. It also keeps the eligible Key Vault role
+# off the scope of the standing one it replaces.
+#
+# Microsoft's default policy for these roles requires every eligible
+# assignment to expire within a year; the policies below allow permanent
+# eligibility (the owner is permanent), so the eligible assignments are
+# created after them.
+# ---------------------------------------------------------------------
+locals {
+  role_ids = {
+    blob  = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/ba92f5b4-2d11-453d-a403-e96b0029c9fe" # Storage Blob Data Contributor
+    vault = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/b86a8fe4-44ce-4948-aee5-eccb2c155cd7" # Key Vault Secrets Officer
+  }
+
+  # Where the owner's standing data roles live today (data_scopes and
+  # key_vaults), by resource group.
+  blob_resource_groups = [
+    "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",                 # state
+    "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",                                    # compliance evidence
+    "rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc", # flow logs
+  ]
+  vault_resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
+
+  owner_eligible = merge(
+    { for rg in local.blob_resource_groups : "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob } },
+    { for rg in local.vault_resource_groups : "vault-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.vault } },
+  )
+}
+
+# The rules for activating each role at each scope. Without one, Microsoft's
+# default applies (up to 8 hours, a reason, no multi-factor authentication).
+resource "azurerm_role_management_policy" "owner_eligible" {
+  for_each = local.owner_eligible
+
+  scope              = each.value.scope
+  role_definition_id = each.value.role
+
+  activation_rules {
+    maximum_duration                   = "PT4H"
+    require_justification              = true
+    require_multifactor_authentication = true
+  }
+
+  # Permanent eligibility. Standing (active) assignments come from
+  # Terraform role assignments, never from PIM.
+  eligible_assignment_rules {
+    expiration_required = false
+  }
+  active_assignment_rules {
+    expiration_required = false
+  }
+}
+
+resource "azurerm_pim_eligible_role_assignment" "owner" {
+  for_each = local.owner_eligible
+
+  scope              = each.value.scope
+  role_definition_id = each.value.role
+  principal_id       = data.azurerm_client_config.current.object_id
+  justification      = "Stage 08g: the owner's data access is just-in-time (terraform/shared/identity, tier 0)."
+  # No schedule: eligible permanently, which the policy above allows.
+
+  depends_on = [azurerm_role_management_policy.owner_eligible]
+}
+
+# ---------------------------------------------------------------------
 # grp-iaclab-sql-admins (stage 08c, owner 2026-10-10): the Microsoft Entra
 # admin of every SQL server. Admin rights go to a group, not a person
 # (Microsoft's guidance): changing who is admin is a membership change
 # here, reviewed in a pull request, not a server change. Members: the owner
 # and both pipeline identities (the pipeline's post-deploy checks sign in to
-# SQL). From stage 08g the owner's membership becomes PIM-eligible.
+# SQL). The owner's membership stays standing (stage 08g, checked
+# 2026-10-11): PIM for Groups needs a Microsoft Entra admin role (Global or
+# Privileged Role Administrator) the owner doesn't hold in this tenant, and
+# Microsoft Graph permissions the Azure CLI sign-in can't carry - and the
+# disaster-recovery drill's SQL checks run on the PC as the owner until
+# stage 08f.
 # ---------------------------------------------------------------------
 
 data "azuread_client_config" "current" {}

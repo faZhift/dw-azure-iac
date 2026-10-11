@@ -1,8 +1,8 @@
 # terraform/shared/identity — tier 0: who may change what
 
 One of the shared roots (see [../README.md](../README.md)). It holds the
-**pipeline identities' permissions** (stage 08b), and from stage 08c the
-owner's just-in-time roles. Roadmap: stage 08 in
+**pipeline identities' permissions** (stage 08b), the owner's data roles
+(stage 08c), just-in-time from stage 08g. Roadmap: stage 08 in
 [docs/roadmap.md](../../../docs/roadmap.md).
 
 ## Why a separate "tier 0" root (owner, 2026-10-09)
@@ -31,7 +31,8 @@ must be able to run any chain during an outage.
 | `role-iaclab-pipeline-deployer` (custom, stage 08d) | Subscription | **Contributor minus the pipeline's own runners and identities**: it can't write or delete managed identities or their federated credentials, attach an identity to a resource, or touch Managed DevOps Pools or Dev Centers. Its actions and exclusions start from Microsoft's live Contributor definition (read on every plan), so it also can't change permissions, policy or locks |
 | Resource Policy Contributor | Subscription | The policy assignments, initiatives and exemptions in `shared/subscription` |
 | `role-iaclab-pipeline-locks` (custom: `Microsoft.Authorization/locks/*`) | Subscription | The CanNotDelete locks on state, evidence and flow-log storage |
-| Storage Blob Data Contributor | The 9 state containers, the 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09). **On the state containers, with a condition (stage 08g-1):** every blob operation except listing names must be on a path that is not a tier-0 state file (`shared-identity.tfstate`, `shared-cicd-*`) - the pipeline can neither read nor rewrite tier 0's state |
+| Storage Blob Data Contributor | The 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09) |
+| Storage Blob Data Contributor, **with a condition** (stage 08g) | The 3 state resource groups (`rg-iaclab-tfstate`, `-wus`, `-cnc`) | Every blob operation except listing names must be on a path that is **not** tier-0 state (`shared-identity.tfstate*`, `shared-cicd-*`): the pipeline can neither read nor rewrite tier 0's state. Replaces the unconditional assignments on the 9 state containers (removed in 08g PR C) |
 | Key Vault Secrets Officer | The 4 Key Vaults | Terraform writes connection strings and prod's Library secrets |
 
 No role-granting right: the conditional Role Based Access Control
@@ -53,6 +54,30 @@ deployer role removes all of these, and the runners live in tier 0
 (`shared/cicd-<region>`). A side benefit: the identities never need Azure
 DevOps rights, which Microsoft requires only of whoever updates a pool.
 
+## The owner's access (stage 08g)
+
+The owner stays permanent **subscription Owner** (break-glass), which grants
+no data access. Their data access is:
+
+| Access | Scope | How |
+|---|---|---|
+| `role-iaclab-tier0-state` (custom: blob read, write, delete, add), **with a condition** | The 3 state resource groups | **Always on**, but only for tier-0 state paths (`shared-identity.tfstate*`, `shared-cicd-*`), plus listing names. Tier 0 runs as the owner on the PC, so it must never wait for an activation |
+| Storage Blob Data Contributor, **PIM-eligible** | The 9 resource groups holding state, evidence and flow-log storage | **Just-in-time**: activated in the Azure portal (Privileged Identity Management) for up to 4 hours, with a reason and multi-factor authentication |
+| Key Vault Secrets Officer, **PIM-eligible** | The 4 resource groups holding the Key Vaults | The same |
+
+Why resource groups, not the storage accounts and vaults: the state,
+evidence and production flow-log accounts carry CanNotDelete locks, and a
+lock refuses deleting anything beneath it, role assignments included. PIM
+ends every activation by deleting an assignment. The locks sit on the
+accounts, so assignments on their resource groups stay manageable. Each
+resource group holds exactly one storage account and at most one Key Vault
+(checked 2026-10-11), so the access is the same.
+
+The activation rules are Terraform too (`azurerm_role_management_policy`,
+one per role and resource group): at most 4 hours, a reason, multi-factor
+authentication, and permanent eligibility. The standing roles they replace
+(`owner_blob_data`, `owner_key_vault`) are removed in 08g PR C.
+
 ## The SQL admin group (stage 08c)
 
 `grp-iaclab-sql-admins` (Microsoft Entra security group, `azuread` provider)
@@ -62,6 +87,14 @@ runs as the owner, who may create security groups (tenant setting checked
 2026-10-09), while the pipeline identities have no Microsoft Graph
 permissions. Output `sql_admin_group_object_id` feeds the environments'
 database module.
+
+The owner's membership stays **standing**. PIM for Groups (an eligible
+membership) needs the Global Administrator or Privileged Role Administrator
+directory role, which the owner doesn't hold in this tenant. It also needs
+Microsoft Graph permissions (`PrivilegedEligibilitySchedule.ReadWrite.AzureADGroup`,
+`RoleManagementPolicy.ReadWrite.AzureADGroup`) that the Azure CLI sign-in
+can't carry (checked 2026-10-11). Separately, the disaster-recovery drill's
+SQL checks run on the PC as the owner until stage 08f.
 
 The identities are referred to by **object ID strings**, so planning this
 root reads no region, and no regional outage blocks it.
