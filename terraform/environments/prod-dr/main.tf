@@ -96,10 +96,7 @@ locals {
   # must delete the flow-log account or its diagnostic setting (drills
   # and failovers don't touch it). A PR that lifts a lock pauses for the
   # owner's manual verification. Back to true afterwards.
-  # OFF for stage 08g PR B-D (owner, 2026-10-11): PR C deletes role
-  # assignments beneath the locked accounts (the standing data roles that
-  # PIM and resource-group-scope roles replace). Back ON in PR D.
-  storage_delete_locks = false
+  storage_delete_locks = true
 
   # Where the geo-backups come from: prod's database in West US. Just an
   # ID string - nothing here contacts West US at plan time, so this

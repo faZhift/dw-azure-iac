@@ -391,6 +391,14 @@ Reader can only view the pool and its agents' status. Without it the run
 warns "this pipeline can't see the agent pool local-pc" and tier 0 waits
 for the PC.
 
+**Access checks** (stage 08g-1): every run has a stage in which the
+pipeline identity tests its own limits - it must be *refused* every copy
+of tier 0's state, must be able to read a tier-1 state file (so the test
+isn't vacuous), and Azure's own list of its effective permissions must
+show no role-granting and the deployer role's exclusions. A failure fails
+the run; the passing runs are the audit evidence that separation of
+duties holds day to day, not just on the day it was built.
+
 **First run on a pool:** Azure DevOps asks the owner to allow the pipeline
 to use each pool. The run shows "This pipeline needs permission to access
 a resource"; select **View** → **Permit** (once per pool).
@@ -400,7 +408,10 @@ owner's PC agent"** sends every stage back here, signed in as the owner -
 for when neither pool can run, and for Disaster Recovery drills until
 stage 08f (the pools have no network path to SQL yet, so the drill's
 login checks fail on a pool with a message saying so). Start the agent
-first (`C:\azagent\run-clean.cmd`).
+first (`C:\azagent\run-clean.cmd`), and **activate your PIM data roles**
+first: the stages then run as you, and since stage 08g you hold no
+standing data access beyond tier-0 state (docs/02-break-glass.md, "Your
+data access: activate it first").
 
 **Changing a tool version:** a PR changing `scripts/toolchain/versions.env`
 (version and SHA-256, taken from the vendor's published checksums - never

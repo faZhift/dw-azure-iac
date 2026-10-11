@@ -367,10 +367,7 @@ removed {
 # ---------------------------------------------------------------------
 
 locals {
-  # OFF for stage 08g PR B-D (owner, 2026-10-11): PR C deletes role
-  # assignments beneath the locked accounts (the standing data roles that
-  # PIM and resource-group-scope roles replace). Back ON in PR D.
-  storage_delete_locks = false
+  storage_delete_locks = true
 }
 
 resource "azurerm_management_lock" "state" {
