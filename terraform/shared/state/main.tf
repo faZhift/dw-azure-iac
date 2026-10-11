@@ -313,31 +313,34 @@ resource "azurerm_storage_object_replication" "chain" {
 # them.
 # ---------------------------------------------------------------------
 
-data "azurerm_client_config" "current" {}
+# Stage 08c (owner, 2026-10-10): tier-1 code no longer grants data roles to
+# "whoever runs Terraform" - that was the owner while the pipeline ran as the
+# owner, and would become the pipeline identity granting itself. The
+# pipeline identities' roles AND the owner's existing ones are defined in
+# terraform/shared/identity (tier 0). destroy = false: only Terraform's
+# record is dropped here; the assignment stays in Azure, adopted by tier 0.
+removed {
+  from = azurerm_role_assignment.state_blob_contributor
 
-resource "azurerm_role_assignment" "state_blob_contributor" {
-  scope                = azurerm_storage_container.tfstate.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = data.azurerm_client_config.current.object_id
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "azurerm_role_assignment" "state_replica_blob_contributor" {
-  for_each = local.state_replicas
+removed {
+  from = azurerm_role_assignment.state_replica_blob_contributor
 
-  scope                = azurerm_storage_container.tfstate_replica[each.key].id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = data.azurerm_client_config.current.object_id
+  lifecycle {
+    destroy = false
+  }
 }
 
-# The chain containers: the homes (where the West US and Canada Central
-# chains read and write state) and their replicas (for the outage
-# procedure), same as above.
-resource "azurerm_role_assignment" "chain_blob_contributor" {
-  for_each = local.chain_containers
+removed {
+  from = azurerm_role_assignment.chain_blob_contributor
 
-  scope                = azurerm_storage_container.chain[each.key].id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = data.azurerm_client_config.current.object_id
+  lifecycle {
+    destroy = false
+  }
 }
 
 # ---------------------------------------------------------------------
@@ -379,7 +382,7 @@ resource "azurerm_management_lock" "state" {
   # so with these the lock goes first and the lift and the change can be
   # one PR.
   depends_on = [azurerm_storage_object_replication.state, azurerm_storage_object_replication.chain, azurerm_storage_container.chain,
-  azurerm_role_assignment.state_blob_contributor, azurerm_role_assignment.chain_blob_contributor, azurerm_monitor_diagnostic_setting.state_blobs]
+  azurerm_monitor_diagnostic_setting.state_blobs]
 }
 
 resource "azurerm_management_lock" "state_replica" {
@@ -391,7 +394,7 @@ resource "azurerm_management_lock" "state_replica" {
   notes      = "Terraform state replica. Lift only by PR, or by the break-glass procedure (docs/02-break-glass.md)."
 
   depends_on = [azurerm_storage_object_replication.state, azurerm_storage_object_replication.chain, azurerm_storage_container.chain,
-  azurerm_role_assignment.state_replica_blob_contributor, azurerm_role_assignment.chain_blob_contributor, azurerm_monitor_diagnostic_setting.state_replica_blobs]
+  azurerm_monitor_diagnostic_setting.state_replica_blobs]
 }
 
 # ---------------------------------------------------------------------

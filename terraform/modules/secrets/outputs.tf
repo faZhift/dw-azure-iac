@@ -1,12 +1,9 @@
 output "key_vault_id" {
   value = azurerm_key_vault.this.id
 
-  # Anything that writes secrets into the vault (the database module's
-  # connection string) takes this ID - so it also waits for the
-  # data-plane role to exist. Matters on a fresh build (a DR drill, a
-  # rebuilt environment), where the vault and the role are created in the
-  # same apply.
-  depends_on = [azurerm_role_assignment.secrets_officer]
+  # The data-plane role that writing secrets needs is granted in tier 0
+  # (terraform/shared/identity) - on a fresh build, apply it for the new
+  # vault before this environment writes its first secret.
 }
 
 output "key_vault_name" {

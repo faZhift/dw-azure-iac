@@ -110,12 +110,18 @@ resource "azurerm_storage_account" "flow_logs" {
 # role exists (and has propagated) before any root depends on it.
 # Network Watcher itself writes with Azure's trusted-service token when
 # keys are off (Network Watcher FAQ) - it needs no role here.
-data "azurerm_client_config" "current" {}
+# Stage 08c (owner, 2026-10-10): tier-1 code no longer grants data roles to
+# "whoever runs Terraform" - that was the owner while the pipeline ran as the
+# owner, and would become the pipeline identity granting itself. The
+# pipeline identities' roles AND the owner's existing ones are defined in
+# terraform/shared/identity (tier 0). destroy = false: only Terraform's
+# record is dropped here; the assignment stays in Azure, adopted by tier 0.
+removed {
+  from = azurerm_role_assignment.flow_logs_blob_contributor
 
-resource "azurerm_role_assignment" "flow_logs_blob_contributor" {
-  scope                = azurerm_storage_account.flow_logs.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = data.azurerm_client_config.current.object_id
+  lifecycle {
+    destroy = false
+  }
 }
 
 # Only deletes. Network Watcher writes flow logs here continuously, so

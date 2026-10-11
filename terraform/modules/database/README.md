@@ -9,7 +9,7 @@ One Azure SQL logical server and one database per environment (stage
 |---|---|---|
 | SQL logical server | `sql-iaclab-dev-wus` | The address you connect to (`sql-iaclab-dev-wus.database.windows.net`), and where logins, the firewall and auditing are configured. Free in itself. |
 | Database | `sqldb-iaclab-dev` | The database. Free offer in dev and test, Basic in prod (table below). **No region in the name** - see below. None at all on the pre-staged Disaster Recovery server (`create_database = false`). |
-| Firewall rule | `allow-admin-pc` | Admits your PC's current public IP address. |
+| Firewall rule | `allow-admin-pc` | Admits the owner's public IP address from the Library secret `ADMIN_IP_ADDRESS` - **only while it's set**; `none` = no rule (stage 08c). |
 | Virtual network rule | `allow-subnet-app` | Admits `subnet-app`, over its `Microsoft.Sql` service endpoint. |
 | Key Vault secret | `sql-connection-string` | In the environment's vault. No password in it. The address is the server's own name, or for prod and prod DR the DNS alias `sqlalias-iaclab-prod.database.windows.net` (input `connection_address`; see `terraform/shared/sqlalias`). |
 | Diagnostic setting (on `master`) | `diag-to-log-iaclab-dev-wus` | On the server's hidden `master` database: the audit log for **every** database on the server, plus Microsoft support's actions. See "Diagnostics" below. |
@@ -130,10 +130,13 @@ two kinds are different Terraform resources). Treat it as fixed.
 ## Sign-in: Microsoft Entra ID only
 
 The server has **no SQL logins or passwords at all**
-(`azuread_authentication_only = true`). Whoever runs Terraform (you,
-object ID `299bc6e8-...`) is the server's Entra admin, shown inside SQL
-as `sqladmin-iaclab`. The label is just a display name; the object ID is
-what identifies you.
+(`azuread_authentication_only = true`). The server's Entra admin is the
+security group **`grp-iaclab-sql-admins`** (stage 08c, owner 2026-10-10),
+shown inside SQL by that name: members are the owner and the pipeline
+identities `id-iaclab-pipeline-wus`/`-cnc`. Admin rights come from
+membership, not from whoever ran Terraform last. The group is Terraform code in tier 0,
+[terraform/shared/identity](../../shared/identity/README.md), which runs as
+the owner (the pipeline identities have no Microsoft Graph permissions).
 
 Connect as yourself, for example:
 
@@ -162,15 +165,14 @@ The server has a public address, but Azure SQL's built-in firewall
 refuses every connection that isn't on one of its rules - before any
 login is attempted:
 
-- **`allow-admin-pc`**: your PC's public IP address, looked up on every
-  plan by `scripts/admin-ip.ps1` (through Terraform's `external` data
-  source). It asks `api.ipify.org`, then `checkip.amazonaws.com`
-  (Amazon), then `icanhazip.com` (Cloudflare). If all three are down it
-  uses the last address it found, saved in
-  `%LOCALAPPDATA%\iaclab\last-admin-ip.txt`, so no single outside
-  website can block a plan, including a Disaster Recovery one. The
-  pipeline agent is your PC, so local and pipeline plans agree. When
-  your home IP changes, the next plan updates the rule in place.
+- **`allow-admin-pc`**: the owner's public IP address, from the Library
+  secret `ADMIN_IP_ADDRESS` (input `admin_ip_address`, `sensitive`).
+  **`none` = no rule at all**, so outside Azure nobody has a network path
+  to SQL - set your address only while you need SQL access (stage 08c,
+  owner 2026-10-10). The address used to be looked up on the PC agent;
+  pipeline agents are now Azure VMs with a new address every run, so the
+  owner states it instead. When your home IP changes, update the secret
+  and run the pipeline; the rule changes in place.
 - **`allow-subnet-app`**: anything in `subnet-app`. The subnet has the
   `Microsoft.Sql` service endpoint, so its traffic reaches Azure SQL over
   Azure's own network carrying the subnet's identity, which this rule

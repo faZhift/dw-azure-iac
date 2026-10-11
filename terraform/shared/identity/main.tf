@@ -34,11 +34,14 @@ terraform {
 }
 
 # No credentials block: the owner's `az login` on the PC agent. This root
-# must never run as a pipeline identity (see above).
+# must never run as a pipeline identity (see above) - enforced by the
+# precondition on azurerm_role_definition.pipeline_locks.
 provider "azurerm" {
   features {}
 }
 
+# Who is running this root - always the owner (tier 0).
+data "azurerm_client_config" "current" {}
 # Same sign-in (the owner's `az login`), for Microsoft Graph.
 provider "azuread" {}
 
@@ -141,6 +144,15 @@ resource "azurerm_role_definition" "pipeline_locks" {
   }
 
   assignable_scopes = [local.subscription_id]
+
+  # Tier 0 must never run as a pipeline identity: that would let the
+  # deploying identity change its own permissions.
+  lifecycle {
+    precondition {
+      condition     = !contains(values(local.pipeline_identities), data.azurerm_client_config.current.object_id)
+      error_message = "terraform/shared/identity is tier 0: it must run as the owner on the PC agent (local-pc), never as a pipeline identity."
+    }
+  }
 }
 
 resource "azurerm_role_assignment" "pipeline_control_plane" {
@@ -189,6 +201,69 @@ resource "azurerm_role_assignment" "pipeline_key_vault" {
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = local.pipeline_identities[each.value.identity]
   principal_type       = "ServicePrincipal"
+}
+
+# ---------------------------------------------------------------------
+# The owner's data roles (stage 08c, owner 2026-10-10). Until now each
+# tier-1 module granted them to "whoever runs Terraform"; those modules now
+# drop them from their state (removed, destroy = false) and this root adopts
+# the same assignments, unchanged in Azure (import blocks below). Same scopes
+# as the pipeline identities. Stage 08g turns them into PIM-eligible roles
+# (activated when needed) once the pipeline no longer runs as the owner.
+# ---------------------------------------------------------------------
+
+locals {
+  # The existing assignments' IDs (role assignment names are GUIDs), by
+  # scope key - so the import changes nothing in Azure.
+  owner_assignment_ids = {
+    "state-ncus-tfstate"     = "00000000-0000-0000-0000-000000000021"
+    "state-ncus-tfstate-wus" = "00000000-0000-0000-0000-000000000022"
+    "state-ncus-tfstate-cnc" = "00000000-0000-0000-0000-000000000023"
+    "state-wus-tfstate"      = "00000000-0000-0000-0000-000000000024"
+    "state-wus-tfstate-wus"  = "00000000-0000-0000-0000-000000000025"
+    "state-wus-tfstate-cnc"  = "00000000-0000-0000-0000-000000000026"
+    "state-cnc-tfstate"      = "00000000-0000-0000-0000-000000000027"
+    "state-cnc-tfstate-wus"  = "00000000-0000-0000-0000-000000000028"
+    "state-cnc-tfstate-cnc"  = "00000000-0000-0000-0000-000000000029"
+    "evidence-wus"           = "00000000-0000-0000-0000-000000000030"
+    "evidence-cnc"           = "00000000-0000-0000-0000-000000000031"
+    "flowlogs-dev"           = "00000000-0000-0000-0000-000000000032"
+    "flowlogs-test"          = "00000000-0000-0000-0000-000000000033"
+    "flowlogs-prod"          = "00000000-0000-0000-0000-000000000034"
+    "flowlogs-prod-dr"       = "00000000-0000-0000-0000-000000000035"
+    "kv-dev"                 = "00000000-0000-0000-0000-000000000036"
+    "kv-test"                = "00000000-0000-0000-0000-000000000037"
+    "kv-prod"                = "00000000-0000-0000-0000-000000000038"
+    "kv-prod-dr"             = "00000000-0000-0000-0000-000000000039"
+  }
+}
+
+resource "azurerm_role_assignment" "owner_blob_data" {
+  for_each = local.data_scopes
+
+  scope                = each.value
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+resource "azurerm_role_assignment" "owner_key_vault" {
+  for_each = local.key_vaults
+
+  scope                = each.value
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+import {
+  for_each = local.data_scopes
+  to       = azurerm_role_assignment.owner_blob_data[each.key]
+  id       = "${each.value}/providers/Microsoft.Authorization/roleAssignments/${local.owner_assignment_ids[each.key]}"
+}
+
+import {
+  for_each = local.key_vaults
+  to       = azurerm_role_assignment.owner_key_vault[each.key]
+  id       = "${each.value}/providers/Microsoft.Authorization/roleAssignments/${local.owner_assignment_ids[each.key]}"
 }
 
 # ---------------------------------------------------------------------

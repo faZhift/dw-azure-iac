@@ -11,8 +11,10 @@ terraform {
       source  = "Azure/azapi"
       version = "~> 2.0"
     }
-    # Runs the database module's admin-ip.ps1 (this machine's public IP
-    # for the SQL firewall, with fallbacks).
+    # No longer used (stage 08c: the SQL admin IP comes from ADMIN_IP_ADDRESS).
+    # Kept one more release because this root's state still holds the old
+    # data.external.admin_ip entry, and Terraform needs the provider to drop
+    # it. Remove in stage 08d, after one apply has cleared it.
     external = {
       source  = "hashicorp/external"
       version = "~> 2.3"
@@ -178,6 +180,11 @@ module "secrets" {
 module "database" {
   source = "../../modules/database"
 
+  # Stage 08c (owner, 2026-10-10): the SQL admin is a group, and the owner's
+  # firewall rule comes from the Library secret ADMIN_IP_ADDRESS.
+  sql_admin_group_object_id = "00000000-0000-0000-0000-000000000002" # grp-iaclab-sql-admins
+  admin_ip_address          = var.admin_ip_address
+
   data_classification = "restricted" # POL-DATA class (owner, 2026-10-08)
 
   workload_name              = "iaclab"
@@ -231,5 +238,15 @@ variable "prod_secret_values" {
   type        = map(string)
   default     = {}
   ephemeral   = true
+  sensitive   = true
+}
+
+# The owner's public IPv4 address for the allow-admin-pc SQL firewall rule,
+# or "none" for no rule. Set by the pipeline (TF_VAR_admin_ip_address, from
+# the Library secret ADMIN_IP_ADDRESS in vg-iaclab-contacts); for a local
+# plan, set TF_VAR_admin_ip_address yourself.
+variable "admin_ip_address" {
+  description = "The owner's IPv4 address for the SQL firewall, or none."
+  type        = string
   sensitive   = true
 }
