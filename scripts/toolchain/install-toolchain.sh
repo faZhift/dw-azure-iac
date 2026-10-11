@@ -20,6 +20,14 @@
 #   bash scripts/toolchain/install-toolchain.sh
 set -euo pipefail
 
+# Terraform's "checkpoint" calls HashiCorp on every command to look for a
+# newer version. Off: the version is pinned here, and agents shouldn't
+# phone out for nothing. (It also printed an extra line after
+# `terraform version`, which broke a `| head -1` with SIGPIPE - exit code
+# 141, deploy #20261011.7.)
+export CHECKPOINT_DISABLE=1
+echo "##vso[task.setvariable variable=CHECKPOINT_DISABLE]1"
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 source "$here/versions.env"
@@ -105,7 +113,7 @@ ln -sf /usr/bin/python3 "$bin/python"
 
 # Every later step in this job finds the tools first on PATH.
 echo "##vso[task.prependpath]$bin"
-"$bin/terraform" version | head -1
+echo "Terraform $("$bin/terraform" version -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["terraform_version"])')"
 "$bin/pwsh" -NoProfile -Command '"PowerShell " + $PSVersionTable.PSVersion'
 "$bin/az" version --query '"azure-cli"' -o tsv | sed 's/^/Azure CLI /'
 "$root/checkov/bin/python" -m checkov.main --version | sed 's/^/Checkov /'
