@@ -190,7 +190,10 @@ locals {
   # the flow-log account or its diagnostic setting; it can be the same PR
   # as that change (the lock is deleted first). A PR that lifts a lock
   # pauses for the owner's manual verification. Back to true afterwards.
-  storage_delete_locks = true
+  # OFF for stage 08g PR B-D (owner, 2026-10-11): PR C deletes role
+  # assignments beneath the locked accounts (the standing data roles that
+  # PIM and resource-group-scope roles replace). Back ON in PR D.
+  storage_delete_locks = false
 
   # The Disaster Recovery copy of prod, as plain ID strings - nothing here
   # contacts Canada Central at plan time.
