@@ -110,7 +110,7 @@ locals {
 
   # Every (identity, role or scope) pair, keyed for stable for_each addresses.
   control_plane = { for p in setproduct(keys(local.pipeline_identities), local.control_plane_roles) : "${p[0]}-${p[1]}" => { identity = p[0], role = p[1] } }
-  blob_data     = { for p in setproduct(keys(local.pipeline_identities), keys(local.data_scopes)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.data_scopes[p[1]] } }
+  blob_data     = { for p in setproduct(keys(local.pipeline_identities), keys(local.data_scopes)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.data_scopes[p[1]], state = startswith(p[1], "state-") } }
   vault_data    = { for p in setproduct(keys(local.pipeline_identities), keys(local.key_vaults)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.key_vaults[p[1]] } }
 
   # What role-iaclab-pipeline-deployer takes away from Contributor (owner,
@@ -217,6 +217,39 @@ resource "azurerm_role_assignment" "pipeline_locks" {
   principal_type     = "ServicePrincipal"
 }
 
+# ---- Tier-0 state is off limits to the pipeline (stage 08g-1, owner
+# ---- 2026-10-11). The pipeline identities write every tier-1 state file,
+# ---- which live in the same containers as tier 0's (shared/identity,
+# ---- shared/cicd-wus, shared/cicd-cnc). Without this condition a hijacked
+# ---- pipeline run could read tier 0's state, or rewrite it so the owner's
+# ---- next tier-0 apply does something unexpected. An Azure attribute-based
+# ---- access control condition on their state roles: every blob operation
+# ---- except listing names must be on a path that is NOT a tier-0 state
+# ---- file. (Listing stays allowed: Terraform lists a container on init,
+# ---- and a name reveals nothing.) The names match the state keys in
+# ---- azure-pipelines.yml; a new tier-0 root's key must be added here.
+locals {
+  tier0_state_paths = ["shared-identity.tfstate*", "shared-cicd-*"]
+  blob_actions = [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
+  ]
+  not_tier0_state = join("\n", [
+    "(",
+    " (",
+    "  !(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read'} AND NOT SubOperationMatches{'Blob.List'})",
+    join("\n", [for a in local.blob_actions : "  AND !(ActionMatches{'${a}'})"]),
+    " )",
+    " OR",
+    " (",
+    join("\n  AND\n", [for path in local.tier0_state_paths : "  @Resource[Microsoft.Storage/storageAccounts/blobServices/containers/blobs:path] StringNotLike '${path}'"]),
+    " )",
+    ")",
+  ])
+}
+
 resource "azurerm_role_assignment" "pipeline_blob_data" {
   for_each = local.blob_data
 
@@ -224,6 +257,10 @@ resource "azurerm_role_assignment" "pipeline_blob_data" {
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = local.pipeline_identities[each.value.identity]
   principal_type       = "ServicePrincipal"
+
+  # State containers only: evidence and flow-log accounts hold no tier-0 data.
+  condition_version = each.value.state ? "2.0" : null
+  condition         = each.value.state ? local.not_tier0_state : null
 }
 
 resource "azurerm_role_assignment" "pipeline_key_vault" {

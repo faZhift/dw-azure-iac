@@ -31,7 +31,7 @@ must be able to run any chain during an outage.
 | `role-iaclab-pipeline-deployer` (custom, stage 08d) | Subscription | **Contributor minus the pipeline's own runners and identities**: it can't write or delete managed identities or their federated credentials, attach an identity to a resource, or touch Managed DevOps Pools or Dev Centers. Its actions and exclusions start from Microsoft's live Contributor definition (read on every plan), so it also can't change permissions, policy or locks |
 | Resource Policy Contributor | Subscription | The policy assignments, initiatives and exemptions in `shared/subscription` |
 | `role-iaclab-pipeline-locks` (custom: `Microsoft.Authorization/locks/*`) | Subscription | The CanNotDelete locks on state, evidence and flow-log storage |
-| Storage Blob Data Contributor | The 9 state containers, the 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09) |
+| Storage Blob Data Contributor | The 9 state containers, the 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09). **On the state containers, with a condition (stage 08g-1):** every blob operation except listing names must be on a path that is not a tier-0 state file (`shared-identity.tfstate`, `shared-cicd-*`) - the pipeline can neither read nor rewrite tier 0's state |
 | Key Vault Secrets Officer | The 4 Key Vaults | Terraform writes connection strings and prod's Library secrets |
 
 No role-granting right: the conditional Role Based Access Control
