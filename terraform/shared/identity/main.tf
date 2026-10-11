@@ -73,21 +73,10 @@ locals {
   # assignment (the flow-log identity of PR #85) goes here, in tier 0.
   control_plane_roles = ["Resource Policy Contributor"]
 
-  # ---- Data plane: exactly the scopes the owner's account uses today
-  # ---- (checked 2026-10-09), so the pipeline can do everything it does now.
-  # ---- Storage Blob Data Contributor unless noted.
+  # ---- Data plane: Storage Blob Data Contributor on evidence and flow
+  # ---- logs. (Terraform state: pipeline_state below, on the state
+  # ---- resource groups, with a condition keeping tier-0 state out.)
   data_scopes = {
-    # Terraform state: each account's tfstate (region-less roots), tfstate-wus
-    # and tfstate-cnc (the regional chains' homes and their replicas).
-    "state-ncus-tfstate"     = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate/providers/Microsoft.Storage/storageAccounts/stiaclabtfstated4zp8b/blobServices/default/containers/tfstate"
-    "state-ncus-tfstate-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate/providers/Microsoft.Storage/storageAccounts/stiaclabtfstated4zp8b/blobServices/default/containers/tfstate-wus"
-    "state-ncus-tfstate-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate/providers/Microsoft.Storage/storageAccounts/stiaclabtfstated4zp8b/blobServices/default/containers/tfstate-cnc"
-    "state-wus-tfstate"      = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-wus/providers/Microsoft.Storage/storageAccounts/stiaclabtfstatewus/blobServices/default/containers/tfstate"
-    "state-wus-tfstate-wus"  = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-wus/providers/Microsoft.Storage/storageAccounts/stiaclabtfstatewus/blobServices/default/containers/tfstate-wus"
-    "state-wus-tfstate-cnc"  = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-wus/providers/Microsoft.Storage/storageAccounts/stiaclabtfstatewus/blobServices/default/containers/tfstate-cnc"
-    "state-cnc-tfstate"      = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabtfstatecnc/blobServices/default/containers/tfstate"
-    "state-cnc-tfstate-wus"  = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabtfstatecnc/blobServices/default/containers/tfstate-wus"
-    "state-cnc-tfstate-cnc"  = "${local.subscription_id}/resourceGroups/rg-iaclab-tfstate-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabtfstatecnc/blobServices/default/containers/tfstate-cnc"
     # Compliance evidence: the Publish Evidence stage uploads snapshots.
     "evidence-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-wus/providers/Microsoft.Storage/storageAccounts/stiaclabevidencewus/blobServices/default/containers/compliance-evidence"
     "evidence-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabevidencecnc/blobServices/default/containers/compliance-evidence"
@@ -217,8 +206,6 @@ resource "azurerm_role_assignment" "pipeline_locks" {
   principal_type     = "ServicePrincipal"
 }
 
-# The state-container assignments (the 9 "state-*" keys) are retired by
-# stage 08g PR C, once the resource-group-scope ones below are live.
 resource "azurerm_role_assignment" "pipeline_blob_data" {
   for_each = local.blob_data
 
@@ -357,77 +344,14 @@ resource "azurerm_role_assignment" "pipeline_key_vault" {
 }
 
 # ---------------------------------------------------------------------
-# The owner's data roles (stage 08c, owner 2026-10-10). Until now each
-# tier-1 module granted them to "whoever runs Terraform"; those modules now
-# drop them from their state (removed, destroy = false) and this root adopts
-# the same assignments, unchanged in Azure (import blocks below). Same scopes
-# as the pipeline identities. Stage 08g replaces them with PIM-eligible
-# roles (below) and a standing role on tier-0 state only.
-# ---------------------------------------------------------------------
-
-locals {
-  # The existing assignments' IDs (role assignment names are GUIDs), by
-  # scope key - so the import changes nothing in Azure.
-  owner_assignment_ids = {
-    "state-ncus-tfstate"     = "00000000-0000-0000-0000-000000000021"
-    "state-ncus-tfstate-wus" = "00000000-0000-0000-0000-000000000022"
-    "state-ncus-tfstate-cnc" = "00000000-0000-0000-0000-000000000023"
-    "state-wus-tfstate"      = "00000000-0000-0000-0000-000000000024"
-    "state-wus-tfstate-wus"  = "00000000-0000-0000-0000-000000000025"
-    "state-wus-tfstate-cnc"  = "00000000-0000-0000-0000-000000000026"
-    "state-cnc-tfstate"      = "00000000-0000-0000-0000-000000000027"
-    "state-cnc-tfstate-wus"  = "00000000-0000-0000-0000-000000000028"
-    "state-cnc-tfstate-cnc"  = "00000000-0000-0000-0000-000000000029"
-    "evidence-wus"           = "00000000-0000-0000-0000-000000000030"
-    "evidence-cnc"           = "00000000-0000-0000-0000-000000000031"
-    "flowlogs-dev"           = "00000000-0000-0000-0000-000000000032"
-    "flowlogs-test"          = "00000000-0000-0000-0000-000000000033"
-    "flowlogs-prod"          = "00000000-0000-0000-0000-000000000034"
-    "flowlogs-prod-dr"       = "00000000-0000-0000-0000-000000000035"
-    "kv-dev"                 = "00000000-0000-0000-0000-000000000036"
-    "kv-test"                = "00000000-0000-0000-0000-000000000037"
-    "kv-prod"                = "00000000-0000-0000-0000-000000000038"
-    "kv-prod-dr"             = "00000000-0000-0000-0000-000000000039"
-  }
-}
-
-resource "azurerm_role_assignment" "owner_blob_data" {
-  for_each = local.data_scopes
-
-  scope                = each.value
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = data.azurerm_client_config.current.object_id
-}
-
-resource "azurerm_role_assignment" "owner_key_vault" {
-  for_each = local.key_vaults
-
-  scope                = each.value
-  role_definition_name = "Key Vault Secrets Officer"
-  principal_id         = data.azurerm_client_config.current.object_id
-}
-
-import {
-  for_each = local.data_scopes
-  to       = azurerm_role_assignment.owner_blob_data[each.key]
-  id       = "${each.value}/providers/Microsoft.Authorization/roleAssignments/${local.owner_assignment_ids[each.key]}"
-}
-
-import {
-  for_each = local.key_vaults
-  to       = azurerm_role_assignment.owner_key_vault[each.key]
-  id       = "${each.value}/providers/Microsoft.Authorization/roleAssignments/${local.owner_assignment_ids[each.key]}"
-}
-
-# ---------------------------------------------------------------------
 # The owner's data roles become just-in-time (stage 08g, owner 2026-10-11):
 # Privileged Identity Management (PIM) ELIGIBLE assignments. The owner holds
 # no standing access to tier-1 state, evidence, flow logs or secrets; when
 # needed (break-glass, an investigation, runOnPc) they activate the role in
 # the Azure portal for at most 4 hours, giving a reason and passing
 # multi-factor authentication. Activation, reason and expiry are recorded in
-# the Microsoft Entra audit log. The standing assignments above are removed
-# by stage 08g PR C, once these are live.
+# the Microsoft Entra audit log. They replace the standing assignments the
+# owner held until stage 08g (adopted from tier 1 in stage 08c).
 #
 # Resource-group scope: an activation ends by deleting a role assignment,
 # which a CanNotDelete lock on the storage account would refuse (see "Tier-0
@@ -447,8 +371,8 @@ locals {
     vault = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/b86a8fe4-44ce-4948-aee5-eccb2c155cd7" # Key Vault Secrets Officer
   }
 
-  # Where the owner's standing data roles live today (data_scopes and
-  # key_vaults), by resource group.
+  # Every resource group holding state, evidence, flow-log storage or a
+  # Key Vault - where the owner's standing data roles were until stage 08g.
   blob_resource_groups = [
     "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",                 # state
     "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",                                    # compliance evidence
@@ -477,12 +401,18 @@ resource "azurerm_role_management_policy" "owner_eligible" {
   }
 
   # Permanent eligibility. Standing (active) assignments come from
-  # Terraform role assignments, never from PIM.
+  # Terraform role assignments (which don't go through PIM), never from
+  # PIM: an active assignment made through PIM must expire, within 180
+  # days - Microsoft's default, kept (owner, 2026-10-11). The provider
+  # only sends expiration_required when it sees it change, so on a new
+  # policy `false` is never sent (PR #96 asked for false and Azure kept
+  # true); a change of this value needs checking in the next plan.
   eligible_assignment_rules {
     expiration_required = false
   }
   active_assignment_rules {
-    expiration_required = false
+    expiration_required = true
+    expire_after        = "P180D"
   }
 }
 
