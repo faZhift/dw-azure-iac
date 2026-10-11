@@ -18,7 +18,6 @@ terraform {
   }
 }
 
-data "azurerm_client_config" "current" {}
 
 resource "azurerm_resource_group" "evidence" {
   name     = "rg-${var.workload_name}-evidence-${var.location_short}"
@@ -113,13 +112,22 @@ resource "azurerm_storage_container" "evidence" {
   }
 }
 
-# Lets whoever runs Terraform (the owner; the pipeline runs as the
-# owner) upload snapshots and sign auditor links. A user-delegation link
-# can never grant more than its signer holds, and links are read-only.
-resource "azurerm_role_assignment" "evidence_blob_contributor" {
-  scope                = azurerm_storage_container.evidence.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = data.azurerm_client_config.current.object_id
+# Uploading snapshots and signing auditor links needs Storage Blob Data
+# Contributor on the container - granted in tier 0 to the pipeline
+# identities and the owner. A user-delegation link can never grant more than
+# its signer holds, and links are read-only.
+# Stage 08c (owner, 2026-10-10): tier-1 code no longer grants data roles to
+# "whoever runs Terraform" - that was the owner while the pipeline ran as the
+# owner, and would become the pipeline identity granting itself. The
+# pipeline identities' roles AND the owner's existing ones are defined in
+# terraform/shared/identity (tier 0). destroy = false: only Terraform's
+# record is dropped here; the assignment stays in Azure, adopted by tier 0.
+removed {
+  from = azurerm_role_assignment.evidence_blob_contributor
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # Who read, wrote or tried to delete evidence. StorageRead is the point
@@ -147,5 +155,5 @@ resource "azurerm_management_lock" "evidence" {
   lock_level = "CanNotDelete"
   notes      = "Compliance evidence. Lift only by PR (storage_delete_locks = false in this region's shared root)."
 
-  depends_on = [azurerm_storage_container.evidence, azurerm_role_assignment.evidence_blob_contributor, azurerm_monitor_diagnostic_setting.evidence_blobs]
+  depends_on = [azurerm_storage_container.evidence, azurerm_monitor_diagnostic_setting.evidence_blobs]
 }

@@ -14,27 +14,20 @@ terraform {
     azapi = {
       source = "Azure/azapi"
     }
-    # Runs scripts/admin-ip.ps1 to find this machine's public IP.
-    external = {
-      source = "hashicorp/external"
-    }
   }
 }
 
-# Whoever is running Terraform right now - you locally, or the pipeline,
-# which runs as you via `az login`. Becomes the server's Entra admin.
+# Only for the tenant ID (the same for every identity in ETSU's tenant).
+# The server's admin is NOT "whoever runs Terraform" any more (stage 08c):
+# it's the group var.sql_admin_group_object_id.
 data "azurerm_client_config" "current" {}
 
-# This machine's public IP address, for the `allow-admin-pc` firewall
-# rule. Looked up on every plan, locally and in the pipeline (the agent
-# is your PC, so it's the same address), so the rule follows your home IP
-# when it changes. scripts/admin-ip.ps1 asks three independent services
-# (ipify, Amazon, Cloudflare) and, if all three are down, falls back to
-# the last address it successfully found - so no single outside website
-# can block a plan, including a Disaster Recovery one. Windows only (the
-# agent and your PC both are).
-data "external" "admin_ip" {
-  program = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "${path.module}/scripts/admin-ip.ps1"]
+locals {
+  # The owner's SQL access from home (owner, 2026-10-10): the address comes
+  # from the Library secret ADMIN_IP_ADDRESS, not from looking up the agent's
+  # own address - pipeline agents are Azure VMs with a new address on every
+  # run. "" or "none" = no rule at all, so no standing network path to SQL.
+  admin_ip_rule = nonsensitive(!contains(["", "none"], lower(trimspace(var.admin_ip_address))))
 }
 
 resource "azurerm_mssql_server" "this" {
@@ -57,11 +50,14 @@ resource "azurerm_mssql_server" "this" {
   public_network_access_enabled = true
 
   # Entra-only: no SQL logins or passwords exist on this server at all.
-  # login_username is just the admin's display name inside SQL; object_id
-  # is what actually identifies the admin (you).
+  # The admin is a GROUP, grp-iaclab-sql-admins (owner, 2026-10-10;
+  # defined in terraform/shared/identity): admin rights come from membership (the
+  # owner and the pipeline identities), not from whoever ran Terraform last.
+  # login_username is the group's display name inside SQL; object_id is what
+  # actually identifies it.
   azuread_administrator {
-    login_username              = var.admin_login_label
-    object_id                   = data.azurerm_client_config.current.object_id
+    login_username              = var.sql_admin_group_name
+    object_id                   = var.sql_admin_group_object_id
     tenant_id                   = data.azurerm_client_config.current.tenant_id
     azuread_authentication_only = true
   }
@@ -216,10 +212,18 @@ locals {
 # ---------------------------------------------------------------------
 
 resource "azurerm_mssql_firewall_rule" "admin_pc" {
+  count = local.admin_ip_rule ? 1 : 0
+
   name             = "allow-admin-pc"
   server_id        = azurerm_mssql_server.this.id
-  start_ip_address = data.external.admin_ip.result.ip
-  end_ip_address   = data.external.admin_ip.result.ip
+  start_ip_address = trimspace(var.admin_ip_address)
+  end_ip_address   = trimspace(var.admin_ip_address)
+}
+
+# The rule existed before it had a count (stage 05); re-label, don't recreate.
+moved {
+  from = azurerm_mssql_firewall_rule.admin_pc
+  to   = azurerm_mssql_firewall_rule.admin_pc[0]
 }
 
 # Traffic from subnet-app arrives over the Microsoft.Sql service endpoint

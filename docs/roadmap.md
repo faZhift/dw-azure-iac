@@ -80,7 +80,7 @@ unavailable in North Central US for this subscription (see stage 05).
 |---|---|---|
 | Server | `sql-iaclab-<env>-wus`, Entra-only (admin label `sqladmin-iaclab`), TLS 1.2 | same |
 | Database | `sqldb-iaclab-<env>` (renamed from `...-<env>-wus` in stage 06a - no region, so a restored copy keeps the same name), **free offer** (serverless, 0.5-1 vCore, pauses after 60 idle minutes (Azure allows no other value here), pauses instead of billing when the allowance runs out), created with the `azapi` provider | `sqldb-iaclab-prod-wus`, **Basic**, 2 GB, **geo-redundant backups**, 7 days |
-| Network | SQL firewall: `allow-admin-pc` (your IP, looked up each plan) and `allow-subnet-app` (service endpoint) | same **until stage 07**, when prod gets a private endpoint |
+| Network | SQL firewall: `allow-admin-pc` (the owner's IP from the Library secret `ADMIN_IP_ADDRESS`, `none` = no rule - stage 08c; it was looked up each plan until then) and `allow-subnet-app` (service endpoint) | same **until stage 07**, when prod gets a private endpoint |
 | Other | `sql-connection-string` in Key Vault (no password), auditing to Log Analytics | same |
 | Cost | $0 | about $5/month |
 
@@ -388,10 +388,11 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 |---|---|---|
 | 08a | Pools, idle: per region `rg-iaclab-cicd-<r>`, `id-iaclab-pipeline-<r>`, `mdp-iaclab-cicd-<r>` (module `agent-pool`); one Dev Center + project in Canada Central (`dc-`/`dcp-iaclab-cicd-cnc`) for both pools - **Dev Center isn't offered in West US** (PR #87's West US apply failed on it, 2026-10-10; the Canada Central pool deployed and proved the ARM64 image); Dev Center and pool logs to the platform workspace | Canada Central ✅ (PR #87); West US with 08b |
 | 08b | **Tier 0** (owner, 2026-10-09): new root `terraform/shared/identity` holding the identities' permissions - Contributor, Resource Policy Contributor, custom `role-iaclab-pipeline-locks`, Role Based Access Control Administrator with a condition (only Storage Blob Data Contributor, never to a pipeline identity, for create AND delete), and the owner's exact data scopes (9 state containers, 2 evidence containers, 4 flow-log accounts, 4 Key Vaults). Its stages run only on the PC agent as the owner (separation of duties) | in progress |
-| 08c | "Who is who": `azurerm_client_config` stops meaning "the owner" - SQL admin group, PIM-eligible owner roles, `ADMIN_IP_ADDRESS`; runbook for creating the group | planned |
+| 08c | "Who is who": `azurerm_client_config` stops meaning "the owner" in tier-1 code. Every SQL server's Entra admin becomes the group `grp-iaclab-sql-admins` (owner + both pipeline identities; defined in tier 0 with the `azuread` provider, PR #89, because tier 0 runs as the owner, who may create security groups); the SQL firewall's admin address comes from the Library secret `ADMIN_IP_ADDRESS` (`none` = no rule; the `external` IP lookup is gone); the tier-1 "whoever runs Terraform" role assignments leave tier-1 state (`removed`, `destroy = false`) and tier 0 adopts the owner's 19 (imports, nothing changes in Azure) | in progress |
 | 08d | Pipeline ported to Linux (PowerShell 7 steps), pinned + SHA-256-verified toolchain (Terraform, Checkov, Azure CLI, PowerShell 7) installed per agent, `az login --identity`; switch to the pools; PC agent becomes break-glass | planned |
 | 08e | **Golden image** (owner, 2026-10-09): bake the toolchain into our own Azure Compute Gallery image with Packer, rebuilt on a schedule and by PR, so agents boot ready (no install step) and every agent runs an image version that was scanned and approved. Needs a gallery (cents/month) and quota for the build VM | later |
 | 08f | VNet injection: pools run inside our network, so state, Key Vault and SQL can drop their public endpoints for private endpoints (with stage 07) | later |
+| 08g | Owner's standing data roles become **PIM-eligible** (activated for up to 4 hours with a reason and MFA), and the owner's `grp-iaclab-sql-admins` membership eligible through PIM for Groups - only after 08d, because until then the pipeline runs as the owner and needs them active | planned |
 
 ## C - Compliance program
 

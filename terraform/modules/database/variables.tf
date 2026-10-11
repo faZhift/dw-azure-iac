@@ -151,10 +151,31 @@ variable "backup_storage_redundancy" {
   }
 }
 
-variable "admin_login_label" {
-  description = "Display name of the Entra admin inside SQL. Only a label - the admin is identified by object ID (whoever runs Terraform)."
+variable "sql_admin_group_name" {
+  description = "Display name of the server's Microsoft Entra admin group inside SQL (a label; the group is identified by var.sql_admin_group_object_id)."
   type        = string
-  default     = "sqladmin-iaclab"
+  default     = "grp-iaclab-sql-admins"
+}
+
+variable "sql_admin_group_object_id" {
+  description = "Object ID of the Entra security group grp-iaclab-sql-admins (defined in terraform/shared/identity, tier 0; its output sql_admin_group_object_id), which becomes every SQL server's Entra admin."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.sql_admin_group_object_id))
+    error_message = "sql_admin_group_object_id must be the group's object ID (a GUID) - output sql_admin_group_object_id of terraform/shared/identity."
+  }
+}
+
+variable "admin_ip_address" {
+  description = "The owner's public IPv4 address for the allow-admin-pc SQL firewall rule (Library secret ADMIN_IP_ADDRESS). \"\" or \"none\" = no rule."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = contains(["", "none"], lower(trimspace(var.admin_ip_address))) || can(regex("^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$", trimspace(var.admin_ip_address)))
+    error_message = "admin_ip_address must be an IPv4 address, or none (no SQL firewall rule for the owner). If it reads $(ADMIN_IP_ADDRESS), the secret is missing from the Library variable group vg-iaclab-contacts - see docs/01-cicd-setup.md, Step 8."
+  }
 }
 
 variable "connection_address" {

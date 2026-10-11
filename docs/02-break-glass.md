@@ -29,9 +29,9 @@ Two dependencies are **outside these three regions**:
   live there, so a geo-restore needs it.
 - **Azure DevOps**, your **PC** (it runs the only pipeline agent) and the
   internet services the pipeline uses. Terraform's provider downloads
-  are cached on the agent. The admin-IP lookup falls back across three
-  services and then a saved address (see
-  `terraform/modules/database/scripts/admin-ip.ps1`).
+  are cached on the agent. The SQL firewall's admin address comes from
+  the Library secret `ADMIN_IP_ADDRESS` (stage 08c), so no outside
+  IP-lookup service is involved any more.
 
 ## West US is down: fail over to Canada Central
 
@@ -192,12 +192,13 @@ No PRs, no pipeline. Your local git clone and Azure itself are fine.
   so `main` matches what's deployed. The merge run's plan should show
   "No changes".
 
-## The admin-IP lookup
+## The SQL firewall's admin address
 
-Every plan with a SQL server needs this machine's public IP for the
-`allow-admin-pc` firewall rule. `admin-ip.ps1` tries `api.ipify.org`,
-then `checkip.amazonaws.com` (Amazon), then `icanhazip.com`
-(Cloudflare). If all three fail, it uses the last address it found,
-saved in `%LOCALAPPDATA%\iaclab\last-admin-ip.txt`. A plan only fails
-here if all three services are down **and** that machine has never
-successfully looked up its IP.
+Since stage 08c (2026-10-10) every plan with a SQL server takes the
+owner's address for the `allow-admin-pc` firewall rule from the Library
+secret `ADMIN_IP_ADDRESS` (`vg-iaclab-contacts`), passed as
+`TF_VAR_admin_ip_address`. `none` means no rule. For a local plan, set
+`$env:TF_VAR_admin_ip_address = 'none'` (or your address) first. (Before,
+the PC agent looked up its own address through three outside services;
+pipeline agents in Azure have a different address on every run, so that
+stopped meaning "the owner's PC".)

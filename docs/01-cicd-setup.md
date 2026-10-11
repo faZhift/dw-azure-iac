@@ -240,23 +240,32 @@ just re-running the pipeline.
    (terraform/shared/subscription)`. Leave **"Link secrets from an Azure
    key vault"** off: a vault lives in one region, and the
    subscription-wide root must keep working when any region is down.
-   Add two variables, each marked **secret** (the padlock):
+   Add three variables, each marked **secret** (the padlock):
    - **`OWNER_ALERT_EMAILS`**: every alert's recipients (budget, security
      changes, log alerts, Defender for Cloud) as plain text, separated by
      commas: e.g. `you@example.com` or `a@example.com, b@example.com`
      (no brackets or quotes needed; Terraform validates each address);
    - **`SECURITY_CONTACT_PHONE`**: the number Microsoft's security team
      calls about a confirmed compromise, in international (E.164)
-     format, e.g. `+14235550100` (Terraform rejects any other format).
+     format, e.g. `+14235550100` (Terraform rejects any other format);
+   - **`ADMIN_IP_ADDRESS`** (stage 08c, owner 2026-10-10): your public
+     IPv4 address for the SQL firewall rule `allow-admin-pc`, or
+     **`none`** for no rule at all (no network path to SQL from outside
+     Azure - the safest default; set your IP only while you need SQL
+     access, then set it back). Find your address at
+     `https://api.ipify.org`. When your home IP changes, update it here
+     and run the pipeline.
 
    Leave pipeline permissions closed (not "all pipelines"): the first run
    that uses the group stops with **"This pipeline needs permission to
    access a resource"** - click **View → Permit**. Under **Security**,
-   check that only the owner holds the Administrator role. Only the
-   Shared Subscription stages link this group, so no other stage ever
-   receives these values; secret variables are masked in every log, and
-   Terraform marks both inputs `sensitive`, so plans show
-   `(sensitive value)`. Why a group, not values in the repo or pipeline
+   check that only the owner holds the Administrator role. The Shared
+   Subscription stages and the environment stages (dev, test, prod,
+   prod-dr) link this group, and each maps only the variables it uses
+   into its steps (the subscription stages: the two contacts; the
+   environment stages: `ADMIN_IP_ADDRESS`); secret variables are masked in
+   every log, and Terraform marks every one of these inputs `sensitive`,
+   so plans show `(sensitive value)`. Why a group, not values in the repo or pipeline
    variables: one permissioned, audited place for configuration, the
    same pattern as the prod secrets group below.
 5. **Create the prod secrets variable group** (roadmap R2): **Pipelines →

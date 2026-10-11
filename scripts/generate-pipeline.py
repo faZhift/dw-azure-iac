@@ -258,6 +258,10 @@ def first(flagname, shared_sid):
 # ---- never reach a step unless mapped into env: by name; Terraform reads
 # ---- them as sensitive TF_VAR_* inputs, so plans show (sensitive value).
 CONTACTS_GROUP = 'vg-iaclab-contacts'
+# Stage 08c (owner, 2026-10-10): the environment stages read only
+# ADMIN_IP_ADDRESS from the group - the owner's IP for the SQL firewall
+# ("none" = no rule) - instead of looking up the agent's own address.
+ADMIN_ENV = {'TF_VAR_admin_ip_address': '$(ADMIN_IP_ADDRESS)'}
 CONTACTS_ENV = {
     'TF_VAR_owner_alert_emails': '$(OWNER_ALERT_EMAILS)',
     'TF_VAR_security_contact_phone': '$(SECURITY_CONTACT_PHONE)',
@@ -913,12 +917,12 @@ out += f'''
 out += plan_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate',
                   ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind, home='wus')
 out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus')
-out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind, home='wus')
-out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind, home='wus')
-out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus')
-out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus')
-out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True)
-out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True)
+out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 
 # Canada Central chain (always in the YAML)
 out += '''
@@ -954,6 +958,7 @@ out += '''
       condition: and(''' + cnc_first + f''', or(ne({flag('wus')}, 'true'), {PR}, and(eq(dependencies.PlanTest.result, 'Succeeded'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'))))
     variables:
       - group: ''' + SECRETS_GROUP + '''
+      - group: ''' + CONTACTS_GROUP + '''
     pool:
       name: "local-pc"
     jobs:
@@ -972,11 +977,12 @@ out += '''
             displayName: "terraform init + plan (prod dr)"
             env:
               TF_VAR_prod_secret_values: $(prodSecretValues)
+              TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 ''' + lock_check('prodDrDir', '  ') + drift_list('prodDrDir', '  ') + '''
           - publish: "$(prodDrDir)/tfplan"
             artifact: tfplan-ProdDR
 '''
-out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK, home='cnc', secrets=True)
+out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK, home='cnc', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 
 # SQL alias chain (always in the YAML, including DR-only runs)
 out += '''

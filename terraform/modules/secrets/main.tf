@@ -44,14 +44,20 @@ resource "azurerm_key_vault" "this" {
 }
 
 # Being subscription Owner lets you manage the vault (the control plane)
-# but NOT read or write the secrets inside it (the data plane). This
-# grants the data-plane role. Azure requires role assignment names to be
-# GUIDs (Globally Unique Identifiers), so Terraform generates one - the
-# one unavoidably random name in this stage.
-resource "azurerm_role_assignment" "secrets_officer" {
-  scope                = azurerm_key_vault.this.id
-  role_definition_name = "Key Vault Secrets Officer"
-  principal_id         = data.azurerm_client_config.current.object_id
+# but NOT read or write the secrets inside it (the data plane). That
+# data-plane role (Key Vault Secrets Officer) is granted in tier 0.
+# Stage 08c (owner, 2026-10-10): tier-1 code no longer grants data roles to
+# "whoever runs Terraform" - that was the owner while the pipeline ran as the
+# owner, and would become the pipeline identity granting itself. The
+# pipeline identities' roles AND the owner's existing ones are defined in
+# terraform/shared/identity (tier 0). destroy = false: only Terraform's
+# record is dropped here; the assignment stays in Azure, adopted by tier 0.
+removed {
+  from = azurerm_role_assignment.secrets_officer
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # Application secrets (roadmap R2: the DR region must resume with NO
@@ -73,8 +79,8 @@ resource "azurerm_key_vault_secret" "declared" {
   value_wo_version = each.value.version
   content_type     = each.value.description
 
-  # The data-plane role must exist first (matters on a fresh build).
-  depends_on = [azurerm_role_assignment.secrets_officer]
+  # The data-plane role must already exist: on a fresh build, apply
+  # terraform/shared/identity (tier 0) for the new vault first.
 }
 
 resource "azurerm_monitor_diagnostic_setting" "key_vault" {

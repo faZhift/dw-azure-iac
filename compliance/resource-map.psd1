@@ -25,7 +25,7 @@
         @{ Type = 'azurerm_mssql_server';                         Controls = @('IA-2', 'SC-8', 'AC-3');   Note = 'Entra-only authentication, TLS 1.2' }
         @{ Type = 'azurerm_mssql_database';                       Controls = @('CP-9', 'SC-28', 'CP-10'); Note = 'Backups, TDE, geo-restore / copy for DR' }
         @{ Type = 'azapi_resource';                               Controls = @('CP-9', 'SC-28', 'AU-6');  Note = 'Free-offer databases (dev, test); the security-changes activity-log alert (AU-6)' }
-        @{ Type = 'azurerm_mssql_firewall_rule';                  Controls = @('SC-7');                   Note = 'Admin IP only' }
+        @{ Type = 'azurerm_mssql_firewall_rule';                  Controls = @('SC-7');                   Note = 'The owner''s IP from a Library secret only while set (none = no rule, stage 08c)' }
         @{ Type = 'azurerm_mssql_virtual_network_rule';           Controls = @('SC-7');                   Note = 'App subnet only' }
         @{ Type = 'azurerm_mssql_server_extended_auditing_policy'; Controls = @('AU-2', 'AU-12');         Note = 'Server-wide audit of logins and queries' }
         @{ Type = 'azurerm_mssql_server_microsoft_support_auditing_policy'; Controls = @('AU-2', 'SA-9'); Note = 'Audits Microsoft support engineers'' actions' }
