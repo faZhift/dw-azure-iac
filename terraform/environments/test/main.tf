@@ -11,14 +11,6 @@ terraform {
       source  = "Azure/azapi"
       version = "~> 2.0"
     }
-    # No longer used (stage 08c: the SQL admin IP comes from ADMIN_IP_ADDRESS).
-    # Kept one more release because this root's state still holds the old
-    # data.external.admin_ip entry, and Terraform needs the provider to drop
-    # it. Remove in stage 08d, after one apply has cleared it.
-    external = {
-      source  = "hashicorp/external"
-      version = "~> 2.3"
-    }
   }
 }
 

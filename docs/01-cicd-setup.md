@@ -346,6 +346,63 @@ no overlap to resolve. The runs were harmless (every Apply reported
 0 added, 0 changed, 0 destroyed), just noisy — and each one asked for a
 prod approval.
 
+## Step 10 — Pipeline agents: Managed DevOps Pools (stage 08d)
+
+Since stage 08d the pipeline no longer depends on this PC day to day. Its
+stages run on **Managed DevOps Pools**: Azure virtual machines (Ubuntu
+24.04, ARM64) that exist only while a job runs, one pool per region
+(`mdp-iaclab-cicd-wus`, `mdp-iaclab-cicd-cnc`, defined in the tier-0 roots
+`terraform/shared/cicd-<region>`).
+
+| Stages | Where they run | Signed in as |
+|---|---|---|
+| West US chain (shared/wus, dev, test, prod) | West US's pool | `id-iaclab-pipeline-wus` |
+| Canada Central chain (shared/cnc, prod-dr) | Canada Central's pool | `id-iaclab-pipeline-cnc` |
+| Region-less (Validate, Detect Changes, shared/state, subscription, sqlalias, Publish Evidence, Drift Report) | West US's pool; Canada Central's on a **DR only** run | that pool's identity |
+| **Tier 0** (shared/identity, shared/cicd-wus, shared/cicd-cnc) | **This PC** (`local-pc`), always | **the owner** |
+
+Each job on a pool starts with two steps (skipped on the PC):
+
+1. **Install the pinned toolchain** (`scripts/toolchain/install-toolchain.sh`):
+   Terraform, PowerShell 7, the Azure CLI and Checkov at the versions in
+   `scripts/toolchain/versions.env`. Every download is checked against the
+   SHA-256 written there, and the Azure CLI and Checkov install only the
+   packages and hashes listed in `scripts/toolchain/requirements-*.txt`
+   (pip's `--require-hashes` mode): a swapped or tampered file fails the
+   job instead of running. No `sudo`, no system packages. A stateful agent
+   reuses what it installed for up to 4 hours. (Stage 08e bakes all of
+   this into our own image.)
+2. **Sign in as the pipeline identity**: `az login --identity` with that
+   pool's identity, and `ARM_USE_MSI` so Terraform signs in the same way.
+   No secret exists anywhere: the identity is attached to the pool's VMs.
+
+**When this PC is off** (owner, 2026-10-11): tier 0 that is only being
+*checked* - the nightly drift run, a pipeline-file change, a "run all" -
+is skipped with a warning ("Tier 0 not checked in this run: the owner's PC
+agent is offline"), so the rest of the run isn't held up. A pull request
+that changes tier-0 code still runs its tier-0 stages, and they wait for
+this PC: changing who can do what needs the owner at this machine. Detect
+Changes asks Azure DevOps whether the agent is online (read-only, with
+the run's own token); if it can't tell, nothing is skipped.
+
+**First run on a pool:** Azure DevOps asks the owner to allow the pipeline
+to use each pool. The run shows "This pipeline needs permission to access
+a resource"; select **View** → **Permit** (once per pool).
+
+**Break-glass:** the run parameter **"Break-glass: run every stage on the
+owner's PC agent"** sends every stage back here, signed in as the owner -
+for when neither pool can run, and for Disaster Recovery drills until
+stage 08f (the pools have no network path to SQL yet, so the drill's
+login checks fail on a pool with a message saying so). Start the agent
+first (`C:\azagent\run-clean.cmd`).
+
+**Changing a tool version:** a PR changing `scripts/toolchain/versions.env`
+(version and SHA-256, taken from the vendor's published checksums - never
+from a file you downloaded) or regenerating a requirements file
+(`uv pip compile --universal --python-version 3.12 --generate-hashes`).
+The pipeline's `terraformVersion` and `checkovVersion` are generated from
+`versions.env`, so the PC must match: see "Upgrading Terraform".
+
 ## Making changes, day to day
 
 With the branch policy in place, every change follows this path:
@@ -695,10 +752,11 @@ deliberately not scripted, same reasoning as the approval gate itself.
 
 ## Upgrading Terraform
 
-The pipeline runs whatever `terraform.exe` is first on the PC's PATH
-(installed with winget), and **Validate fails the whole run** if that
-isn't the version in the pipeline variable `terraformVersion` (top of
-`azure-pipelines.yml`). The version only changes on purpose: a newer
+The pools install the Terraform version in
+`scripts/toolchain/versions.env` (stage 08d); the PC runs whatever
+`terraform.exe` is first on its PATH (installed with winget). **Validate
+fails the whole run** if the agent's Terraform isn't the version in the
+pipeline variable `terraformVersion` (generated from `versions.env`). The version only changes on purpose: a newer
 Terraform writes its version into every state file it applies, and
 older versions may then refuse that state.
 
@@ -717,9 +775,11 @@ older versions may then refuse that state.
    the package folder to the user PATH instead, so until a restart the
    agent found no `terraform` at all. Check with `where terraform` in a
    fresh `cmd` window.
-3. From here until step 4 merges, every run fails at Validate - by
-   design. Open a PR changing `terraformVersion`; its dry run passes
-   once the PC matches.
+3. Open a PR changing `TERRAFORM_VERSION` and `TERRAFORM_SHA256` in
+   `scripts/toolchain/versions.env` (the hash for `linux_arm64` from
+   HashiCorp's `SHA256SUMS` file), regenerate the pipeline, and re-lock the
+   providers if needed. Until the PC matches, its tier-0 runs fail at
+   Validate - by design.
 4. Merge. The pipeline file changed, so every chain plans with the new
    version; expect "No changes" everywhere (no approvals needed).
 

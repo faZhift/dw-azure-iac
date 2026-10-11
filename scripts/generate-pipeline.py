@@ -57,6 +57,108 @@ def init_cmd(key, ind, home=None):
             f'-backend-config="storage_account_name={sa}" '
             f'-backend-config="container_name={c}" -backend-config="key={key}"')
 
+# ---- Stage 08d part B: where each job runs. The Managed DevOps Pools
+# ---- (one per region, terraform/shared/cicd-<r>, tier 0) run every stage
+# ---- except tier 0, which stays on the owner's PC agent (local-pc), signed
+# ---- in as the owner: the pipeline identity may not change its own
+# ---- permissions, runners or identity (separation of duties). Each pool's
+# ---- VMs carry only their own region's identity, so a job signs in as the
+# ---- identity of the pool it runs on - the pairs below.
+SUBSCRIPTION_GUID = '00000000-0000-0000-0000-000000000000'
+POOLS = {  # region: (Azure DevOps pool, the pipeline identity's client ID)
+    'wus': ('mdp-iaclab-cicd-wus', '00000000-0000-0000-0000-000000000008'),
+    'cnc': ('mdp-iaclab-cicd-cnc', '00000000-0000-0000-0000-000000000007'),
+}
+TIER0 = ('SharedIdentity', 'SharedCicdWus', 'SharedCicdCnc')
+TIER0_ROOTS = ('shared-identity', 'shared-cicd-wus', 'shared-cicd-cnc')
+
+
+def where_for(sid, home):
+    """'tier0' (owner's PC only), 'wus' / 'cnc' (that region's pool), or
+    'any' (region-less roots: West US's pool, Canada Central's on a DR-only
+    run, when West US is down)."""
+    return 'tier0' if sid in TIER0 else (home or 'any')
+
+
+def _if_pool(ind, where, key, pc_value, value_of, pc_extra=''):
+    """A ${{ if }} block choosing a value by where the job runs: the PC
+    when the break-glass parameter runOnPc is ticked (or pc_extra holds),
+    else the region's pool."""
+    pc_cond = f"or(parameters.runOnPc, {pc_extra})" if pc_extra else 'parameters.runOnPc'
+    out = [f'{ind}${{{{ if {pc_cond} }}}}:', f'{ind}  {key}: {pc_value}']
+    if where == 'any':
+        out += [f'{ind}${{{{ elseif parameters.drOnly }}}}:', f'{ind}  {key}: {value_of("cnc")}',
+                f'{ind}${{{{ else }}}}:', f'{ind}  {key}: {value_of("wus")}']
+    else:
+        out += [f'{ind}${{{{ else }}}}:', f'{ind}  {key}: {value_of(where)}']
+    return '\n'.join(out)
+
+
+def _client_id(ind, where):
+    # The sign-in step runs only on Linux (a pool), so there is no PC case:
+    # just the region's identity.
+    if where != 'any':
+        return f'{ind}PIPELINE_CLIENT_ID: {POOLS[where][1]}'
+    return '\n'.join([f'{ind}${{{{ if parameters.drOnly }}}}:', f'{ind}  PIPELINE_CLIENT_ID: {POOLS["cnc"][1]}',
+                      f'{ind}${{{{ else }}}}:', f'{ind}  PIPELINE_CLIENT_ID: {POOLS["wus"][1]}'])
+
+
+def pool_block(ind, where, pc_extra=''):
+    if where == 'tier0':
+        return f'{ind}pool:\n{ind}  name: "local-pc"'
+    return f'{ind}pool:\n' + _if_pool(ind + '  ', where, 'name', '"local-pc"', lambda r: f'"{POOLS[r][0]}"', pc_extra)
+
+
+def agent_setup(ind, where, login=True):
+    """The first steps of every job that may run on a pool (Linux only -
+    skipped on the PC, which has its own tools and is signed in as the
+    owner): install the pinned toolchain, then sign in as the pool's
+    managed identity, for the Azure CLI and for Terraform (ARM_USE_MSI)."""
+    if where == 'tier0':
+        return ''
+    linux = "eq(variables['Agent.OS'], 'Linux')"
+    steps = f'''{ind}- bash: bash scripts/toolchain/install-toolchain.sh
+{ind}  displayName: "Install the pinned toolchain (pools only)"
+{ind}  condition: and(succeeded(), {linux})
+'''
+    if login:
+        steps += f'''{ind}- bash: |
+{ind}    set -euo pipefail
+{ind}    az login --identity --client-id "$PIPELINE_CLIENT_ID" --output none
+{ind}    az account set --subscription "{SUBSCRIPTION_GUID}"
+{ind}    tenant=$(az account show --query tenantId --output tsv)
+{ind}    # Terraform (providers and state backend) signs in as the same
+{ind}    # managed identity; these become environment variables of the
+{ind}    # job's later steps.
+{ind}    echo "##vso[task.setvariable variable=ARM_USE_MSI]true"
+{ind}    echo "##vso[task.setvariable variable=ARM_CLIENT_ID]$PIPELINE_CLIENT_ID"
+{ind}    echo "##vso[task.setvariable variable=ARM_SUBSCRIPTION_ID]{SUBSCRIPTION_GUID}"
+{ind}    echo "##vso[task.setvariable variable=ARM_TENANT_ID]$tenant"
+{ind}    echo "Signed in as the pipeline identity, client ID $PIPELINE_CLIENT_ID."
+{ind}  displayName: "Sign in as the pipeline identity (pools only)"
+{ind}  condition: and(succeeded(), {linux})
+{ind}  env:
+''' + _client_id(ind + '    ', where) + '\n'
+    return steps
+
+
+def toolchain_versions():
+    """scripts/toolchain/versions.env: the pinned toolchain the pools install
+    (stage 08d). The pipeline's terraformVersion and checkovVersion come
+    from it too, so the PC and the pools can't drift apart."""
+    import pathlib
+    env = {}
+    for line in (pathlib.Path('scripts/toolchain/versions.env').read_text(encoding='utf-8').splitlines()):
+        line = line.strip()
+        if line and not line.startswith('#'):
+            k, v = line.split('=', 1)
+            env[k] = v
+    return env
+
+
+VERSIONS = toolchain_versions()
+
+
 # Every root: (run-parameter name, directory variable, state key, home).
 ROOTS = [
     ('shared-state', 'sharedStateDir', 'bootstrap.tfstate', None),
@@ -72,6 +174,9 @@ ROOTS = [
     ('shared-cnc', 'sharedCncDir', 'shared-cnc.tfstate', 'cnc'),
     ('prod-dr', 'prodDrDir', 'prod-dr.tfstate', 'cnc'),
 ]
+
+
+UNLOCK_ON_PC = "in(parameters.unlockRoot, " + ', '.join(f"'{r}'" for r in TIER0_ROOTS) + ")"
 
 
 def release_lock_stage():
@@ -100,8 +205,8 @@ def release_lock_stage():
     - stage: ReleaseStaleLock
       displayName: "Release a stale state lock (${{{{ parameters.unlockRoot }}}})"
       dependsOn: []
-      pool:
-        name: "local-pc"
+      # Tier-0 roots' locks are released on the PC, as the owner.
+{pool_block('      ', 'any', UNLOCK_ON_PC)}
       jobs:
         - deployment: ForceUnlock
           environment: production
@@ -110,7 +215,7 @@ def release_lock_stage():
               deploy:
                 steps:
                   - checkout: self
-                  - pwsh: |
+{agent_setup('                  ', 'any')}                  - pwsh: |
                       if ($env:LOCK_ID -notmatch '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$') {{
                           Write-Host "##vso[task.logissue type=error]unlockLockId must be the lock ID (a GUID) from the 'Error acquiring the state lock' message."
                           exit 1
@@ -199,6 +304,7 @@ def drift_list(dirvar, ind):
 '''
 
 def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None, secrets=False, groups=()):
+    where = where_for(sid, home)
     groups = list(groups) + ([SECRETS_GROUP] if secrets else [])
     if secrets:
         env = {**(env or {}), **SECRETS_ENV}
@@ -212,12 +318,11 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}  dependsOn:
 {dep}
 {ind}  condition: {condition}{stage_groups(ind, groups)}
-{ind}  pool:
-{ind}    name: "local-pc"
+{pool_block(ind + '  ', where)}
 {ind}  jobs:
 {ind}    - job: TerraformPlan
 {ind}      steps:
-{(secrets_gather(ind + '        ') + chr(10)) if secrets else ''}{ind}        - pwsh: |
+{agent_setup(ind + '        ', where)}{(secrets_gather(ind + '        ') + chr(10)) if secrets else ''}{ind}        - pwsh: |
 {plan_script(dirvar, key, home, ind + '            ')}
 {ind}          name: plan
 {ind}          displayName: "terraform init + plan ({display.lower()})"{envblock}
@@ -227,6 +332,7 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 '''
 
 def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False, groups=()):
+    where = where_for(sid, home)
     groups = list(groups) + ([SECRETS_GROUP] if secrets else [])
     if secrets:
         env = {**(env or {}), **SECRETS_ENV}
@@ -245,8 +351,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}  # apply that skipped itself (nothing to change) counts as not
 {ind}  # succeeded - which silently skipped this apply in build 55.
 {ind}  condition: and(succeeded('Plan{sid}'), {DEPLOY}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true')){stage_groups(ind, groups)}
-{ind}  pool:
-{ind}    name: "local-pc"
+{pool_block(ind + '  ', where)}
 {ind}  jobs:
 {ind}    # Owner's rule: deleting a resource lock needs a manual verification,
 {ind}    # in every environment (even dev/test, which otherwise apply
@@ -274,7 +379,11 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}        runOnce:
 {ind}          deploy:
 {ind}            steps:
-{ind}              - download: current
+{ind}              # A deployment job doesn't check out the repository by
+{ind}              # default, and a pool may hand this job a fresh VM: the
+{ind}              # Terraform code must be the commit that was planned.
+{ind}              - checkout: self
+{agent_setup(ind + '              ', where)}{ind}              - download: current
 {ind}                artifact: tfplan-{sid}
 {(secrets_gather(ind + '              ') + chr(10)) if secrets else ''}{ind}              - pwsh: |
 {ind}                  {FAIL_FAST}
@@ -428,6 +537,7 @@ PROD_DR_CHECK = """
                         'failover' { $address = terraform output -raw sql_server_fqdn }
                         default    { Write-Host "dr_mode is '$mode' - no restored database to check."; exit 0 }
                     }
+                    if ($IsLinux) { Write-Host "##vso[task.logissue type=error]This check signs in to SQL, and the Managed DevOps Pools have no network path to it until stage 08f (VNet injection). Re-run with 'Break-glass: run every stage on the owner's PC agent' ticked."; exit 1 }
                     & "LOGIN" -Address $address -Database (terraform output -raw sql_database_name) -ExpectedServer (terraform output -raw sql_server_name)
                     exit $LASTEXITCODE
                   displayName: "Check the restored database is usable (drill / failover only)"
@@ -440,6 +550,7 @@ PROD_CHECK = """
                     Set-Location "$(prodDir)"
                     $drill = terraform output -raw failback_drill
                     if ($drill -eq 'off') { Write-Host "failback_drill is off - nothing to check."; exit 0 }
+                    if ($IsLinux) { Write-Host "##vso[task.logissue type=error]This check signs in to SQL, and the Managed DevOps Pools have no network path to it until stage 08f (VNet injection). Re-run with 'Break-glass: run every stage on the owner's PC agent' ticked."; exit 1 }
                     & "LOGIN" -Address (terraform output -raw sql_server_fqdn) -Database (terraform output -raw failback_drill_database_name) -ExpectedServer (terraform output -raw sql_server_name)
                     exit $LASTEXITCODE
                   displayName: "Check the failback drill's database is usable (failback drill only)"
@@ -598,6 +709,15 @@ parameters:
   # West US outage: run only Validate, Detect Changes, the Canada
   # Central chain (shared/cnc, prod-dr) and the SQL alias chain. Every
   # West US stage is left out of the run entirely.
+  # Break-glass (stage 08d): run every stage on the owner's PC agent
+  # (local-pc), signed in as the owner - for when neither Managed DevOps
+  # Pool can run (both regions' pools broken, quota gone), and for Disaster
+  # Recovery drills until stage 08f (the pools have no network path to SQL
+  # yet). Tier 0 always runs on the PC.
+  - name: runOnPc
+    displayName: "Break-glass: run every stage on the owner's PC agent"
+    type: boolean
+    default: false
   - name: drOnly
     displayName: "DR only: Canada Central + SQL alias chains (West US outage)"
     type: boolean
@@ -640,14 +760,15 @@ parameters:
 
 variables:
   # The ONE Terraform version this project runs. Validate fails if the
-  # agent's terraform.exe (whatever is first on the PC's PATH - installed
-  # with winget) is anything else. To upgrade: winget upgrade
-  # Hashicorp.Terraform on the PC, then a PR changing this value.
-  terraformVersion: "1.16.4"
+  # agent's terraform is anything else. Both versions come from
+  # scripts/toolchain/versions.env (stage 08d), which the pools install from
+  # (pinned, SHA-256 checked); on the PC: winget upgrade Hashicorp.Terraform.
+  # To upgrade: a PR changing versions.env (and its hashes), then the PC.
+  terraformVersion: "''' + VERSIONS['TERRAFORM_VERSION'] + r'''"
   # The ONE Checkov version the IaC security scan runs (roadmap C4, owner
   # 2026-10-06): pinned, from PyPI, chosen at least a week after release.
-  # To upgrade: a PR changing this value; the agent installs it once.
-  checkovVersion: "3.3.20"
+  # Pools install it hash-locked (scripts/toolchain/requirements-checkov.txt).
+  checkovVersion: "''' + VERSIONS['CHECKOV_VERSION'] + r'''"
   moduleDir: "terraform/modules"
   sharedStateDir: "terraform/shared/state"
   sharedSubscriptionDir: "terraform/shared/subscription"
@@ -678,17 +799,16 @@ stages:
   # Validate: the agent's Terraform version, then syntax and internal
   # consistency only, no Azure credentials, every root - so it passes even
   # while a region is down. Every plan waits for it, so a version
-  # mismatch stops the run before anything touches Azure. Runs on
-  # local-pc because this org has no Microsoft-hosted parallelism grant.
+  # mismatch stops the run before anything touches Azure. Runs on West
+  # US's pool (Canada Central's on a DR-only run), without signing in.
   # ---------------------------------------------------------------------
   - stage: Validate
     displayName: "Validate (fmt + validate, no Azure credentials)"
-    pool:
-      name: "local-pc"
+''' + pool_block('    ', 'any') + r'''
     jobs:
       - job: ValidateTerraform
         steps:
-          # A newer terraform.exe writes its version into every state file it
+''' + agent_setup('          ', 'any', login=False) + r'''          # A newer terraform.exe writes its version into every state file it
           # applies, and older versions may then refuse that state - so the
           # version only changes on purpose, through a PR.
           - pwsh: |
@@ -746,12 +866,14 @@ val += '''
           # external modules; BC_SKIP_MAPPING: no call to the vendor's API).
           - pwsh: |
               $version = '$(checkovVersion)'
-              $venv = Join-Path '$(Agent.ToolsDirectory)' "checkov-$version"
+              # On a pool: installed hash-locked by the toolchain step. On
+              # the PC: its own virtual environment, installed once.
+              $venv = $IsLinux ? (Join-Path '$(Agent.ToolsDirectory)' 'iaclab/checkov') : (Join-Path '$(Agent.ToolsDirectory)' "checkov-$version")
               # Run through the environment's own Python (python -m
               # checkov.main): the checkov.cmd launcher needs a .py file
               # association the agent doesn't have.
               $python = Join-Path $venv ($IsWindows ? 'Scripts/python.exe' : 'bin/python')
-              if (-not (Test-Path $python) -or -not (& $python -m pip show checkov 2>$null)) {
+              if ($IsWindows -and (-not (Test-Path $python) -or -not (& $python -m pip show checkov 2>$null))) {
                   if (Test-Path $venv) { Remove-Item -Recurse -Force $venv }
                   Write-Host "Installing Checkov $version (first run of this version on this agent)."
                   python -m venv $venv
@@ -780,7 +902,7 @@ val += r'''
         steps:
           - checkout: self
             fetchDepth: 0
-          - pwsh: |
+''' + agent_setup('          ', 'any', login=False) + r'''          - pwsh: |
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-Compliance.ps1"
               exit $LASTEXITCODE
             displayName: "Compliance completeness check"
@@ -804,18 +926,18 @@ DETECT = r'''
     dependsOn:
       - ${{ if ne(parameters.unlockRoot, 'none') }}:
           - ReleaseStaleLock
-    pool:
-      name: "local-pc"
+''' + pool_block('    ', 'any') + r'''
     jobs:
       - job: Detect
         steps:
           - checkout: self
             fetchDepth: 2
-          - pwsh: |
+''' + agent_setup('          ', 'any', login=False) + r'''          - pwsh: |
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
               $drift = '$(Build.Reason)' -eq 'Schedule'
               $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; cicdwus = $false; cicdcnc = $false; wus = $false; cnc = $false; sqlalias = $false }
+              $tier0Code = @{ identity = $false; cicdwus = $false; cicdcnc = $false }
 
               if ($drOnly) {
                   $flags.cnc = $true
@@ -839,7 +961,7 @@ DETECT = r'''
                       if ($f -like '*.md') { continue }                 # docs never deploy anything
                       if ($f -eq 'azure-pipelines.yml') { foreach ($k in @($flags.Keys)) { $flags[$k] = $true }; continue }
                       # The runners' module is used only by the tier-0 runner roots.
-                      if ($f -like 'terraform/modules/agent-pool/*')     { $flags.cicdwus = $true; $flags.cicdcnc = $true }
+                      if ($f -like 'terraform/modules/agent-pool/*')     { $flags.cicdwus = $true; $flags.cicdcnc = $true; $tier0Code.cicdwus = $true; $tier0Code.cicdcnc = $true }
                       elseif ($f -like 'terraform/modules/*')            { $flags.wus = $true; $flags.cnc = $true }
                       if ($f -like 'terraform/environments/dev/*')       { $flags.wus = $true }
                       if ($f -like 'terraform/environments/test/*')      { $flags.wus = $true }
@@ -849,9 +971,9 @@ DETECT = r'''
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
-                      if ($f -like 'terraform/shared/identity/*')        { $flags.identity = $true }
-                      if ($f -like 'terraform/shared/cicd-wus/*')        { $flags.cicdwus = $true }
-                      if ($f -like 'terraform/shared/cicd-cnc/*')        { $flags.cicdcnc = $true }
+                      if ($f -like 'terraform/shared/identity/*')        { $flags.identity = $true; $tier0Code.identity = $true }
+                      if ($f -like 'terraform/shared/cicd-wus/*')        { $flags.cicdwus = $true; $tier0Code.cicdwus = $true }
+                      if ($f -like 'terraform/shared/cicd-cnc/*')        { $flags.cicdcnc = $true; $tier0Code.cicdcnc = $true }
                       if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
                       if ($f -like 'terraform/shared/sqlalias/*')        { $flags.sqlalias = $true }
                   }
@@ -872,6 +994,32 @@ DETECT = r'''
                       default { Write-Host "##vso[task.logissue type=error]regions-down.txt: unknown region '$r' - use wus, cnc or ncus."; exit 1 }
                   }
                   Write-Host "##vso[task.logissue type=warning]regions-down.txt declares $r down: its chains are skipped in this run."
+              }
+
+              # Tier 0 runs only on the owner's PC agent (stage 08d). When the
+              # PC is offline, a tier-0 chain that is only being CHECKED - the
+              # nightly drift run, a pipeline-file change, runAll - is skipped
+              # with a warning instead of holding the whole run until the PC
+              # is back. A change to tier-0 CODE still runs, and waits for the
+              # PC: changing who can do what needs the owner at that machine.
+              # If the agent's status can't be read, nothing is skipped.
+              $tier0 = @('identity', 'cicdwus', 'cicdcnc') | Where-Object { $flags[$_] -and -not $tier0Code[$_] }
+              if ($tier0) {
+                  $online = $null
+                  try {
+                      $h = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+                      $pool = (Invoke-RestMethod -Headers $h -Uri '$(System.CollectionUri)_apis/distributedtask/pools?poolName=local-pc&api-version=7.1').value | Select-Object -First 1
+                      $agents = (Invoke-RestMethod -Headers $h -Uri ('$(System.CollectionUri)_apis/distributedtask/pools/{0}/agents?api-version=7.1' -f $pool.id)).value
+                      $online = [bool]($agents | Where-Object { $_.enabled -and $_.status -eq 'online' })
+                  } catch {
+                      Write-Host "##vso[task.logissue type=warning]Could not read whether the owner's PC agent is online ($($_.Exception.Message)) - tier 0 runs as usual and waits for it."
+                  }
+                  if ($online -eq $false) {
+                      foreach ($k in $tier0) {
+                          $flags[$k] = $false
+                          Write-Host "##vso[task.logissue type=warning]Tier 0 not checked in this run ($k): the owner's PC agent (local-pc) is offline. It runs next time the PC is on."
+                      }
+                  }
               }
 
               # Owner's rule: a PR that removes a resource lock needs a manual
@@ -903,6 +1051,8 @@ DETECT = r'''
               }
             name: flags
             displayName: "Decide which chains run"
+            env:
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
 
   # ---------------------------------------------------------------------
   # Pull requests that remove a resource lock wait here for the owner:
@@ -1041,12 +1191,11 @@ out += '''
     variables:
       - group: ''' + SECRETS_GROUP + '''
       - group: ''' + CONTACTS_GROUP + '''
-    pool:
-      name: "local-pc"
+''' + pool_block('    ', 'cnc') + '''
     jobs:
       - job: TerraformPlan
         steps:
-''' + secrets_gather('          ') + '''
+''' + agent_setup('          ', 'cnc') + secrets_gather('          ') + '''
           - pwsh: |
 ''' + plan_script('prodDrDir', 'prod-dr.tfstate', 'cnc', '              ') + '''
             name: plan
@@ -1109,14 +1258,13 @@ out += """
           - ApplyTest
           - ApplyProd
     condition: and(not(canceled()), eq(dependencies.Validate.result, 'Succeeded'), """ + DEPLOY + """)
-    pool:
-      name: "local-pc"
+""" + pool_block('    ', 'any') + """
     jobs:
       - job: Publish
         steps:
           - checkout: self
             fetchDepth: 0
-          # If Azure Policy can't be read, publish anyway: GEN-POLICY then
+""" + agent_setup('          ', 'any') + """          # If Azure Policy can't be read, publish anyway: GEN-POLICY then
           # says the results weren't available for this snapshot.
           - pwsh: |
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Export-PolicyResults.ps1" -OutPath "$(Agent.TempDirectory)/policy-results.json"
@@ -1185,15 +1333,15 @@ out += """
     dependsOn:
 """ + dep_always + """      - ${{ if not(parameters.drOnly) }}:
 """ + dep_wus + """    condition: and(not(canceled()), """ + SCHEDULE + """)
-    pool:
-      name: "local-pc"
+""" + pool_block('    ', 'any') + """
     jobs:
       - job: Report
         variables:
 """ + _vars(False, '          ') + """          ${{ if not(parameters.drOnly) }}:
 """ + _vars(True, '            ') + """        steps:
-          - checkout: none
-          - pwsh: |
+          - checkout: self
+            fetchDepth: 1
+""" + agent_setup('          ', 'any', login=False) + """          - pwsh: |
               $drifted = @(); $failed = @()
               foreach ($root in @(""" + roots_ps + """)) {
                   $id, $name = $root
@@ -1201,7 +1349,7 @@ out += """
                   $chg = [Environment]::GetEnvironmentVariable("CHG_$id")
                   if ($res -eq 'Succeeded' -and $chg -eq 'true') { $drifted += $name; Write-Host "DRIFT     $name" }
                   elseif ($res -eq 'Succeeded') { Write-Host "no drift  $name" }
-                  elseif ($res -in @('Skipped', '') -or $res -like '$(*') { Write-Host "##vso[task.logissue type=warning]$name was not checked (its chain was skipped - region declared down?)." }
+                  elseif ($res -in @('Skipped', '') -or $res -like '$(*') { Write-Host "##vso[task.logissue type=warning]$name was not checked (its chain was skipped - region declared down, or a tier-0 root while the owner's PC was offline)." }
                   else { $failed += $name; Write-Host "##vso[task.logissue type=error]$name could not be checked: its plan $res." }
               }
               if ($drifted) { Write-Host "##vso[task.logissue type=error]Drift in: $($drifted -join ', '). Azure no longer matches the code - see the Drift steps in those Plan stages for the resources, and docs/01-cicd-setup.md (Nightly drift detection) for what to do." }
