@@ -10,7 +10,8 @@
 #
 # Retries for up to -TimeoutMinutes: a DNS alias takes up to 2 minutes to
 # update, and a just-restored database can take a moment to accept logins.
-# Windows PowerShell 5.1 or later (System.Data.SqlClient ships with it).
+# PowerShell 7 on Windows or Linux (System.Data.SqlClient ships with it;
+# the pipeline runs it with pwsh since stage 08d).
 
 param(
     [Parameter(Mandatory)] [string] $Address,        # server name or alias, *.database.windows.net

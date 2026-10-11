@@ -37,6 +37,16 @@ HOMES = {
     'cnc': ('stateCncRg', 'stateCncSa', 'stateCncContainer'),
 }
 
+# Stage 08d (portable pipeline): every Terraform step is PowerShell 7
+# (`pwsh:`), which runs the same on the owner's Windows PC and on the Linux
+# Managed DevOps Pools agents - cmd.exe (`script:` on Windows) and Windows
+# PowerShell 5.1 (`powershell:`) exist only on Windows. The Azure DevOps
+# task already sets $ErrorActionPreference = 'Stop'; this line makes a
+# failing native command (terraform, az) stop the step too, as cmd's
+# `|| exit /b 1` did.
+FAIL_FAST = '$PSNativeCommandUseErrorActionPreference = $true'
+
+
 def init_cmd(key, ind, home=None):
     """home=None: the region-less roots' state, North Central US (pipeline
     variables TFSTATE_RG / TFSTATE_SA, container tfstate). home='wus' or
@@ -45,13 +55,15 @@ def init_cmd(key, ind, home=None):
     return (f'{ind}terraform init -reconfigure -input=false '
             f'-backend-config="resource_group_name={rg}" '
             f'-backend-config="storage_account_name={sa}" '
-            f'-backend-config="container_name={c}" -backend-config="key={key}" || exit /b 1')
+            f'-backend-config="container_name={c}" -backend-config="key={key}"')
 
 # Every root: (run-parameter name, directory variable, state key, home).
 ROOTS = [
     ('shared-state', 'sharedStateDir', 'bootstrap.tfstate', None),
     ('shared-subscription', 'sharedSubscriptionDir', 'shared-subscription.tfstate', None),
     ('shared-identity', 'sharedIdentityDir', 'shared-identity.tfstate', None),
+    ('shared-cicd-wus', 'sharedCicdWusDir', 'shared-cicd-wus.tfstate', 'wus'),
+    ('shared-cicd-cnc', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate', 'cnc'),
     ('shared-sqlalias', 'sharedSqlAliasDir', 'shared-sqlalias.tfstate', None),
     ('shared-wus', 'sharedWusDir', 'shared-wus.tfstate', 'wus'),
     ('dev', 'devDir', 'dev.tfstate', 'wus'),
@@ -70,10 +82,11 @@ def release_lock_stage():
     steps = ''
     for name, dirvar, key, home in ROOTS:
         steps += f"""                  - ${{{{ if eq(parameters.unlockRoot, '{name}') }}}}:
-                    - script: |
-                        cd /d "$({dirvar})"
+                    - pwsh: |
+                        {FAIL_FAST}
+                        Set-Location "$({dirvar})"
 {init_cmd(key, '                        ', home)}
-                        terraform force-unlock -force %LOCK_ID% || exit /b 1
+                        terraform force-unlock -force $env:LOCK_ID
                       displayName: "Release the stale lock on {key}"
                       env:
                         LOCK_ID: ${{{{ parameters.unlockLockId }}}}
@@ -108,6 +121,39 @@ def release_lock_stage():
                       LOCK_ID: ${{{{ parameters.unlockLockId }}}}
 {steps.rstrip(chr(10))}
 """
+
+
+def plan_script(dirvar, key, home, ind):
+    """The body of every plan step: init, then `terraform plan
+    -detailed-exitcode`, whose exit code says three things - 0: no changes,
+    1: error, 2: changes. It sets the output variable plan.hasChanges
+    (true/false) that the apply stage and the Drift Report read."""
+    lines = [FAIL_FAST, f'Set-Location "$({dirvar})"', init_cmd(key, '', home)]
+    lines += PLAN_EXIT_CODES.strip('\n').split('\n')
+    return '\n'.join(ind + l if l else '' for l in lines)
+
+
+# What every plan step runs after init (PowerShell 7, FAIL_FAST already
+# on). The cmd.exe version it replaces was:
+#     terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
+#     set rc=%ERRORLEVEL%
+#     if "%rc%"=="1" exit /b 1
+#     if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
+#     exit /b 0
+# In PowerShell 7, fail-fast is switched off for the plan line only (exit
+# code 2 is an answer, not a failure) and straight back on, so any line
+# added later still stops the step when it fails. Any code other than 0 or
+# 2 is an error: a gate must never read "no changes" from a crash.
+PLAN_EXIT_CODES = r'''
+$PSNativeCommandUseErrorActionPreference = $false
+terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
+$rc = $LASTEXITCODE
+$PSNativeCommandUseErrorActionPreference = $true
+if ($rc -notin 0, 2) { Write-Host "##vso[task.logissue type=error]terraform plan failed (exit code $rc)."; exit 1 }
+$hasChanges = if ($rc -eq 2) { 'true' } else { 'false' }
+Write-Host "##vso[task.setvariable variable=hasChanges;isOutput=true]$hasChanges"
+exit 0
+'''
 
 
 def lock_check(dirvar, ind):
@@ -171,14 +217,8 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}  jobs:
 {ind}    - job: TerraformPlan
 {ind}      steps:
-{(secrets_gather(ind + '        ') + chr(10)) if secrets else ''}{ind}        - script: |
-{ind}            cd /d "$({dirvar})"
-{init_cmd(key, ind + '            ', home)}
-{ind}            terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
-{ind}            set rc=%ERRORLEVEL%
-{ind}            if "%rc%"=="1" exit /b 1
-{ind}            if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
-{ind}            exit /b 0
+{(secrets_gather(ind + '        ') + chr(10)) if secrets else ''}{ind}        - pwsh: |
+{plan_script(dirvar, key, home, ind + '            ')}
 {ind}          name: plan
 {ind}          displayName: "terraform init + plan ({display.lower()})"{envblock}
 {lock_check(dirvar, ind)}{drift_list(dirvar, ind)}
@@ -236,10 +276,11 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}            steps:
 {ind}              - download: current
 {ind}                artifact: tfplan-{sid}
-{(secrets_gather(ind + '              ') + chr(10)) if secrets else ''}{ind}              - script: |
-{ind}                  cd /d "$({dirvar})"
+{(secrets_gather(ind + '              ') + chr(10)) if secrets else ''}{ind}              - pwsh: |
+{ind}                  {FAIL_FAST}
+{ind}                  Set-Location "$({dirvar})"
 {init_cmd(key, ind + '                  ', home)}
-{ind}                  terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-{sid}/tfplan" || exit /b 1
+{ind}                  terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-{sid}/tfplan"
 {ind}                displayName: "terraform apply ({display.lower()}, from saved plan)"{envblock}
 ''' + post_steps
 
@@ -373,13 +414,13 @@ NOTIFY = r'[dw-azure-iac]\dw-azure-iac Team'
 # ---- Post-apply checks (stage 06c). They read the root's outputs after
 # ---- the apply, so they know which switch is on; each is a no-op when
 # ---- its switch is off. Indented for a deployment job's steps list.
-LOGIN = r"$(System.DefaultWorkingDirectory)\terraform\scripts\test-sql-login.ps1"
+LOGIN = "$(System.DefaultWorkingDirectory)/terraform/scripts/test-sql-login.ps1"
 
 PROD_DR_CHECK = """
                 # Stage 06c: in "drill" or "failover" mode, prove the restored
                 # database is usable - an Entra ID login with full certificate
                 # checking - not just that Terraform created it.
-                - powershell: |
+                - pwsh: |
                     Set-Location "$(prodDrDir)"
                     $mode = terraform output -raw dr_mode
                     switch ($mode) {
@@ -395,7 +436,7 @@ PROD_DR_CHECK = """
 PROD_CHECK = """
                 # Stage 06c: during a failback drill, prove the database rebuilt
                 # from the Disaster Recovery copy is usable.
-                - powershell: |
+                - pwsh: |
                     Set-Location "$(prodDir)"
                     $drill = terraform output -raw failback_drill
                     if ($drill -eq 'off') { Write-Host "failback_drill is off - nothing to check."; exit 0 }
@@ -408,14 +449,19 @@ ALIAS_CHECK = """
                 # Stage 06c: prove the alias really points where the switch says.
                 # DNS only - after a failover the restored database may still be
                 # an hour away, so a login can't be the test here. The records
-                # have a 10-second lifetime; allow 5 minutes.
-                - powershell: |
+                # have a 10-second lifetime; allow 5 minutes. Asks Google's
+                # public resolver through its DNS-over-HTTPS JSON interface
+                # (stage 08d: Resolve-DnsName exists only on Windows), so the
+                # answer never comes from the agent's own DNS cache.
+                - pwsh: |
                     Set-Location "$(sharedSqlAliasDir)"
                     $target = (terraform output -raw prod_alias_target_server) + '.database.windows.net'
                     $alias = 'sqlalias-iaclab-prod.database.windows.net'
                     $deadline = (Get-Date).AddMinutes(5)
                     while ($true) {
-                        $chain = @((Resolve-DnsName -Name $alias -Server 8.8.8.8 -DnsOnly -ErrorAction SilentlyContinue | Where-Object { $_.Type -eq 'CNAME' }).NameHost)
+                        # Answer type 5 = CNAME; each name ends with a dot.
+                        $answer = try { (Invoke-RestMethod -Uri "https://dns.google/resolve?name=$alias&type=A" -TimeoutSec 20).Answer } catch { @() }
+                        $chain = @($answer | Where-Object { $_.type -eq 5 } | ForEach-Object { $_.data.TrimEnd('.') })
                         if ($chain -contains $target) { Write-Host "OK: $alias -> $target"; exit 0 }
                         if ((Get-Date) -gt $deadline) {
                             Write-Host "##vso[task.logissue type=error]$alias does not point at $target (DNS says: $($chain -join ' -> '))."
@@ -446,6 +492,9 @@ HEADER = r'''# GENERATED by scripts/generate-pipeline.py - do not edit this file
 #   Shared identity      Plan -> Apply           (terraform/shared/identity: no region; TIER 0 -
 #                                                 the pipeline identities' permissions; runs
 #                                                 only on the owner's PC agent, as the owner)
+#   Shared CI/CD West US Plan -> Apply           (terraform/shared/cicd-wus, and cicd-cnc in
+#   Shared CI/CD Canada Central                   the Canada Central section: TIER 0 - each
+#                                                 region's pool and pipeline identity; PC only)
 #   West US              shared/wus -> dev -> test -> prod
 #   Canada Central (DR)  shared/cnc -> prod-dr   (prod-dr also waits for test,
 #                                                 when the West US chain ran)
@@ -487,9 +536,10 @@ HEADER = r'''# GENERATED by scripts/generate-pipeline.py - do not edit this file
 # VerifyLockDeletion - even dev/test, which otherwise apply automatically.
 # Both are agentless Manual Validation steps (pool: server).
 #
-# Self-hosted (local-pc) steps use `script:` (cmd.exe on Windows); the
-# agent must be started with run-clean.cmd - see docs/01-cicd-setup.md.
-# Detect Changes uses `powershell:` because it has real logic.
+# Every step with logic is PowerShell 7 (`pwsh:`), which runs the same on
+# the owner's Windows PC and on Linux agents (stage 08d); only one-line
+# `script:` calls (python ...) remain. The PC agent must be started with
+# run-clean.cmd - see docs/01-cicd-setup.md.
 
 # Only changes that can affect what gets deployed - or the compliance
 # evidence published about it - start a run: Terraform code (.tf),
@@ -574,6 +624,8 @@ parameters:
       - shared-state
       - shared-subscription
       - shared-identity
+      - shared-cicd-wus
+      - shared-cicd-cnc
       - shared-sqlalias
       - shared-wus
       - dev
@@ -600,6 +652,8 @@ variables:
   sharedStateDir: "terraform/shared/state"
   sharedSubscriptionDir: "terraform/shared/subscription"
   sharedIdentityDir: "terraform/shared/identity"
+  sharedCicdWusDir: "terraform/shared/cicd-wus"
+  sharedCicdCncDir: "terraform/shared/cicd-cnc"
   sharedWusDir: "terraform/shared/wus"
   sharedCncDir: "terraform/shared/cnc"
   sharedSqlAliasDir: "terraform/shared/sqlalias"
@@ -637,7 +691,7 @@ stages:
           # A newer terraform.exe writes its version into every state file it
           # applies, and older versions may then refuse that state - so the
           # version only changes on purpose, through a PR.
-          - powershell: |
+          - pwsh: |
               $expected = '$(terraformVersion)'
               $actual = (terraform version -json | ConvertFrom-Json).terraform_version
               if ($actual -ne $expected) {
@@ -651,16 +705,17 @@ stages:
           # .terraform.lock.hcl no longer matches what its .tf files require
           # (a provider added or dropped without the lock file updated in
           # the same PR), instead of silently fixing the agent's copy.
-          - script: |
+          - pwsh: |
+              ''' + FAIL_FAST + '''
 '''
 
-roots = ['sharedStateDir', 'sharedSubscriptionDir', 'sharedIdentityDir', 'sharedWusDir', 'sharedCncDir', 'sharedSqlAliasDir', 'devDir', 'testDir', 'prodDir', 'prodDrDir']
+roots = ['sharedStateDir', 'sharedSubscriptionDir', 'sharedIdentityDir', 'sharedCicdWusDir', 'sharedCicdCncDir', 'sharedWusDir', 'sharedCncDir', 'sharedSqlAliasDir', 'devDir', 'testDir', 'prodDir', 'prodDrDir']
 val = ''
 for r in roots:
-    val += f'              terraform -chdir="$({r})" fmt -check -diff || exit /b 1\n'
-    val += f'              terraform -chdir="$({r})" init -backend=false -input=false -lockfile=readonly || exit /b 1\n'
-    val += f'              terraform -chdir="$({r})" validate || exit /b 1\n'
-val += '              terraform -chdir="$(moduleDir)" fmt -check -diff -recursive || exit /b 1\n'
+    val += f'              terraform -chdir="$({r})" fmt -check -diff\n'
+    val += f'              terraform -chdir="$({r})" init -backend=false -input=false -lockfile=readonly\n'
+    val += f'              terraform -chdir="$({r})" validate\n'
+val += '              terraform -chdir="$(moduleDir)" fmt -check -diff -recursive\n'
 val += '            displayName: "terraform fmt -check && terraform validate (every root)"\n'
 val += '''
           # This file is generated: fail if it was hand-edited, or if the
@@ -695,7 +750,7 @@ val += '''
               # Run through the environment's own Python (python -m
               # checkov.main): the checkov.cmd launcher needs a .py file
               # association the agent doesn't have.
-              $python = Join-Path $venv 'Scripts/python.exe'
+              $python = Join-Path $venv ($IsWindows ? 'Scripts/python.exe' : 'bin/python')
               if (-not (Test-Path $python) -or -not (& $python -m pip show checkov 2>$null)) {
                   if (Test-Path $venv) { Remove-Item -Recurse -Force $venv }
                   Write-Host "Installing Checkov $version (first run of this version on this agent)."
@@ -739,9 +794,9 @@ val += r'''
 
 DETECT = r'''
   # ---------------------------------------------------------------------
-  # Detect Changes: which chains does this commit touch? Sets seven output
-  # flags (true/false): state, subscription, identity, wus, cnc, sqlalias, and
-  # lockremoval (PRs only). Needs git history one commit deep
+  # Detect Changes: which chains does this commit touch? Sets nine output
+  # flags (true/false): state, subscription, identity, cicdwus, cicdcnc, wus,
+  # cnc, sqlalias, and lockremoval (PRs only). Needs git history one commit deep
   # (fetchDepth: 2) to compare with the parent.
   # ---------------------------------------------------------------------
   - stage: DetectChanges
@@ -756,14 +811,15 @@ DETECT = r'''
         steps:
           - checkout: self
             fetchDepth: 2
-          - powershell: |
+          - pwsh: |
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
               $drift = '$(Build.Reason)' -eq 'Schedule'
-              $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; wus = $false; cnc = $false; sqlalias = $false }
+              $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; cicdwus = $false; cicdcnc = $false; wus = $false; cnc = $false; sqlalias = $false }
 
               if ($drOnly) {
                   $flags.cnc = $true
+                  $flags.cicdcnc = $true
                   $flags.sqlalias = $true
                   Write-Host "DR-only run: Canada Central and SQL alias chains only."
               } elseif ($runAll -or $drift) {
@@ -782,7 +838,9 @@ DETECT = r'''
                       Write-Host "changed: $f"
                       if ($f -like '*.md') { continue }                 # docs never deploy anything
                       if ($f -eq 'azure-pipelines.yml') { foreach ($k in @($flags.Keys)) { $flags[$k] = $true }; continue }
-                      if ($f -like 'terraform/modules/*')                { $flags.wus = $true; $flags.cnc = $true }
+                      # The runners' module is used only by the tier-0 runner roots.
+                      if ($f -like 'terraform/modules/agent-pool/*')     { $flags.cicdwus = $true; $flags.cicdcnc = $true }
+                      elseif ($f -like 'terraform/modules/*')            { $flags.wus = $true; $flags.cnc = $true }
                       if ($f -like 'terraform/environments/dev/*')       { $flags.wus = $true }
                       if ($f -like 'terraform/environments/test/*')      { $flags.wus = $true }
                       if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match
@@ -792,6 +850,8 @@ DETECT = r'''
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
                       if ($f -like 'terraform/shared/identity/*')        { $flags.identity = $true }
+                      if ($f -like 'terraform/shared/cicd-wus/*')        { $flags.cicdwus = $true }
+                      if ($f -like 'terraform/shared/cicd-cnc/*')        { $flags.cicdcnc = $true }
                       if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
                       if ($f -like 'terraform/shared/sqlalias/*')        { $flags.sqlalias = $true }
                   }
@@ -806,8 +866,8 @@ DETECT = r'''
               }
               foreach ($r in $down) {
                   switch ($r) {
-                      'wus'   { $flags.wus = $false }
-                      'cnc'   { $flags.cnc = $false }
+                      'wus'   { $flags.wus = $false; $flags.cicdwus = $false }
+                      'cnc'   { $flags.cnc = $false; $flags.cicdcnc = $false }
                       'ncus'  { $flags.state = $false; $flags.subscription = $false; $flags.identity = $false; $flags.sqlalias = $false }
                       default { Write-Host "##vso[task.logissue type=error]regions-down.txt: unknown region '$r' - use wus, cnc or ncus."; exit 1 }
                   }
@@ -907,6 +967,18 @@ out += f'''
 out += plan_stage('SharedIdentity', 'Shared Identity (tier 0)', 'sharedIdentityDir', 'shared-identity.tfstate',
                   ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('identity')}, 'true'))", ind=ind)
 out += '\n' + apply_stage('SharedIdentity', 'Shared Identity (tier 0)', 'sharedIdentityDir', 'shared-identity.tfstate', 'production', 'manual approval gate', ind=ind)
+out += f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Shared CI/CD West US - TIER 0 (owner, 2026-10-11, stage 08d): West
+{ind}# US's pipeline runners (pool, pipeline identity). The pipeline may not
+{ind}# change who it is or where it runs, so - like Shared Identity - this
+{ind}# root runs only on the owner's PC agent, as the owner. Waits for
+{ind}# nothing, and nothing waits for it.
+{ind}# -------------------------------------------------------------------
+'''
+out += plan_stage('SharedCicdWus', 'Shared CI/CD West US (tier 0)', 'sharedCicdWusDir', 'shared-cicd-wus.tfstate',
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cicdwus')}, 'true'))", ind=ind, home='wus')
+out += '\n' + apply_stage('SharedCicdWus', 'Shared CI/CD West US (tier 0)', 'sharedCicdWusDir', 'shared-cicd-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus')
 
 out += f'''
 {ind}# -------------------------------------------------------------------
@@ -934,6 +1006,16 @@ out += '''
   # when West US wasn't touched - or on a DR-only run - it doesn't wait.
   # ---------------------------------------------------------------------
 '''
+out += '''
+  # Shared CI/CD Canada Central - TIER 0 (stage 08d): Canada Central's
+  # pipeline runners (pool, pipeline identity, and the Dev Center and
+  # project both pools use). PC agent only, as the owner; waits for
+  # nothing, and nothing waits for it.
+'''
+out += plan_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate',
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cicdcnc')}, 'true'))", home='cnc')
+out += '\n' + apply_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate', 'production', 'manual approval gate', home='cnc')
+out += '\n'
 out += plan_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate',
                   ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))", home='cnc')
 out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate', home='cnc')
@@ -965,14 +1047,8 @@ out += '''
       - job: TerraformPlan
         steps:
 ''' + secrets_gather('          ') + '''
-          - script: |
-              cd /d "$(prodDrDir)"
-''' + init_cmd('prod-dr.tfstate', '              ', 'cnc') + '''
-              terraform plan -input=false -lock-timeout=15m -detailed-exitcode -out=tfplan
-              set rc=%ERRORLEVEL%
-              if "%rc%"=="1" exit /b 1
-              if "%rc%"=="2" (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]true) else (echo ##vso[task.setvariable variable=hasChanges;isOutput=true]false)
-              exit /b 0
+          - pwsh: |
+''' + plan_script('prodDrDir', 'prod-dr.tfstate', 'cnc', '              ') + '''
             name: plan
             displayName: "terraform init + plan (prod dr)"
             env:
@@ -1019,6 +1095,7 @@ out += """
     dependsOn:
       - Validate
       - DetectChanges
+      - ApplySharedCicdCnc
       - ApplySharedCnc
       - ApplyProdDR
       - ApplySharedSqlAlias
@@ -1026,6 +1103,7 @@ out += """
           - ApplySharedState
           - ApplySharedSubscription
           - ApplySharedIdentity
+          - ApplySharedCicdWus
           - ApplySharedWus
           - ApplyDev
           - ApplyTest
@@ -1079,6 +1157,7 @@ out += """
 DRIFT_ROOTS = [  # (stage id, display, West US-or-region-less: left out of drOnly YAML)
     ('SharedState', 'shared/state', True), ('SharedSubscription', 'shared/subscription', True),
     ('SharedIdentity', 'shared/identity', True),
+    ('SharedCicdWus', 'shared/cicd-wus', True), ('SharedCicdCnc', 'shared/cicd-cnc', False),
     ('SharedWus', 'shared/wus', True), ('Dev', 'environments/dev', True),
     ('Test', 'environments/test', True), ('Prod', 'environments/prod', True),
     ('SharedCnc', 'shared/cnc', False), ('ProdDR', 'environments/prod-dr', False),

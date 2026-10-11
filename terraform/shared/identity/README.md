@@ -15,8 +15,8 @@ pull request could make the pipeline all-powerful. **Separation of duties**
 
 | Tier | What | Runs as | Where |
 |---|---|---|---|
-| **0** (this root) | The pipeline identities' roles, the custom lock role, the owner's PIM-eligible roles (08c) | **The owner** | Only on the owner's PC agent (`local-pc`), behind the production approval gate |
-| **1** (every other root) | Networks, databases, logs, policy, pools | The **pipeline identity** | Managed DevOps Pools (from stage 08d) |
+| **0** (this root, and `shared/cicd-wus` / `cicd-cnc`) | The pipeline identities' roles, the custom roles, the owner's data roles (08c), the SQL admin group; the pools and the identities themselves (08d) | **The owner** | Only on the owner's PC agent (`local-pc`), behind the production approval gate |
+| **1** (every other root) | Networks, databases, logs, policy | The **pipeline identity** | Managed DevOps Pools (from stage 08d) |
 
 The owner's PC is no longer needed day to day. It becomes a **privileged
 access workstation**, used only for the rare change to who-can-do-what.
@@ -28,12 +28,30 @@ must be able to run any chain during an outage.
 
 | Role | Scope | Why |
 |---|---|---|
-| Contributor | Subscription | Create, change and delete resources. It **cannot** change permissions, policy or locks |
+| `role-iaclab-pipeline-deployer` (custom, stage 08d) | Subscription | **Contributor minus the pipeline's own runners and identities**: it can't write or delete managed identities or their federated credentials, attach an identity to a resource, or touch Managed DevOps Pools or Dev Centers. Its actions and exclusions start from Microsoft's live Contributor definition (read on every plan), so it also can't change permissions, policy or locks |
 | Resource Policy Contributor | Subscription | The policy assignments, initiatives and exemptions in `shared/subscription` |
 | `role-iaclab-pipeline-locks` (custom: `Microsoft.Authorization/locks/*`) | Subscription | The CanNotDelete locks on state, evidence and flow-log storage |
-| Role Based Access Control Administrator, **with a condition** | Subscription | May create or delete only role assignments of the roles in `grantable_role_ids` (today: Storage Blob Data Contributor, for the flow-log identity), and **never for a pipeline identity**. So it cannot grant itself anything, or remove tier-0 grants |
 | Storage Blob Data Contributor | The 9 state containers, the 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09) |
 | Key Vault Secrets Officer | The 4 Key Vaults | Terraform writes connection strings and prod's Library secrets |
+
+No role-granting right: the conditional Role Based Access Control
+Administrator assignment of stage 08b was removed in stage 08d. Since 08c
+no tier-1 code creates a role assignment, and an identity that can grant
+roles could give something it planted access to state or secrets. Any
+future role assignment (e.g. the flow-log identity's) is defined here.
+
+### Why the deployer role excludes identities and runners (owner, 2026-10-11)
+
+Contributor includes `Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write`:
+adding a **federated credential** to an identity, a trust rule that lets
+tokens from an outside system (a GitHub repository, say) sign in as it. A
+hijacked pipeline run - a malicious provider plugin, for example - could
+add one to its own identity and keep the pipeline's access after the run,
+with no pull request and no approval. It could equally attach its identity
+to a virtual machine it creates, or reconfigure the pools it runs on. The
+deployer role removes all of these, and the runners live in tier 0
+(`shared/cicd-<region>`). A side benefit: the identities never need Azure
+DevOps rights, which Microsoft requires only of whoever updates a pool.
 
 ## The SQL admin group (stage 08c)
 
@@ -51,6 +69,6 @@ root reads no region, and no regional outage blocks it.
 ## Changing it
 
 Only through a pull request, like everything else. Its stages run on the
-PC agent as the owner and wait for the production approval. Adding a role
-to `grantable_role_ids`, or any new permission for the pipeline, is a
+PC agent as the owner and wait for the production approval. Any new
+permission for the pipeline, or narrowing `deployer_excluded_actions`, is a
 tier-0 change: it needs the owner's explicit approval in the pull request.
