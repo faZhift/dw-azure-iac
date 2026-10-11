@@ -126,11 +126,16 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "log_daily_cap" {
   window_duration      = "PT15M"
 
   criteria {
-    query                   = <<-KQL
+    # replace(..., "\r", ""): the query is stored in Azure as written, and a
+    # Windows checkout (the owner's PC) has CR+LF line endings where a Linux
+    # one (the pipeline pools) has LF - the same query would look changed on
+    # every switch between them (PR 92's dry run). Normalized to LF.
+    query = replace(<<-KQL
       union isfuzzy=true _LogOperation, ${join(", ", [for k, id in local.capped_workspaces : "workspace('${id}')._LogOperation" if k != "platform"])}
       | where Category =~ "Ingestion"
       | where Detail contains "OverQuota"
     KQL
+    , "\r", "")
     time_aggregation_method = "Count"
     operator                = "GreaterThan"
     threshold               = 0
@@ -164,7 +169,11 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
   window_duration      = "PT15M"
 
   criteria {
-    query                   = <<-KQL
+    # replace(..., "\r", ""): the query is stored in Azure as written, and a
+    # Windows checkout (the owner's PC) has CR+LF line endings where a Linux
+    # one (the pipeline pools) has LF - the same query would look changed on
+    # every switch between them (PR 92's dry run). Normalized to LF.
+    query = replace(<<-KQL
       let diag = union isfuzzy=true AzureDiagnostics, ${join(", ", [for k, id in local.capped_workspaces : "workspace('${id}').AzureDiagnostics" if k != "platform"])};
       let sqlFailed = diag
           | where Category == "SQLSecurityAuditEvents" and column_ifexists("action_name_s", "") == "DATABASE AUTHENTICATION FAILED"
@@ -180,6 +189,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
           | project TimeGenerated, Signal = "State/evidence storage access denied", Target = AccountName, Detail = strcat(OperationName, " ", StatusText, " via ", AuthenticationType, " from ", CallerIpAddress);
       union sqlFailed, kvDenied, policyDenied, storageDenied
     KQL
+    , "\r", "")
     time_aggregation_method = "Count"
     operator                = "GreaterThan"
     threshold               = 0
