@@ -3,10 +3,12 @@
 One region's **Managed DevOps Pool**: Azure DevOps pipeline agents that
 are Azure virtual machines (VMs), created when a pipeline job needs one and
 deleted afterwards. Nothing runs - and nothing is billed - while no
-pipeline is running. Called once by each regional shared root
-([`../../shared/wus`](../../shared/wus/README.md),
-[`../../shared/cnc`](../../shared/cnc/README.md)), so each region has a
-complete, independent pool. Roadmap: stage 08 in
+pipeline is running. Called once by each region's **tier-0** runner root
+([`../../shared/cicd-wus`](../../shared/cicd-wus/README.md),
+[`../../shared/cicd-cnc`](../../shared/cicd-cnc/README.md); moved there
+from `shared/wus` and `shared/cnc` in stage 08d, so the pipeline can't
+change its own runners or identities), so each region has a complete,
+independent pool. Roadmap: stage 08 in
 [docs/roadmap.md](../../../docs/roadmap.md).
 
 | Resource | Name (`<r>` = wus / cnc) | Purpose |

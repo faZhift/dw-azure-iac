@@ -12,8 +12,9 @@
 # has no right to change anything defined here.
 #
 # Reads no region: the identities are referred to by object ID strings
-# (created by terraform/shared/wus and shared/cnc, module agent-pool), so
-# no regional outage blocks it. Changed only through pull requests.
+# (created by terraform/shared/cicd-wus and cicd-cnc - tier 0 too - module
+# agent-pool), so no regional outage blocks it. Changed only through pull
+# requests.
 
 terraform {
   required_version = ">= 1.9.0"
@@ -58,16 +59,19 @@ locals {
   }
 
   # ---- Control plane, subscription scope (owner, 2026-10-09: least
-  # ---- privilege instead of Owner).
-  #   Contributor:                   create/change/delete resources; it can't
-  #                                  touch permissions, policy or locks.
+  # ---- privilege instead of Owner; 2026-10-11: no Contributor, no
+  # ---- role-granting).
+  #   role-iaclab-pipeline-deployer: Contributor minus the pipeline's own
+  #                                  runners and identities (below).
   #   Resource Policy Contributor:   the policy assignments, initiatives and
   #                                  exemptions in shared/subscription.
   #   role-iaclab-pipeline-locks:    the CanNotDelete locks (below).
-  #   Role Based Access Control Administrator, with a CONDITION (below):
-  #                                  grant only the roles tier-1 code grants,
-  #                                  never to itself.
-  control_plane_roles = ["Contributor", "Resource Policy Contributor"]
+  # No Role Based Access Control Administrator (removed in stage 08d): since
+  # stage 08c no tier-1 code creates a role assignment, so the pipeline has
+  # nothing to grant - and an identity that can grant roles could give a
+  # resource it planted access to state or secrets. A future tier-1 role
+  # assignment (the flow-log identity of PR #85) goes here, in tier 0.
+  control_plane_roles = ["Resource Policy Contributor"]
 
   # ---- Data plane: exactly the scopes the owner's account uses today
   # ---- (checked 2026-10-09), so the pipeline can do everything it does now.
@@ -109,22 +113,38 @@ locals {
   blob_data     = { for p in setproduct(keys(local.pipeline_identities), keys(local.data_scopes)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.data_scopes[p[1]] } }
   vault_data    = { for p in setproduct(keys(local.pipeline_identities), keys(local.key_vaults)) : "${p[0]}-${p[1]}" => { identity = p[0], scope = local.key_vaults[p[1]] } }
 
-  # Roles tier-1 code may grant (by role definition GUID): only Storage Blob
-  # Data Contributor - the flow-log identity's write access to its account
-  # (modules/monitoring). Add a role here only with the owner's approval.
-  grantable_role_ids = ["ba92f5b4-2d11-453d-a403-e96b0029c9fe"] # Storage Blob Data Contributor
+  # What role-iaclab-pipeline-deployer takes away from Contributor (owner,
+  # 2026-10-11, stage 08d option A): the pipeline's own runners and
+  # identities - tier 0's terraform/shared/cicd-<region>. Without this, a
+  # hijacked pipeline run (a malicious provider plugin, say) could add a
+  # federated credential to its own managed identity - "tokens from this
+  # outside system may sign in as me" - and keep its access after the run,
+  # with no pull request and no approval; or attach its identity to a
+  # resource it creates; or reconfigure the pools it runs on. The pattern
+  # pairs: "<type>/write" covers the type itself, "<type>/*/write" its
+  # children (e.g. federatedIdentityCredentials).
+  deployer_excluded_actions = [
+    "Microsoft.ManagedIdentity/userAssignedIdentities/write",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/delete",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/*/write",  # federated credentials
+    "Microsoft.ManagedIdentity/userAssignedIdentities/*/delete", # federated credentials
+    "Microsoft.ManagedIdentity/userAssignedIdentities/*/action", # assign (attach to a resource), token revocation
+    "Microsoft.DevOpsInfrastructure/*/write",
+    "Microsoft.DevOpsInfrastructure/*/delete",
+    "Microsoft.DevOpsInfrastructure/*/action",
+    "Microsoft.DevCenter/*/write",
+    "Microsoft.DevCenter/*/delete",
+    "Microsoft.DevCenter/*/action",
+  ]
+}
 
-  # The condition on the pipeline's Role Based Access Control Administrator
-  # assignment (Azure attribute-based access control, condition version 2.0).
-  # Each half says: "this action isn't being attempted, OR it meets the rule".
-  pipeline_ids_csv  = join(", ", values(local.pipeline_identities))
-  grantable_ids_csv = join(", ", local.grantable_role_ids)
-  rbac_condition = join(" AND ", [
-    # Creating an assignment: only a grantable role, and never to a pipeline identity.
-    "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${local.grantable_ids_csv}} AND @Request[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${local.pipeline_ids_csv}}))",
-    # Deleting an assignment:
-    "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${local.grantable_ids_csv}} AND @Resource[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${local.pipeline_ids_csv}}))",
-  ])
+# Microsoft's own Contributor definition, read on every plan: the deployer
+# role inherits whatever Contributor excludes (today: all permission
+# writes, Blueprint assignments, subscription cancel...), so a change
+# Microsoft makes to Contributor shows up in this root's plan.
+data "azurerm_role_definition" "contributor" {
+  name  = "Contributor"
+  scope = local.subscription_id
 }
 
 # ---- The custom role for resource locks. Contributor excludes every
@@ -133,7 +153,7 @@ locals {
 resource "azurerm_role_definition" "pipeline_locks" {
   name        = "role-iaclab-pipeline-locks"
   scope       = local.subscription_id
-  description = "Create, change and remove management locks - the only Microsoft.Authorization permission the iaclab pipeline identities hold besides their conditional role-granting. Managed in terraform/shared/identity (tier 0)."
+  description = "Create, change and remove management locks - the only Microsoft.Authorization permission the iaclab pipeline identities hold. Managed in terraform/shared/identity (tier 0)."
 
   permissions {
     actions = [
@@ -155,6 +175,30 @@ resource "azurerm_role_definition" "pipeline_locks" {
   }
 }
 
+# ---- The pipeline identities' resource role: Contributor without the
+# ---- pipeline's own runners and identities.
+resource "azurerm_role_definition" "pipeline_deployer" {
+  name        = "role-iaclab-pipeline-deployer"
+  scope       = local.subscription_id
+  description = "Contributor, minus writing managed identities (and their federated credentials), Managed DevOps Pools and Dev Centers: the iaclab pipeline may not change who it is or where it runs. Managed in terraform/shared/identity (tier 0)."
+
+  permissions {
+    actions     = data.azurerm_role_definition.contributor.permissions[0].actions
+    not_actions = distinct(concat(data.azurerm_role_definition.contributor.permissions[0].not_actions, local.deployer_excluded_actions))
+  }
+
+  assignable_scopes = [local.subscription_id]
+}
+
+resource "azurerm_role_assignment" "pipeline_deployer" {
+  for_each = local.pipeline_identities
+
+  scope              = local.subscription_id
+  role_definition_id = azurerm_role_definition.pipeline_deployer.role_definition_resource_id
+  principal_id       = each.value
+  principal_type     = "ServicePrincipal"
+}
+
 resource "azurerm_role_assignment" "pipeline_control_plane" {
   for_each = local.control_plane
 
@@ -171,18 +215,6 @@ resource "azurerm_role_assignment" "pipeline_locks" {
   role_definition_id = azurerm_role_definition.pipeline_locks.role_definition_resource_id
   principal_id       = each.value
   principal_type     = "ServicePrincipal"
-}
-
-resource "azurerm_role_assignment" "pipeline_rbac_admin" {
-  for_each = local.pipeline_identities
-
-  scope                = local.subscription_id
-  role_definition_name = "Role Based Access Control Administrator"
-  principal_id         = each.value
-  principal_type       = "ServicePrincipal"
-  condition_version    = "2.0"
-  condition            = local.rbac_condition
-  description          = "Conditional: may grant only the roles in terraform/shared/identity grantable_role_ids, never to a pipeline identity."
 }
 
 resource "azurerm_role_assignment" "pipeline_blob_data" {

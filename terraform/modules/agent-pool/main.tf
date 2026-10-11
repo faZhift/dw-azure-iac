@@ -3,8 +3,9 @@
 # self-hosted agent on the owner's PC (owner, 2026-10-09: "nothing running
 # when no pipeline activity is going on").
 #
-# Each region's shared root (shared/wus, shared/cnc) calls this once, so
-# every region has its own complete pool - resource group, identity, Dev
+# Each region's tier-0 runner root (shared/cicd-wus, shared/cicd-cnc - run
+# only on the owner's PC, stage 08d) calls this once, so every region has
+# its own complete pool - resource group, identity, Dev
 # Center, project, pool - and an outage in one region never stops the
 # pipeline: it runs on the other region's pool.
 #

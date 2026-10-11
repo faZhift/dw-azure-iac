@@ -1,0 +1,112 @@
+# Tier 0, Canada Central: the pipeline's runners - the Managed DevOps Pool,
+# its Dev Center and project (shared with West US's pool), and the pipeline
+# identity id-iaclab-pipeline-cnc (module agent-pool). One of the shared
+# roots - see terraform/shared/README.md.
+#
+# Why tier 0 (owner, 2026-10-11, stage 08d option A): the identity that
+# deploys must not be able to change who it is or where it runs. The
+# pipeline identities' role (role-iaclab-pipeline-deployer, in
+# terraform/shared/identity) excludes writing managed identities, their
+# federated credentials, pools and Dev Centers - a hijacked pipeline run
+# could otherwise plant a backdoor sign-in for itself. So this root, like
+# shared/identity, runs only on the owner's PC agent, signed in as the owner.
+#
+# Its own root per region (not in shared/identity): shared/identity reads no
+# region, so no outage ever blocks a permissions change; this root reads
+# only Canada Central, and its state lives in Canada Central's home.
+#
+# Moved here from terraform/shared/cnc in stage 08d (import blocks below):
+# nothing changes in Azure. Changed only through pull requests.
+
+terraform {
+  required_version = ">= 1.9.0"
+
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.0"
+    }
+  }
+}
+
+# No credentials block: the owner's `az login` on the PC agent (tier 0).
+provider "azurerm" {
+  features {}
+}
+
+# Who is running this root - must be the owner, never a pipeline identity.
+data "azurerm_client_config" "current" {}
+
+module "agent_pool" {
+  source = "../../modules/agent-pool"
+
+  workload_name                 = "iaclab"
+  location                      = "canadacentral"
+  location_short                = "cnc"
+  log_analytics_workspace_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string, not a data source: planning Canada Central never reads West US
+  azure_devops_organization_url = "https://dev.azure.com/ETSU-WATSOND4"
+  azure_devops_projects         = ["dw-azure-iac"]
+}
+
+# Tier 0 must never run as a pipeline identity: that would let the
+# deploying identity change its own runners.
+check "runs_as_owner" {
+  assert {
+    condition     = data.azurerm_client_config.current.object_id != module.agent_pool.pipeline_identity_principal_id
+    error_message = "terraform/shared/cicd-cnc is tier 0: it must run as the owner on the PC agent (local-pc), never as a pipeline identity."
+  }
+}
+
+# ---- Adopted from terraform/shared/cnc's state (stage 08d). The same
+# ---- resources, unchanged in Azure; shared/cnc lets go of them with a
+# ---- `removed` block (destroy = false).
+locals {
+  rg = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc"
+}
+
+import {
+  to = module.agent_pool.azurerm_resource_group.cicd
+  id = local.rg
+}
+
+import {
+  to = module.agent_pool.azurerm_user_assigned_identity.pipeline
+  id = "${local.rg}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-pipeline-cnc"
+}
+
+import {
+  to = module.agent_pool.azurerm_dev_center.cicd[0]
+  id = "${local.rg}/providers/Microsoft.DevCenter/devCenters/dc-iaclab-cicd-cnc"
+}
+
+import {
+  to = module.agent_pool.azurerm_dev_center_project.cicd[0]
+  id = "${local.rg}/providers/Microsoft.DevCenter/projects/dcp-iaclab-cicd-cnc"
+}
+
+import {
+  to = module.agent_pool.azurerm_managed_devops_pool.cicd
+  id = "${local.rg}/providers/Microsoft.DevOpsInfrastructure/pools/mdp-iaclab-cicd-cnc"
+}
+
+import {
+  to = module.agent_pool.azurerm_monitor_diagnostic_setting.dev_center[0]
+  id = "${local.rg}/providers/Microsoft.DevCenter/devCenters/dc-iaclab-cicd-cnc|diag-to-log-iaclab-platform-wus"
+}
+
+import {
+  to = module.agent_pool.azurerm_monitor_diagnostic_setting.pool
+  id = "${local.rg}/providers/Microsoft.DevOpsInfrastructure/pools/mdp-iaclab-cicd-cnc|diag-to-log-iaclab-platform-wus"
+}
+
+output "agent_pool_name" {
+  value = module.agent_pool.pool_name
+}
+
+output "pipeline_identity_client_id" {
+  value = module.agent_pool.pipeline_identity_client_id
+}
+
+output "pipeline_identity_principal_id" {
+  value = module.agent_pool.pipeline_identity_principal_id
+}

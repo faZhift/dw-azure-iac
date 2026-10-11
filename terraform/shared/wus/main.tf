@@ -162,36 +162,16 @@ output "evidence_url" {
   value = module.evidence.evidence_url
 }
 
-# ---------------------------------------------------------------------
-# Pipeline agents: Managed DevOps Pool for this region (module
-# terraform/modules/agent-pool; owner, 2026-10-09). Azure VMs that exist
-# only while a pipeline job runs - replacing the agent on the owner's PC.
-# One pool per region, so a regional outage never stops deployments.
-# Idle (and free) until the pipeline is switched to it.
-# ---------------------------------------------------------------------
+# Stage 08d (owner, 2026-10-11, option A): the pipeline's runners - pool,
+# identity - moved to tier 0, terraform/shared/cicd-wus,
+# which runs only on the owner's PC agent: the identity that deploys must
+# not be able to change who it is or where it runs. destroy = false: this
+# root only forgets them; shared/cicd-wus imports the same resources, so
+# nothing changes in Azure.
+removed {
+  from = module.agent_pool
 
-module "agent_pool" {
-  source = "../../modules/agent-pool"
-
-  workload_name  = "iaclab"
-  location       = "westus"
-  location_short = "wus"
-  # Dev Center isn't offered in West US: the pool uses Canada Central's
-  # project (owner, 2026-10-10). A string, so planning West US never reads Canada Central.
-  dev_center_project_id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.DevCenter/projects/dcp-iaclab-cicd-cnc"
-  log_analytics_workspace_id    = azurerm_log_analytics_workspace.platform.id
-  azure_devops_organization_url = "https://dev.azure.com/ETSU-WATSOND4"
-  azure_devops_projects         = ["dw-azure-iac"]
-}
-
-output "agent_pool_name" {
-  value = module.agent_pool.pool_name
-}
-
-output "pipeline_identity_client_id" {
-  value = module.agent_pool.pipeline_identity_client_id
-}
-
-output "pipeline_identity_principal_id" {
-  value = module.agent_pool.pipeline_identity_principal_id
+  lifecycle {
+    destroy = false
+  }
 }
