@@ -32,7 +32,7 @@ must be able to run any chain during an outage.
 | Resource Policy Contributor | Subscription | The policy assignments, initiatives and exemptions in `shared/subscription` |
 | `role-iaclab-pipeline-locks` (custom: `Microsoft.Authorization/locks/*`) | Subscription | The CanNotDelete locks on state, evidence and flow-log storage |
 | Storage Blob Data Contributor | The 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09) |
-| Storage Blob Data Contributor, **with a condition** (stage 08g) | The 3 state resource groups (`rg-iaclab-tfstate`, `-wus`, `-cnc`) | Every blob operation except listing names must be on a path that is **not** tier-0 state (`shared-identity.tfstate*`, `shared-cicd-*`): the pipeline can neither read nor rewrite tier 0's state. Replaces the unconditional assignments on the 9 state containers (removed in 08g PR C) |
+| Storage Blob Data Contributor, **with a condition** (stage 08g) | The 3 state resource groups (`rg-iaclab-tfstate`, `-wus`, `-cnc`) | Every blob operation except listing names must be on a path that is **not** tier-0 state (`shared-identity.tfstate*`, `shared-cicd-*`): the pipeline can neither read nor rewrite tier 0's state. Replaced the unconditional assignments on the 9 state containers (stage 08g) |
 | Key Vault Secrets Officer | The 4 Key Vaults | Terraform writes connection strings and prod's Library secrets |
 
 No role-granting right: the conditional Role Based Access Control
@@ -75,8 +75,11 @@ resource group holds exactly one storage account and at most one Key Vault
 
 The activation rules are Terraform too (`azurerm_role_management_policy`,
 one per role and resource group): at most 4 hours, a reason, multi-factor
-authentication, and permanent eligibility. The standing roles they replace
-(`owner_blob_data`, `owner_key_vault`) are removed in 08g PR C.
+authentication, and permanent eligibility; an *active* assignment made
+through PIM must expire within 180 days (standing access comes only from
+Terraform role assignments). They replaced the owner's
+standing Storage Blob Data Contributor and Key Vault Secrets Officer
+assignments (adopted from tier 1 in stage 08c, removed in 08g PR C).
 
 ## The SQL admin group (stage 08c)
 
