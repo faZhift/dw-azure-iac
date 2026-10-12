@@ -11,10 +11,20 @@
   changed only by PR.
 - **Least privilege for data planes:** e.g. Storage Blob Data Contributor on
   the state accounts only.
+- **The pipeline is not a person** (stage 08d): it deploys as its own managed
+  identities, whose roles live in tier 0 (`terraform/shared/identity`) and
+  grant no right to change permissions. An Access checks stage proves those
+  limits on every run.
+- **Just-in-time human data access** (stage 08g): the owner's data roles are
+  Privileged Identity Management (PIM) eligible - activated for at most 4
+  hours, with a reason and multi-factor authentication - except a standing
+  role on tier-0 state only. How to activate: docs/02-break-glass.md.
 
 ## 2. Known gaps
 
-- Standing Owner rights; the pipeline runs as the owner (see {{control:AC-6}}).
+- Standing subscription Owner (the break-glass account) and standing SQL
+  admin group membership for the owner - a documented exception (see
+  {{control:AC-6}}).
 - ☐ Evidence of ETSU's MFA requirement (owner action).
 
 ## 3. Quarterly access review
