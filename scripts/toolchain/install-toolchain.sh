@@ -14,10 +14,18 @@
 #
 # Stateful agents keep their disk for up to 4 hours between jobs: a
 # version that is already installed (marker file) is not downloaded again.
-# The golden image (stage 08e) will bake all of this in.
+#
+# Golden image (stage 08e): the image build runs this same script with
+# AGENT_TOOLSDIRECTORY=/opt, baking the toolchain into /opt/iaclab. On an
+# agent booted from that image, when every baked version matches
+# versions.env, nothing is downloaded - the job just uses /opt/iaclab. A
+# version changed since the image was built falls back to installing under
+# the agent's tools folder, as before the image existed.
 #
 # Usage (first step of every job on a pool):
 #   bash scripts/toolchain/install-toolchain.sh
+# Image build (images/agent/provision.sh, as root):
+#   AGENT_TOOLSDIRECTORY=/opt bash install-toolchain.sh
 set -euo pipefail
 
 # Terraform's "checkpoint" calls HashiCorp on every command to look for a
@@ -38,6 +46,36 @@ source "$here/versions.env"
 }
 
 root="${AGENT_TOOLSDIRECTORY:?AGENT_TOOLSDIRECTORY is not set - run this inside a pipeline job}/iaclab"
+
+# installed NAME VERSION [ROOT]: true when this version is already in place.
+installed() { [ "$(cat "${3:-$root}/$1.version" 2>/dev/null)" = "$2" ]; }
+mark() { echo "$2" > "$root/$1.version"; }
+
+# finish: put the tools first on PATH for every later step of the job, tell
+# later steps where they are (IACLAB_TOOLS - e.g. Checkov's environment),
+# and print what this job runs.
+finish() {
+  echo "##vso[task.prependpath]$bin"
+  echo "##vso[task.setvariable variable=IACLAB_TOOLS]$root"
+  echo "Terraform $("$bin/terraform" version -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["terraform_version"])')"
+  "$bin/pwsh" -NoProfile -Command '"PowerShell " + $PSVersionTable.PSVersion'
+  "$bin/az" version --query '"azure-cli"' -o tsv | sed 's/^/Azure CLI /'
+  "$root/checkov/bin/python" -m checkov.main --version | sed 's/^/Checkov /'
+}
+
+# ---- The golden image's toolchain, when it is exactly this one.
+baked=/opt/iaclab
+if [ "$root" != "$baked" ] \
+   && installed terraform "$TERRAFORM_VERSION" "$baked" && installed pwsh "$PWSH_VERSION" "$baked" \
+   && installed uv "$UV_VERSION" "$baked" && installed azure-cli "$AZURE_CLI_VERSION" "$baked" \
+   && installed checkov "$CHECKOV_VERSION" "$baked"; then
+  root="$baked"
+  bin="$root/bin"
+  echo "Toolchain baked into the agent image ($(cat "$baked/IMAGE" 2>/dev/null || echo 'image version unknown')) - nothing to install."
+  finish
+  exit 0
+fi
+
 bin="$root/bin"
 mkdir -p "$bin" "$root/downloads"
 
@@ -52,10 +90,6 @@ fetch() {
   fi
   echo "$out"
 }
-
-# installed NAME VERSION: true when this version is already in place.
-installed() { [ "$(cat "$root/$1.version" 2>/dev/null)" = "$2" ]; }
-mark() { echo "$2" > "$root/$1.version"; }
 
 # ---- Terraform (a single binary in a zip; Python unzips it, since the
 # ---- image may not have `unzip`).
@@ -111,9 +145,4 @@ venv checkov "$CHECKOV_VERSION" requirements-checkov.txt
 # only has `python3`).
 ln -sf /usr/bin/python3 "$bin/python"
 
-# Every later step in this job finds the tools first on PATH.
-echo "##vso[task.prependpath]$bin"
-echo "Terraform $("$bin/terraform" version -json | python3 -c 'import json,sys; print(json.load(sys.stdin)["terraform_version"])')"
-"$bin/pwsh" -NoProfile -Command '"PowerShell " + $PSVersionTable.PSVersion'
-"$bin/az" version --query '"azure-cli"' -o tsv | sed 's/^/Azure CLI /'
-"$root/checkov/bin/python" -m checkov.main --version | sed 's/^/Checkov /'
+finish

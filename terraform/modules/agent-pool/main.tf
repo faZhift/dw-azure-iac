@@ -23,6 +23,12 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    # The image version copied between galleries (stage 08e): azurerm's
+    # shared_image_version can't take another gallery's version as source.
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
 }
 
@@ -37,10 +43,17 @@ locals {
   }
 
   # Canonical's Ubuntu 24.04 LTS for ARM64 from the Azure Marketplace, in
-  # the "selected marketplace image" format Managed DevOps Pools expects.
-  # "latest": every new agent VM boots the newest patched image, so agents
-  # are never older than Canonical's last release (patching for free).
-  image_resource_id = "${data.azurerm_subscription.current.id}/Providers/Microsoft.Compute/Locations/${var.location}/publishers/canonical/artifacttypes/vmimage/offers/ubuntu-24_04-lts/skus/server-arm64/versions/latest"
+  # the "selected marketplace image" format Managed DevOps Pools expects -
+  # used only while var.image_version is null (before stage 08e).
+  marketplace_image_id = "${data.azurerm_subscription.current.id}/Providers/Microsoft.Compute/Locations/${var.location}/publishers/canonical/artifacttypes/vmimage/offers/ubuntu-24_04-lts/skus/server-arm64/versions/latest"
+
+  # The golden image (stage 08e): one exact version, never "latest", so an
+  # agent's software changes only through a pull request - and rolling back
+  # is one too. In a copying region, the copy's ID, so the pool moves only
+  # after the copy exists.
+  image_resource_id = (var.image_version == null ? local.marketplace_image_id
+    : var.image_source_version_id == null ? "${azurerm_shared_image.agent.id}/versions/${var.image_version}"
+  : azapi_resource.image_copy[0].id)
 }
 
 resource "azurerm_resource_group" "cicd" {
@@ -155,6 +168,49 @@ resource "azurerm_shared_image" "agent" {
   tags = local.tags
 }
 
+# A region without its own build (West US) copies the version from the
+# building region's gallery: one build, the same image in both regions, and
+# each pool reads its own region's copy. The copy is created before the old
+# one is deleted (create_before_destroy), so a pool never points at a
+# missing version. A version's content is fixed when it is created, so
+# Azure's read-back of the body (region and ID formatting) is ignored.
+resource "azapi_resource" "image_copy" {
+  count = var.image_version != null && var.image_source_version_id != null ? 1 : 0
+
+  type      = "Microsoft.Compute/galleries/images/versions@2024-03-03"
+  name      = var.image_version
+  parent_id = azurerm_shared_image.agent.id
+  location  = azurerm_resource_group.cicd.location
+
+  body = {
+    properties = {
+      storageProfile = {
+        source = { id = var.image_source_version_id }
+      }
+      publishingProfile = {
+        replicaCount       = 1
+        storageAccountType = "Standard_LRS"
+        excludeFromLatest  = false
+      }
+      safetyProfile = {
+        allowDeletionOfReplicatedLocations = true
+      }
+    }
+  }
+
+  tags = local.tags
+
+  timeouts {
+    create = "60m"
+    delete = "30m"
+  }
+
+  lifecycle {
+    create_before_destroy = true
+    ignore_changes        = [body]
+  }
+}
+
 # Managed DevOps Pools reads the image through its own service principal
 # (DevOpsInfrastructure); without this role, a pool using the gallery
 # fails (Microsoft's configure-images guidance). Read-only: image
@@ -222,6 +278,10 @@ resource "azurerm_managed_devops_pool" "cicd" {
   }
 
   tags = local.tags
+
+  # Managed DevOps Pools must be able to read the gallery before the pool
+  # uses it (stage 08e), or the update fails.
+  depends_on = [azurerm_role_assignment.gallery_reader]
 }
 
 # ---------------------------------------------------------------------

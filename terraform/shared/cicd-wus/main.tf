@@ -26,12 +26,29 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
     }
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
+    }
   }
 }
 
 # No credentials block: the owner's `az login` on the PC agent (tier 0).
 provider "azurerm" {
   features {}
+}
+
+# The agent image's cross-region copy (module agent-pool, stage 08e); the
+# owner's `az login` too.
+provider "azapi" {}
+
+# The golden agent image version both pools run (stage 08e):
+# AGENT_IMAGE_VERSION in scripts/toolchain/versions.env - the one file that
+# pins the whole toolchain, so the image, the pools and the pipeline can't
+# disagree.
+locals {
+  toolchain = { for line in split("\n", replace(file("${path.module}/../../../scripts/toolchain/versions.env"), "\r", "")) :
+  split("=", line)[0] => split("=", line)[1] if can(regex("^[A-Z0-9_]+=", line)) }
 }
 
 # Who is running this root - must be the owner, never a pipeline identity.
@@ -50,6 +67,11 @@ module "agent_pool" {
   azure_devops_organization_url      = "https://dev.azure.com/ETSU-WATSOND4"
   azure_devops_projects              = ["dw-azure-iac"]
   devops_infrastructure_principal_id = "00000000-0000-0000-0000-000000000010" # this tenant's DevOpsInfrastructure service principal (Managed DevOps Pools)
+  image_version                      = local.toolchain["AGENT_IMAGE_VERSION"]
+  # One build (Canada Central, by Packer); West US copies that version, so
+  # both pools run the same image. A string, not a data source: planning
+  # West US never reads Canada Central.
+  image_source_version_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.Compute/galleries/gal_iaclab_cicd_cnc/images/img-iaclab-agent-ubuntu2404-arm64/versions/${local.toolchain["AGENT_IMAGE_VERSION"]}"
 }
 
 # Tier 0 must never run as a pipeline identity: that would let the

@@ -79,6 +79,35 @@ variable "devops_infrastructure_principal_id" {
   }
 }
 
+variable "image_version" {
+  description = <<-EOT
+    The golden agent image version the pool runs (stage 08e) - the calling
+    root reads it from scripts/toolchain/versions.env (AGENT_IMAGE_VERSION).
+    null: Canonical's Ubuntu 24.04 ARM64 marketplace image ("latest"), as
+    before the golden image.
+  EOT
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.image_version == null || can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.image_version))
+    error_message = "image_version must look like 1.0.0 (or be null)."
+  }
+}
+
+variable "image_source_version_id" {
+  description = <<-EOT
+    null (default): image_version is built by Packer straight into this
+    region's gallery (Canada Central). An image version's resource ID in
+    another region's gallery: copy it into this region's gallery first
+    (West US; one build, the same bytes in both regions). A string, not a
+    data source: planning one region never reads another, and the version
+    may only be built later in the same deploy.
+  EOT
+  type        = string
+  default     = null
+}
+
 variable "vm_size" {
   description = <<-EOT
     Azure VM size for each agent. Standard_D2ps_v5 = 2 vCPUs, 8 GiB,
