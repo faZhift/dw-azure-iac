@@ -1931,9 +1931,12 @@ stages:
                         Write-Host "##vso[task.logissue type=error]ADMIN_IP_ADDRESS (vg-iaclab-contacts) must be this PC's public IPv4 address to build the image - the build VM accepts SSH only from it."
                         exit 1
                     }
-                    # The exact Canonical image to build from (newest), recorded with
-                    # the evidence, so the build is reproducible.
-                    $base = @(az vm image list --location canadacentral --publisher canonical --offer ubuntu-24_04-lts --sku server-arm64 --all --query "[].version" -o tsv) | Sort-Object { [version]$_ } | Select-Object -Last 1
+                    # The exact Canonical image to build from, recorded with the
+                    # evidence, so the build is reproducible. Azure's own "latest" is
+                    # the newest version it will deploy: the version list can show a
+                    # release still being published, which a deployment rejects as not
+                    # found (24.04.202610090, deploy #20261012.9).
+                    $base = az vm image show --location canadacentral --urn canonical:ubuntu-24_04-lts:server-arm64:latest --query name -o tsv
                     if (-not $base) { Write-Host "##vso[task.logissue type=error]No Canonical ubuntu-24_04-lts server-arm64 image found in canadacentral."; exit 1 }
                     Write-Host "Building agent image $v from Canonical server-arm64 $base."
                     $evidence = Join-Path '$(Build.ArtifactStagingDirectory)' 'agent-image'
