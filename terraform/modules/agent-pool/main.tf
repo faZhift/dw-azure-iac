@@ -106,6 +106,66 @@ moved {
   to   = azurerm_monitor_diagnostic_setting.dev_center[0]
 }
 
+# ---------------------------------------------------------------------
+# The golden agent image's home in this region (stage 08e, owner
+# 2026-10-12). An Azure Compute Gallery holds versioned images; the
+# definition below describes the image (ARM64 Ubuntu 24.04 with the pinned
+# pipeline toolchain baked in); the versions are built by Packer on the
+# owner's PC - tier 0, because whoever publishes the image controls every
+# agent - and the pool is pinned to one exact version.
+#
+# One gallery per region, so neither region's pool depends on the other
+# region's gallery. Galleries and image definitions are free; each image
+# version costs its storage (cents a month). Neither has log categories -
+# their changes reach the Activity Log.
+# ---------------------------------------------------------------------
+resource "azurerm_shared_image_gallery" "cicd" {
+  name                = "gal_${var.workload_name}_cicd_${var.location_short}" # galleries allow no hyphens
+  resource_group_name = azurerm_resource_group.cicd.name
+  location            = azurerm_resource_group.cicd.location
+  description         = "Golden images for the ${var.workload_name} pipeline agents (stage 08e). Versions are built only by the deploy pipeline's tier-0 image stage, on the owner's PC."
+  tags                = local.tags
+}
+
+resource "azurerm_shared_image" "agent" {
+  name                = "img-${var.workload_name}-agent-ubuntu2404-arm64"
+  gallery_name        = azurerm_shared_image_gallery.cicd.name
+  resource_group_name = azurerm_resource_group.cicd.name
+  location            = azurerm_resource_group.cicd.location
+  description         = "Ubuntu 24.04 LTS (ARM64) with the pinned pipeline toolchain (scripts/toolchain/versions.env) - the ${var.workload_name} pipeline agents' image."
+
+  os_type            = "Linux"
+  architecture       = "Arm64" # matches var.vm_size (ARM64 Dpsv5)
+  hyper_v_generation = "V2"    # Canonical's server-arm64 base is Generation 2
+  specialized        = false   # generalized: Managed DevOps Pools supports only generalized images
+
+  # Every setting below is fixed for the definition's life (changing one
+  # replaces it), so they allow for later agent sizes too: accelerated
+  # networking (Dpsv5 supports it), and the NVMe disk controller that v6
+  # and v7 sizes require (Microsoft: DiskControllerTypes "SCSI,NVMe").
+  accelerated_network_support_enabled = true
+  disk_controller_type_nvme_enabled   = true
+
+  identifier {
+    publisher = var.workload_name
+    offer     = "cicd-agent"
+    sku       = "ubuntu-24_04-arm64"
+  }
+
+  tags = local.tags
+}
+
+# Managed DevOps Pools reads the image through its own service principal
+# (DevOpsInfrastructure); without this role, a pool using the gallery
+# fails (Microsoft's configure-images guidance). Read-only: image
+# definitions and versions. Tier 0 runs as the owner, who may grant it.
+resource "azurerm_role_assignment" "gallery_reader" {
+  scope                = azurerm_shared_image_gallery.cicd.id
+  role_definition_name = "Compute Gallery Image Reader"
+  principal_id         = var.devops_infrastructure_principal_id
+  principal_type       = "ServicePrincipal"
+}
+
 resource "azurerm_managed_devops_pool" "cicd" {
   name                  = "mdp-${var.workload_name}-cicd-${var.location_short}" # also the agent pool's name in Azure DevOps
   resource_group_name   = azurerm_resource_group.cicd.name

@@ -63,6 +63,22 @@ variable "azure_devops_projects" {
   }
 }
 
+variable "devops_infrastructure_principal_id" {
+  description = <<-EOT
+    Object ID of this tenant's DevOpsInfrastructure service principal (the
+    Managed DevOps Pools service, app ID 31687f79-5e43-4c1e-8c63-d9f4bff5cf8b).
+    It gets Compute Gallery Image Reader on the gallery so pools can use
+    its images. A string, not a Microsoft Graph lookup: tier 0 needs no
+    directory read for it.
+  EOT
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.devops_infrastructure_principal_id))
+    error_message = "devops_infrastructure_principal_id must be an object ID (a GUID)."
+  }
+}
+
 variable "vm_size" {
   description = <<-EOT
     Azure VM size for each agent. Standard_D2ps_v5 = 2 vCPUs, 8 GiB,
