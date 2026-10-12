@@ -56,6 +56,15 @@ A drill proves both directions: West US → Canada Central (failover) and
 Canada Central → West US (failback), without touching real clients or
 prod's database. Each database in it is Basic, about $0.007 an hour.
 
+**Until stage 08f**, the drill's login checks need the PC: the pools have
+no network path to SQL yet. Run the merge's deploy with the break-glass
+parameter "run every stage on the owner's PC agent". Before you start,
+**activate your PIM data roles** (docs/02-break-glass.md, "Your data
+access: activate it first"): Storage Blob Data Contributor on the state
+resource groups and on `rg-iaclab-prod-cnc` / `rg-iaclab-prod-wus`, and
+Key Vault Secrets Officer on the same two. Each step fits inside one
+4-hour activation; the hour's wait between steps may need a fresh one.
+
 1. **PR: `dr_mode = "drill"`.** Approve **Apply Prod DR**. The
    geo-restore takes about 50 minutes (build 57: 48m42s). The check
    then logs in through `sqlalias-iaclab-drill`. Green = failover path

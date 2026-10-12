@@ -1228,6 +1228,88 @@ out += '\n' + apply_stage('SharedSqlAlias', 'Shared SQL Alias', 'sharedSqlAliasD
 
 out += release_lock_stage()
 
+# ---- Access checks (stage 08g-1, owner 2026-10-11): a continuous control
+# ---- test on every run - PR dry runs, deploys and the nightly drift run.
+# ---- It proves, from the pipeline identity itself, the separation of
+# ---- duties tier 0 is built on: it cannot touch tier 0's state, cannot
+# ---- grant roles, and cannot change identities or runners. Read-only;
+# ---- runs only on a pool (on the PC the owner CAN do all of this).
+STATE_ACCOUNTS = ['stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc']
+TIER0_STATE = [('tfstate', 'shared-identity.tfstate'), ('tfstate-wus', 'shared-cicd-wus.tfstate'), ('tfstate-cnc', 'shared-cicd-cnc.tfstate')]
+TIER1_PROBE = ('stiaclabtfstated4zp8b', 'tfstate', 'shared-subscription.tfstate')
+DEPLOYER_EXCLUSIONS = [
+    'Microsoft.ManagedIdentity/userAssignedIdentities/write', 'Microsoft.ManagedIdentity/userAssignedIdentities/delete',
+    'Microsoft.ManagedIdentity/userAssignedIdentities/*/write', 'Microsoft.ManagedIdentity/userAssignedIdentities/*/delete',
+    'Microsoft.ManagedIdentity/userAssignedIdentities/*/action',
+    'Microsoft.DevOpsInfrastructure/*/write', 'Microsoft.DevOpsInfrastructure/*/delete', 'Microsoft.DevOpsInfrastructure/*/action',
+    'Microsoft.DevCenter/*/write', 'Microsoft.DevCenter/*/delete', 'Microsoft.DevCenter/*/action',
+]
+
+
+def access_checks_stage():
+    tier0 = ', '.join(f"@('{a}', '{c}', '{k}')" for a in STATE_ACCOUNTS for c, k in TIER0_STATE)
+    excl = ', '.join(f"'{x}'" for x in DEPLOYER_EXCLUSIONS)
+    a, c, k = TIER1_PROBE
+    return f"""
+  # ---------------------------------------------------------------------
+  # Access checks: the pipeline identity proves its own limits (separation
+  # of duties, NIST 800-53 AC-5 / AC-6). Fails the run if it can read a
+  # tier-0 state file, holds a role-granting permission, or lacks the
+  # deployer role's exclusions. Every run, in parallel with the plans.
+  # ---------------------------------------------------------------------
+  - stage: AccessChecks
+    displayName: "Access checks (the pipeline identity's own limits)"
+    dependsOn: Validate
+{pool_block('    ', 'any')}
+    jobs:
+      - job: Check
+        steps:
+{agent_setup('          ', 'any')}          - pwsh: |
+              $failed = @()
+              # 1. Tier-0 state: every copy must be REFUSED (403). "Not
+              #    found" would mean the read was allowed.
+              foreach ($t in @({tier0})) {{
+                  $acct, $ctr, $key = $t
+                  $out = az storage blob show --auth-mode login --account-name $acct --container-name $ctr --name $key --query name -o tsv 2>&1
+                  if ($LASTEXITCODE -eq 0) {{ $failed += "CAN READ tier-0 state $acct/$ctr/$key" }}
+                  # A refusal is a 403: Azure Storage's own codes, or the
+                  #    Azure CLI's wording for them ("You do not have the
+                  #    required permissions..."). Not found is a 404
+                  #    (BlobNotFound) - a failure, as it means read was allowed.
+                  elseif ("$out" -match 'AuthorizationPermissionMismatch|AuthorizationFailure|not authorized|You do not have the required permissions') {{ Write-Host "refused, as required: $acct/$ctr/$key" }}
+                  else {{ $failed += "unexpected answer for $acct/$ctr/$key (not a refusal): $("$out".Trim())" }}
+                }}
+              # 2. Control: a tier-1 state file must be readable, or check 1
+              #    proves nothing.
+              az storage blob show --auth-mode login --account-name {a} --container-name {c} --name {k} --query name -o tsv | Out-Null
+              if ($LASTEXITCODE -ne 0) {{ $failed += "control failed: cannot read tier-1 state {a}/{c}/{k}" }} else {{ Write-Host "readable, as required: {a}/{c}/{k}" }}
+              # 3. Effective permissions at the subscription (Azure's own
+              #    answer for this identity): no role-granting, and every
+              #    "*" grant carries the deployer role's exclusions.
+              $perms = az rest --method get --url "https://management.azure.com/subscriptions/{SUBSCRIPTION_GUID}/providers/Microsoft.Authorization/permissions?api-version=2022-04-01" | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0 -or -not $perms.value) {{ $failed += 'could not read the effective permissions' }}
+              foreach ($p in @($perms.value)) {{
+                  foreach ($a in @($p.actions)) {{
+                      if ($a -match '^(\\*|Microsoft\\.Authorization/(\\*|roleAssignments/.*|\\*/write))$') {{
+                          if ($a -eq '*') {{
+                              $missing = @({excl}) | Where-Object {{ $_ -notin @($p.notActions) }}
+                              if ($missing) {{ $failed += "'*' granted without the deployer exclusions: $($missing -join ', ')" }}
+                              if ('Microsoft.Authorization/*/Write' -notin @($p.notActions)) {{ $failed += "'*' granted without excluding Microsoft.Authorization writes" }}
+                          }} else {{ $failed += "role-granting permission held: $a" }}
+                      }}
+                  }}
+              }}
+              if (-not $failed) {{ Write-Host "Effective permissions: no role-granting; identities, pools and Dev Centers excluded." }}
+              if ($failed) {{
+                  foreach ($f in $failed) {{ Write-Host "##vso[task.logissue type=error]$f" }}
+                  exit 1
+              }}
+            displayName: "The pipeline identity can't touch tier 0"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+"""
+
+out += access_checks_stage()
+
 # ---- Publish Evidence (roadmap C3 part 2). After every deploy to main: the
 # ---- compliance site with that moment's Azure Policy results, uploaded as a
 # ---- dated snapshot to BOTH immutable evidence accounts (module evidence).

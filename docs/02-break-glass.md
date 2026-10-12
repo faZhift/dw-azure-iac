@@ -192,6 +192,46 @@ No PRs, no pipeline. Your local git clone and Azure itself are fine.
   so `main` matches what's deployed. The merge run's plan should show
   "No changes".
 
+## Your data access: activate it first (PIM, stage 08g)
+
+Since stage 08g (2026-10-11) your account holds **no standing data
+access** except tier-0 state. You are still permanent subscription
+**Owner**, but Owner reads no blob and no secret. Everything else is a
+**Privileged Identity Management (PIM) eligible** role: you switch it on
+when you need it, for at most 4 hours, with a reason and multi-factor
+authentication. Each switch-on is a role assignment write, so the
+security-changes alert emails you; that's your record of privileged use.
+
+| You're about to... | Activate | On |
+|---|---|---|
+| Run tier 0 (`shared/identity`, `shared/cicd-*`) | Nothing: `role-iaclab-tier0-state` is always on, for tier-0 state only | - |
+| Use the run parameter "run every stage on the owner's PC agent" (`runOnPc`), or run Terraform from the PC because Azure DevOps is down | Storage Blob Data Contributor, and Key Vault Secrets Officer for the environments involved | The state resource groups the run touches (`rg-iaclab-tfstate`, `-wus`, `-cnc`), plus each environment's `rg-iaclab-<env>-<region>` (flow-log account and Key Vault) |
+| Create an auditor link (`scripts/New-AuditorLink.ps1`) | Storage Blob Data Contributor | `rg-iaclab-evidence-wus` (and `-cnc` for the Canada Central copy) |
+| Read or fix a secret by hand (break-glass only) | Key Vault Secrets Officer | That environment's resource group |
+
+**To activate** (Azure portal):
+1. Search for **Privileged Identity Management** → **My roles** →
+   **Azure resources** → **Eligible assignments**.
+2. On each role and resource group you need, select **Activate**.
+3. Set the duration (4 hours at most; ask for less if you can) and write
+   a reason. The reason is kept in the audit log, so name the run or PR.
+4. Pass the multi-factor authentication prompt, then wait for the status
+   to show **Active**.
+5. Allow a few minutes before starting the run. Azure Storage and Key
+   Vault check roles on each request, so no new sign-in is needed, but
+   the new assignment takes time to reach them. A "403 /
+   AuthorizationPermissionMismatch" in the first minutes means it hasn't
+   arrived yet.
+
+**When you're done:** **My roles** → **Active assignments** →
+**Deactivate**, or just let it expire. Either way PIM deletes the role
+assignment. The eligible roles sit on resource groups, not on the locked
+storage accounts, so the CanNotDelete locks never block that.
+
+Why the pipeline never needs this: the pipeline identities hold their own
+roles (`terraform/shared/identity`). Your activations are only for
+break-glass and investigations.
+
 ## The SQL firewall's admin address
 
 Since stage 08c (2026-10-10) every plan with a SQL server takes the
