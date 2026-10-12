@@ -2,8 +2,9 @@
 # Ubuntu 24.04 LTS for ARM64, with security updates applied and the pinned,
 # hash-checked toolchain (scripts/toolchain) baked into /opt/iaclab, scanned
 # by Trivy, then generalized and published to Canada Central's gallery
-# (gal_iaclab_cicd_cnc). West US's gallery gets a copy through Terraform
-# (terraform/shared/cicd-wus), and both pools are pinned to the version.
+# (gal_iaclab_cicd_cnc), with a replica in West US. West US's gallery gets
+# its own copy through Terraform (terraform/shared/cicd-wus), made from that
+# replica, and both pools are pinned to the version.
 #
 # Tier 0: whoever publishes the image controls every pipeline agent, so this
 # runs only in the deploy pipeline's "Build agent image" stage, on the
@@ -80,13 +81,17 @@ source "azure-arm" "agent" {
   build_resource_group_name    = local.resource_group
   allowed_inbound_ip_addresses = [var.allowed_ip]
 
+  # Replicated to West US too: Azure copies a version into another
+  # gallery only from a replica of it in that gallery's region, and West
+  # US's own copy (Terraform, shared/cicd-wus) is made from this replica.
+  # Without it, deploy #20261012.11 failed "Gallery image ... not found".
   shared_image_gallery_destination {
     subscription         = var.subscription_id
     resource_group       = local.resource_group
     gallery_name         = local.gallery
     image_name           = local.definition
     image_version        = var.image_version
-    replication_regions  = ["canadacentral"]
+    replication_regions  = ["canadacentral", "westus"]
     storage_account_type = "Standard_LRS"
   }
 

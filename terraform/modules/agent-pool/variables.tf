@@ -100,7 +100,9 @@ variable "image_source_version_id" {
     null (default): image_version is built by Packer straight into this
     region's gallery (Canada Central). An image version's resource ID in
     another region's gallery: copy it into this region's gallery first
-    (West US; one build, the same bytes in both regions). A string, not a
+    (West US; one build, the same bytes in both regions). The source
+    version must have a replica in this region - Azure copies only from
+    one (images/agent/agent.pkr.hcl, replication_regions). A string, not a
     data source: planning one region never reads another, and the version
     may only be built later in the same deploy.
   EOT
