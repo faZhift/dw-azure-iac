@@ -33,9 +33,9 @@ request's dry run (which only runs `packer fmt` and `packer validate`).
 | 4 | Azure | Packer creates a temporary `Standard_B2ps_v2` VM in `rg-iaclab-cicd-cnc` (SSH open only to the owner's PC, `ADMIN_IP_ADDRESS`) |
 | 5 | Build VM | [`provision.sh`](provision.sh): security updates (`apt full-upgrade`); the toolchain via the same `install-toolchain.sh` the pools use, into `/opt/iaclab` |
 | 6 | Build VM | **Trivy** (pinned, hash-checked): the full vulnerability report and the software bill of materials (SBOM, CycloneDX), then the gate - **a critical vulnerability with a fix available fails the build**, and nothing is published |
-| 7 | Build VM | Generalizes the VM (`waagent -deprovision+user`); Packer publishes the version to Canada Central's gallery and deletes the temporary resources |
+| 7 | Build VM | Generalizes the VM (`waagent -deprovision+user`); Packer publishes the version to Canada Central's gallery, with a replica in West US, and deletes the temporary resources |
 | 8 | Pipeline | The SBOM and report become the `agent-image-evidence` artifact; Publish Evidence stores them in both immutable evidence accounts under `agent-image/<version>/` |
-| 9 | Terraform | `shared/cicd-wus` copies the version into West US's gallery; both pools are pinned to it (applies wait for the build) |
+| 9 | Terraform | `shared/cicd-wus` copies the version into West US's own gallery, from its West US replica (Azure copies only from a replica in the target region); both pools are pinned to it (applies wait for the build) |
 
 ## Monthly rebuild (owner, 2026-10-12)
 
@@ -47,7 +47,9 @@ any more, so this rebuild is how agents get patched.
 
 **Rollback:** a pull request setting `AGENT_IMAGE_VERSION` back to a version
 that still exists in Canada Central's gallery. Nothing is rebuilt (it
-exists); West US copies it again if needed.
+exists); West US copies it again if needed - which works for `1.0.1` and
+later, built with a West US replica. `1.0.0` has none: it can roll back
+Canada Central's pool only.
 
 A tool changed without a new image still works: the toolchain step sees
 the baked version is stale and installs the new one under the agent's

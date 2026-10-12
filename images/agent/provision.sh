@@ -28,7 +28,11 @@ apt-get -q clean
 
 # ---- 2. The toolchain, exactly as the pools install it (same script, same
 # ---- pins and hashes), into /opt/iaclab, readable by the agent's user.
-AGENT_TOOLSDIRECTORY=/opt bash "$work/toolchain/install-toolchain.sh" | grep -v '^##vso'
+# uv's download cache goes in the work folder, not root's home: the
+# packages are installed, so the cache would only be dead weight in the
+# image (1.0.0 baked in /root/.cache/uv).
+AGENT_TOOLSDIRECTORY=/opt UV_CACHE_DIR="$work/uv-cache"   bash "$work/toolchain/install-toolchain.sh" | grep -v '^##vso'
+rm -rf "$work/uv-cache"
 rm -rf /opt/iaclab/downloads
 chmod -R a+rX /opt/iaclab
 printf 'iaclab agent image %s (Canonical ubuntu-24_04-lts server-arm64 %s, built %s)\n' \

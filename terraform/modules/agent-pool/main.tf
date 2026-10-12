@@ -170,7 +170,9 @@ resource "azurerm_shared_image" "agent" {
 
 # A region without its own build (West US) copies the version from the
 # building region's gallery: one build, the same image in both regions, and
-# each pool reads its own region's copy. The copy is created before the old
+# each pool reads its own region's copy. Azure copies only from a replica of
+# the source version in this region, so the build replicates it here
+# (images/agent/agent.pkr.hcl, replication_regions). The copy is created before the old
 # one is deleted (create_before_destroy), so a pool never points at a
 # missing version. A version's content is fixed when it is created, so
 # Azure's read-back of the body (region and ID formatting) is ignored.
