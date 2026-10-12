@@ -45,10 +45,11 @@ module "agent_pool" {
   location_short = "wus"
   # Dev Center isn't offered in West US: the pool uses Canada Central's
   # project (owner, 2026-10-10). A string, so planning West US never reads Canada Central.
-  dev_center_project_id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.DevCenter/projects/dcp-iaclab-cicd-cnc"
-  log_analytics_workspace_id    = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus"
-  azure_devops_organization_url = "https://dev.azure.com/ETSU-WATSOND4"
-  azure_devops_projects         = ["dw-azure-iac"]
+  dev_center_project_id              = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.DevCenter/projects/dcp-iaclab-cicd-cnc"
+  log_analytics_workspace_id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus"
+  azure_devops_organization_url      = "https://dev.azure.com/ETSU-WATSOND4"
+  azure_devops_projects              = ["dw-azure-iac"]
+  devops_infrastructure_principal_id = "00000000-0000-0000-0000-000000000010" # this tenant's DevOpsInfrastructure service principal (Managed DevOps Pools)
 }
 
 # Tier 0 must never run as a pipeline identity: that would let the

@@ -12,3 +12,8 @@ output "pipeline_identity_principal_id" {
   description = "Object ID the pipeline identity's role assignments refer to."
   value       = azurerm_user_assigned_identity.pipeline.principal_id
 }
+
+output "image_definition_id" {
+  description = "The golden agent image's definition (stage 08e): Packer publishes versions under it; the pool pins one."
+  value       = azurerm_shared_image.agent.id
+}
