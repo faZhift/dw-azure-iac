@@ -331,8 +331,12 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}          artifact: tfplan-{sid}
 '''
 
-def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False, groups=()):
+def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False, groups=(), wait_for=None):
     where = where_for(sid, home)
+    # wait_for: another stage this apply must follow when it ran (the agent
+    # image build, stage 08e) - succeeded or skipped, never failed.
+    deps = f'Plan{sid}' if not wait_for else ''.join(f'\n{ind}    - {d}' for d in (f'Plan{sid}', wait_for))
+    waits = f", in(dependencies.{wait_for}.result, 'Succeeded', 'Skipped')" if wait_for else ''
     groups = list(groups) + ([SECRETS_GROUP] if secrets else [])
     if secrets:
         env = {**(env or {}), **SECRETS_ENV}
@@ -343,14 +347,14 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
         envblock = envblock.rstrip('\n')
     return f'''{ind}- stage: Apply{sid}
 {ind}  displayName: "Apply {display} ({gate_note})"
-{ind}  dependsOn: Plan{sid}
+{ind}  dependsOn: {deps}
 {ind}  # Real merges only (never a PR dry run or the nightly drift run), and
 {ind}  # only when the plan has something to change.
 {ind}  # succeeded('Plan{sid}'), NOT a bare succeeded(): with no arguments it
 {ind}  # checks EVERY earlier stage in the dependency graph, and an earlier
 {ind}  # apply that skipped itself (nothing to change) counts as not
 {ind}  # succeeded - which silently skipped this apply in build 55.
-{ind}  condition: and(succeeded('Plan{sid}'), {DEPLOY}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true')){stage_groups(ind, groups)}
+{ind}  condition: and(succeeded('Plan{sid}'), {DEPLOY}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true'){waits}){stage_groups(ind, groups)}
 {pool_block(ind + '  ', where)}
 {ind}  jobs:
 {ind}    # Owner's rule: deleting a resource lock needs a manual verification,
@@ -866,9 +870,11 @@ val += '''
           # external modules; BC_SKIP_MAPPING: no call to the vendor's API).
           - pwsh: |
               $version = '$(checkovVersion)'
-              # On a pool: installed hash-locked by the toolchain step. On
-              # the PC: its own virtual environment, installed once.
-              $venv = $IsLinux ? (Join-Path '$(Agent.ToolsDirectory)' 'iaclab/checkov') : (Join-Path '$(Agent.ToolsDirectory)' "checkov-$version")
+              # On a pool: installed hash-locked by the toolchain step, which
+              # says where (IACLAB_TOOLS: the agent image's /opt/iaclab, or
+              # the agent's tools folder). On the PC: its own virtual
+              # environment, installed once.
+              $venv = $IsLinux ? (Join-Path ($env:IACLAB_TOOLS ?? (Join-Path '$(Agent.ToolsDirectory)' 'iaclab')) 'checkov') : (Join-Path '$(Agent.ToolsDirectory)' "checkov-$version")
               # Run through the environment's own Python (python -m
               # checkov.main): the checkov.cmd launcher needs a .py file
               # association the agent doesn't have.
@@ -936,12 +942,13 @@ DETECT = r'''
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
               $drift = '$(Build.Reason)' -eq 'Schedule'
-              $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; cicdwus = $false; cicdcnc = $false; wus = $false; cnc = $false; sqlalias = $false }
-              $tier0Code = @{ identity = $false; cicdwus = $false; cicdcnc = $false }
+              $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; cicdwus = $false; cicdcnc = $false; image = $false; wus = $false; cnc = $false; sqlalias = $false }
+              $tier0Code = @{ identity = $false; cicdwus = $false; cicdcnc = $false; image = $false }
 
               if ($drOnly) {
                   $flags.cnc = $true
                   $flags.cicdcnc = $true
+                  $flags.image = $true
                   $flags.sqlalias = $true
                   Write-Host "DR-only run: Canada Central and SQL alias chains only."
               } elseif ($runAll -or $drift) {
@@ -974,6 +981,12 @@ DETECT = r'''
                       if ($f -like 'terraform/shared/identity/*')        { $flags.identity = $true; $tier0Code.identity = $true }
                       if ($f -like 'terraform/shared/cicd-wus/*')        { $flags.cicdwus = $true; $tier0Code.cicdwus = $true }
                       if ($f -like 'terraform/shared/cicd-cnc/*')        { $flags.cicdcnc = $true; $tier0Code.cicdcnc = $true }
+                      # The agent image (stage 08e): its Packer template, and the
+                      # toolchain pins it bakes in and both runner roots read.
+                      if ($f -like 'images/*' -or $f -like 'scripts/toolchain/*') {
+                          $flags.image = $true; $flags.cicdwus = $true; $flags.cicdcnc = $true
+                          $tier0Code.image = $true; $tier0Code.cicdwus = $true; $tier0Code.cicdcnc = $true
+                      }
                       if ($f -like 'terraform/shared/state/*')           { $flags.state = $true }
                       if ($f -like 'terraform/shared/sqlalias/*')        { $flags.sqlalias = $true }
                   }
@@ -989,7 +1002,7 @@ DETECT = r'''
               foreach ($r in $down) {
                   switch ($r) {
                       'wus'   { $flags.wus = $false; $flags.cicdwus = $false }
-                      'cnc'   { $flags.cnc = $false; $flags.cicdcnc = $false }
+                      'cnc'   { $flags.cnc = $false; $flags.cicdcnc = $false; $flags.image = $false }  # the image builds in Canada Central
                       'ncus'  { $flags.state = $false; $flags.subscription = $false; $flags.identity = $false; $flags.sqlalias = $false }
                       default { Write-Host "##vso[task.logissue type=error]regions-down.txt: unknown region '$r' - use wus, cnc or ncus."; exit 1 }
                   }
@@ -1003,7 +1016,7 @@ DETECT = r'''
               # is back. A change to tier-0 CODE still runs, and waits for the
               # PC: changing who can do what needs the owner at that machine.
               # If the agent's status can't be read, nothing is skipped.
-              $tier0 = @('identity', 'cicdwus', 'cicdcnc') | Where-Object { $flags[$_] -and -not $tier0Code[$_] }
+              $tier0 = @('identity', 'cicdwus', 'cicdcnc', 'image') | Where-Object { $flags[$_] -and -not $tier0Code[$_] }
               if ($tier0) {
                   $online = $null
                   try {
@@ -1125,13 +1138,14 @@ out += f'''
 {ind}# Shared CI/CD West US - TIER 0 (owner, 2026-10-11, stage 08d): West
 {ind}# US's pipeline runners (pool, pipeline identity). The pipeline may not
 {ind}# change who it is or where it runs, so - like Shared Identity - this
-{ind}# root runs only on the owner's PC agent, as the owner. Waits for
-{ind}# nothing, and nothing waits for it.
+{ind}# root runs only on the owner's PC agent, as the owner. Its apply waits
+{ind}# for Build agent image (stage 08e: the pool's new image version must
+{ind}# exist first); nothing waits for it.
 {ind}# -------------------------------------------------------------------
 '''
 out += plan_stage('SharedCicdWus', 'Shared CI/CD West US (tier 0)', 'sharedCicdWusDir', 'shared-cicd-wus.tfstate',
                   ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cicdwus')}, 'true'))", ind=ind, home='wus')
-out += '\n' + apply_stage('SharedCicdWus', 'Shared CI/CD West US (tier 0)', 'sharedCicdWusDir', 'shared-cicd-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus')
+out += '\n' + apply_stage('SharedCicdWus', 'Shared CI/CD West US (tier 0)', 'sharedCicdWusDir', 'shared-cicd-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', wait_for='BuildAgentImage')
 
 out += f'''
 {ind}# -------------------------------------------------------------------
@@ -1149,6 +1163,103 @@ out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'au
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 
+# ---- Build agent image (stage 08e, owner 2026-10-12). TIER 0: whoever
+# ---- publishes the image controls every agent, so Packer runs on the
+# ---- owner's PC agent, signed in as the owner. A PR's dry run only checks
+# ---- the template; the deploy builds AGENT_IMAGE_VERSION (from
+# ---- versions.env) behind the production approval when that version
+# ---- doesn't exist yet, and both runner applies wait for it.
+IMAGE_BUILD_SCRIPT = r"""              $PSNativeCommandUseErrorActionPreference = $true
+              $pins = @{}
+              foreach ($line in Get-Content scripts/toolchain/versions.env) { if ($line -match '^([A-Z0-9_]+)=(.*)$') { $pins[$Matches[1]] = $Matches[2] } }
+              $v = $pins.AGENT_IMAGE_VERSION
+              $rg = 'rg-iaclab-cicd-cnc'; $gallery = 'gal_iaclab_cicd_cnc'; $definition = 'img-iaclab-agent-ubuntu2404-arm64'
+              az account set --subscription """ + SUBSCRIPTION_GUID + r"""
+              $PSNativeCommandUseErrorActionPreference = $false
+              $existing = az sig image-version show --resource-group $rg --gallery-name $gallery --gallery-image-definition $definition --gallery-image-version $v --query name -o tsv 2>$null
+              $PSNativeCommandUseErrorActionPreference = $true
+              if ($existing) {
+                  Write-Host "Agent image $v already exists in $gallery - nothing to build."
+                  Write-Host "##vso[task.setvariable variable=built;isOutput=true]false"
+                  exit 0
+              }
+              # The build VM accepts SSH only from the owner's PC.
+              if ($env:PKR_VAR_allowed_ip -notmatch '^\d{1,3}(\.\d{1,3}){3}$') {
+                  Write-Host "##vso[task.logissue type=error]ADMIN_IP_ADDRESS (vg-iaclab-contacts) must be this PC's public IPv4 address to build the image - the build VM accepts SSH only from it."
+                  exit 1
+              }
+              # The exact Canonical image to build from (newest), recorded with
+              # the evidence, so the build is reproducible.
+              $base = @(az vm image list --location canadacentral --publisher canonical --offer ubuntu-24_04-lts --sku server-arm64 --all --query "[].version" -o tsv) | Sort-Object { [version]$_ } | Select-Object -Last 1
+              if (-not $base) { Write-Host "##vso[task.logissue type=error]No Canonical ubuntu-24_04-lts server-arm64 image found in canadacentral."; exit 1 }
+              Write-Host "Building agent image $v from Canonical server-arm64 $base."
+              $evidence = Join-Path '$(Build.ArtifactStagingDirectory)' 'agent-image'
+              New-Item -ItemType Directory -Force $evidence | Out-Null
+              & $env:PACKER build -color=false -var "subscription_id=""" + SUBSCRIPTION_GUID + r"""" -var "image_version=$v" -var "base_image_version=$base" -var "evidence_dir=$evidence" images/agent/agent.pkr.hcl
+              Write-Host "##vso[task.setvariable variable=built;isOutput=true]true"
+              Write-Host "##vso[task.setvariable variable=imageVersion;isOutput=true]$v"
+"""
+
+
+def build_image_stage():
+    return """
+  # ---------------------------------------------------------------------
+  # Build agent image - TIER 0 (stage 08e): the golden image both pools
+  # run, from images/agent with Packer, on the owner's PC agent as the
+  # owner. Dry runs only check the template; a deploy builds the version
+  # in scripts/toolchain/versions.env if it doesn't exist (production
+  # approval), scans it (Trivy: fixable critical vulnerabilities fail the
+  # build) and publishes it to Canada Central's gallery. The runner applies
+  # wait for it; Publish Evidence stores its SBOM and scan report.
+  # ---------------------------------------------------------------------
+  - stage: BuildAgentImage
+    displayName: "Build agent image (tier 0)"
+    dependsOn:
+      - Validate
+      - DetectChanges
+    condition: and(succeeded(), eq(""" + flag('image') + """, 'true'), ne(variables['Build.Reason'], 'Schedule'))
+    variables:
+      - group: """ + CONTACTS_GROUP + """
+""" + pool_block('    ', 'tier0') + """
+    jobs:
+      - job: Check
+        displayName: "Check the image template"
+        steps:
+          - checkout: self
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/scripts/toolchain/install-packer.ps1"
+            displayName: "Install the pinned Packer"
+          - pwsh: |
+              $PSNativeCommandUseErrorActionPreference = $true
+              & $env:PACKER fmt -check -diff images/agent
+              & $env:PACKER validate -syntax-only images/agent/agent.pkr.hcl
+            displayName: "packer fmt + validate"
+
+      - deployment: Build
+        displayName: "Build, scan and publish the image"
+        dependsOn: Check
+        condition: and(succeeded(), """ + DEPLOY + """)
+        timeoutInMinutes: 120
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - pwsh: |
+                    & "$(System.DefaultWorkingDirectory)/scripts/toolchain/install-packer.ps1"
+                  displayName: "Install the pinned Packer"
+                - pwsh: |
+""" + IMAGE_BUILD_SCRIPT.replace('\n              ', '\n                    ').replace('              $PSNative', '                    $PSNative', 1) + """                  name: packer
+                  displayName: "packer build (skipped if the version exists)"
+                  env:
+                    PKR_VAR_allowed_ip: $(ADMIN_IP_ADDRESS)
+                - publish: "$(Build.ArtifactStagingDirectory)/agent-image"
+                  artifact: agent-image-evidence
+                  condition: and(succeeded(), eq(variables['packer.built'], 'true'))
+"""
+
+
 # Canada Central chain (always in the YAML)
 out += '''
   # ---------------------------------------------------------------------
@@ -1159,15 +1270,16 @@ out += '''
   # when West US wasn't touched - or on a DR-only run - it doesn't wait.
   # ---------------------------------------------------------------------
 '''
+out += build_image_stage()
 out += '''
   # Shared CI/CD Canada Central - TIER 0 (stage 08d): Canada Central's
   # pipeline runners (pool, pipeline identity, and the Dev Center and
-  # project both pools use). PC agent only, as the owner; waits for
-  # nothing, and nothing waits for it.
+  # project both pools use). PC agent only, as the owner. Its apply waits
+  # for Build agent image (stage 08e); nothing waits for it.
 '''
 out += plan_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate',
                   ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cicdcnc')}, 'true'))", home='cnc')
-out += '\n' + apply_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate', 'production', 'manual approval gate', home='cnc')
+out += '\n' + apply_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate', 'production', 'manual approval gate', home='cnc', wait_for='BuildAgentImage')
 out += '\n'
 out += plan_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate',
                   ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))", home='cnc')
@@ -1329,6 +1441,7 @@ out += """
     dependsOn:
       - Validate
       - DetectChanges
+      - BuildAgentImage
       - ApplySharedCicdCnc
       - ApplySharedCnc
       - ApplyProdDR
@@ -1346,6 +1459,10 @@ out += """
 """ + pool_block('    ', 'any') + """
     jobs:
       - job: Publish
+        variables:
+          # Set only when this run built a new agent image (stage 08e).
+          imageBuilt: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.built'] ]
+          imageVersion: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.imageVersion'] ]
         steps:
           - checkout: self
             fetchDepth: 0
@@ -1361,6 +1478,18 @@ out += """
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir $site -PolicyResultsPath $policy
               if (Test-Path $policy) { Copy-Item $policy (Join-Path $site 'policy-results.json') }
             displayName: "Build the evidence site with the policy results"
+          # A new agent image's software bill of materials and vulnerability
+          # report (stage 08e), stored with this snapshot.
+          - download: current
+            artifact: agent-image-evidence
+            condition: and(succeeded(), eq(variables['imageBuilt'], 'true'))
+          - pwsh: |
+              $to = Join-Path "$(Agent.TempDirectory)/evidence-site" "agent-image/$(imageVersion)"
+              New-Item -ItemType Directory -Force $to | Out-Null
+              Copy-Item -Recurse "$(Pipeline.Workspace)/agent-image-evidence/*" $to
+              Write-Host "Agent image $(imageVersion): SBOM and vulnerability report added to the snapshot."
+            displayName: "Add the agent image's SBOM and scan report"
+            condition: and(succeeded(), eq(variables['imageBuilt'], 'true'))
           - pwsh: |
               $site = "$(Agent.TempDirectory)/evidence-site"
               # <date>-build<id>-<commit> (owner-approved); a re-run gets its

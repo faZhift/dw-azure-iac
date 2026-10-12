@@ -26,7 +26,7 @@ independent pool. Roadmap: stage 08 in
 
 | Setting | Value | Why |
 |---|---|---|
-| Image | Canonical Ubuntu 24.04 LTS, **ARM64**, `latest` | The subscription's default pool quota is ARM64-only (Dpsv5 families, 5 vCPUs); `latest` means every new agent boots Canonical's newest patched image |
+| Image | The golden agent image (stage 08e, [images/agent](../../../images/agent/README.md)): `img-iaclab-agent-ubuntu2404-arm64`, the exact version in `scripts/toolchain/versions.env` (`AGENT_IMAGE_VERSION`) - Canada Central's built by Packer, West US's a Terraform copy of it (`image_source_version_id`). Before 08e (`image_version = null`): Canonical Ubuntu 24.04 ARM64 `latest` | The subscription's default pool quota is ARM64-only (Dpsv5 families, 5 vCPUs). A pinned version changes only by pull request, and rolls back the same way |
 | Agent size | `Standard_D2ps_v5` (2 vCPUs, 8 GiB) | About $0.09/hour while a job runs |
 | Maximum agents | 1 | The organization has one free self-hosted parallel job |
 | Agent mode | Stateful, 15-minute grace period, 4-hour maximum life | One run's stages reuse one VM (one boot per run, not per stage); no VM lives long enough to drift |
