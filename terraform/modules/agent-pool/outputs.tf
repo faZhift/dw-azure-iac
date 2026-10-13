@@ -17,3 +17,13 @@ output "image_definition_id" {
   description = "The golden agent image's definition (stage 08e): Packer publishes versions under it; the pool pins one."
   value       = azurerm_shared_image.agent.id
 }
+
+output "vnet_id" {
+  description = "The agents' VNet (stage 08f) - its flow log lives beside the region's Network Watcher (shared/wus, shared/cnc)."
+  value       = azurerm_virtual_network.agents.id
+}
+
+output "agent_subnet_id" {
+  description = "The agents' subnet (stage 08f) - the subnet every storage account, Key Vault and SQL server admits."
+  value       = azurerm_subnet.agents.id
+}

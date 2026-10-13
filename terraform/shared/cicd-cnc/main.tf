@@ -65,6 +65,12 @@ module "agent_pool" {
   azure_devops_projects              = ["dw-azure-iac"]
   devops_infrastructure_principal_id = "00000000-0000-0000-0000-000000000010" # this tenant's DevOpsInfrastructure service principal (Managed DevOps Pools)
   image_version                      = local.toolchain["AGENT_IMAGE_VERSION"] # built here by Packer (tier-0 deploy stage), then West US copies it
+
+  # The agents' own network (stage 08f): clear of the environments'
+  # 10.0-10.9 ranges and of 172.17.0.0/16 (used by Managed DevOps Pools).
+  vnet_address_space             = "10.21.0.0/24"
+  agent_subnet_prefix            = "10.21.0.0/27"
+  subnet_join_role_definition_id = "00000000-0000-0000-0000-000000000004" # role-iaclab-mdp-subnet-join (terraform/shared/identity)
 }
 
 # Tier 0 must never run as a pipeline identity: that would let the

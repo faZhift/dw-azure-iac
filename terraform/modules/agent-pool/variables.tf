@@ -143,3 +143,41 @@ variable "agent_maximum_lifetime" {
   type        = string
   default     = "04:00:00"
 }
+
+variable "vnet_address_space" {
+  description = <<-EOT
+    Address space of the pool's VNet (stage 08f), e.g. "10.20.0.0/24".
+    Must not overlap the environments' 10.0.0.0-10.9.255.255, nor
+    172.17.0.0/16, which Managed DevOps Pools uses internally.
+  EOT
+  type        = string
+
+  validation {
+    condition     = can(cidrhost(var.vnet_address_space, 0)) && !startswith(var.vnet_address_space, "172.17.")
+    error_message = "vnet_address_space must be a CIDR range, and not in 172.17.0.0/16 (used by Managed DevOps Pools)."
+  }
+}
+
+variable "agent_subnet_prefix" {
+  description = "The agents' subnet, inside vnet_address_space. Room for maximum_agents plus Azure's 5 reserved addresses; a /27 (27 usable) leaves headroom."
+  type        = string
+
+  validation {
+    condition     = can(cidrhost(var.agent_subnet_prefix, 0))
+    error_message = "agent_subnet_prefix must be a CIDR range."
+  }
+}
+
+variable "subnet_join_role_definition_id" {
+  description = <<-EOT
+    The GUID of role-iaclab-mdp-subnet-join (terraform/shared/identity,
+    tier 0, stage 08f), assigned to the pool service on the VNet. A string
+    with a fixed value, so no plan depends on a role-definition lookup.
+  EOT
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.subnet_join_role_definition_id))
+    error_message = "subnet_join_role_definition_id must be a role definition GUID."
+  }
+}

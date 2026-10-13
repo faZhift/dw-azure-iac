@@ -21,6 +21,10 @@ independent pool. Roadmap: stage 08 in
 | Azure Compute Gallery (stage 08e) | `gal_iaclab_cicd_<r>` | This region's golden agent images. Gallery names allow no hyphens |
 | Image definition (stage 08e) | `img-iaclab-agent-ubuntu2404-arm64` | ARM64, Generation 2, Linux, generalized; publisher `iaclab`, offer `cicd-agent`, SKU `ubuntu-24_04-arm64`. Versions are built by Packer on the owner's PC (tier 0) |
 | Role assignment (stage 08e) | Compute Gallery Image Reader → `DevOpsInfrastructure` | Managed DevOps Pools' own service principal must read the gallery, or a pool using it fails |
+| Virtual network (stage 08f) | `vnet-iaclab-cicd-<r>` (`10.20.0.0/24` wus, `10.21.0.0/24` cnc) | The agents' own network, so the firewalls can admit it. Clear of the environments' 10.0-10.9 ranges and of `172.17.0.0/16` (used by Managed DevOps Pools). **No delete lock**: Microsoft warns a failed pool update then can't remove its link from the subnet |
+| Subnet (stage 08f) | `subnet-agents` (`/27`) | Delegated to `Microsoft.DevOpsInfrastructure/pools`. Service endpoints `Microsoft.Storage.Global` (storage in any region - the state primary is in North Central US), `Microsoft.KeyVault`, `Microsoft.Sql` (same region only). Default outbound access stated on (no NAT gateway, about $37/month per region) |
+| Network security group (stage 08f) | `nsg-agents-cicd-<r>` | `DenyAllInbound` (agents only call out); outbound open, for now |
+| Role assignments (stage 08f) | Reader and `role-iaclab-mdp-subnet-join` → `DevOpsInfrastructure`, on the VNet | Lets the pool service join the subnet and link it to the pool - five actions instead of the Network Contributor in Microsoft's how-to (role defined in `terraform/shared/identity`) |
 
 ## Pool settings (owner, 2026-10-09)
 
@@ -41,6 +45,8 @@ independent pool. Roadmap: stage 08 in
 |---|---|---|
 | Dev Center | `diag-to-log-iaclab-platform-wus` | DataplaneAuditEvent, ResourceOperation, AgentHealthStatus, ConnectionEvent, Usage (the last three describe Dev Boxes, which aren't used, so they stay empty) |
 | Pool | `diag-to-log-iaclab-platform-wus` | ProvisioningLogs (each agent VM's creation and deletion, with errors; table `MDPResourceLog`) |
+| Virtual network (stage 08f) | `diag-to-log-iaclab-platform-wus` | VMProtectionAlerts (its only category). Its traffic: VNet flow logs, beside each region's Network Watcher (`shared/wus`, `shared/cnc`) |
+| Network security group (stage 08f) | `diag-to-log-iaclab-platform-wus` | NetworkSecurityGroupEvent, NetworkSecurityGroupRuleCounter |
 
 The resource group, identity, Dev Center project, gallery and image
 definition have no log categories; their changes reach the Activity Log.
