@@ -72,6 +72,12 @@ module "agent_pool" {
   # both pools run the same image. A string, not a data source: planning
   # West US never reads Canada Central.
   image_source_version_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.Compute/galleries/gal_iaclab_cicd_cnc/images/img-iaclab-agent-ubuntu2404-arm64/versions/${local.toolchain["AGENT_IMAGE_VERSION"]}"
+
+  # The agents' own network (stage 08f): clear of the environments'
+  # 10.0-10.9 ranges and of 172.17.0.0/16 (used by Managed DevOps Pools).
+  vnet_address_space             = "10.20.0.0/24"
+  agent_subnet_prefix            = "10.20.0.0/27"
+  subnet_join_role_definition_id = "00000000-0000-0000-0000-000000000004" # role-iaclab-mdp-subnet-join (terraform/shared/identity)
 }
 
 # Tier 0 must never run as a pipeline identity: that would let the
