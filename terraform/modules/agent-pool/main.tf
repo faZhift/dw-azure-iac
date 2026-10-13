@@ -264,6 +264,11 @@ resource "azurerm_managed_devops_pool" "cicd" {
     sku_name                     = var.vm_size
     os_disk_storage_account_type = "StandardSSD"
 
+    # The agents run in this region's own subnet (stage 08f, network.tf),
+    # so the firewalls can admit them by subnet. An in-place update: new
+    # agent VMs start in the subnet, running ones finish first.
+    subnet_id = azurerm_subnet.agents.id
+
     image {
       id      = local.image_resource_id
       aliases = ["ubuntu-24.04-arm64"]
@@ -282,8 +287,15 @@ resource "azurerm_managed_devops_pool" "cicd" {
   tags = local.tags
 
   # Managed DevOps Pools must be able to read the gallery before the pool
-  # uses it (stage 08e), or the update fails.
-  depends_on = [azurerm_role_assignment.gallery_reader]
+  # uses it (stage 08e), and join the subnet before the pool moves onto it
+  # (stage 08f) - or the update fails. The roles were created a deploy
+  # earlier, so they have taken effect; the NSG is on the subnet first.
+  depends_on = [
+    azurerm_role_assignment.gallery_reader,
+    azurerm_role_assignment.vnet_reader,
+    azurerm_role_assignment.subnet_join,
+    azurerm_subnet_network_security_group_association.agents,
+  ]
 }
 
 # ---------------------------------------------------------------------
