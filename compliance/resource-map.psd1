@@ -51,6 +51,7 @@
         @{ Type = 'azurerm_dev_center_project';                   Controls = @('CM-8');                   Note = 'Container required by Managed DevOps Pools; no log categories' }
         @{ Type = 'azurerm_user_assigned_identity';               Controls = @('IA-2', 'AC-6');           Note = 'Workload identities (pipeline per region): no secrets, permissions as code; no log categories' }
         @{ Type = 'azurerm_resource_provider_registration';       Controls = @('CM-7', 'CM-8');           Note = 'Only the Azure services the subscription needs are registered, as code (Managed DevOps Pools); no log categories (registrations appear in the Activity Log)' }
+        @{ Type = 'azurerm_resource_provider_feature_registration'; Controls = @('CM-7', 'CM-8');         Note = 'Only the Azure features the subscription needs are switched on, as code (cross-region storage service endpoints for the agent subnets, stage 08f); no log categories (registrations appear in the Activity Log)' }
         @{ Type = 'random_string';                                Controls = @('CM-8');                   Note = 'Unique storage account name suffix' }
     )
 }
