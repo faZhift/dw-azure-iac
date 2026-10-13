@@ -81,6 +81,10 @@ module "evidence" {
   location_short             = "cnc"
   log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string, not a data source: planning Canada Central never reads West US
   storage_delete_lock        = local.storage_delete_locks
+
+  firewall_default_action = local.firewall_default_action # stage 08f
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
 }
 
 output "evidence_url" {

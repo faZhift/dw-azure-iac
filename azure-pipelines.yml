@@ -125,9 +125,11 @@ parameters:
   # West US stage is left out of the run entirely.
   # Break-glass (stage 08d): run every stage on the owner's PC agent
   # (local-pc), signed in as the owner - for when neither Managed DevOps
-  # Pool can run (both regions' pools broken, quota gone), and for Disaster
-  # Recovery drills until stage 08f (the pools have no network path to SQL
-  # yet). Tier 0 always runs on the PC.
+  # Pool can run (both regions' pools broken, quota gone, or a firewall
+  # rule that shuts them out - the PC is admitted by ADMIN_IP_ADDRESS).
+  # Since stage 08f the Disaster Recovery drills' SQL checks run on the
+  # pools: each region's SQL server admits its own region's agent subnet.
+  # Tier 0 always runs on the PC.
   - name: runOnPc
     displayName: "Break-glass: run every stage on the owner's PC agent"
     type: boolean
@@ -563,6 +565,8 @@ stages:
         - Validate
         - DetectChanges
       condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.state'], 'true'))
+      variables:
+        - group: vg-iaclab-contacts
       pool:
         ${{ if parameters.runOnPc }}:
           name: "local-pc"
@@ -610,6 +614,8 @@ stages:
                 exit 0
               name: plan
               displayName: "terraform init + plan (shared state)"
+              env:
+                TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
             - pwsh: |
                 Set-Location "$(sharedStateDir)"
@@ -651,6 +657,8 @@ stages:
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
       condition: and(succeeded('PlanSharedState'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedState.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      variables:
+        - group: vg-iaclab-contacts
       pool:
         ${{ if parameters.runOnPc }}:
           name: "local-pc"
@@ -720,6 +728,8 @@ stages:
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=bootstrap.tfstate"
                       terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedState/tfplan"
                     displayName: "terraform apply (shared state, from saved plan)"
+                    env:
+                      TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
     # -------------------------------------------------------------------
     # Shared subscription: budget, Activity Log setting, alerts, policy (no
@@ -1143,6 +1153,8 @@ stages:
         - Validate
         - DetectChanges
       condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.wus'], 'true'))
+      variables:
+        - group: vg-iaclab-contacts
       pool:
         ${{ if parameters.runOnPc }}:
           name: "local-pc"
@@ -1185,6 +1197,8 @@ stages:
                 exit 0
               name: plan
               displayName: "terraform init + plan (shared west us)"
+              env:
+                TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
             - pwsh: |
                 Set-Location "$(sharedWusDir)"
@@ -1226,6 +1240,8 @@ stages:
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
       condition: and(succeeded('PlanSharedWus'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedWus.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+      variables:
+        - group: vg-iaclab-contacts
       pool:
         ${{ if parameters.runOnPc }}:
           name: "local-pc"
@@ -1290,6 +1306,8 @@ stages:
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=shared-wus.tfstate"
                       terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedWus/tfplan"
                     displayName: "terraform apply (shared west us, from saved plan)"
+                    env:
+                      TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
     - stage: PlanDev
       displayName: "Plan Dev (dry run)"
@@ -1851,7 +1869,6 @@ stages:
                       Set-Location "$(prodDir)"
                       $drill = terraform output -raw failback_drill
                       if ($drill -eq 'off') { Write-Host "failback_drill is off - nothing to check."; exit 0 }
-                      if ($IsLinux) { Write-Host "##vso[task.logissue type=error]This check signs in to SQL, and the Managed DevOps Pools have no network path to it until stage 08f (VNet injection). Re-run with 'Break-glass: run every stage on the owner's PC agent' ticked."; exit 1 }
                       & "$(System.DefaultWorkingDirectory)/terraform/scripts/test-sql-login.ps1" -Address (terraform output -raw sql_server_fqdn) -Database (terraform output -raw failback_drill_database_name) -ExpectedServer (terraform output -raw sql_server_name)
                       exit $LASTEXITCODE
                     displayName: "Check the failback drill's database is usable (failback drill only)"
@@ -2072,6 +2089,8 @@ stages:
       - Validate
       - DetectChanges
     condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.cnc'], 'true'))
+    variables:
+      - group: vg-iaclab-contacts
     pool:
       ${{ if parameters.runOnPc }}:
         name: "local-pc"
@@ -2114,6 +2133,8 @@ stages:
               exit 0
             name: plan
             displayName: "terraform init + plan (shared canada central)"
+            env:
+              TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
           - pwsh: |
               Set-Location "$(sharedCncDir)"
@@ -2155,6 +2176,8 @@ stages:
     # apply that skipped itself (nothing to change) counts as not
     # succeeded - which silently skipped this apply in build 55.
     condition: and(succeeded('PlanSharedCnc'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'))
+    variables:
+      - group: vg-iaclab-contacts
     pool:
       ${{ if parameters.runOnPc }}:
         name: "local-pc"
@@ -2219,6 +2242,8 @@ stages:
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=shared-cnc.tfstate"
                     terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedCnc/tfplan"
                   displayName: "terraform apply (shared canada central, from saved plan)"
+                  env:
+                    TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
   - stage: PlanProdDR
     displayName: "Plan Prod DR (dry run)"
@@ -2471,7 +2496,6 @@ stages:
                         'failover' { $address = terraform output -raw sql_server_fqdn }
                         default    { Write-Host "dr_mode is '$mode' - no restored database to check."; exit 0 }
                     }
-                    if ($IsLinux) { Write-Host "##vso[task.logissue type=error]This check signs in to SQL, and the Managed DevOps Pools have no network path to it until stage 08f (VNet injection). Re-run with 'Break-glass: run every stage on the owner's PC agent' ticked."; exit 1 }
                     & "$(System.DefaultWorkingDirectory)/terraform/scripts/test-sql-login.ps1" -Address $address -Database (terraform output -raw sql_database_name) -ExpectedServer (terraform output -raw sql_server_name)
                     exit $LASTEXITCODE
                   displayName: "Check the restored database is usable (drill / failover only)"

@@ -219,3 +219,14 @@ variable "data_classification" {
     error_message = "data_classification must be restricted, confidential, internal or public."
   }
 }
+
+variable "agent_subnet_id" {
+  description = <<-EOT
+    The agent subnet in THIS server's region (stage 08f): subnet-agents in
+    vnet-iaclab-cicd-wus or -cnc. Microsoft.Sql service endpoints work only
+    within one region, so each region's SQL server admits its own region's
+    pool - whose chain runs that server's checks. null: no rule.
+  EOT
+  type        = string
+  default     = null
+}

@@ -247,3 +247,19 @@ Every root's `terraform init` gets its state location as
 Changing any of them is needed only if a region is lost for good
 ([docs/02-break-glass.md](../../../docs/02-break-glass.md)); the YAML
 ones change by PR through `scripts/generate-pipeline.py`.
+
+## Network firewall (stage 08f)
+
+The three state accounts (`network.tf`). Every request still needs a Microsoft Entra ID identity with a role; the
+firewall adds *where* it may come from: the two agent subnets
+(`subnet-agents` in `vnet-iaclab-cicd-wus` / `-cnc` - either region's pool
+may run any chain), the owner's PC (`ADMIN_IP_ADDRESS`: tier 0 and
+break-glass runs) and Azure's trusted services. The default is **Allow**
+until a day of logs has shown every real caller is covered; a later
+stage 08f pull request turns it to **Deny**. With Deny, a plan without a
+valid `ADMIN_IP_ADDRESS` fails, so the PC is never shut out silently.
+
+The state accounts go to Deny **last**. Object replication between them
+shows in the logs as calls from Azure's own addresses; whether the
+firewall exempts them is not documented, so that pull request proves a
+fresh state version still reaches the other two accounts.

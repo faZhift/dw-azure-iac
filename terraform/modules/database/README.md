@@ -237,3 +237,12 @@ AzureDiagnostics
           database_name_s, client_ip_s, statement_s
 | order by TimeGenerated desc
 ```
+
+## The agents' subnet (stage 08f)
+
+`agent_subnet_id`: a virtual-network rule, `allow-subnet-agents`, admitting
+the agent subnet in **this server's region**. `Microsoft.Sql` service
+endpoints work only within one region, and each server's post-deploy
+checks (the Disaster Recovery drill's logins) run in its own region's
+chain - prod's on the West US pool, prod-dr's on Canada Central's. Before
+stage 08f those checks needed the owner's PC.

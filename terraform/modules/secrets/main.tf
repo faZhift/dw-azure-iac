@@ -6,11 +6,17 @@
 # which runs as you via `az login` (see docs/01-cicd-setup.md).
 data "azurerm_client_config" "current" {}
 
+# The firewall's owner address (stage 08f): used only when it is an address.
+locals {
+  firewall_admin_ip       = trimspace(var.admin_ip_address)
+  firewall_admin_ip_valid = nonsensitive(!contains(["", "none"], lower(local.firewall_admin_ip)))
+}
+
 resource "azurerm_key_vault" "this" {
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
-  #checkov:skip=CKV_AZURE_189:Public endpoint needed: the pipeline agent is outside Azure; access is RBAC (Entra ID) only
-  #checkov:skip=CKV_AZURE_109:No firewall rules: the agent's home IP changes; access is RBAC (Entra ID) only
-  #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month) - the agent outside Azure could not reach it
+  #checkov:skip=CKV_AZURE_189:Public endpoint stays on, restricted by network_acls (stage 08f) to the agent subnets, the owner's PC and trusted Azure services; access is RBAC (Entra ID) only
+  #checkov:skip=CKV_AZURE_109:Stage 08f observation day: network_acls written with default Allow until Key Vault audit logs prove every caller is covered; Deny follows in the next 08f pull request
+  #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month): network_acls admit the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV_AZURE_110:Purge protection off on purpose: DR rebuilds must destroy and recreate vaults at once (see this module)
   #checkov:skip=CKV_AZURE_42:Soft delete is on (Azure default, 90 days); only purge protection is off, see CKV_AZURE_110
   # Globally unique across ALL of Azure (it becomes
@@ -35,12 +41,30 @@ resource "azurerm_key_vault" "this" {
   # have this on.
   purge_protection_enabled = false
 
-  # Reachable over the internet, but every request still needs an RBAC
-  # role. Locking it to a private network needs a private endpoint
-  # (a paid resource) - revisited in the data stage.
+  # Reachable over the internet - every request still needs an RBAC role -
+  # but from where is limited by network_acls (stage 08f): the two agent
+  # subnets (Microsoft.KeyVault service endpoints), the owner's PC and
+  # Azure's trusted services. A private endpoint (about $7.30/month each)
+  # would add nothing the subnet rules don't already give.
   public_network_access_enabled = true
 
+  network_acls {
+    default_action             = var.firewall_default_action
+    bypass                     = "AzureServices"
+    ip_rules                   = local.firewall_admin_ip_valid ? ["${local.firewall_admin_ip}/32"] : [] # Key Vault stores addresses as /32 ranges
+    virtual_network_subnet_ids = var.firewall_subnet_ids
+  }
+
   tags = local.common_tags
+
+  lifecycle {
+    # A firewall that admits only the agent subnets would shut tier 0 and
+    # every break-glass run out: no Deny without the owner's address.
+    precondition {
+      condition     = var.firewall_default_action == "Allow" || local.firewall_admin_ip_valid
+      error_message = "firewall_default_action is Deny but admin_ip_address (ADMIN_IP_ADDRESS in vg-iaclab-contacts) is not an IPv4 address: the owner's PC - tier 0 and break-glass runs - would be shut out."
+    }
+  }
 }
 
 # Being subscription Owner lets you manage the vault (the control plane)

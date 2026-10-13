@@ -415,6 +415,9 @@ CONTACTS_GROUP = 'vg-iaclab-contacts'
 # Stage 08c (owner, 2026-10-10): the environment stages read only
 # ADMIN_IP_ADDRESS from the group - the owner's IP for the SQL firewall
 # ("none" = no rule) - instead of looking up the agent's own address.
+# Stage 08f (owner, 2026-10-12): the shared state, West US and Canada
+# Central stages too - every storage account and Key Vault firewall admits
+# the owner's PC (tier 0 runs there) beside the two agent subnets.
 ADMIN_ENV = {'TF_VAR_admin_ip_address': '$(ADMIN_IP_ADDRESS)'}
 CONTACTS_ENV = {
     'TF_VAR_owner_alert_emails': '$(OWNER_ALERT_EMAILS)',
@@ -541,7 +544,6 @@ PROD_DR_CHECK = """
                         'failover' { $address = terraform output -raw sql_server_fqdn }
                         default    { Write-Host "dr_mode is '$mode' - no restored database to check."; exit 0 }
                     }
-                    if ($IsLinux) { Write-Host "##vso[task.logissue type=error]This check signs in to SQL, and the Managed DevOps Pools have no network path to it until stage 08f (VNet injection). Re-run with 'Break-glass: run every stage on the owner's PC agent' ticked."; exit 1 }
                     & "LOGIN" -Address $address -Database (terraform output -raw sql_database_name) -ExpectedServer (terraform output -raw sql_server_name)
                     exit $LASTEXITCODE
                   displayName: "Check the restored database is usable (drill / failover only)"
@@ -554,7 +556,6 @@ PROD_CHECK = """
                     Set-Location "$(prodDir)"
                     $drill = terraform output -raw failback_drill
                     if ($drill -eq 'off') { Write-Host "failback_drill is off - nothing to check."; exit 0 }
-                    if ($IsLinux) { Write-Host "##vso[task.logissue type=error]This check signs in to SQL, and the Managed DevOps Pools have no network path to it until stage 08f (VNet injection). Re-run with 'Break-glass: run every stage on the owner's PC agent' ticked."; exit 1 }
                     & "LOGIN" -Address (terraform output -raw sql_server_fqdn) -Database (terraform output -raw failback_drill_database_name) -ExpectedServer (terraform output -raw sql_server_name)
                     exit $LASTEXITCODE
                   displayName: "Check the failback drill's database is usable (failback drill only)"
@@ -715,9 +716,11 @@ parameters:
   # West US stage is left out of the run entirely.
   # Break-glass (stage 08d): run every stage on the owner's PC agent
   # (local-pc), signed in as the owner - for when neither Managed DevOps
-  # Pool can run (both regions' pools broken, quota gone), and for Disaster
-  # Recovery drills until stage 08f (the pools have no network path to SQL
-  # yet). Tier 0 always runs on the PC.
+  # Pool can run (both regions' pools broken, quota gone, or a firewall
+  # rule that shuts them out - the PC is admitted by ADMIN_IP_ADDRESS).
+  # Since stage 08f the Disaster Recovery drills' SQL checks run on the
+  # pools: each region's SQL server admits its own region's agent subnet.
+  # Tier 0 always runs on the PC.
   - name: runOnPc
     displayName: "Break-glass: run every stage on the owner's PC agent"
     type: boolean
@@ -1109,8 +1112,8 @@ out += '''
     # -------------------------------------------------------------------
 '''
 out += plan_stage('SharedState', 'Shared State', 'sharedStateDir', 'bootstrap.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('state')}, 'true'))", ind=ind)
-out += '\n' + apply_stage('SharedState', 'Shared State', 'sharedStateDir', 'bootstrap.tfstate', 'production', 'manual approval gate', ind=ind)
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('state')}, 'true'))", ind=ind, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('SharedState', 'Shared State', 'sharedStateDir', 'bootstrap.tfstate', 'production', 'manual approval gate', ind=ind, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += f'''
 {ind}# -------------------------------------------------------------------
 {ind}# Shared subscription: budget, Activity Log setting, alerts, policy (no
@@ -1154,8 +1157,8 @@ out += f'''
 {ind}# -------------------------------------------------------------------
 '''
 out += plan_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind, home='wus')
-out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus')
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
@@ -1285,8 +1288,8 @@ out += plan_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'shar
 out += '\n' + apply_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate', 'production', 'manual approval gate', home='cnc', wait_for='BuildAgentImage')
 out += '\n'
 out += plan_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))", home='cnc')
-out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate', home='cnc')
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))", home='cnc', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate', home='cnc', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 
 cnc_first = first('cnc', 'SharedCnc')
 out += '''
