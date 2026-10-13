@@ -33,3 +33,20 @@ resource "azurerm_resource_provider_registration" "devops_infrastructure" {
 resource "azurerm_resource_provider_registration" "dev_center" {
   name = "Microsoft.DevCenter"
 }
+
+# Stage 08f (owner, 2026-10-12): each region's pool runs in its own subnet,
+# and every storage account admits only those subnets. The state primary
+# is in North Central US and each region's pool must reach every account
+# (either pool runs everything during an outage), so the agent subnets use
+# the cross-region storage service endpoint, Microsoft.Storage.Global - the
+# plain Microsoft.Storage endpoint reaches only the subnet's own region.
+# Generally available since 2023, but it began as a preview gated by this
+# feature, the azurerm documentation still says it must be registered, and
+# Microsoft's documents no longer say either way - it was NotRegistered on
+# 2026-10-12. Registering is idempotent and creates nothing billable
+# (approval type AutoApproval, so Terraform can manage it); it must exist
+# before shared/cicd-wus and shared/cicd-cnc create the subnets.
+resource "azurerm_resource_provider_feature_registration" "global_storage_endpoints" {
+  name          = "AllowGlobalTagsForStorage"
+  provider_name = "Microsoft.Network"
+}
