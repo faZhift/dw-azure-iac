@@ -260,6 +260,12 @@ just re-running the pipeline.
      `https://api.ipify.org`. **When your home IP changes**, update it
      here and run the pipeline: the pools apply the new address (they
      are admitted by subnet, not by IP), and tier 0 works again.
+   - **`AUDITOR_IP_ADDRESSES`** (stage 08f PR 5, owner 2026-10-13;
+     optional - a missing secret counts as `none`): external auditors'
+     public IPv4 addresses during an engagement, admitted on the evidence
+     accounts only. `none` between engagements. Procedure:
+     [compliance/README.md](../compliance/README.md), "Giving an auditor
+     access".
 
    Leave pipeline permissions closed (not "all pipelines"): the first run
    that uses the group stops with **"This pipeline needs permission to
@@ -268,7 +274,9 @@ just re-running the pipeline.
    Subscription stages and the environment stages (dev, test, prod,
    prod-dr) link this group, and each maps only the variables it uses
    into its steps (the subscription stages: the two contacts; the
-   environment stages: `ADMIN_IP_ADDRESS`); secret variables are masked in
+   environment and shared state stages: `ADMIN_IP_ADDRESS`; the Shared
+   West US and Canada Central stages: `ADMIN_IP_ADDRESS` and
+   `AUDITOR_IP_ADDRESSES`); secret variables are masked in
    every log, and Terraform marks every one of these inputs `sensitive`,
    so plans show `(sensitive value)`. Why a group, not values in the repo or pipeline
    variables: one permissioned, audited place for configuration, the

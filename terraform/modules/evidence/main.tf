@@ -35,10 +35,16 @@ resource "azurerm_resource_group" "evidence" {
 locals {
   firewall_admin_ip       = trimspace(var.admin_ip_address)
   firewall_admin_ip_valid = nonsensitive(!contains(["", "none"], lower(local.firewall_admin_ip)))
+
+  # External auditors' addresses (stage 08f PR 5, owner 2026-10-13): admitted
+  # only for the length of an engagement. A Library secret that doesn't
+  # exist reaches Terraform as the literal "$(AUDITOR_IP_ADDRESSES)" and
+  # counts as none, so no auditor is ever admitted by accident.
+  auditor_ip_none = contains(["", "none", "$(auditor_ip_addresses)"], lower(trimspace(var.auditor_ip_addresses)))
+  auditor_ips     = local.auditor_ip_none ? [] : [for a in split(",", var.auditor_ip_addresses) : trimspace(a) if trimspace(a) != ""]
 }
 
 resource "azurerm_storage_account" "evidence" {
-  #checkov:skip=CKV_AZURE_35:Stage 08f observation day: firewall rules written with default Allow until storage logs prove every caller is covered; Deny follows in the next 08f pull requests
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
@@ -117,7 +123,7 @@ resource "azurerm_storage_account" "evidence" {
   network_rules {
     default_action             = var.firewall_default_action
     bypass                     = ["AzureServices"]
-    ip_rules                   = local.firewall_admin_ip_valid ? [local.firewall_admin_ip] : []
+    ip_rules                   = distinct(concat(local.firewall_admin_ip_valid ? [local.firewall_admin_ip] : [], local.auditor_ips))
     virtual_network_subnet_ids = var.firewall_subnet_ids
   }
 

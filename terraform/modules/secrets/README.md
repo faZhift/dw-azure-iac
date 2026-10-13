@@ -73,7 +73,8 @@ The Key Vault's `network_acls`: `firewall_default_action`, `firewall_subnet_ids`
 firewall adds *where* it may come from: the two agent subnets
 (`subnet-agents` in `vnet-iaclab-cicd-wus` / `-cnc` - either region's pool
 may run any chain), the owner's PC (`ADMIN_IP_ADDRESS`: tier 0 and
-break-glass runs) and Azure's trusted services. The default is **Allow**
-until a day of logs has shown every real caller is covered; a later
-stage 08f pull request turns it to **Deny**. With Deny, a plan without a
-valid `ADMIN_IP_ADDRESS` fails, so the PC is never shut out silently.
+break-glass runs) and Azure's trusted services. The default is **Deny**
+(stage 08f PR 5, 2026-10-14), after a day of storage and Key Vault logs
+showed every real caller is admitted; `Allow` is the emergency switch, by
+PR. A plan without a valid `ADMIN_IP_ADDRESS` fails, so the PC is never
+shut out silently.

@@ -56,9 +56,9 @@ variable "storage_delete_lock" {
 # ---- over the network, on top of its Entra ID-only access.
 
 variable "firewall_default_action" {
-  description = "Requests from anywhere not listed below: \"Allow\" (rules written but not yet enforced - the stage 08f observation day) or \"Deny\"."
+  description = "Requests from anywhere not listed below: \"Deny\" (enforced since stage 08f PR 5, after a day of logs showed every real caller is admitted) or \"Allow\" (an emergency, by PR: the rules stay written but nothing is refused)."
   type        = string
-  default     = "Allow"
+  default     = "Deny"
 
   validation {
     condition     = contains(["Allow", "Deny"], var.firewall_default_action)
@@ -81,5 +81,20 @@ variable "admin_ip_address" {
   validation {
     condition     = contains(["", "none"], lower(trimspace(var.admin_ip_address))) || can(regex("^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$", trimspace(var.admin_ip_address)))
     error_message = "admin_ip_address must be an IPv4 address, or none. If it reads $(ADMIN_IP_ADDRESS), the secret is missing from the Library variable group vg-iaclab-contacts - see docs/01-cicd-setup.md, Step 8."
+  }
+}
+
+variable "auditor_ip_addresses" {
+  description = "External auditors' public IPv4 addresses or CIDR ranges (/8 to /30), separated by commas, admitted for the length of an engagement - or none. From the Library secret AUDITOR_IP_ADDRESSES (vg-iaclab-contacts); a missing secret counts as none. Evidence accounts only: an auditor reads the evidence site and nothing else."
+  type        = string
+  sensitive   = true
+  default     = "none"
+
+  validation {
+    condition = contains(["", "none", "$(auditor_ip_addresses)"], lower(trimspace(var.auditor_ip_addresses))) || alltrue([
+      for a in split(",", var.auditor_ip_addresses) :
+      can(regex("^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(/([89]|[12][0-9]|30))?$", trimspace(a))) || trimspace(a) == ""
+    ])
+    error_message = "auditor_ip_addresses must be none, or public IPv4 addresses or CIDR ranges (/8 to /30; Azure Storage refuses /31 and /32 - write a single address without a prefix) separated by commas. Check AUDITOR_IP_ADDRESSES in vg-iaclab-contacts."
   }
 }

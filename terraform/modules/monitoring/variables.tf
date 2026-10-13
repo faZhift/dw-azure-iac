@@ -127,9 +127,9 @@ variable "data_classification" {
 # ---- over the network, on top of its Entra ID-only access.
 
 variable "firewall_default_action" {
-  description = "Requests from anywhere not listed below: \"Allow\" (rules written but not yet enforced - the stage 08f observation day) or \"Deny\"."
+  description = "Requests from anywhere not listed below: \"Deny\" (enforced since stage 08f PR 5, after a day of logs showed every real caller is admitted) or \"Allow\" (an emergency, by PR: the rules stay written but nothing is refused)."
   type        = string
-  default     = "Allow"
+  default     = "Deny"
 
   validation {
     condition     = contains(["Allow", "Deny"], var.firewall_default_action)
