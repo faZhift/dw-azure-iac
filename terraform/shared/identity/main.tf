@@ -429,6 +429,39 @@ resource "azurerm_pim_eligible_role_assignment" "owner" {
 }
 
 # ---------------------------------------------------------------------
+# The Managed DevOps Pools service on the agent subnets (stage 08f, owner
+# 2026-10-12). To put a pool's agents in our own virtual network, the
+# service (the DevOpsInfrastructure service principal) must join the
+# delegated subnet and link it to the pool - a "service association link".
+# Microsoft's how-to grants Reader plus Network Contributor on the VNet;
+# Network Contributor would let the service change anything in it. This
+# role holds only the five actions Microsoft lists for that link
+# (learn.microsoft.com/azure/devops/managed-devops-pools/configure-networking).
+# The cicd roots (tier 0) assign it, with Reader, on their own agent VNet.
+# A fixed role_definition_id, so they refer to it as a string: no lookup,
+# and no plan that depends on this root having been applied first.
+# ---------------------------------------------------------------------
+
+resource "azurerm_role_definition" "mdp_subnet_join" {
+  role_definition_id = "00000000-0000-0000-0000-000000000004"
+  name               = "role-iaclab-mdp-subnet-join"
+  scope              = local.subscription_id
+  description        = "Join a delegated subnet and manage its service association link - for the Managed DevOps Pools service (DevOpsInfrastructure) on the iaclab agent VNets. Managed in terraform/shared/identity (tier 0)."
+
+  permissions {
+    actions = [
+      "Microsoft.Network/virtualNetworks/*/read",
+      "Microsoft.Network/virtualNetworks/subnets/join/action",
+      "Microsoft.Network/virtualNetworks/subnets/serviceAssociationLinks/validate/action",
+      "Microsoft.Network/virtualNetworks/subnets/serviceAssociationLinks/write",
+      "Microsoft.Network/virtualNetworks/subnets/serviceAssociationLinks/delete",
+    ]
+  }
+
+  assignable_scopes = [local.subscription_id]
+}
+
+# ---------------------------------------------------------------------
 # grp-iaclab-sql-admins (stage 08c, owner 2026-10-10): the Microsoft Entra
 # admin of every SQL server. Admin rights go to a group, not a person
 # (Microsoft's guidance): changing who is admin is a membership change

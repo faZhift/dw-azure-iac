@@ -81,6 +81,18 @@ Terraform role assignments). They replaced the owner's
 standing Storage Blob Data Contributor and Key Vault Secrets Officer
 assignments (adopted from tier 1 in stage 08c, removed in 08g PR C).
 
+## The Managed DevOps Pools service (stage 08f)
+
+To run a pool's agents inside our own virtual network, the Managed DevOps
+Pools service (the `DevOpsInfrastructure` service principal) must join the
+pool's delegated subnet and link it to the pool. Microsoft's how-to grants
+it Reader plus **Network Contributor** on the VNet, but Network Contributor
+would let the service change anything in that network. Instead:
+
+| Role | Defined | Assigned |
+|---|---|---|
+| `role-iaclab-mdp-subnet-join` (custom: read the VNet; join a subnet; validate, write and delete its service association link - the five actions Microsoft lists) | Here, with a fixed ID (`152ec6ed-…`), so the cicd roots refer to it as a string | By `shared/cicd-wus` and `shared/cicd-cnc` (tier 0), with Reader, on their own agent VNet only |
+
 ## The SQL admin group (stage 08c)
 
 `grp-iaclab-sql-admins` (Microsoft Entra security group, `azuread` provider)
