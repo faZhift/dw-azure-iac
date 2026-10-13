@@ -55,12 +55,6 @@ variable "flow_log_storage_account_name" {
   }
 }
 
-variable "flow_log_shared_key_access" {
-  description = "Allow shared-key (account key) access to the flow-log storage account. false = identity only: Network Watcher writes with Azure's trusted-service token, Terraform reads as the identity running it (the root must set storage_use_azuread = true). Rolled out per environment, dev first (GAP-IA-SHAREDKEY-FLOWLOGS)."
-  type        = bool
-  default     = true
-}
-
 variable "flow_log_replication_type" {
   description = "Redundancy of the flow-log storage account: LRS (3 copies in one datacenter) or GRS (geo-redundant: 3 more copies in the region's Azure pair, e.g. East US for West US). Best practice and Azure Policy want GRS; rolled out dev first (owner, 2026-10-08) to prove the subscription's offer allows the paired region - the allowed-regions policy checks only the account's own location."
   type        = string

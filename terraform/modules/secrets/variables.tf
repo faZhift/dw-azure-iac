@@ -86,6 +86,12 @@ variable "data_classification" {
 # ---- Network firewall (stage 08f, owner 2026-10-12): who may reach the Key Vault
 # ---- over the network, on top of its Entra ID-only access.
 
+variable "purge_protection_enabled" {
+  description = "Key Vault purge protection: a deleted vault can't be purged before its 7-day retention ends, so it can always be recovered. Once on it can NEVER be turned off. On in prod and prod-dr (owner, 2026-10-13); off in dev and test so a teardown frees the name at once."
+  type        = bool
+  default     = false
+}
+
 variable "firewall_default_action" {
   description = "Requests from anywhere not listed below: \"Allow\" (rules written but not yet enforced - the stage 08f observation day) or \"Deny\"."
   type        = string

@@ -18,13 +18,18 @@ terraform {
 # this - your PC locally, or the self-hosted agent in CI. See
 # docs/01-cicd-setup.md for why.
 provider "azurerm" {
+  # The flow-log account has shared keys off (identity only), so the
+  # provider reaches its data plane with Entra ID, not the account key.
+  storage_use_azuread = true
+
   features {
     # Stated explicitly (these are also the provider defaults) because
     # they're what makes Key Vault soft-delete a non-issue for Terraform:
     # `destroy` purges the vault so its name is freed immediately, and a
     # create that finds a soft-deleted vault of the same name recovers it
-    # instead of failing. Both only work while purge protection is off -
-    # see terraform/modules/secrets/main.tf.
+    # instead of failing. This vault has purge protection on (owner,
+    # 2026-10-13), so a destroy can't purge it: it stays recoverable for
+    # its 7-day retention - see terraform/modules/secrets/README.md.
     key_vault {
       purge_soft_delete_on_destroy    = true
       recover_soft_deleted_key_vaults = true
@@ -126,6 +131,10 @@ module "secrets" {
   # the Azure DevOps variable group (see variable prod_secret_values).
   declared_secrets = jsondecode(file("${path.module}/../prod-secrets.json")).secrets
   secret_values    = var.prod_secret_values
+
+  # A deleted production vault can't be purged early (owner, 2026-10-13).
+  # Can never be turned off again.
+  purge_protection_enabled = true
 
   firewall_default_action = local.firewall_default_action # stage 08f
   firewall_subnet_ids     = local.agent_subnet_ids

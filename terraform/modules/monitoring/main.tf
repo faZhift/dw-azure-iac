@@ -92,8 +92,7 @@ resource "azurerm_storage_account" "flow_logs" {
   #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
   #checkov:skip=CKV_AZURE_206:Short-lived network telemetry; traffic analytics summaries are also kept in Log Analytics
   #checkov:skip=CKV2_AZURE_38:Raw flow-log files are telemetry; prod and prod DR accounts carry a CanNotDelete lock
-  #checkov:skip=CKV2_AZURE_40:Planned: turn shared keys off once flow logs are confirmed to write without them (roadmap: flow-log shared keys)
-  #checkov:skip=CKV2_AZURE_41:No SAS tokens are issued for this account; goes away with shared keys (roadmap: flow-log shared keys)
+  #checkov:skip=CKV2_AZURE_41:No SAS tokens can be issued for this account: shared keys are off
   name                     = var.flow_log_storage_account_name
   resource_group_name      = var.resource_group_name
   location                 = var.location
@@ -101,9 +100,14 @@ resource "azurerm_storage_account" "flow_logs" {
   account_replication_type = var.flow_log_replication_type # GRS = geo-redundant (dev first, then all)
 
   https_traffic_only_enabled      = true
-  min_tls_version                 = "TLS1_2"                       # Transport Layer Security
-  allow_nested_items_to_be_public = false                          # no anonymous blob access, ever
-  shared_access_key_enabled       = var.flow_log_shared_key_access # false = identity only (dev first)
+  min_tls_version                 = "TLS1_2" # Transport Layer Security
+  allow_nested_items_to_be_public = false    # no anonymous blob access, ever
+  # Identity only, in every environment (dev 2026-10-07, the rest
+  # 2026-10-13). Network Watcher writes with Azure's trusted-service
+  # token; Terraform reads with Entra ID (storage_use_azuread in each
+  # root). Guardrail G4 (terraform/shared/subscription) refuses any
+  # storage account with shared keys on.
+  shared_access_key_enabled = false
 
   # Where requests may come from (stage 08f): the two agent subnets, the
   # owner's PC and Azure's trusted services (flow logs, diagnostics) -
@@ -127,15 +131,12 @@ resource "azurerm_storage_account" "flow_logs" {
   }
 }
 
-# Identity-based access to the flow-log account for whoever runs Terraform
-# (the owner, locally or as the pipeline agent) - the first of two steps to
-# turning its shared keys off (GAP-IA-SHAREDKEY-FLOWLOGS). Today Terraform
-# reads the account's blob settings with the account key; once a root sets
-# storage_use_azuread = true it reads them as this identity instead, which
-# needs a data-plane role. Granted first, in its own pull request, so the
-# role exists (and has propagated) before any root depends on it.
-# Network Watcher itself writes with Azure's trusted-service token when
-# keys are off (Network Watcher FAQ) - it needs no role here.
+# Identity-based access to the flow-log account for whoever runs Terraform.
+# Shared keys are off, so Terraform reads the account's blob settings with
+# Entra ID (storage_use_azuread = true in each root), which needs a
+# data-plane role. Network Watcher itself writes with Azure's
+# trusted-service token - it needs no role here (seen on the agent VNet's
+# key-less account, 2026-10-13: PutBlock and PutBlockList signed OAuth).
 # Stage 08c (owner, 2026-10-10): tier-1 code no longer grants data roles to
 # "whoever runs Terraform" - that was the owner while the pipeline ran as the
 # owner, and would become the pipeline identity granting itself. The

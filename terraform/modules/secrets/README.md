@@ -42,6 +42,12 @@ create that finds a soft-deleted vault of the same name recovers it
 instead of failing). The catch-all advice: **delete vaults through
 Terraform, not the portal.**
 
+**prod and prod-dr have purge protection on** (owner, 2026-10-13), so
+there a destroy can't purge: the vault stays soft-deleted, name reserved,
+for the 7-day retention, and Azure removes it after that. A re-create
+within the 7 days recovers it with its secrets, which Terraform would then
+have to import - production vaults are never meant to be torn down.
+
 ## Application secrets (prod and prod-dr)
 
 `declared_secrets` (names and versions) and `secret_values` (ephemeral)
@@ -57,7 +63,8 @@ secrets (prod)".
 
 | Setting | Lab value | Real production value | Why the lab differs |
 |---|---|---|---|
-| Purge protection | Off (all environments) | On | Once on, it can **never** be turned off, and blocks purging - every teardown would leave the name locked for the retention period. |
+| Purge protection | On in prod and prod-dr; off in dev and test | On | Once on, it can **never** be turned off, and blocks purging - a dev or test teardown would leave the name locked for the retention period. |
+| Soft-delete retention | 7 days (the minimum) | 90 days | Azure fixes it when the vault is created; 90 days for prod means new vaults, planned for the next prod rebuild. |
 | Public network access | On (RBAC still required for every request) | Off, private endpoint only | A private endpoint is a paid resource (roughly $7-8/month each). Revisit in the data stage. |
 
 ## Network firewall (stage 08f)
