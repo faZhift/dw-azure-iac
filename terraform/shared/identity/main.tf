@@ -86,6 +86,12 @@ locals {
     "flowlogs-test"    = "${local.subscription_id}/resourceGroups/rg-iaclab-test-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogstestwus"
     "flowlogs-prod"    = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsprodwus"
     "flowlogs-prod-dr" = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsprodcnc"
+    # The agent VNets' flow-log accounts (stage 08f): created by shared/wus
+    # and shared/cnc next to each region's Network Watcher, after this
+    # grant - so it is on their resource group (a role can't be granted on
+    # an account that doesn't exist yet), which holds nothing else with data.
+    "flowlogs-cicd-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-networkwatcher-wus"
+    "flowlogs-cicd-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-networkwatcher-cnc"
   }
 
   # Key Vault Secrets Officer: Terraform writes the connection strings and
@@ -377,6 +383,7 @@ locals {
     "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",                 # state
     "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",                                    # compliance evidence
     "rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc", # flow logs
+    "rg-iaclab-networkwatcher-wus", "rg-iaclab-networkwatcher-cnc",                        # agent VNets' flow logs (stage 08f)
   ]
   vault_resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
 
@@ -426,6 +433,39 @@ resource "azurerm_pim_eligible_role_assignment" "owner" {
   # No schedule: eligible permanently, which the policy above allows.
 
   depends_on = [azurerm_role_management_policy.owner_eligible]
+}
+
+# ---------------------------------------------------------------------
+# The Managed DevOps Pools service on the agent subnets (stage 08f, owner
+# 2026-10-12). To put a pool's agents in our own virtual network, the
+# service (the DevOpsInfrastructure service principal) must join the
+# delegated subnet and link it to the pool - a "service association link".
+# Microsoft's how-to grants Reader plus Network Contributor on the VNet;
+# Network Contributor would let the service change anything in it. This
+# role holds only the five actions Microsoft lists for that link
+# (learn.microsoft.com/azure/devops/managed-devops-pools/configure-networking).
+# The cicd roots (tier 0) assign it, with Reader, on their own agent VNet.
+# A fixed role_definition_id, so they refer to it as a string: no lookup,
+# and no plan that depends on this root having been applied first.
+# ---------------------------------------------------------------------
+
+resource "azurerm_role_definition" "mdp_subnet_join" {
+  role_definition_id = "00000000-0000-0000-0000-000000000004"
+  name               = "role-iaclab-mdp-subnet-join"
+  scope              = local.subscription_id
+  description        = "Join a delegated subnet and manage its service association link - for the Managed DevOps Pools service (DevOpsInfrastructure) on the iaclab agent VNets. Managed in terraform/shared/identity (tier 0)."
+
+  permissions {
+    actions = [
+      "Microsoft.Network/virtualNetworks/*/read",
+      "Microsoft.Network/virtualNetworks/subnets/join/action",
+      "Microsoft.Network/virtualNetworks/subnets/serviceAssociationLinks/validate/action",
+      "Microsoft.Network/virtualNetworks/subnets/serviceAssociationLinks/write",
+      "Microsoft.Network/virtualNetworks/subnets/serviceAssociationLinks/delete",
+    ]
+  }
+
+  assignable_scopes = [local.subscription_id]
 }
 
 # ---------------------------------------------------------------------
