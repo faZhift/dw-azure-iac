@@ -18,6 +18,10 @@ terraform {
 # this - your PC locally, or the self-hosted agent in CI. See
 # docs/01-cicd-setup.md for why.
 provider "azurerm" {
+  # The flow-log account has shared keys off (identity only), so the
+  # provider reaches its data plane with Entra ID, not the account key.
+  storage_use_azuread = true
+
   features {
     # Stated explicitly (these are also the provider defaults) because
     # they're what makes Key Vault soft-delete a non-issue for Terraform:

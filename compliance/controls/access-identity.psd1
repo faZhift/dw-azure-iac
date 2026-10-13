@@ -59,11 +59,8 @@
             Title          = 'Authenticator management'
             Status         = 'Implemented'
             Responsibility = 'Shared'
-            Implementation = 'No passwords, keys or tokens are stored in the repo or used by resources: SQL has no SQL-auth admin password (Entra-only), the connection string in Key Vault contains no password, and state storage is identity-only. The one secret value (budget alert recipient) is a secret pipeline variable, not in the repo.'
-            Evidence       = @('repo:terraform/modules/database/main.tf', 'repo:.gitignore', 'doc:STD-CRYPTO')
-            Gaps           = @(
-                @{ Id = 'GAP-IA-SHAREDKEY-FLOWLOGS'; Description = 'The flow-log storage accounts still allow shared-key (account key) access.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('CIS-AZURE', 'MCSB', 'PCI-DSS'); Remediation = 'Set shared_access_key_enabled = false (phase C4, after confirming flow logs work with identity-only access).' }
-            )
+            Implementation = 'No passwords, keys or tokens are stored in the repo or used by resources: SQL has no SQL-auth admin password (Entra-only), the connection string in Key Vault contains no password, and every storage account is identity-only (shared keys off), enforced by the deny guardrail G4 (pa-iaclab-deny-guardrails, 2026-10-13) so no account can turn keys back on by any route. The one secret value (budget alert recipient) is a secret pipeline variable, not in the repo.'
+            Evidence       = @('repo:terraform/modules/database/main.tf', 'repo:terraform/modules/monitoring/main.tf', 'repo:terraform/shared/subscription/guardrails.tf', 'repo:.gitignore', 'doc:STD-CRYPTO')
         }
     )
 }

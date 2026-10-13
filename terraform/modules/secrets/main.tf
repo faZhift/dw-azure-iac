@@ -17,8 +17,8 @@ resource "azurerm_key_vault" "this" {
   #checkov:skip=CKV_AZURE_189:Public endpoint stays on, restricted by network_acls (stage 08f) to the agent subnets, the owner's PC and trusted Azure services; access is RBAC (Entra ID) only
   #checkov:skip=CKV_AZURE_109:Stage 08f observation day: network_acls written with default Allow until Key Vault audit logs prove every caller is covered; Deny follows in the next 08f pull request
   #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month): network_acls admit the agent subnets through free service endpoints (stage 08f)
-  #checkov:skip=CKV_AZURE_110:Purge protection off on purpose: DR rebuilds must destroy and recreate vaults at once (see this module)
-  #checkov:skip=CKV_AZURE_42:Soft delete is on (Azure default, 90 days); only purge protection is off, see CKV_AZURE_110
+  #checkov:skip=CKV_AZURE_110:Purge protection is on in prod and prod-dr; off in dev and test (no production data) so they can be torn down and rebuilt at once
+  #checkov:skip=CKV_AZURE_42:Soft delete is always on (7-day retention); purge protection is on in prod and prod-dr, off in dev and test, see CKV_AZURE_110
   # Globally unique across ALL of Azure (it becomes
   # https://<name>.vault.azure.net), 3-24 characters.
   name                = "kv-${var.workload_name}-${var.environment}-${var.location_short}"
@@ -35,11 +35,11 @@ resource "azurerm_key_vault" "this" {
   # Can't be changed after creation.
   soft_delete_retention_days = 7
 
-  # OFF on purpose, in every environment including prod. Once turned on it
-  # can NEVER be turned off, and it blocks purging a deleted vault early -
-  # which would make lab teardowns painful. A real production vault would
-  # have this on.
-  purge_protection_enabled = false
+  # On in prod and prod-dr (owner, 2026-10-13): a deleted production vault
+  # can't be purged early, so it stays recoverable for the full retention.
+  # Off in dev and test, where a teardown should free the name at once.
+  # Once turned on it can NEVER be turned off.
+  purge_protection_enabled = var.purge_protection_enabled
 
   # Reachable over the internet - every request still needs an RBAC role -
   # but from where is limited by network_acls (stage 08f): the two agent
