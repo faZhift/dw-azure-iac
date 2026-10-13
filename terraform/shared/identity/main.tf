@@ -86,6 +86,12 @@ locals {
     "flowlogs-test"    = "${local.subscription_id}/resourceGroups/rg-iaclab-test-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogstestwus"
     "flowlogs-prod"    = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsprodwus"
     "flowlogs-prod-dr" = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsprodcnc"
+    # The agent VNets' flow-log accounts (stage 08f): created by shared/wus
+    # and shared/cnc next to each region's Network Watcher, after this
+    # grant - so it is on their resource group (a role can't be granted on
+    # an account that doesn't exist yet), which holds nothing else with data.
+    "flowlogs-cicd-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-networkwatcher-wus"
+    "flowlogs-cicd-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-networkwatcher-cnc"
   }
 
   # Key Vault Secrets Officer: Terraform writes the connection strings and
@@ -377,6 +383,7 @@ locals {
     "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",                 # state
     "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",                                    # compliance evidence
     "rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc", # flow logs
+    "rg-iaclab-networkwatcher-wus", "rg-iaclab-networkwatcher-cnc",                        # agent VNets' flow logs (stage 08f)
   ]
   vault_resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
 

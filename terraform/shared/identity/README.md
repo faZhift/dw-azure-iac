@@ -31,7 +31,7 @@ must be able to run any chain during an outage.
 | `role-iaclab-pipeline-deployer` (custom, stage 08d) | Subscription | **Contributor minus the pipeline's own runners and identities**: it can't write or delete managed identities or their federated credentials, attach an identity to a resource, or touch Managed DevOps Pools or Dev Centers. Its actions and exclusions start from Microsoft's live Contributor definition (read on every plan), so it also can't change permissions, policy or locks |
 | Resource Policy Contributor | Subscription | The policy assignments, initiatives and exemptions in `shared/subscription` |
 | `role-iaclab-pipeline-locks` (custom: `Microsoft.Authorization/locks/*`) | Subscription | The CanNotDelete locks on state, evidence and flow-log storage |
-| Storage Blob Data Contributor | The 2 evidence containers, the 4 flow-log accounts | Exactly the data scopes the owner's account used before (checked 2026-10-09) |
+| Storage Blob Data Contributor | The 2 evidence containers, the 4 flow-log accounts; the 2 Network Watcher resource groups (stage 08f) | Exactly the data scopes the owner's account used before (checked 2026-10-09). The agent VNets' flow-log accounts are created in `rg-iaclab-networkwatcher-wus` / `-cnc` after this grant, so it is on the resource group - a role can't be granted on an account that doesn't exist yet |
 | Storage Blob Data Contributor, **with a condition** (stage 08g) | The 3 state resource groups (`rg-iaclab-tfstate`, `-wus`, `-cnc`) | Every blob operation except listing names must be on a path that is **not** tier-0 state (`shared-identity.tfstate*`, `shared-cicd-*`): the pipeline can neither read nor rewrite tier 0's state. Replaced the unconditional assignments on the 9 state containers (stage 08g) |
 | Key Vault Secrets Officer | The 4 Key Vaults | Terraform writes connection strings and prod's Library secrets |
 
@@ -62,7 +62,7 @@ no data access. Their data access is:
 | Access | Scope | How |
 |---|---|---|
 | `role-iaclab-tier0-state` (custom: blob read, write, delete, add), **with a condition** | The 3 state resource groups | **Always on**, but only for tier-0 state paths (`shared-identity.tfstate*`, `shared-cicd-*`), plus listing names. Tier 0 runs as the owner on the PC, so it must never wait for an activation |
-| Storage Blob Data Contributor, **PIM-eligible** | The 9 resource groups holding state, evidence and flow-log storage | **Just-in-time**: activated in the Azure portal (Privileged Identity Management) for up to 4 hours, with a reason and multi-factor authentication |
+| Storage Blob Data Contributor, **PIM-eligible** | The 11 resource groups holding state, evidence and flow-log storage (2 added in stage 08f: the Network Watcher groups, for the agent VNets' flow logs) | **Just-in-time**: activated in the Azure portal (Privileged Identity Management) for up to 4 hours, with a reason and multi-factor authentication |
 | Key Vault Secrets Officer, **PIM-eligible** | The 4 resource groups holding the Key Vaults | The same |
 
 Why resource groups, not the storage accounts and vaults: the state,
