@@ -235,6 +235,19 @@ resource "azurerm_mssql_virtual_network_rule" "app_subnet" {
   subnet_id = var.app_subnet_id
 }
 
+# The pipeline's own region's agent subnet (stage 08f): its post-deploy
+# checks - the Disaster Recovery drill's logins - run on that region's
+# pool, over the subnet's Microsoft.Sql service endpoint. Same region
+# only: SQL service endpoints don't cross regions, and each server's
+# checks run in its own region's chain. Before 08f they needed the PC.
+resource "azurerm_mssql_virtual_network_rule" "agents" {
+  count = var.agent_subnet_id == null ? 0 : 1
+
+  name      = "allow-subnet-agents"
+  server_id = azurerm_mssql_server.this.id
+  subnet_id = var.agent_subnet_id
+}
+
 # ---------------------------------------------------------------------
 # Connection string, in the environment's Key Vault. No password in it:
 # "Active Directory Default" makes the client sign in as whatever

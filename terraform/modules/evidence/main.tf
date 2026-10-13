@@ -31,10 +31,17 @@ resource "azurerm_resource_group" "evidence" {
   }
 }
 
+# The firewall's owner address (stage 08f): used only when it is an address.
+locals {
+  firewall_admin_ip       = trimspace(var.admin_ip_address)
+  firewall_admin_ip_valid = nonsensitive(!contains(["", "none"], lower(local.firewall_admin_ip)))
+}
+
 resource "azurerm_storage_account" "evidence" {
+  #checkov:skip=CKV_AZURE_35:Stage 08f observation day: firewall rules written with default Allow until storage logs prove every caller is covered; Deny follows in the next 08f pull requests
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
-  #checkov:skip=CKV_AZURE_59:Public endpoint needed: the pipeline agent is the owner's PC outside Azure; access is Entra ID only
-  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each) - the agent outside Azure could not reach it
+  #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
+  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
   #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
   #checkov:skip=CKV_AZURE_206:Two copies by design: every snapshot is uploaded to West US and Canada Central separately (C3)
@@ -47,6 +54,13 @@ resource "azurerm_storage_account" "evidence" {
   # one PR, #56, to replace the accounts build 120 left tainted.)
   lifecycle {
     prevent_destroy = true
+
+    # A firewall that admits only the agent subnets would shut tier 0 and
+    # every break-glass run out: no Deny without the owner's address.
+    precondition {
+      condition     = var.firewall_default_action == "Allow" || local.firewall_admin_ip_valid
+      error_message = "firewall_default_action is Deny but admin_ip_address (ADMIN_IP_ADDRESS in vg-iaclab-contacts) is not an IPv4 address: the owner's PC - tier 0 and break-glass runs - would be shut out."
+    }
   }
 
   account_kind             = "StorageV2"
@@ -95,6 +109,16 @@ resource "azurerm_storage_account" "evidence" {
     container_delete_retention_policy {
       days = 7
     }
+  }
+
+  # Where requests may come from (stage 08f): the two agent subnets, the
+  # owner's PC and Azure's trusted services (flow logs, diagnostics) -
+  # enforced once firewall_default_action is Deny.
+  network_rules {
+    default_action             = var.firewall_default_action
+    bypass                     = ["AzureServices"]
+    ip_rules                   = local.firewall_admin_ip_valid ? [local.firewall_admin_ip] : []
+    virtual_network_subnet_ids = var.firewall_subnet_ids
   }
 
   tags = merge(azurerm_resource_group.evidence.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)

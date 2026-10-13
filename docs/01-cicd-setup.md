@@ -248,13 +248,18 @@ just re-running the pipeline.
    - **`SECURITY_CONTACT_PHONE`**: the number Microsoft's security team
      calls about a confirmed compromise, in international (E.164)
      format, e.g. `+14235550100` (Terraform rejects any other format);
-   - **`ADMIN_IP_ADDRESS`** (stage 08c, owner 2026-10-10): your public
-     IPv4 address for the SQL firewall rule `allow-admin-pc`, or
-     **`none`** for no rule at all (no network path to SQL from outside
-     Azure - the safest default; set your IP only while you need SQL
-     access, then set it back). Find your address at
-     `https://api.ipify.org`. When your home IP changes, update it here
-     and run the pipeline.
+   - **`ADMIN_IP_ADDRESS`** (stage 08c, owner 2026-10-10; widened in
+     stage 08f): your PC's public IPv4 address. It is the one address,
+     beside the two agent subnets, that every storage account and Key
+     Vault firewall admits - tier 0 (identity, the runners, the image
+     build) and every break-glass run come from your PC - and it opens
+     the SQL firewall rule `allow-admin-pc` and the image build VM's SSH.
+     `none` is still accepted while a firewall's default is Allow, but a
+     plan that turns one to Deny **fails** without a real address, so
+     your PC can't be shut out silently. Find your address at
+     `https://api.ipify.org`. **When your home IP changes**, update it
+     here and run the pipeline: the pools apply the new address (they
+     are admitted by subnet, not by IP), and tier 0 works again.
 
    Leave pipeline permissions closed (not "all pipelines"): the first run
    that uses the group stops with **"This pipeline needs permission to
@@ -405,9 +410,10 @@ a resource"; select **View** → **Permit** (once per pool).
 
 **Break-glass:** the run parameter **"Break-glass: run every stage on the
 owner's PC agent"** sends every stage back here, signed in as the owner -
-for when neither pool can run, and for Disaster Recovery drills until
-stage 08f (the pools have no network path to SQL yet, so the drill's
-login checks fail on a pool with a message saying so). Start the agent
+for when neither pool can run, or a firewall rule shuts them out (the PC
+is admitted by `ADMIN_IP_ADDRESS`; stage 08f). Disaster Recovery drills no
+longer need it: since stage 08f each region's SQL server admits its own
+region's agent subnet, so the drill's login checks run on the pools. Start the agent
 first (`C:\azagent\run-clean.cmd`), and **activate your PIM data roles**
 first: the stages then run as you, and since stage 08g you hold no
 standing data access beyond tier-0 state (docs/02-break-glass.md, "Your

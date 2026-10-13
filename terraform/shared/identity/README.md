@@ -108,8 +108,9 @@ membership) needs the Global Administrator or Privileged Role Administrator
 directory role, which the owner doesn't hold in this tenant. It also needs
 Microsoft Graph permissions (`PrivilegedEligibilitySchedule.ReadWrite.AzureADGroup`,
 `RoleManagementPolicy.ReadWrite.AzureADGroup`) that the Azure CLI sign-in
-can't carry (checked 2026-10-11). Separately, the disaster-recovery drill's
-SQL checks run on the PC as the owner until stage 08f.
+can't carry (checked 2026-10-11). The disaster-recovery drill's SQL checks
+ran on the PC as the owner until stage 08f; since then they run on the
+pools, as the pipeline identities (members of the group).
 
 The identities are referred to by **object ID strings**, so planning this
 root reads no region, and no regional outage blocks it.

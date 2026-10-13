@@ -14,3 +14,24 @@ pipeline applies it (when it has changes) before dev, test and prod.
 Each resource group is in the same region as what it holds: a resource
 group's region stores its resources' metadata, and if that region is
 down nothing in the group can be changed.
+
+## Network firewall and agent VNet flow logs (stage 08f)
+
+The evidence account and the agent VNet's flow-log account (`firewall.tf`). Every request still needs a Microsoft Entra ID identity with a role; the
+firewall adds *where* it may come from: the two agent subnets
+(`subnet-agents` in `vnet-iaclab-cicd-wus` / `-cnc` - either region's pool
+may run any chain), the owner's PC (`ADMIN_IP_ADDRESS`: tier 0 and
+break-glass runs) and Azure's trusted services. The default is **Allow**
+until a day of logs has shown every real caller is covered; a later
+stage 08f pull request turns it to **Deny**. With Deny, a plan without a
+valid `ADMIN_IP_ADDRESS` fails, so the PC is never shut out silently.
+
+`module "agent_vnet_flow_logs"` (`modules/vnet-flow-logs`) records
+`vnet-iaclab-cicd-wus`'s traffic: `stiaclabflowlogscicdwus`, 365 days,
+Traffic Analytics into `log-iaclab-platform-wus`. It lives here, beside
+the Network Watcher, because the account is key-less and the pipeline's
+data role for it is granted on this resource group (tier 0).
+
+The evidence account's auditor links (`scripts/New-AuditorLink.ps1`) work
+from any network while the default is Allow; how auditors reach it under
+Deny is decided before that pull request.

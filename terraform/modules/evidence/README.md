@@ -40,3 +40,14 @@ stops every other tool, and Azure refuses to delete an account holding
 snapshots still inside their retention period. Retiring a copy means
 removing its lock and its immutability policy by PR first, then waiting
 out (or, while the policy is Unlocked, deleting) the retention.
+
+## Network firewall (stage 08f)
+
+`firewall_default_action`, `firewall_subnet_ids`, `admin_ip_address`. Every request still needs a Microsoft Entra ID identity with a role; the
+firewall adds *where* it may come from: the two agent subnets
+(`subnet-agents` in `vnet-iaclab-cicd-wus` / `-cnc` - either region's pool
+may run any chain), the owner's PC (`ADMIN_IP_ADDRESS`: tier 0 and
+break-glass runs) and Azure's trusted services. The default is **Allow**
+until a day of logs has shown every real caller is covered; a later
+stage 08f pull request turns it to **Deny**. With Deny, a plan without a
+valid `ADMIN_IP_ADDRESS` fails, so the PC is never shut out silently.

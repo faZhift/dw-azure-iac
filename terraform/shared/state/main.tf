@@ -58,9 +58,10 @@ resource "azurerm_resource_group" "state" {
 }
 
 resource "azurerm_storage_account" "state" {
+  #checkov:skip=CKV_AZURE_35:Stage 08f observation day: firewall rules written with default Allow until storage logs prove every caller is covered; Deny follows in the next 08f pull requests
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
-  #checkov:skip=CKV_AZURE_59:Public endpoint needed: the pipeline agent is the owner's PC outside Azure; access is Entra ID only
-  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each) - the agent outside Azure could not reach it
+  #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
+  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
   #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
   #checkov:skip=CKV_AZURE_206:Redundancy is three regions: state is copied to all three state accounts (roadmap R1)
@@ -72,6 +73,13 @@ resource "azurerm_storage_account" "state" {
   # Terraform refuses any plan that would delete it.
   lifecycle {
     prevent_destroy = true
+
+    # A firewall that admits only the subnets would shut tier 0 out of its
+    # own state (network.tf): no Deny without a valid owner address.
+    precondition {
+      condition     = local.state_firewall_default_action == "Allow" || local.admin_ip_valid
+      error_message = "The state accounts' firewall denies by default but ADMIN_IP_ADDRESS (vg-iaclab-contacts) is not a valid IPv4 address: tier 0 and every break-glass run would be shut out of the state."
+    }
   }
 
   account_tier             = "Standard"
@@ -105,6 +113,14 @@ resource "azurerm_storage_account" "state" {
     container_delete_retention_policy {
       days = 7
     }
+  }
+
+  # Where requests may come from (stage 08f) - see network.tf.
+  network_rules {
+    default_action             = local.state_firewall_default_action
+    bypass                     = ["AzureServices"]
+    ip_rules                   = local.admin_ip_valid ? [local.admin_ip] : []
+    virtual_network_subnet_ids = local.agent_subnet_ids
   }
 
   tags = merge(azurerm_resource_group.state.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
@@ -165,9 +181,10 @@ resource "azurerm_resource_group" "state_replica" {
 }
 
 resource "azurerm_storage_account" "state_replica" {
+  #checkov:skip=CKV_AZURE_35:Stage 08f observation day: firewall rules written with default Allow until storage logs prove every caller is covered; Deny follows in the next 08f pull requests
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
-  #checkov:skip=CKV_AZURE_59:Public endpoint needed: the pipeline agent is the owner's PC outside Azure; access is Entra ID only
-  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each) - the agent outside Azure could not reach it
+  #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
+  #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV2_AZURE_1:Microsoft-managed keys; customer-managed keys add key operations with no benefit here
   #checkov:skip=CKV_AZURE_33:No queues are used; blob reads, writes and deletes go to Log Analytics via a diagnostic setting
   #checkov:skip=CKV_AZURE_206:Redundancy is three regions: state is copied to all three state accounts (roadmap R1)
@@ -179,6 +196,13 @@ resource "azurerm_storage_account" "state_replica" {
 
   lifecycle {
     prevent_destroy = true # the state backups
+
+    # A firewall that admits only the subnets would shut tier 0 out of its
+    # own state (network.tf): no Deny without a valid owner address.
+    precondition {
+      condition     = local.state_firewall_default_action == "Allow" || local.admin_ip_valid
+      error_message = "The state accounts' firewall denies by default but ADMIN_IP_ADDRESS (vg-iaclab-contacts) is not a valid IPv4 address: tier 0 and every break-glass run would be shut out of the state."
+    }
   }
 
   account_tier                    = "Standard"
@@ -202,6 +226,14 @@ resource "azurerm_storage_account" "state_replica" {
     container_delete_retention_policy {
       days = 7
     }
+  }
+
+  # Where requests may come from (stage 08f) - see network.tf.
+  network_rules {
+    default_action             = local.state_firewall_default_action
+    bypass                     = ["AzureServices"]
+    ip_rules                   = local.admin_ip_valid ? [local.admin_ip] : []
+    virtual_network_subnet_ids = local.agent_subnet_ids
   }
 
   tags = merge(azurerm_resource_group.state_replica[each.key].tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)

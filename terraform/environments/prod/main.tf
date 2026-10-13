@@ -104,6 +104,10 @@ module "monitoring" {
   dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
   internal_vnet = { id = module.networking.internal_vnet_id, name = module.networking.internal_vnet_name }
   nsg_ids       = module.networking.nsg_ids
+
+  firewall_default_action = local.firewall_default_action # stage 08f
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
 }
 
 module "secrets" {
@@ -122,6 +126,10 @@ module "secrets" {
   # the Azure DevOps variable group (see variable prod_secret_values).
   declared_secrets = jsondecode(file("${path.module}/../prod-secrets.json")).secrets
   secret_values    = var.prod_secret_values
+
+  firewall_default_action = local.firewall_default_action # stage 08f
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
 }
 
 module "database" {
@@ -169,6 +177,8 @@ module "database" {
     method    = local.failback_drill
     source_id = local.failback_drill == "copy" ? local.dr_database_id : local.dr_recoverable_database_id
   }
+
+  agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }
 
 locals {

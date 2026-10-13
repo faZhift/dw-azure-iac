@@ -98,6 +98,10 @@ module "monitoring" {
   dmz_vnet      = { id = module.networking.dmz_vnet_id, name = module.networking.dmz_vnet_name }
   internal_vnet = { id = module.networking.internal_vnet_id, name = module.networking.internal_vnet_name }
   nsg_ids       = module.networking.nsg_ids
+
+  firewall_default_action = local.firewall_default_action # stage 08f
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
 }
 
 module "secrets" {
@@ -111,6 +115,10 @@ module "secrets" {
   location_short             = local.location_short
   resource_group_name        = module.workload.resource_group_name
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+
+  firewall_default_action = local.firewall_default_action # stage 08f
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
 }
 
 module "database" {
@@ -136,6 +144,8 @@ module "database" {
   # backups only (no geo-restore - rebuilt from code instead). Changing
   # use_free_offer replaces the database, data included.
   use_free_offer = true
+
+  agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }
 
 # The owner's public IPv4 address for the allow-admin-pc SQL firewall rule,

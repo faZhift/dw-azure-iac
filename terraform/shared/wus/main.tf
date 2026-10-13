@@ -156,6 +156,10 @@ module "evidence" {
   location_short             = "wus"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
   storage_delete_lock        = local.storage_delete_locks
+
+  firewall_default_action = local.firewall_default_action # stage 08f
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
 }
 
 output "evidence_url" {

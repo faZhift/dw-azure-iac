@@ -128,3 +128,35 @@ variable "data_classification" {
     error_message = "data_classification must be restricted, confidential, internal or public."
   }
 }
+
+# ---- Network firewall (stage 08f, owner 2026-10-12): who may reach the flow-log storage account
+# ---- over the network, on top of its Entra ID-only access.
+
+variable "firewall_default_action" {
+  description = "Requests from anywhere not listed below: \"Allow\" (rules written but not yet enforced - the stage 08f observation day) or \"Deny\"."
+  type        = string
+  default     = "Allow"
+
+  validation {
+    condition     = contains(["Allow", "Deny"], var.firewall_default_action)
+    error_message = "firewall_default_action must be Allow or Deny."
+  }
+}
+
+variable "firewall_subnet_ids" {
+  description = "Subnets admitted through the firewall: the two agent subnets (subnet-agents in vnet-iaclab-cicd-wus / -cnc), so either region's pool can run every chain."
+  type        = list(string)
+  default     = []
+}
+
+variable "admin_ip_address" {
+  description = "The owner's public IPv4 address (the PC agent: tier 0 and break-glass runs), admitted through the firewall - or none. With firewall_default_action = Deny it must be an address."
+  type        = string
+  sensitive   = true
+  default     = "none"
+
+  validation {
+    condition     = contains(["", "none"], lower(trimspace(var.admin_ip_address))) || can(regex("^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$", trimspace(var.admin_ip_address)))
+    error_message = "admin_ip_address must be an IPv4 address, or none. If it reads $(ADMIN_IP_ADDRESS), the secret is missing from the Library variable group vg-iaclab-contacts - see docs/01-cicd-setup.md, Step 8."
+  }
+}
