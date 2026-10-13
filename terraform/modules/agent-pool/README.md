@@ -37,6 +37,7 @@ independent pool. Roadmap: stage 08 in
 | Standby agents | None | Zero VMs while idle - the point of the move |
 | Projects | `dw-azure-iac` only | Least privilege: no other project in the organization can use the pool |
 | Permissions | Inherited from the organization | No personal account name in the repository |
+| Network (stage 08f) | `subnet-agents` in `vnet-iaclab-cicd-<r>` (`subnet_id`) | The firewalls admit the agents by subnet; set one deploy after the subnet and the pool service's roles existed |
 | Interactive sign-in | Off (Azure's default, so not written out: Azure doesn't return defaults and the plan would never be clean) | Agents only run pipeline jobs |
 
 ## Logs

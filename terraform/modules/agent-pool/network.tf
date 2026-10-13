@@ -6,10 +6,10 @@
 # them (and the owner's PC) - free service endpoints instead of private
 # endpoints, which would cost about $95/month.
 #
-# This file only builds the network and the pool service's access to it;
-# the pool moves onto the subnet in the next pull request, after the role
-# assignments below have had time to take effect (the stage 08e pattern:
-# grant in one deploy, use in the next).
+# This file builds the network and the pool service's access to it; the
+# pool itself (main.tf, subnet_id) moved onto the subnet one pull request
+# later, after the role assignments below had taken effect (the stage 08e
+# pattern: grant in one deploy, use in the next).
 #
 # No delete lock on the VNet: Microsoft warns that a failed pool update
 # then can't remove its link from the subnet, leaving it stuck
