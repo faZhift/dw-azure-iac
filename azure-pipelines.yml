@@ -1199,6 +1199,7 @@ stages:
               displayName: "terraform init + plan (shared west us)"
               env:
                 TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
+                TF_VAR_auditor_ip_addresses: $(AUDITOR_IP_ADDRESSES)
 
             - pwsh: |
                 Set-Location "$(sharedWusDir)"
@@ -1308,6 +1309,7 @@ stages:
                     displayName: "terraform apply (shared west us, from saved plan)"
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
+                      TF_VAR_auditor_ip_addresses: $(AUDITOR_IP_ADDRESSES)
 
     - stage: PlanDev
       displayName: "Plan Dev (dry run)"
@@ -2135,6 +2137,7 @@ stages:
             displayName: "terraform init + plan (shared canada central)"
             env:
               TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
+              TF_VAR_auditor_ip_addresses: $(AUDITOR_IP_ADDRESSES)
 
           - pwsh: |
               Set-Location "$(sharedCncDir)"
@@ -2244,6 +2247,7 @@ stages:
                   displayName: "terraform apply (shared canada central, from saved plan)"
                   env:
                     TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
+                    TF_VAR_auditor_ip_addresses: $(AUDITOR_IP_ADDRESSES)
 
   - stage: PlanProdDR
     displayName: "Plan Prod DR (dry run)"

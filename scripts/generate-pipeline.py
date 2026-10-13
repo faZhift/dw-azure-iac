@@ -419,6 +419,11 @@ CONTACTS_GROUP = 'vg-iaclab-contacts'
 # Central stages too - every storage account and Key Vault firewall admits
 # the owner's PC (tier 0 runs there) beside the two agent subnets.
 ADMIN_ENV = {'TF_VAR_admin_ip_address': '$(ADMIN_IP_ADDRESS)'}
+# Stage 08f PR 5 (owner, 2026-10-13): external auditors' addresses, for the
+# evidence accounts' firewall only - so only the Shared West US and Canada
+# Central stages map them. A missing secret arrives as the literal
+# $(AUDITOR_IP_ADDRESSES), which the evidence module reads as none.
+SHARED_REGION_ENV = {**ADMIN_ENV, 'TF_VAR_auditor_ip_addresses': '$(AUDITOR_IP_ADDRESSES)'}
 CONTACTS_ENV = {
     'TF_VAR_owner_alert_emails': '$(OWNER_ALERT_EMAILS)',
     'TF_VAR_security_contact_phone': '$(SECURITY_CONTACT_PHONE)',
@@ -1157,8 +1162,8 @@ out += f'''
 {ind}# -------------------------------------------------------------------
 '''
 out += plan_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
-out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('wus')}, 'true'))", ind=ind, home='wus', env=SHARED_REGION_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', env=SHARED_REGION_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
@@ -1288,8 +1293,8 @@ out += plan_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'shar
 out += '\n' + apply_stage('SharedCicdCnc', 'Shared CI/CD Canada Central (tier 0)', 'sharedCicdCncDir', 'shared-cicd-cnc.tfstate', 'production', 'manual approval gate', home='cnc', wait_for='BuildAgentImage')
 out += '\n'
 out += plan_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate',
-                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))", home='cnc', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
-out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate', home='cnc', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+                  ['Validate', 'DetectChanges'], f"and(succeeded(), eq({flag('cnc')}, 'true'))", home='cnc', env=SHARED_REGION_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('SharedCnc', 'Shared Canada Central', 'sharedCncDir', 'shared-cnc.tfstate', 'production', 'manual approval gate', home='cnc', env=SHARED_REGION_ENV, groups=[CONTACTS_GROUP])
 
 cnc_first = first('cnc', 'SharedCnc')
 out += '''

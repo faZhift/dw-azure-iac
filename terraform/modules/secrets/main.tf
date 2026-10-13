@@ -15,7 +15,6 @@ locals {
 resource "azurerm_key_vault" "this" {
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_189:Public endpoint stays on, restricted by network_acls (stage 08f) to the agent subnets, the owner's PC and trusted Azure services; access is RBAC (Entra ID) only
-  #checkov:skip=CKV_AZURE_109:Stage 08f observation day: network_acls written with default Allow until Key Vault audit logs prove every caller is covered; Deny follows in the next 08f pull request
   #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month): network_acls admit the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV_AZURE_110:Purge protection is on in prod and prod-dr; off in dev and test (no production data) so they can be torn down and rebuilt at once
   #checkov:skip=CKV_AZURE_42:Soft delete is always on (7-day retention); purge protection is on in prod and prod-dr, off in dev and test, see CKV_AZURE_110

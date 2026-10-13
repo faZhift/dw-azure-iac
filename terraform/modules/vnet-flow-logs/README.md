@@ -29,10 +29,10 @@ each region's Network Watcher, in `rg-iaclab-networkwatcher-<region>`:
 - `vnet_id` and the Traffic Analytics workspace are **strings**, not data
   sources: planning Canada Central never reads West US, and planning a
   tier-1 root never reads tier 0.
-- `firewall_default_action` is `Allow` during the stage 08f observation
-  day, then `Deny`. With `Deny`, `admin_ip_address` must be a real address:
-  a precondition fails the plan otherwise, so the owner's PC is never shut
-  out silently.
+- `firewall_default_action` is `Deny` (stage 08f PR 5, after a day of
+  logs; `Allow` is the emergency switch). `admin_ip_address` must then be
+  a real address: a precondition fails the plan otherwise, so the owner's
+  PC is never shut out silently.
 
 ## Cost
 

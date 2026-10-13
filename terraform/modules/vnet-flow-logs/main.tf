@@ -30,7 +30,6 @@ locals {
 }
 
 resource "azurerm_storage_account" "flow_logs" {
-  #checkov:skip=CKV_AZURE_35:Stage 08f observation day: firewall rules written with default Allow until storage logs prove every caller is covered; Deny follows in the next 08f pull requests
   # Checkov findings accepted after review (owner, 2026-10-12; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints

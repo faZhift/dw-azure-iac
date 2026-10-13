@@ -1,8 +1,9 @@
 # Network firewalls (stage 08f, owner 2026-10-12): the evidence account and the agent VNet's flow-log account admit only
 # the two agent subnets (either region's pool may run any chain), the
 # owner's PC (ADMIN_IP_ADDRESS: tier 0 and break-glass runs) and Azure's
-# trusted services. "Allow" until a day of logs has shown every real caller
-# is covered; a later pull request turns it to "Deny".
+# trusted services. "Deny" since stage 08f PR 5 (2026-10-14), after a day
+# of storage and Key Vault logs showed every real caller is admitted.
+# "Allow" here is the emergency switch, by PR.
 
 # The owner's public IPv4 address. Set by the pipeline (TF_VAR_admin_ip_address,
 # from the Library secret ADMIN_IP_ADDRESS in vg-iaclab-contacts); for a
@@ -13,8 +14,20 @@ variable "admin_ip_address" {
   sensitive   = true
 }
 
+# External auditors' addresses, admitted through the EVIDENCE account's
+# firewall only, for the length of an engagement (stage 08f PR 5). Set by
+# the pipeline (TF_VAR_auditor_ip_addresses, from the Library secret
+# AUDITOR_IP_ADDRESSES in vg-iaclab-contacts); none between engagements.
+# Procedure: compliance/README.md, "Giving an auditor access".
+variable "auditor_ip_addresses" {
+  description = "External auditors' public IPv4 addresses or ranges, comma-separated, or none."
+  type        = string
+  sensitive   = true
+  default     = "none"
+}
+
 locals {
-  firewall_default_action = "Allow"
+  firewall_default_action = "Deny"
 
   # Strings, not data sources: planning this root never reads tier 0's
   # cicd roots or another region. [0] West US, [1] Canada Central.

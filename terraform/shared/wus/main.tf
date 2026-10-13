@@ -160,6 +160,7 @@ module "evidence" {
   firewall_default_action = local.firewall_default_action # stage 08f
   firewall_subnet_ids     = local.agent_subnet_ids
   admin_ip_address        = var.admin_ip_address
+  auditor_ip_addresses    = var.auditor_ip_addresses
 }
 
 output "evidence_url" {

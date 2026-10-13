@@ -71,9 +71,9 @@ variable "tags" {
 # ---- Network firewall (stage 08f): who may reach the account.
 
 variable "firewall_default_action" {
-  description = "Requests from anywhere not listed: \"Allow\" (rules written but not yet enforced - the stage 08f observation day) or \"Deny\"."
+  description = "Requests from anywhere not listed: \"Deny\" (enforced since stage 08f PR 5, after a day of logs showed every real caller is admitted) or \"Allow\" (an emergency, by PR: the rules stay written but nothing is refused)."
   type        = string
-  default     = "Allow"
+  default     = "Deny"
 
   validation {
     condition     = contains(["Allow", "Deny"], var.firewall_default_action)

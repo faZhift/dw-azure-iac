@@ -72,6 +72,30 @@ project to see it. So each deploy's site is also kept as a dated
 - **Access is identity-only**: no shared keys. An auditor link is a
   read-only user-delegation link signed with the owner's identity, valid
   at most 7 days.
+- **Network: Deny** (stage 08f): only the pipeline's agent subnets, the
+  owner's PC, trusted Azure services and - during an engagement - the
+  auditors' own addresses reach the accounts at all.
+
+### Giving an auditor access
+
+1. Ask the auditor for the public IPv4 address (or range) they will read
+   from. Their network team knows it; `https://api.ipify.org` shows it
+   from their browser.
+2. **Pipelines → Library → `vg-iaclab-contacts`**: set the secret
+   **`AUDITOR_IP_ADDRESSES`** to it - several separated by commas, a range
+   as `203.0.113.0/24` (not `/31` or `/32`: write a single address without
+   a prefix). Never in the repository: auditors' addresses are personal
+   data.
+3. **Run pipeline** on `main` with **Run all chains, whatever changed**,
+   and approve the **Shared West US** and **Shared Canada Central** gates
+   (the other plans show no changes). Both evidence accounts now admit
+   the auditor.
+4. Run `scripts/New-AuditorLink.ps1` (it warns if no auditor address is
+   admitted) and send the link. Every page they open is logged.
+5. **When the engagement ends**: set `AUDITOR_IP_ADDRESSES` back to
+   `none`, run the pipeline the same way, and if any link is still valid,
+   revoke it (`az storage account revoke-delegation-keys`, see the
+   script's header).
 
 The storage is module
 [`terraform/modules/evidence`](../terraform/modules/evidence/README.md).

@@ -12,6 +12,15 @@
 #   pwsh -NoProfile -File scripts/New-AuditorLink.ps1 -Region cnc -Days 3
 #   pwsh -NoProfile -File scripts/New-AuditorLink.ps1 -Snapshot 2026-10-06-build140-1a2b3c4
 #
+# The evidence accounts' firewall (stage 08f) refuses every network except
+# the agent subnets, the owner's PC and Azure's trusted services - and,
+# during an engagement, the auditors' own addresses. BEFORE sending a link,
+# put the auditor's public IPv4 address(es) in the Library secret
+# AUDITOR_IP_ADDRESSES (vg-iaclab-contacts) and run the pipeline; after the
+# engagement, set it back to none and run it again. Procedure:
+# compliance/README.md, "Giving an auditor access". This script warns when
+# no auditor address is admitted.
+#
 # The link reads the whole compliance-evidence container (every snapshot),
 # not just the one it opens. To revoke EVERY outstanding link for an
 # account at once (a break-glass, owner's decision):
@@ -37,6 +46,13 @@ if (-not $Snapshot) {
 }
 $null = az storage blob show --auth-mode login --account-name $account --container-name $container --name "$Snapshot/index.html" -o none 2>$null
 if ($LASTEXITCODE -ne 0) { throw "Snapshot '$Snapshot' has no index.html in $account/$container." }
+
+# The firewall (stage 08f): with Deny and only the owner's address admitted,
+# the auditor's browser would be refused. Counts only - never prints an address.
+$fw = az storage account show -n $account --query "{action: networkRuleSet.defaultAction, addresses: length(networkRuleSet.ipRules)}" -o json | ConvertFrom-Json
+if ($fw -and $fw.action -eq 'Deny' -and $fw.addresses -lt 2) {
+    Write-Warning "$account admits no auditor address yet: the link will be refused from the auditor's network. Set AUDITOR_IP_ADDRESSES in vg-iaclab-contacts to the auditor's public IPv4 address(es) and run the pipeline (Run all chains) first - compliance/README.md, 'Giving an auditor access'."
+}
 
 # Start a few minutes back (clock skew); end just inside the 7-day limit.
 $now = (Get-Date).ToUniversalTime()
