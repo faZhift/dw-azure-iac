@@ -8,9 +8,12 @@ locals {
   firewall_default_action = "Allow"
 
   # Strings, not data sources: planning this root never reads tier 0's
-  # cicd roots or another region. [0] West US, [1] Canada Central.
-  agent_subnet_ids = [
-    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-wus/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-wus/subnets/subnet-agents",
-    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-cnc/subnets/subnet-agents",
-  ]
+  # cicd roots or another region. Keyed by region, so the SQL rule can
+  # pick this environment's own region with the same text in every root
+  # (scripts/check-dr-parity.py compares prod and prod-dr line by line).
+  agent_subnet_by_region = {
+    wus = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-wus/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-wus/subnets/subnet-agents"
+    cnc = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-cnc/subnets/subnet-agents"
+  }
+  agent_subnet_ids = values(local.agent_subnet_by_region)
 }

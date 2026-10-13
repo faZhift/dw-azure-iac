@@ -178,7 +178,7 @@ module "database" {
     source_id = local.failback_drill == "copy" ? local.dr_database_id : local.dr_recoverable_database_id
   }
 
-  agent_subnet_id = local.agent_subnet_ids[0] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
+  agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }
 
 locals {

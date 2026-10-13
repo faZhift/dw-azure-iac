@@ -217,7 +217,7 @@ module "database" {
   # West US. The 06c drill proves both halves.
   restore_from_recoverable_database_id = local.restore_prod_database ? local.prod_recoverable_database_id : null
 
-  agent_subnet_id = local.agent_subnet_ids[1] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
+  agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }
 
 # The drill's own address - never prod's alias, so a drill can't send real

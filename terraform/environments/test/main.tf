@@ -145,7 +145,7 @@ module "database" {
   # use_free_offer replaces the database, data included.
   use_free_offer = true
 
-  agent_subnet_id = local.agent_subnet_ids[0] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
+  agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }
 
 # The owner's public IPv4 address for the allow-admin-pc SQL firewall rule,
