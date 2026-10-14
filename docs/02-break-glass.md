@@ -232,6 +232,34 @@ Why the pipeline never needs this: the pipeline identities hold their own
 roles (`terraform/shared/identity`). Your activations are only for
 break-glass and investigations.
 
+## Your PC's address and the firewalls (stage 08f)
+
+Every storage account and Key Vault refuses all networks except the two
+agent subnets, your PC (`ADMIN_IP_ADDRESS` in `vg-iaclab-contacts`) and
+trusted Azure services. Firewalls apply to the **data plane only**:
+Azure Resource Manager (the portal, `az` management commands, role and
+policy changes) is never blocked.
+
+**Your home IP changed** - tier 0 or a local plan fails with `403
+AuthorizationFailure` on the state accounts. Fix: set
+`ADMIN_IP_ADDRESS` to the new address, then **Run pipeline** on `main`
+with **Run all chains, whatever changed** and approve the gates. The
+pools apply your new address everywhere (they are admitted by subnet, not
+by IP), and the PC works again.
+
+**Your IP changed AND both pools are down** (the one case the pipeline
+can't fix): in the portal, on the state account you need, **Networking**
+→ add your current address → Save. That's a control-plane change, so the
+firewall can't block it. Then set `ADMIN_IP_ADDRESS` too; the next run
+makes the code and Azure agree again (the nightly drift run reports the
+portal change until then). A real outage only - the change is in the
+Activity Log and emails you (alert-iaclab-security-changes).
+
+**An emergency `Allow`**: each firewall's default is a Terraform setting
+(`firewall_default_action` in each root's `firewall.tf`; the state
+accounts' per-account map in `terraform/shared/state/network.tf`). A PR
+setting one back to `Allow` keeps the rules written but enforces none.
+
 ## The SQL firewall's admin address
 
 Since stage 08c (2026-10-10) every plan with a SQL server takes the
