@@ -333,3 +333,25 @@ resource "azurerm_monitor_diagnostic_setting" "pool" {
     category = "ProvisioningLogs" # each agent VM's creation and deletion, with errors (table MDPResourceLog)
   }
 }
+
+# Retired golden image versions (stage 08e retention, owner 2026-10-14):
+# a one-shot DELETE through Azure Resource Manager, run by the deploy that
+# adds the version to retired_image_versions - so a version leaves the
+# gallery by pull request, never by hand. The list stays as the record;
+# removing an entry later does nothing (when = "apply" only). Versions
+# built by Packer are not in Terraform state, which is why this is an
+# action rather than a resource being destroyed.
+resource "azapi_resource_action" "retire_image_version" {
+  for_each = toset(var.retired_image_versions)
+
+  type        = "Microsoft.Compute/galleries/images/versions@2024-03-03"
+  resource_id = "${azurerm_shared_image.agent.id}/versions/${each.key}"
+  method      = "DELETE"
+
+  lifecycle {
+    precondition {
+      condition     = each.key != var.image_version
+      error_message = "retired_image_versions includes ${each.key}, the version this pool runs (image_version). Move the pool to another version first."
+    }
+  }
+}

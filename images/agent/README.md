@@ -59,8 +59,11 @@ tools folder, as before the image existed - slower, never wrong.
 
 About $0.03 per build (a half-hour of `Standard_B2ps_v2`), and a few cents
 a month per image version per region for its stored snapshot. Old versions
-in Canada Central's gallery are kept for rollback; prune them by hand (a
-pull request noting which) when more than a few accumulate.
+are kept for rollback; when more than a few accumulate, a pull request adds
+them to `retired_image_versions` in the region's root
+(`terraform/shared/cicd-<region>/main.tf`) and its deploy deletes them - never
+by hand. A precondition refuses the version a pool runs. Retired so far:
+`1.0.0` in Canada Central (2026-10-14).
 
 ## Not yet (later stages)
 
