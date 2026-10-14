@@ -703,6 +703,8 @@ standard time) the pipeline runs on its own schedule (`schedules:` in
 anyone, so Azure DevOps' default notifications may not email you. To be
 sure: your profile picture -> *Notification settings* -> *New
 subscription* -> *Build* -> *A build fails*, filtered to this pipeline.
+(Set up 2026-10-14 - the owner's subscription is enabled and emails every
+failed run, scheduled ones included; GAP-CA-NOTIFY.)
 
 **Turning it off or moving it:** change the `cron` line in
 `scripts/generate-pipeline.py` (UTC, minute hour day month weekday) by PR.

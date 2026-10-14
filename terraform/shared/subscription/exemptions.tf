@@ -115,12 +115,21 @@ locals {
 
     "deferred-encryption" = {
       category = "Waiver"
-      reason   = "Best practice: customer-managed keys (CMK) in Key Vault for storage, SQL and saved queries, plus infrastructure (double) encryption. Cost: about $1-3/month in key operations; infrastructure encryption only at account creation (rebuild). Blocker: deferred by the owner (2026-10-08) to a later phase (CMK needs purge protection on the key's vault: on in prod and prod-dr since 2026-10-13). Microsoft-managed AES-256 keys encrypt all data at rest meanwhile. Revisit: annual review."
+      reason   = "Best practice: customer-managed keys (CMK) in Key Vault for storage, SQL, saved queries and agent image disks, plus infrastructure (double) encryption. Cost: about $1-3/month in key operations; infrastructure encryption only at account creation (rebuild). Blocker: deferred by the owner (2026-10-08) to a later phase (CMK needs purge protection on the key's vault: on in prod and prod-dr since 2026-10-13). Microsoft-managed AES-256 keys encrypt all data at rest meanwhile. Revisit: annual review."
       policies = [
         "0a370ff3-6cab-4e85-8995-295fd854c5b8", # SQL servers customer-managed keys
         "6fac406b-40ca-413b-bf8e-0bf964659c25", # Storage customer-managed keys
         "4733ea7b-a883-42fe-8cac-97454c2a9e4a", # Storage infrastructure encryption
         "fa298e57-9444-42ba-bf04-86e8470e32c7", # Saved queries in a customer storage account
+        "702dd420-7fcc-42c5-afe8-4026edd20fe0", # OS and data disks with a customer-managed key (the agent image versions in the galleries)
+      ]
+    }
+
+    "mitigated-custom-roles" = {
+      category = "Mitigated"
+      reason   = "Intent met another way (Mitigated). The check asks that custom roles be rare, reviewed exceptions. These four exist because every built-in role was broader than needed (least privilege): role-iaclab-pipeline-deployer, -pipeline-locks, -tier0-state and -mdp-subnet-join. Each is defined in Terraform (tier 0, shared/identity), changes only by reviewed PR, and is re-approved in the quarterly access review (signed off 2026-10-14). Cost: $0. Revisit: each access review."
+      policies = [
+        "a451c1ef-c6ca-483d-87ed-f49761e3ffb5", # Audit usage of custom RBAC roles
       ]
     }
 

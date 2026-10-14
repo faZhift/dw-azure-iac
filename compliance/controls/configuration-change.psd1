@@ -36,7 +36,7 @@
             Title          = 'Configuration settings'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Security settings are declared in code and reviewed per PR: TLS 1.2 minimum on SQL and storage, HTTPS-only storage, no anonymous blob access, Entra-only SQL, RBAC-authorized Key Vault, identity-only storage (shared keys off), deny-by-default NSGs. The storage, SQL and Key Vault settings are also ENFORCED by Azure Policy deny guardrails (pa-iaclab-deny-guardrails, 2026-10-08): Azure refuses any create or update that would weaken them, by any route - pipeline, portal or CLI (G4, storage shared keys off, added 2026-10-13).'
+            Implementation = 'Security settings are declared in code and reviewed per PR: TLS 1.2 minimum on SQL and storage, HTTPS-only storage, no anonymous blob access, Entra-only SQL, RBAC-authorized Key Vault, identity-only storage (shared keys off), deny-by-default NSGs. The storage, SQL and Key Vault settings are also ENFORCED by Azure Policy deny guardrails (pa-iaclab-deny-guardrails, 2026-10-08): Azure refuses any create or update that would weaken them, by any route - pipeline, portal or CLI (G4, storage shared keys off, added 2026-10-13). G5-G8 (2026-10-14) add storage firewall Deny with the trusted-services bypass, Key Vault firewall and soft delete, Entra-only Log Analytics ingestion, and every resource in its resource group''s region.'
             Evidence       = @('repo:terraform/modules', 'doc:PLAN-CONFIG', 'policy:pa-iaclab-audit-cis-azure-2-0-0', 'repo:terraform/shared/subscription/guardrails.tf')
         }
         @{
