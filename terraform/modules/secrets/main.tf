@@ -114,6 +114,13 @@ resource "azurerm_monitor_diagnostic_setting" "key_vault" {
   enabled_log {
     category = "AuditEvent" # every operation: who, what, when, from where
   }
+
+  # Azure Policy's verdicts on the vault's secrets (e.g. "secrets should
+  # have an expiration date"). Small, and HITRUST's diagnostic check
+  # (7f89b1eb) fails a vault with any category off (owner, 2026-10-14).
+  enabled_log {
+    category = "AzurePolicyEvaluationDetails"
+  }
 }
 
 locals {

@@ -20,7 +20,7 @@ and why: [compliance/README.md](../../../compliance/README.md),
 | Shared keys | Off | Identity-only access. Auditor links are user-delegation SAS (shared access signatures) signed with the owner's Entra ID identity, valid at most 7 days. |
 | Versioning, soft delete (7 days) | On | Versioning is required by the immutability policy; soft delete covers anything outside it (CIS Storage Services benchmark). |
 | Infrastructure encryption | On | A second encryption layer at rest; free; settable only at creation. |
-| Redundancy | LRS (locally redundant) | The other copy is in another region; zone or geo redundancy would add cost, not coverage. |
+| Redundancy | GRS (geo-redundant) | Three more copies in the paired region (since 2026-10-14; cents per month), on top of the separate upload to the other region. |
 | Public network access | On, firewall **Deny** (stage 08f) | Admitted: the agent subnets, the owner's PC, trusted Azure services and - during an engagement only - the auditors' addresses (`AUDITOR_IP_ADDRESSES`). Every request still needs a signed link or an Entra ID identity, and is logged. |
 | Diagnostic setting `diag-to-log-iaclab-platform-wus` | StorageRead, StorageWrite, StorageDelete | Read records every page an auditor opens, and through which link. Only publishes and auditor visits touch these accounts, so the volume is tiny. |
 | Delete lock `lock-iaclab-cannotdelete` | When the caller's `storage_delete_locks` is true | Same rule as the state and flow-log accounts: turning it off needs the owner's manual verification in the pipeline. |

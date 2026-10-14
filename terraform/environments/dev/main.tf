@@ -96,7 +96,6 @@ module "monitoring" {
   resource_group_name           = module.workload.resource_group_name
   flow_log_storage_account_name = "stiaclabflowlogsdevwus"
   flow_log_retention_days       = 7
-  flow_log_replication_type     = "GRS" # geo-redundant, dev first (owner, 2026-10-08)
   log_retention_days            = 30
   log_daily_quota_gb            = 0.5
 
@@ -149,11 +148,6 @@ module "database" {
   # backups only (no geo-restore - rebuilt from code instead). Changing
   # use_free_offer replaces the database, data included.
   use_free_offer = true
-
-  # Measurement (owner, 2026-10-09): every SQL log category for a few
-  # days, to price Azure Policy's all-categories diagnostic check.
-  # Turned off again by the follow-up PR.
-  database_all_logs = true
 
   agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }

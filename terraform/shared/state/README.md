@@ -79,11 +79,16 @@ Storage **object replication** asynchronously copies every change
 accounts, usually within a minute (30-45 seconds when R1 was verified).
 Copies are read-only while replication is active.
 
-Why not Azure's built-in geo-redundant storage (GRS)? GRS can only copy
-to a region's official pair (South Central US for North Central US, for
-example), and this subscription's allowed-regions policy blocks those
-regions. Object replication can target any region, up to two per source
-account.
+Every state account is **also** geo-redundant (GRS, since 2026-10-14):
+Azure keeps three more copies in the region's official pair (South
+Central US for North Central US, East US for West US, Canada East for
+Canada Central). An earlier version of this README said the
+allowed-regions policy blocked GRS; it doesn't - the policy checks only an
+account's own location, which a dev-first rollout proved. GRS alone isn't
+the recovery plan, though: reaching a GRS copy needs a customer-initiated
+failover that takes hours, while the object-replication copies in our own
+three regions are usable immediately. Object replication can target any
+region, up to two per source account.
 
 Why each replica has its own resource group **in its own region**: a
 resource group's region holds the metadata for everything in it. If

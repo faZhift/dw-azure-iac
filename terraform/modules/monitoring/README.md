@@ -7,7 +7,7 @@ the networking module's deny-by-default design observable.
 |---|---|---|
 | Log Analytics workspace | `log-iaclab-dev-wus` | The single place every resource's logs land. Queried with KQL (Kusto Query Language), which reads a lot like SQL (Structured Query Language). 30-day retention - the minimum, and inside the free retention window. |
 | NSG (Network Security Group) diagnostic settings | `diag-to-log-iaclab-dev-wus` on each of the 3 NSGs | **Which rule** matched, and **how often** (`NetworkSecurityGroupEvent`, `NetworkSecurityGroupRuleCounter`). |
-| Flow-log storage account | `stiaclabflowlogsdevwus` | Azure requires raw flow logs to land in a storage account. Standard LRS (Locally Redundant Storage), HTTPS only, TLS (Transport Layer Security) 1.2 minimum, no anonymous access. |
+| Flow-log storage account | `stiaclabflowlogsdevwus` | Azure requires raw flow logs to land in a storage account. Standard GRS (geo-redundant storage), HTTPS only, TLS (Transport Layer Security) 1.2 minimum, no anonymous access. |
 | VNet (Virtual Network) flow logs | `flowlog-vnet-iaclab-dmz-dev-wus`, `flowlog-vnet-iaclab-internal-dev-wus` | **Every individual connection**: source, destination, port, allowed or denied, bytes. |
 | Traffic Analytics (setting on each flow log) | - | Processes raw flow logs (JSON - JavaScript Object Notation - blobs, unreadable by eye) into the workspace every 60 minutes, so they can be queried and mapped. |
 | Workspace diagnostic setting | `diag-to-log-iaclab-dev-wus` on the workspace itself | `Audit`: who queried the logs. Reading the audit trail is itself worth auditing. |
