@@ -59,7 +59,7 @@ segment spelled `recoverabledatabases` (lowercase).
 |---|---|---|
 | `restore_from_recoverable_database_id` | `Recovery` (geo-restore) | The DR copy; unplanned failback when Canada Central is down |
 | `copy_from_database_id` | `Copy` (database copy) | Planned failback: exact, but the source must be reachable |
-| `restore_test_database` | either | A **temporary second** database for the failback drill (`sqldb-iaclab-prod-failback-drill`, Local backups, Errors/Deadlocks diagnostic setting); never touches the real one |
+| `restore_test_database` | either | A **temporary second** database for the failback drill (`sqldb-iaclab-prod-failback-drill`, Local backups, all-category diagnostic setting); never touches the real one |
 
 Setting or clearing either of the first two on an existing database
 **replaces** it; that's how a failback overwrites prod's stale copy,
@@ -200,13 +200,18 @@ and gets its own environment's database without any code change.
 ## Diagnostics: every resource, and why each category
 
 Categories were checked with `az monitor diagnostic-settings categories
-list`, and each one is either sent or left out for a stated reason
-(never `allLogs`). All go to the environment's workspace.
+list`. Since 2026-10-14 **every** category is sent, listed one by one
+(never the `allLogs` group, which Azure reports alongside a switched-off
+`audit` group): Azure Policy's HITRUST diagnostic check fails a setting
+with any category off, and a dev measurement of all of them (2026-10-09 to
+10-14) came to 0.04 MB - free. A category Microsoft adds later shows up as
+off, so it's reviewed before it's sent. All go to the environment's
+workspace.
 
 | Resource | Sent | Left out, and why |
 |---|---|---|
-| `master` | `SQLSecurityAuditEvents` (audit of **all** databases - see below), `DevOpsOperationsAudit` (Microsoft support engineers' actions) | Everything else: `master` holds no application data |
-| `sqldb-iaclab-<env>` | `Errors` (error number, severity, message - the audit only says a query *failed*, not why), `Deadlocks` (rare, always worth knowing) | `SQLSecurityAuditEvents`: already arrives through `master` - would duplicate. Query Store statistics, `SQLInsights`, `DatabaseWaitStatistics`, `Blocks`, `Timeouts`, `AutomaticTuning`: performance telemetry, not audit, and high volume |
+| `master` | All 11. The audit ones: `SQLSecurityAuditEvents` (audit of **all** databases - see below), `DevOpsOperationsAudit` (Microsoft support engineers' actions) | Nothing |
+| `sqldb-iaclab-<env>` | All 11: `Errors` (error number, severity, message - the audit only says a query *failed*, not why), `Deadlocks`, `Blocks`, `Timeouts`, `SQLInsights`, `AutomaticTuning`, Query Store and wait statistics (performance telemetry), and `SQLSecurityAuditEvents` / `DevOpsOperationsAudit`, which stay empty here (they arrive through `master`; the measurement confirmed no duplicates) | Nothing |
 | `sql-iaclab-<env>-wus` (the server) | none possible | Azure offers only metrics on the server itself. Changes to it (firewall, admin, settings) are in the subscription Activity Log, in the platform workspace |
 
 **Why the database doesn't send its own audit events** - verified

@@ -286,17 +286,33 @@ resource "azurerm_key_vault_secret" "connection_string" {
 # pointing at "Azure Monitor". The setting must exist first.
 # ---------------------------------------------------------------------
 
+# Every log category, listed one by one (owner, 2026-10-14): Azure
+# Policy's HITRUST diagnostic check (7f89b1eb) passes only when no
+# category is off. The audit records are SQLSecurityAuditEvents (for EVERY
+# database on the server, not just master) and DevOpsOperationsAudit
+# (Microsoft support engineers' actions, policy below); the rest is
+# performance telemetry - measured in dev for 5 days at 0.04 MB, i.e.
+# free. Listed rather than the "allLogs" group: Azure reports a group
+# setting with the "audit" group switched off, which fails the check, and
+# a category Microsoft adds later shows up as off (non-compliant) instead
+# of arriving unreviewed.
+locals {
+  sql_log_categories = [
+    "SQLSecurityAuditEvents", "DevOpsOperationsAudit", "Errors", "Deadlocks", "Blocks", "Timeouts",
+    "SQLInsights", "AutomaticTuning", "QueryStoreRuntimeStatistics", "QueryStoreWaitStatistics", "DatabaseWaitStatistics",
+  ]
+}
+
 resource "azurerm_monitor_diagnostic_setting" "sql_audit" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = "${azurerm_mssql_server.this.id}/databases/master"
   log_analytics_workspace_id = var.log_analytics_workspace_id
 
-  enabled_log {
-    category = "SQLSecurityAuditEvents" # the audit records - for EVERY database on the server, not just master
-  }
-
-  enabled_log {
-    category = "DevOpsOperationsAudit" # actions Microsoft support engineers take on this server (policy below)
+  dynamic "enabled_log" {
+    for_each = local.sql_log_categories
+    content {
+      category = enabled_log.value
+    }
   }
 }
 
@@ -317,18 +333,11 @@ resource "azurerm_mssql_server_microsoft_support_auditing_policy" "this" {
   depends_on = [azurerm_monitor_diagnostic_setting.sql_audit]
 }
 
-# The database's own setting. NOT SQLSecurityAuditEvents: the server-level
-# audit above already records this database's logins and queries through
-# master's setting (verified 2026-09-26 - a login to sqldb-iaclab-dev-wus
-# showed up there), so adding it here would only risk duplicates.
-# Left out as performance telemetry, not audit: Query Store statistics,
-# SQLInsights, DatabaseWaitStatistics, Blocks, Timeouts, AutomaticTuning.
-#
-# database_all_logs = true sends the whole "allLogs" category group instead
-# - a MEASUREMENT in dev (owner, 2026-10-09): Azure Policy's HITRUST
-# diagnostic check passes only when every log category is on, so before
-# deciding we measure what all of them cost (and whether SQLSecurityAuditEvents
-# here duplicates master's). Off everywhere else.
+# The database's own setting: the same categories. Its SQLSecurityAuditEvents
+# stays empty - auditing is set at the server, so this database's logins
+# and queries arrive through master's setting (verified 2026-09-26) - and
+# the dev measurement (every category, 2026-10-09 to 10-14) confirmed no
+# duplicate audit records.
 resource "azurerm_monitor_diagnostic_setting" "database" {
   count = var.create_database ? 1 : 0
 
@@ -337,18 +346,8 @@ resource "azurerm_monitor_diagnostic_setting" "database" {
   log_analytics_workspace_id = var.log_analytics_workspace_id
 
   dynamic "enabled_log" {
-    for_each = var.database_all_logs ? ["allLogs"] : []
+    for_each = local.sql_log_categories
     content {
-      category_group = enabled_log.value # every category, current and future
-    }
-  }
-
-  dynamic "enabled_log" {
-    for_each = var.database_all_logs ? [] : ["Errors", "Deadlocks"]
-    content {
-      # Errors: error number, severity and message - the audit only says a
-      # query failed, not why. Deadlocks: two sessions blocking each other
-      # until SQL kills one; rare, and always worth knowing.
       category = enabled_log.value
     }
   }
@@ -363,12 +362,11 @@ resource "azurerm_monitor_diagnostic_setting" "restore_test" {
   target_resource_id         = azurerm_mssql_database.restore_test[0].id
   log_analytics_workspace_id = var.log_analytics_workspace_id
 
-  enabled_log {
-    category = "Errors"
-  }
-
-  enabled_log {
-    category = "Deadlocks"
+  dynamic "enabled_log" {
+    for_each = local.sql_log_categories
+    content {
+      category = enabled_log.value
+    }
   }
 }
 

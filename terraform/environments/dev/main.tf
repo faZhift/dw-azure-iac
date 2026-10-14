@@ -149,11 +149,6 @@ module "database" {
   # use_free_offer replaces the database, data included.
   use_free_offer = true
 
-  # Measurement (owner, 2026-10-09): every SQL log category for a few
-  # days, to price Azure Policy's all-categories diagnostic check.
-  # Turned off again by the follow-up PR.
-  database_all_logs = true
-
   agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }
 

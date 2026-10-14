@@ -10,7 +10,7 @@ reads "my connection string" and never knows which environment it's in.
 |---|---|---|
 | Key Vault | `kv-iaclab-dev-wus` | Standard tier. RBAC (Role-Based Access Control) permission model. |
 | Role assignment | (GUID - Globally Unique Identifier - assigned) | Gives whoever runs Terraform the "Key Vault Secrets Officer" role on the vault. |
-| Diagnostic setting | `diag-to-log-iaclab-dev-wus` | Sends the vault's `AuditEvent` log (who touched which secret, when, from where) to the environment's Log Analytics workspace. |
+| Diagnostic setting | `diag-to-log-iaclab-dev-wus` | Sends the vault's `AuditEvent` log (who touched which secret, when, from where) and `AzurePolicyEvaluationDetails` (Azure Policy's verdicts on its secrets; every category on since 2026-10-14) to the environment's Log Analytics workspace. |
 
 ## Global uniqueness
 
