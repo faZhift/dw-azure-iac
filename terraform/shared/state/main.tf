@@ -58,7 +58,7 @@ resource "azurerm_resource_group" "state" {
 }
 
 resource "azurerm_storage_account" "state" {
-  #checkov:skip=CKV_AZURE_35:Stage 08f observation day: firewall rules written with default Allow until storage logs prove every caller is covered; Deny follows in the next 08f pull requests
+  #checkov:skip=CKV_AZURE_35:Stage 08f canary: Deny one state account at a time (network.tf) while object replication behind a firewall is verified; the skip goes in PR 7
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
@@ -77,7 +77,7 @@ resource "azurerm_storage_account" "state" {
     # A firewall that admits only the subnets would shut tier 0 out of its
     # own state (network.tf): no Deny without a valid owner address.
     precondition {
-      condition     = local.state_firewall_default_action == "Allow" || local.admin_ip_valid
+      condition     = local.state_firewall_default_action.primary == "Allow" || local.admin_ip_valid
       error_message = "The state accounts' firewall denies by default but ADMIN_IP_ADDRESS (vg-iaclab-contacts) is not a valid IPv4 address: tier 0 and every break-glass run would be shut out of the state."
     }
   }
@@ -117,7 +117,7 @@ resource "azurerm_storage_account" "state" {
 
   # Where requests may come from (stage 08f) - see network.tf.
   network_rules {
-    default_action             = local.state_firewall_default_action
+    default_action             = local.state_firewall_default_action.primary
     bypass                     = ["AzureServices"]
     ip_rules                   = local.admin_ip_valid ? [local.admin_ip] : []
     virtual_network_subnet_ids = local.agent_subnet_ids
@@ -181,7 +181,7 @@ resource "azurerm_resource_group" "state_replica" {
 }
 
 resource "azurerm_storage_account" "state_replica" {
-  #checkov:skip=CKV_AZURE_35:Stage 08f observation day: firewall rules written with default Allow until storage logs prove every caller is covered; Deny follows in the next 08f pull requests
+  #checkov:skip=CKV_AZURE_35:Stage 08f canary: Deny one state account at a time (network.tf) while object replication behind a firewall is verified; the skip goes in PR 7
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
@@ -200,7 +200,7 @@ resource "azurerm_storage_account" "state_replica" {
     # A firewall that admits only the subnets would shut tier 0 out of its
     # own state (network.tf): no Deny without a valid owner address.
     precondition {
-      condition     = local.state_firewall_default_action == "Allow" || local.admin_ip_valid
+      condition     = local.state_firewall_default_action[each.key] == "Allow" || local.admin_ip_valid
       error_message = "The state accounts' firewall denies by default but ADMIN_IP_ADDRESS (vg-iaclab-contacts) is not a valid IPv4 address: tier 0 and every break-glass run would be shut out of the state."
     }
   }
@@ -230,7 +230,7 @@ resource "azurerm_storage_account" "state_replica" {
 
   # Where requests may come from (stage 08f) - see network.tf.
   network_rules {
-    default_action             = local.state_firewall_default_action
+    default_action             = local.state_firewall_default_action[each.key]
     bypass                     = ["AzureServices"]
     ip_rules                   = local.admin_ip_valid ? [local.admin_ip] : []
     virtual_network_subnet_ids = local.agent_subnet_ids

@@ -8,12 +8,15 @@
 #     every break-glass run;
 #   - Azure's trusted services (bypass), e.g. diagnostics and backups.
 #
-# default_action is "Allow" for now: the rules are written and visible,
-# but change nothing until a day of storage logs has shown every real
-# caller is covered - then a later pull request turns it to "Deny" (the
-# state accounts last of all). Object replication between the three
-# accounts is checked then too: its calls appear in the logs from Azure's
-# own addresses, and whether the firewall exempts them is not documented.
+# default_action goes to "Deny" one account at a time (stage 08f PR 6,
+# owner 2026-10-14). A day of storage logs showed every real caller is
+# covered, but one thing is not documented: whether object replication
+# between the three accounts passes a firewall (its calls appear in the
+# logs as TrustedAccessSas, Azure's trusted path). So Canada Central goes
+# first - its replication touches four of the six policies, two in and two
+# out - and is checked blob by blob ("complete" on every source blob) and
+# in the logs (no refused write; alert-iaclab-security-denials) before PR 7
+# turns the other two. If it fails, this account goes back to "Allow" by PR.
 
 # The owner's public IPv4 address. Set by the pipeline (TF_VAR_admin_ip_address,
 # from the Library secret ADMIN_IP_ADDRESS in vg-iaclab-contacts); for a
@@ -25,8 +28,13 @@ variable "admin_ip_address" {
 }
 
 locals {
-  # "Allow" until the observation day is done (stage 08f).
-  state_firewall_default_action = "Allow"
+  # Per account: primary = stiaclabtfstate<suffix> (North Central US), the
+  # replicas by region key (local.state_replicas). The canary first.
+  state_firewall_default_action = {
+    primary = "Allow"
+    wus     = "Allow"
+    cnc     = "Deny"
+  }
 
   # Strings, not data sources: planning this root never reads the cicd
   # roots (tier 0) or another region.
