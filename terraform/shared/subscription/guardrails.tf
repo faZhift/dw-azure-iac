@@ -21,6 +21,29 @@
 #                 the last three accounts' keys off - their update sets
 #                 the key setting to false, so it passes the rule)
 #
+# Added 2026-10-14 (owner's decision), locking in stage 08f. Each rule
+# already passed on every resource it covers (Azure Policy results, the
+# same day), and our modules set these values in the CREATE request
+# (network_rules / network_acls inline), so a new account or vault is
+# never refused half-built:
+#   G5 Storage  - firewall default action Deny, and the trusted Azure
+#                 services bypass kept (object replication of the state
+#                 accounts passes the firewall through it)
+#   G6 Key Vault - firewall on (or public access off); soft delete on
+#   G7 Log Analytics - workspaces accept Microsoft Entra ID ingestion
+#                 only (no workspace keys)
+#   G8 Regions  - a resource sits in its resource group's region, so the
+#                 -wus / -cnc names stay true and one region's outage
+#                 takes only that region's groups with it. "global"
+#                 resources (action groups, alerts) are exempt by the
+#                 rule itself. It also stops Azure re-creating a Network
+#                 Watcher in a group from another region (how
+#                 NetworkWatcher_northcentralus appeared).
+#   Not made Deny: Key Vault purge protection (dev and test vaults are
+#   off on purpose - every update to them would be refused) and the
+#   AuditIfNotExists checks (they can't deny; Terraform plus nightly drift
+#   detection enforces those).
+#
 # One initiative, one assignment: a single place to see and change the
 # guardrails. Its "effect" parameter is Deny; in an emergency, a PR can
 # set it to Audit on the assignment to lift every guardrail at once,
@@ -43,14 +66,22 @@ locals {
     "sql-min-tls-1-2"               = { id = "32e6bbec-16b6-44c2-be37-c5b672d103cf", params = {} } # Azure SQL Database should be running TLS 1.2 or newer
     "keyvault-rbac-only"            = { id = "12d4fa5e-1f9f-4c21-97a9-b99b3c6611b5", params = {} } # Azure Key Vault should use RBAC permission model
     "storage-no-shared-key"         = { id = "8c6a50c6-9ffd-4ae7-986f-5fa6111f9a54", params = {} } # Storage accounts should prevent shared key access (verified 2026-10-13, version 2.1.0)
+
+    # G5-G8 (verified 2026-10-14; built-in versions noted).
+    "storage-firewall-deny"             = { id = "34c877ad-507e-4c82-993e-3452a6e0ad3c", params = {} } # Storage accounts should restrict network access (1.2.0)
+    "storage-trusted-services-bypass"   = { id = "c9d007d0-c057-4772-b18c-01e546713bcd", params = {} } # Storage accounts should allow access from trusted Microsoft services (1.0.0)
+    "keyvault-firewall-on"              = { id = "55615ac9-af46-4a59-874e-391cc3dfb490", params = {} } # Azure Key Vault should have firewall enabled or public network access disabled (3.3.0)
+    "keyvault-soft-delete"              = { id = "1e66c121-a66a-4b1f-9b83-0fd99bf0fc2d", params = {} } # Key vaults should have soft delete enabled (3.1.0)
+    "loganalytics-entra-only-ingestion" = { id = "e15effd4-2278-4c65-a0da-4d6f6d1890e2", params = {} } # Log Analytics Workspaces should block non-Azure Active Directory based ingestion (1.0.0)
+    "location-matches-resource-group"   = { id = "0a914e76-4921-4c19-b460-a2d36003525a", params = {} } # Audit resource location matches resource group location (2.1.0; Deny here)
   }
 }
 
 resource "azurerm_policy_set_definition" "guardrails" {
   name         = "psd-iaclab-deny-guardrails"
   policy_type  = "Custom"
-  display_name = "iaclab: deny guardrails (storage, SQL, Key Vault)"
-  description  = "Preventive controls: blocks public blob access, plain HTTP, TLS below 1.2 and shared-key access on storage; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model. Managed by Terraform (terraform/shared/subscription/guardrails.tf)."
+  display_name = "iaclab: deny guardrails (storage, SQL, Key Vault, Log Analytics, regions)"
+  description  = "Preventive controls: blocks public blob access, plain HTTP, TLS below 1.2, shared-key access, an open firewall or no trusted-services bypass on storage; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model, a firewall or soft delete; Log Analytics workspaces that accept key-based ingestion; resources outside their resource group's region. Managed by Terraform (terraform/shared/subscription/guardrails.tf)."
   metadata     = jsonencode({ category = "Guardrails" })
 
   parameters = jsonencode({
@@ -76,13 +107,13 @@ resource "azurerm_subscription_policy_assignment" "guardrails" {
   name                 = "pa-iaclab-deny-guardrails"
   subscription_id      = data.azurerm_subscription.current.id
   policy_definition_id = azurerm_policy_set_definition.guardrails.id
-  display_name         = "Deny: iaclab guardrails (storage, SQL, Key Vault)"
-  description          = "Blocks insecure storage, SQL and Key Vault settings (G1-G4). Owner's decision 2026-10-08. To lift in an emergency, set effect = Audit here by PR."
+  display_name         = "Deny: iaclab guardrails (storage, SQL, Key Vault, Log Analytics, regions)"
+  description          = "Blocks insecure storage, SQL, Key Vault and Log Analytics settings and out-of-region resources (G1-G8). Owner's decisions 2026-10-08 and 2026-10-14. To lift in an emergency, set effect = Audit here by PR."
   enforce              = true
 
   parameters = jsonencode({ effect = { value = "Deny" } })
 
   non_compliance_message {
-    content = "Blocked by iaclab deny guardrails: storage needs public blob access off, HTTPS only, TLS 1.2 and shared keys off; SQL needs Entra-only authentication and TLS 1.2; Key Vault needs the RBAC permission model. Fix the setting in Terraform."
+    content = "Blocked by iaclab deny guardrails: storage needs public blob access off, HTTPS only, TLS 1.2, shared keys off, firewall default Deny and the trusted-services bypass; SQL needs Entra-only authentication and TLS 1.2; Key Vault needs the RBAC permission model, a firewall and soft delete; Log Analytics needs Entra-only ingestion; every resource must be in its resource group's region. Fix the setting in Terraform."
   }
 }
