@@ -254,12 +254,18 @@ The three state accounts (`network.tf`). Every request still needs a Microsoft E
 firewall adds *where* it may come from: the two agent subnets
 (`subnet-agents` in `vnet-iaclab-cicd-wus` / `-cnc` - either region's pool
 may run any chain), the owner's PC (`ADMIN_IP_ADDRESS`: tier 0 and
-break-glass runs) and Azure's trusted services. The default is **Allow**
-until a day of logs has shown every real caller is covered; a later
-stage 08f pull request turns it to **Deny**. With Deny, a plan without a
-valid `ADMIN_IP_ADDRESS` fails, so the PC is never shut out silently.
+break-glass runs) and Azure's trusted services. With Deny, a plan without
+a valid `ADMIN_IP_ADDRESS` fails, so the PC is never shut out silently.
 
-The state accounts go to Deny **last**. Object replication between them
-shows in the logs as calls from Azure's own addresses; whether the
-firewall exempts them is not documented, so that pull request proves a
-fresh state version still reaches the other two accounts.
+**One account at a time** (`state_firewall_default_action`, a map in
+`network.tf`): `stiaclabtfstatecnc` went to **Deny** first (stage 08f
+PR 6, the canary), the West US and North Central US accounts follow in
+PR 7 once replication through the canary is proven.
+
+Why one at a time: the state accounts went to Deny **last**, and object
+replication between them (it shows in the logs as `TrustedAccessSas`,
+Azure's trusted path) is not documented to pass a firewall. The canary
+is checked on every source blob's replication status ("complete") and
+in the logs (no refused write; `alert-iaclab-security-denials` would
+email the owner within 15 minutes). If it fails, the account goes back
+to Allow by PR - the pools still reach state, so the revert is safe.
