@@ -27,23 +27,23 @@
         @{
             Id             = 'AT-2'
             Title          = 'Literacy training and awareness'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'The single operator''s training is an owner attestation.'
+            Implementation = 'The single operator completes ETSU''s annual information security awareness training: last completed 2026-10-10 (owner attestation, 2026-10-14, recorded in POL-HR); next due by 2027-10-10.'
             Evidence       = @('doc:POL-HR')
             Gaps           = @(
-                @{ Id = 'GAP-AT-TRAINING'; Description = 'No recorded annual security awareness training (including HIPAA, PCI and FERPA content).'; Blocker = 'Organizational'; Cost = '$0 (ETSU and free courses)'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'HIPAA', 'NIST-800-53', 'NIST-800-171', 'NIST-CSF', 'FERPA'); Remediation = 'Owner completes annual training; completion recorded in a PR (date, course, certificate reference).' }
+                @{ Id = 'GAP-AT-TRAINING'; Description = 'ETSU''s general awareness training is recorded (2026-10-10); role-specific content - HIPAA privacy and security, PCI DSS, FERPA - is not confirmed as part of it.'; Blocker = 'Organizational'; Cost = '$0 (free courses)'; RequiredBy = @('HIPAA', 'PCI-DSS', 'FERPA'); Remediation = 'Complete free role-specific modules (for example HHS HIPAA training, the PCI Security Standards Council awareness course, the US Department of Education FERPA training) and record each in POL-HR by PR.' }
             )
         }
         @{
             Id             = 'PS-3'
             Title          = 'Personnel screening'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Owner attestation template.'
+            Implementation = 'Owner attestation (2026-10-14, recorded in POL-HR): the only person with access is an ETSU student, identified through ETSU enrolment. No employment background check has been done.'
             Evidence       = @('doc:POL-HR')
             Gaps           = @(
-                @{ Id = 'GAP-PS-SCREENING'; Description = 'No recorded background screening for people with access.'; Blocker = 'Organizational'; Cost = 'Background check fee, if not already covered by ETSU'; RequiredBy = @('ISO27001', 'PCI-DSS', 'SOC2', 'NIST-800-53', 'NIST-800-171'); Remediation = 'Record the owner''s screening (e.g. ETSU employment screening) as an attestation.' }
+                @{ Id = 'GAP-PS-SCREENING'; Description = 'Screening is ETSU student enrolment only: no employment background check (identity, criminal record, references), which PCI DSS and SOC 2 expect before access to sensitive data.'; Blocker = 'Organizational'; Cost = 'A commercial background check, roughly $30-80 (US), if one were commissioned'; RequiredBy = @('ISO27001', 'PCI-DSS', 'SOC2', 'NIST-800-53', 'NIST-800-171'); Remediation = 'A background check (through ETSU on employment, or a commercial provider) before any real regulated data is loaded - none is today: the environment is designed as if it held education, health and card data.' }
             )
         }
         @{
