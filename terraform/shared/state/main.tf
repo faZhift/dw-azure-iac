@@ -58,7 +58,6 @@ resource "azurerm_resource_group" "state" {
 }
 
 resource "azurerm_storage_account" "state" {
-  #checkov:skip=CKV_AZURE_35:Stage 08f canary: Deny one state account at a time (network.tf) while object replication behind a firewall is verified; the skip goes in PR 7
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)
@@ -181,7 +180,6 @@ resource "azurerm_resource_group" "state_replica" {
 }
 
 resource "azurerm_storage_account" "state_replica" {
-  #checkov:skip=CKV_AZURE_35:Stage 08f canary: Deny one state account at a time (network.tf) while object replication behind a firewall is verified; the skip goes in PR 7
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_59:Public endpoint stays on, restricted by the firewall (stage 08f) to the two agent subnets, the owner's PC and trusted Azure services; access is Entra ID only
   #checkov:skip=CKV2_AZURE_33:No private endpoint (about $7.30/month each): the firewall admits the agent subnets through free service endpoints (stage 08f)

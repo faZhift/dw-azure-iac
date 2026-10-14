@@ -8,15 +8,14 @@
 #     every break-glass run;
 #   - Azure's trusted services (bypass), e.g. diagnostics and backups.
 #
-# default_action goes to "Deny" one account at a time (stage 08f PR 6,
-# owner 2026-10-14). A day of storage logs showed every real caller is
-# covered, but one thing is not documented: whether object replication
-# between the three accounts passes a firewall (its calls appear in the
-# logs as TrustedAccessSas, Azure's trusted path). So Canada Central goes
-# first - its replication touches four of the six policies, two in and two
-# out - and is checked blob by blob ("complete" on every source blob) and
-# in the logs (no refused write; alert-iaclab-security-denials) before PR 7
-# turns the other two. If it fails, this account goes back to "Allow" by PR.
+# default_action is "Deny" on all three (stage 08f, 2026-10-14), one
+# account at a time: Canada Central first as a canary (PR 6), because
+# whether object replication between the accounts passes a firewall is
+# not documented. It does: replication runs on Azure's trusted path
+# (TrustedAccessSas in the logs) - versions replicated into and out of the
+# canary behind Deny, every source blob "complete", no refused write. Then
+# West US and North Central US (PR 7). Per account, so an emergency
+# "Allow" (by PR) can be limited to one account.
 
 # The owner's public IPv4 address. Set by the pipeline (TF_VAR_admin_ip_address,
 # from the Library secret ADMIN_IP_ADDRESS in vg-iaclab-contacts); for a
@@ -29,10 +28,10 @@ variable "admin_ip_address" {
 
 locals {
   # Per account: primary = stiaclabtfstate<suffix> (North Central US), the
-  # replicas by region key (local.state_replicas). The canary first.
+  # replicas by region key (local.state_replicas).
   state_firewall_default_action = {
-    primary = "Allow"
-    wus     = "Allow"
+    primary = "Deny"
+    wus     = "Deny"
     cnc     = "Deny"
   }
 

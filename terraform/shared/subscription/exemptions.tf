@@ -9,7 +9,8 @@
 # explicitly deferred the fix ("deferred-*" groups, reason given).
 #
 # Every reason follows the same four parts (owner's standard): the
-# best-practice fix, its cost, the blocker, and when it's revisited. Each such check is
+# best-practice fix, its cost, the blocker, and when it's revisited - in at most
+# 512 characters (Azure's limit on an exemption's description). Each such check is
 # recorded here as an Azure Policy EXEMPTION with a category and a reason:
 #
 #   Waiver    - we don't meet the check and accept the risk (reason given)
@@ -75,15 +76,11 @@ locals {
 
     "budget-private-access" = {
       category = "Waiver"
-      reason   = "Best practice: a pipeline agent inside Azure reaching every service over private endpoints, with public access off. Cost: agent VM plus about 13 private endpoints, roughly $100+/month (roadmap stage 07). Blocker: budget; the agent runs outside Azure, so these networks must stay reachable - access is Entra ID only, TLS 1.2, every access logged 365 days. Revisit: annual review."
+      reason   = "Best practice: private endpoints, public access off, no public IP rule. Since stage 08f (2026-10-14) every storage account and Key Vault denies all networks but the agent subnets, the owner's PC and trusted services, so those checks are measured. Remaining: SQL and Log Analytics public endpoints (firewalled; Entra ID only) and the owner's storage IP rule (tier 0, break-glass). Cost: about $7.30 per private endpoint plus a VPN for the PC, roughly $150+/month. Blocker: budget. Revisit: annual review."
       policies = [
-        "55615ac9-af46-4a59-874e-391cc3dfb490", # Key Vault firewall / public network access
         "1b8ca024-1d5c-4dec-8995-b1a932b41780", # Public network access on Azure SQL Database
         "6c53d030-cc64-46f0-906d-2bc061cd1334", # Log Analytics public ingestion and query
-        "ea4d6841-2173-4317-9747-ff522a45120f", # Key Vault virtual network service endpoint
-        "60d21c4f-21a3-4d94-85f4-b924e6aeeda4", # Storage virtual network service endpoint
-        "34c877ad-507e-4c82-993e-3452a6e0ad3c", # Storage accounts should restrict network access
-        "2a1a9cdf-e04d-429a-8416-3bfb72a1b26f", # Storage network access via virtual network rules
+        "2a1a9cdf-e04d-429a-8416-3bfb72a1b26f", # Storage network access via virtual network rules only (the owner's IP rule)
       ]
     }
 
@@ -101,16 +98,24 @@ locals {
 
     "deferred-keyvault" = {
       category = "Waiver"
-      reason   = "Best practice: purge protection on every vault, and an expiry date on every secret with a near-expiry alert. Cost: $0. Blocker: deferred by the owner (2026-10-08) - purge protection can never be turned off and changes DR rebuilds (recover the soft-deleted vault, not recreate it), so it waits for a DR drill proving that path; secrets rotate by PR today. Soft delete (90 days) and delete locks protect vaults meanwhile. Revisit: next DR drill or annual review."
+      reason   = "Best practice: an expiry date on every secret, with a near-expiry alert. Cost: $0. Blocker: deferred by the owner (2026-10-08); secrets rotate by PR meanwhile (prod-secrets.json versions), and a declared secret with no value fails the pipeline. Revisit: annual review."
+      policies = [
+        "98728c90-32c7-4049-8429-847dc0f4fe37", # Key Vault secrets should have an expiration date
+      ]
+    }
+
+    "scope-nonprod-keyvault-purge" = {
+      category        = "Waiver"
+      reason          = "Best practice: purge protection on every vault - prod and prod-dr have it (2026-10-13) and stay measured. Cost avoided: none in dollars; purge protection can never be turned off, and dev and test are torn down and rebuilt from code, which it would block for the 7-day retention. Blocker: none needed - dev and test hold no real secrets (standard enterprise scoping). Revisit: annual review."
+      resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus"]
       policies = [
         "0b60c0b2-2dc2-4e1c-b5c9-abbed971de53", # Key vaults should have deletion protection enabled
-        "98728c90-32c7-4049-8429-847dc0f4fe37", # Key Vault secrets should have an expiration date
       ]
     }
 
     "deferred-encryption" = {
       category = "Waiver"
-      reason   = "Best practice: customer-managed keys (CMK) in Key Vault for storage, SQL and saved queries, plus infrastructure (double) encryption. Cost: about $1-3/month in key operations; infrastructure encryption only at account creation (rebuild). Blocker: deferred by the owner (2026-10-08) to a later phase; CMK needs purge protection first (deferred-keyvault). Microsoft-managed AES-256 keys encrypt all data at rest meanwhile. Revisit: with deferred-keyvault."
+      reason   = "Best practice: customer-managed keys (CMK) in Key Vault for storage, SQL and saved queries, plus infrastructure (double) encryption. Cost: about $1-3/month in key operations; infrastructure encryption only at account creation (rebuild). Blocker: deferred by the owner (2026-10-08) to a later phase (CMK needs purge protection on the key's vault: on in prod and prod-dr since 2026-10-13). Microsoft-managed AES-256 keys encrypt all data at rest meanwhile. Revisit: annual review."
       policies = [
         "0a370ff3-6cab-4e85-8995-295fd854c5b8", # SQL servers customer-managed keys
         "6fac406b-40ca-413b-bf8e-0bf964659c25", # Storage customer-managed keys

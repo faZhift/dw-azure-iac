@@ -257,15 +257,16 @@ may run any chain), the owner's PC (`ADMIN_IP_ADDRESS`: tier 0 and
 break-glass runs) and Azure's trusted services. With Deny, a plan without
 a valid `ADMIN_IP_ADDRESS` fails, so the PC is never shut out silently.
 
-**One account at a time** (`state_firewall_default_action`, a map in
-`network.tf`): `stiaclabtfstatecnc` went to **Deny** first (stage 08f
-PR 6, the canary), the West US and North Central US accounts follow in
-PR 7 once replication through the canary is proven.
+All three accounts are on **Deny** (`state_firewall_default_action`, a
+map in `network.tf`, so an emergency `Allow` can be limited to one
+account): `stiaclabtfstatecnc` first as a canary (stage 08f PR 6), the
+West US and North Central US accounts once replication through it was
+proven (PR 7, 2026-10-14).
 
-Why one at a time: the state accounts went to Deny **last**, and object
-replication between them (it shows in the logs as `TrustedAccessSas`,
-Azure's trusted path) is not documented to pass a firewall. The canary
-is checked on every source blob's replication status ("complete") and
-in the logs (no refused write; `alert-iaclab-security-denials` would
-email the owner within 15 minutes). If it fails, the account goes back
-to Allow by PR - the pools still reach state, so the revert is safe.
+Why one at a time: object replication between the accounts is not
+documented to pass a storage firewall. The canary proved it does - it
+runs on Azure's trusted path (`TrustedAccessSas` in the logs, admitted by
+the `AzureServices` bypass): new versions replicated into and out of
+`stiaclabtfstatecnc` behind Deny, every source blob reported "complete",
+and no write was refused. A refused write on any state account emails
+the owner within 15 minutes (`alert-iaclab-security-denials`).
