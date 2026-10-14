@@ -30,7 +30,7 @@
         @{ Type = 'azurerm_mssql_server_extended_auditing_policy'; Controls = @('AU-2', 'AU-12');         Note = 'Server-wide audit of logins and queries' }
         @{ Type = 'azurerm_mssql_server_microsoft_support_auditing_policy'; Controls = @('AU-2', 'SA-9'); Note = 'Audits Microsoft support engineers'' actions' }
         @{ Type = 'azurerm_mssql_server_dns_alias';               Controls = @('CP-7', 'CP-10');          Note = 'Drill alias' }
-        @{ Type = 'azapi_resource_action';                        Controls = @('CP-7', 'CP-10');          Note = 'Prod DNS alias create / failover / failback' }
+        @{ Type = 'azapi_resource_action';                        Controls = @('CP-7', 'CP-10', 'CM-2');  Note = 'Prod DNS alias create / failover / failback; retiring old agent image versions (stage 08e retention)' }
         @{ Type = 'azurerm_consumption_budget_subscription';      Controls = @('CA-7');                   Note = 'Cost anomaly detection (availability / capacity)' }
         @{ Type = 'azurerm_policy_definition';                    Controls = @('RA-2', 'CM-6');           Note = 'Custom audit-only policy: data_classification tag; no log categories' }
         @{ Type = 'azurerm_subscription_policy_assignment';       Controls = @('CA-7', 'CM-6');           Note = 'Report-only compliance initiatives (10 frameworks), the data_classification audit and the deny guardrails (enforced); no log categories - decisions reach the Activity Log' }

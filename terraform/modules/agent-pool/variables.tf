@@ -79,6 +79,22 @@ variable "devops_infrastructure_principal_id" {
   }
 }
 
+variable "retired_image_versions" {
+  description = <<-EOT
+    Golden image versions to delete from THIS region's gallery (stage 08e
+    retention): each is deleted once, by the deploy that adds it, and the
+    list stays as the record. Never the version the pool runs (a
+    precondition refuses it); only one nothing else is copied from.
+  EOT
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for v in var.retired_image_versions : can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", v))])
+    error_message = "retired_image_versions entries must look like 1.0.0."
+  }
+}
+
 variable "image_version" {
   description = <<-EOT
     The golden agent image version the pool runs (stage 08e) - the calling

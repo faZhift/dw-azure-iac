@@ -69,8 +69,8 @@ locals {
   # No Role Based Access Control Administrator (removed in stage 08d): since
   # stage 08c no tier-1 code creates a role assignment, so the pipeline has
   # nothing to grant - and an identity that can grant roles could give a
-  # resource it planted access to state or secrets. A future tier-1 role
-  # assignment (the flow-log identity of PR #85) goes here, in tier 0.
+  # resource it planted access to state or secrets. Any future role
+  # assignment a tier-1 resource needs is defined here, in tier 0.
   control_plane_roles = ["Resource Policy Contributor"]
 
   # ---- Data plane: Storage Blob Data Contributor on evidence and flow

@@ -65,6 +65,9 @@ module "agent_pool" {
   azure_devops_projects              = ["dw-azure-iac"]
   devops_infrastructure_principal_id = "00000000-0000-0000-0000-000000000010" # this tenant's DevOpsInfrastructure service principal (Managed DevOps Pools)
   image_version                      = local.toolchain["AGENT_IMAGE_VERSION"] # built here by Packer (tier-0 deploy stage), then West US copies it
+  # 1.0.0 (2026-10-14): superseded by 1.0.1, and it has no West US replica,
+  # so it could only ever roll back this region's pool.
+  retired_image_versions = ["1.0.0"]
 
   # The agents' own network (stage 08f): clear of the environments'
   # 10.0-10.9 ranges and of 172.17.0.0/16 (used by Managed DevOps Pools).

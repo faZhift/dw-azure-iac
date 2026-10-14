@@ -39,7 +39,7 @@ No role-granting right: the conditional Role Based Access Control
 Administrator assignment of stage 08b was removed in stage 08d. Since 08c
 no tier-1 code creates a role assignment, and an identity that can grant
 roles could give something it planted access to state or secrets. Any
-future role assignment (e.g. the flow-log identity's) is defined here.
+future role assignment a tier-1 resource needs is defined here.
 
 ### Why the deployer role excludes identities and runners (owner, 2026-10-11)
 
