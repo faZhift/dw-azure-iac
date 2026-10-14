@@ -9,7 +9,8 @@
 # explicitly deferred the fix ("deferred-*" groups, reason given).
 #
 # Every reason follows the same four parts (owner's standard): the
-# best-practice fix, its cost, the blocker, and when it's revisited. Each such check is
+# best-practice fix, its cost, the blocker, and when it's revisited - in at most
+# 512 characters (Azure's limit on an exemption's description). Each such check is
 # recorded here as an Azure Policy EXEMPTION with a category and a reason:
 #
 #   Waiver    - we don't meet the check and accept the risk (reason given)
@@ -75,7 +76,7 @@ locals {
 
     "budget-private-access" = {
       category = "Waiver"
-      reason   = "Best practice: every service reached over private endpoints with public network access off, and no public IP rule. Since stage 08f (2026-10-14) the pipeline runs inside Azure and every storage account and Key Vault refuses all networks except the two agent subnets, the owner's PC and trusted Azure services (firewall Deny) - their firewall and service-endpoint checks now pass and are measured. Remaining: SQL keeps a public endpoint (firewalled to the app and agent subnets and the owner's PC), Log Analytics accepts public ingestion and query (Entra ID only), and the storage firewalls keep one IP rule, the owner's PC (tier 0 and break-glass). Cost: about $7.30 per private endpoint plus a VPN gateway for the owner's PC, roughly $150+/month. Blocker: budget. Revisit: annual review."
+      reason   = "Best practice: private endpoints, public access off, no public IP rule. Since stage 08f (2026-10-14) every storage account and Key Vault denies all networks but the agent subnets, the owner's PC and trusted services, so those checks are measured. Remaining: SQL and Log Analytics public endpoints (firewalled; Entra ID only) and the owner's storage IP rule (tier 0, break-glass). Cost: about $7.30 per private endpoint plus a VPN for the PC, roughly $150+/month. Blocker: budget. Revisit: annual review."
       policies = [
         "1b8ca024-1d5c-4dec-8995-b1a932b41780", # Public network access on Azure SQL Database
         "6c53d030-cc64-46f0-906d-2bc061cd1334", # Log Analytics public ingestion and query
