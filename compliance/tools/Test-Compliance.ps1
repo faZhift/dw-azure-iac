@@ -137,7 +137,8 @@ $risks = @($data.RiskRegister.Risks)
 @($risks | ForEach-Object { $_.Id }) | Group-Object | Where-Object Count -gt 1 | ForEach-Object { $errors.Add("Duplicate risk Id '$($_.Name)'") }
 foreach ($r in $risks) {
     $w = "Risk '$($r.Id)' (compliance/risks.psd1)"
-    Test-Required $r @('Id', 'Title', 'Asset', 'Threat', 'Likelihood', 'Impact', 'Treatment', 'Measures', 'ResidualLikelihood', 'ResidualImpact', 'Controls') $w
+    Test-Required $r @('Id', 'Source', 'Title', 'Asset', 'Threat', 'Likelihood', 'Impact', 'Treatment', 'Measures', 'ResidualLikelihood', 'ResidualImpact', 'Controls') $w
+    if ($r.Source -notin 'External', 'Insider', 'Error', 'Supplier', 'Environmental') { $errors.Add("$w has invalid Source '$($r.Source)' (External, Insider, Error, Supplier or Environmental)") }
     $scored = $true
     foreach ($k in 'Likelihood', 'Impact', 'ResidualLikelihood', 'ResidualImpact') {
         if ($r[$k] -isnot [int] -or $r[$k] -lt 1 -or $r[$k] -gt 5) { $errors.Add("$w '$k' must be a whole number from 1 to 5"); $scored = $false }

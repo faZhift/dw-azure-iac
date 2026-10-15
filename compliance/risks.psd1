@@ -6,6 +6,7 @@
 # compliance/documents/risk-register.md by Build-ComplianceSite.ps1
 # ({{risk-register}}) and checked on every PR by Test-Compliance.ps1:
 #
+#   Source     External | Insider | Error | Supplier | Environmental
 #   Likelihood, Impact                  1-5 before treatment (inherent)
 #   ResidualLikelihood, ResidualImpact  1-5 with today's measures
 #   Treatment  Modify (reduce) | Avoid | Share (transfer) | Retain (accept)
@@ -27,7 +28,7 @@
     Risks    = @(
         # ---- Client data (the business) -----------------------------------
         @{
-            Id = 'R-01'; Title = 'One client''s data exposed to another client or matter'
+            Id = 'R-01'; Source = 'Error'; Title = 'One client''s data exposed to another client or matter'
             Asset = 'Matter data (review platform, stage 07)'
             Threat = 'A permission mistake, shared storage or a query without a matter filter lets reviewers of one matter see another matter''s documents - a breach of protective orders and client contracts.'
             Likelihood = 3; Impact = 5; Treatment = 'Avoid'
@@ -36,7 +37,7 @@
             Controls = @('AC-3', 'AC-6'); Gaps = @()
         }
         @{
-            Id = 'R-02'; Title = 'Evidence integrity cannot be proven (chain of custody)'
+            Id = 'R-02'; Source = 'Error'; Title = 'Evidence integrity cannot be proven (chain of custody)'
             Asset = 'Collected evidence and productions'
             Threat = 'Evidence is altered, or its handling can''t be shown, so a court may exclude it or sanction the client for spoliation.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
@@ -45,7 +46,7 @@
             Controls = @('AU-9', 'AU-12', 'SC-28'); Gaps = @()
         }
         @{
-            Id = 'R-03'; Title = 'A legal hold fails, or data is kept past disposition'
+            Id = 'R-03'; Source = 'Error'; Title = 'A legal hold fails, or data is kept past disposition'
             Asset = 'Matter data under hold; closed matters'
             Threat = 'Data under a legal hold is deleted (spoliation), or a closed matter''s data is kept after the contract requires its certified destruction.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
@@ -54,7 +55,7 @@
             Controls = @('SI-12', 'CP-9'); Gaps = @('GAP-SI-RETENTION-STD')
         }
         @{
-            Id = 'R-04'; Title = 'Privileged or protected data produced by mistake'
+            Id = 'R-04'; Source = 'Error'; Title = 'Privileged or protected data produced by mistake'
             Asset = 'Productions'
             Threat = 'A production includes privileged documents, or unredacted personal, health or card data, and is delivered to opposing counsel.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
@@ -63,7 +64,7 @@
             Controls = @('AC-3', 'SC-8'); Gaps = @()
         }
         @{
-            Id = 'R-05'; Title = 'Misuse by contract reviewers or staff'
+            Id = 'R-05'; Source = 'Insider'; Title = 'Misuse by contract reviewers or staff'
             Asset = 'Matter data'
             Threat = 'A reviewer copies or leaks documents, or browses matters they don''t work on.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
@@ -72,7 +73,7 @@
             Controls = @('AC-2', 'AC-6', 'PS-3', 'AT-2'); Gaps = @('GAP-PS-SCREENING', 'GAP-AT-TRAINING')
         }
         @{
-            Id = 'R-06'; Title = 'A client data breach handled without a plan'
+            Id = 'R-06'; Source = 'External'; Title = 'A client data breach handled without a plan'
             Asset = 'All client data'
             Threat = 'An incident is mishandled: the covered entity (HIPAA business associate agreement), the school (FERPA), clients and regulators are told late or not at all.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
@@ -81,7 +82,7 @@
             Controls = @('IR-4', 'IR-6', 'PT-2'); Gaps = @('GAP-IR-PLAN', 'GAP-IR-NOTIFY', 'GAP-PT-PRIVACY')
         }
         @{
-            Id = 'R-07'; Title = 'Client data stored outside the United States'
+            Id = 'R-07'; Source = 'Environmental'; Title = 'Client data stored outside the United States'
             Asset = 'Matter data, backups, logs'
             Threat = 'Disaster-recovery copies in Canada Central breach a US client''s data-residency terms.'
             Likelihood = 5; Impact = 3; Treatment = 'Modify'
@@ -90,7 +91,7 @@
             Controls = @('CM-12'); Gaps = @('GAP-CM-RESIDENCY')
         }
         @{
-            Id = 'R-08'; Title = 'A court deadline missed because of an outage'
+            Id = 'R-08'; Source = 'Environmental'; Title = 'A court deadline missed because of an outage'
             Asset = 'Review and production services'
             Threat = 'A regional outage or failed deployment stops a production due under a court order.'
             Likelihood = 2; Impact = 4; Treatment = 'Modify'
@@ -101,7 +102,7 @@
 
         # ---- The platform ---------------------------------------------------
         @{
-            Id = 'R-09'; Title = 'Takeover of the owner''s account'
+            Id = 'R-09'; Source = 'External'; Title = 'Takeover of the owner''s account'
             Asset = 'The owner''s ETSU identity (Azure Owner, tier-0 runs)'
             Threat = 'Phishing, token theft or a compromised PC gives an attacker the owner''s session and, through it, every resource and the pipeline.'
             Likelihood = 3; Impact = 5; Treatment = 'Modify'
@@ -110,7 +111,7 @@
             Controls = @('IA-2', 'AC-2', 'AC-6'); Gaps = @('GAP-IA-MFA-SESSION', 'GAP-AC-STANDING-OWNER')
         }
         @{
-            Id = 'R-10'; Title = 'A harmful change merged by the single operator'
+            Id = 'R-10'; Source = 'Insider'; Title = 'A harmful change merged by the single operator'
             Asset = 'All infrastructure (Terraform on main)'
             Threat = 'A mistaken or malicious pull request is approved and applied by the same person who wrote it.'
             Likelihood = 3; Impact = 4; Treatment = 'Modify'
@@ -119,7 +120,7 @@
             Controls = @('AC-5', 'CM-3', 'CM-6', 'SA-11'); Gaps = @('GAP-AC-SOD')
         }
         @{
-            Id = 'R-11'; Title = 'A change made outside the pipeline'
+            Id = 'R-11'; Source = 'Insider'; Title = 'A change made outside the pipeline'
             Asset = 'All infrastructure'
             Threat = 'Someone with Azure rights changes a resource in the portal or CLI, so Azure no longer matches the reviewed code.'
             Likelihood = 3; Impact = 3; Treatment = 'Modify'
@@ -128,7 +129,7 @@
             Controls = @('CM-5', 'CM-3', 'CA-7'); Gaps = @('GAP-CM-PORTAL')
         }
         @{
-            Id = 'R-12'; Title = 'Compromise of the pipeline or its supply chain'
+            Id = 'R-12'; Source = 'Supplier'; Title = 'Compromise of the pipeline or its supply chain'
             Asset = 'Pipeline identities, agent image, Terraform providers'
             Threat = 'A malicious provider version, agent image or pipeline change runs with the pipeline''s rights.'
             Likelihood = 2; Impact = 5; Treatment = 'Modify'
@@ -137,7 +138,7 @@
             Controls = @('AC-6', 'SR-3', 'SA-10', 'CM-2'); Gaps = @()
         }
         @{
-            Id = 'R-13'; Title = 'Production secrets exposed through a pull-request dry run'
+            Id = 'R-13'; Source = 'Insider'; Title = 'Production secrets exposed through a pull-request dry run'
             Asset = 'Production secrets (Library, Key Vaults)'
             Threat = 'A pull request changes the pipeline to print the prod secret values its dry run receives.'
             Likelihood = 2; Impact = 4; Treatment = 'Modify'
@@ -146,7 +147,7 @@
             Controls = @('SC-12', 'IA-5'); Gaps = @('GAP-SC-PR-SECRETS')
         }
         @{
-            Id = 'R-14'; Title = 'Loss or corruption of production data'
+            Id = 'R-14'; Source = 'Error'; Title = 'Loss or corruption of production data'
             Asset = 'Production database'
             Threat = 'A bad change, deletion or corruption destroys or damages the data.'
             Likelihood = 2; Impact = 5; Treatment = 'Modify'
@@ -155,7 +156,7 @@
             Controls = @('CP-9', 'CP-10', 'CP-4'); Gaps = @()
         }
         @{
-            Id = 'R-15'; Title = 'Loss or tampering of Terraform state'
+            Id = 'R-15'; Source = 'Error'; Title = 'Loss or tampering of Terraform state'
             Asset = 'State storage (three accounts)'
             Threat = 'State is deleted, overwritten or altered, so Terraform loses track of or mis-changes resources.'
             Likelihood = 2; Impact = 5; Treatment = 'Modify'
@@ -164,7 +165,7 @@
             Controls = @('CP-9', 'AC-3', 'AU-12', 'SC-28'); Gaps = @()
         }
         @{
-            Id = 'R-16'; Title = 'Audit logs altered or purged'
+            Id = 'R-16'; Source = 'Insider'; Title = 'Audit logs altered or purged'
             Asset = 'Log Analytics workspaces, evidence snapshots'
             Threat = 'An attacker or an Owner deletes or purges logs to hide activity - or the logs that would prove chain of custody.'
             Likelihood = 2; Impact = 4; Treatment = 'Retain'
@@ -173,7 +174,7 @@
             Controls = @('AU-9', 'AU-11'); Gaps = @('GAP-AU-IMMUTABLE')
         }
         @{
-            Id = 'R-17'; Title = 'An attack on the data services goes unnoticed'
+            Id = 'R-17'; Source = 'External'; Title = 'An attack on the data services goes unnoticed'
             Asset = 'SQL databases, Key Vaults, storage'
             Threat = 'SQL injection, anomalous access or bulk exfiltration of matter data is not detected.'
             Likelihood = 3; Impact = 4; Treatment = 'Retain'
@@ -182,7 +183,7 @@
             Controls = @('SI-4', 'AU-6', 'RA-5'); Gaps = @('GAP-SI-THREAT-DETECTION', 'GAP-RA-SQL-VA')
         }
         @{
-            Id = 'R-18'; Title = 'An exploitable weakness not found by testing'
+            Id = 'R-18'; Source = 'External'; Title = 'An exploitable weakness not found by testing'
             Asset = 'Public endpoints'
             Threat = 'A vulnerability exists that only an external scan or penetration test would find.'
             Likelihood = 2; Impact = 4; Treatment = 'Retain'
@@ -191,7 +192,7 @@
             Controls = @('RA-5', 'SI-2', 'CA-7'); Gaps = @('GAP-RA-ASV', 'GAP-RA-PENTEST')
         }
         @{
-            Id = 'R-19'; Title = 'Data services reachable from the internet'
+            Id = 'R-19'; Source = 'External'; Title = 'Data services reachable from the internet'
             Asset = 'SQL servers, Key Vaults'
             Threat = 'Public endpoints (protected by firewalls, not private endpoints) are attacked.'
             Likelihood = 2; Impact = 4; Treatment = 'Modify'
@@ -200,7 +201,7 @@
             Controls = @('SC-7', 'SC-8'); Gaps = @('GAP-SC-SQL-PUBLIC', 'GAP-SC-KV-PUBLIC')
         }
         @{
-            Id = 'R-20'; Title = 'Privileged access held outside the company'
+            Id = 'R-20'; Source = 'Supplier'; Title = 'Privileged access held outside the company'
             Asset = 'Subscription'
             Threat = 'Tenant administrators with root User Access Administrator (ETSU) could grant themselves access to client data.'
             Likelihood = 2; Impact = 5; Treatment = 'Retain'
@@ -209,7 +210,7 @@
             Controls = @('AC-2', 'AC-6'); Gaps = @('GAP-AC-ROOT-ACCESS')
         }
         @{
-            Id = 'R-21'; Title = 'Loss of keys or secrets'
+            Id = 'R-21'; Source = 'Error'; Title = 'Loss of keys or secrets'
             Asset = 'Key Vaults'
             Threat = 'A vault or its secrets are deleted or purged.'
             Likelihood = 1; Impact = 4; Treatment = 'Modify'
@@ -218,7 +219,7 @@
             Controls = @('SC-12', 'CP-9'); Gaps = @('GAP-SC-KV-PURGE', 'GAP-SC-CMK')
         }
         @{
-            Id = 'R-22'; Title = 'Spending beyond the budget'
+            Id = 'R-22'; Source = 'Error'; Title = 'Spending beyond the budget'
             Asset = 'The $100 monthly budget'
             Threat = 'A change, a runaway log volume, a large client collection or an attack runs up costs and forces services off.'
             Likelihood = 2; Impact = 3; Treatment = 'Modify'
@@ -227,7 +228,7 @@
             Controls = @('AU-5', 'CM-3'); Gaps = @()
         }
         @{
-            Id = 'R-23'; Title = 'The only operator is unavailable'
+            Id = 'R-23'; Source = 'Environmental'; Title = 'The only operator is unavailable'
             Asset = 'Operations, recovery and client deadlines'
             Threat = 'Illness or absence leaves nobody able to approve, recover or respond during a matter.'
             Likelihood = 3; Impact = 3; Treatment = 'Retain'
@@ -236,13 +237,59 @@
             Controls = @('CP-2', 'AC-5'); Gaps = @('GAP-AC-SOD')
         }
         @{
-            Id = 'R-24'; Title = 'A supplier changes or withdraws its service'
+            Id = 'R-24'; Source = 'Supplier'; Title = 'A supplier changes or withdraws its service'
             Asset = 'Azure for Students offer, ETSU tenant, Azure DevOps'
             Threat = 'The student offer ends, ETSU changes tenant policy, or a Microsoft service changes terms or behaviour.'
             Likelihood = 3; Impact = 4; Treatment = 'Modify'
             Measures = 'Everything is code and can be rebuilt in another subscription; costs are known per resource; the supplier register lists each dependency.'
             ResidualLikelihood = 3; ResidualImpact = 3
             Controls = @('SA-9', 'SR-3'); Gaps = @('GAP-SA-SUPPLIER-REVIEW')
+        }
+        # ---- External attackers (added 2026-10-15, C5b) ----------------------
+        @{
+            Id = 'R-25'; Source = 'External'; Title = 'An outside attacker breaks into the review platform'
+            Asset = 'Matter data (review platform, stage 07)'
+            Threat = 'Web attacks (injection, broken access control) or stolen reviewer and client credentials - phishing, password reuse - give an attacker access to matter documents.'
+            Likelihood = 4; Impact = 5; Treatment = 'Avoid'
+            Measures = 'No client data is loaded yet. Stage 07 design requirements: Entra sign-in with MFA for every reviewer and client user, no local accounts; per-matter authorization checked on every request; the app reachable only through a hardened front end; security testing before go-live.'
+            ResidualLikelihood = 1; ResidualImpact = 5
+            Controls = @('AC-3', 'IA-2', 'SC-7', 'RA-5'); Gaps = @('GAP-RA-PENTEST')
+        }
+        @{
+            Id = 'R-26'; Source = 'External'; Title = 'Ransomware or a destructive attack'
+            Asset = 'Production data, backups, state, evidence'
+            Threat = 'An attacker with administrative access encrypts or deletes data and its backups, then demands payment.'
+            Likelihood = 3; Impact = 5; Treatment = 'Modify'
+            Measures = 'No servers or file shares to encrypt; everything rebuilds from code; state versioned and replicated to three regions under delete locks; evidence snapshots immutable for 365 days; database backups managed by Microsoft (point-in-time and long-term, geo-redundant); deletions alert the owner.'
+            ResidualLikelihood = 2; ResidualImpact = 4
+            Controls = @('CP-9', 'CP-10', 'AU-9'); Gaps = @('GAP-CP-IMMUTABLE-BACKUP')
+        }
+        @{
+            Id = 'R-27'; Source = 'External'; Title = 'Malware hidden in collected client data'
+            Asset = 'Processing platform (stage 07)'
+            Threat = 'A collection contains malicious files that run or spread during processing or when a reviewer opens a document.'
+            Likelihood = 3; Impact = 4; Treatment = 'Avoid'
+            Measures = 'No client data is loaded yet. Stage 07 design requirements: processing in isolated, short-lived compute with no outbound internet; documents shown to reviewers as rendered images or text, never opened natively; malware scanning at intake.'
+            ResidualLikelihood = 1; ResidualImpact = 4
+            Controls = @('SC-7', 'SI-4'); Gaps = @()
+        }
+        @{
+            Id = 'R-28'; Source = 'External'; Title = 'A production sent to the wrong party'
+            Asset = 'Productions'
+            Threat = 'A social-engineering request or an addressing mistake delivers a production to someone not entitled to it.'
+            Likelihood = 2; Impact = 4; Treatment = 'Avoid'
+            Measures = 'No client data is loaded yet. Stage 07 design requirements: productions only to recipients registered for the matter, through expiring links with every download logged; delivery details changed only by the client''s confirmed request.'
+            ResidualLikelihood = 1; ResidualImpact = 4
+            Controls = @('AC-3', 'AU-12'); Gaps = @()
+        }
+        @{
+            Id = 'R-29'; Source = 'External'; Title = 'Denial of service before a court deadline'
+            Asset = 'Review and production services'
+            Threat = 'A flood of traffic makes the platform unreachable when a production is due.'
+            Likelihood = 2; Impact = 3; Treatment = 'Retain'
+            Measures = 'Azure''s built-in network protection for every public endpoint; productions can be delivered from the recovery region; Network Protection (about $2,900/month) is waived for budget (exemption budget-network).'
+            ResidualLikelihood = 2; ResidualImpact = 3
+            Controls = @('SC-7', 'CP-7'); Gaps = @()
         }
     )
 }

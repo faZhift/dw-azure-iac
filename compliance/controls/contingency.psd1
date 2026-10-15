@@ -37,10 +37,13 @@
         @{
             Id             = 'CP-9'
             Title          = 'System backup'
-            Status         = 'Implemented'
+            Status         = 'Partially implemented'
             Responsibility = 'Shared'
             Implementation = 'Azure SQL automated backups (full, differential, log) with 7-day point-in-time restore; prod geo-redundant; prod long-term backups (owner, 2026-10-07): each week''s full backup kept 4 weeks and the first of each month kept 12 months, also in prod DR while it serves as prod (a failover) - never for a drill copy; state blob versioning; infrastructure itself is reproducible from code.'
             Evidence       = @('repo:terraform/modules/database/main.tf', 'repo:terraform/shared/state/main.tf')
+            Gaps           = @(
+                @{ Id = 'GAP-CP-IMMUTABLE-BACKUP'; Description = 'No backup copy is out of reach of an identity holding Owner: such an attacker (ransomware) could delete the long-term database backups and the state versions; only the evidence snapshots are write-once (2026-10-15).'; Blocker = 'Planned'; Cost = 'Low (storage for one write-once copy; to be priced)'; RequiredBy = @('ISO27001', 'SOC2', 'HIPAA', 'PCI-DSS', 'NIST-CSF'); Remediation = 'Evaluate write-once protection for the long-term database backups and a write-once copy of state (Azure immutable storage with a locked policy), then implement by PR; re-score risk R-26.' }
+            )
         }
         @{
             Id             = 'CP-10'
