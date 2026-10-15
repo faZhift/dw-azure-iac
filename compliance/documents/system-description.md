@@ -4,11 +4,16 @@
 
 ## 1. System purpose
 
-`azure-iac-lab` is a cloud environment on Microsoft Azure, built and operated
-entirely as code (Terraform) through an Azure DevOps pipeline. It is designed
-**as if** it stores and processes regulated data: student education records
-(FERPA), protected health information (HIPAA) and cardholder data (PCI DSS).
-No real regulated data is loaded.
+`azure-iac-lab` is the platform of **DW Security Services, LLC**, a
+fictional eDiscovery provider ({{link:ISMS-SCOPE}}): it will collect,
+process, host for review and produce clients' electronically stored
+information, which - depending on the matter - holds trade secrets,
+privileged communications, personal data, protected health information
+(HIPAA, as a business associate), student education records (FERPA) or card
+numbers (PCI DSS). It is built and operated entirely as code (Terraform)
+through an Azure DevOps pipeline. The review and processing application is
+built in stage 07; no client data is loaded, and all test data is
+synthetic.
 
 ## 2. Boundary
 

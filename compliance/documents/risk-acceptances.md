@@ -1,6 +1,6 @@
 # Accepted risks and exceptions
 
-> **Status: partly populated.** Facts about the deployed system are filled in; sections marked ☐ are completed in the phase shown.
+> **Status: populated.** Re-approved every year in the management review; changed only through pull requests, in the same PR as the acceptance it records.
 
 The environment is held to the standard of a certified system. Where a
 control is not fully met, the reason is recorded here, what **would** be done
@@ -45,4 +45,9 @@ GEN-POLICY under "Accepted findings".
 
 ## 5. Approval
 
-☐ Owner approval of each acceptance, annually (phase C5).
+Each acceptance was approved by the owner when it was made (dates above and
+in each gap); together they are re-approved every year in the management
+review ({{link:REC-MGMT-REVIEW}} - first: 2026-10-15). Every acceptance that
+leaves a risk in the exception band is linked from the
+{{link:RISK-REGISTER}}, where the pipeline checks it stays within the
+appetite.
