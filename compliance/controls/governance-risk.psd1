@@ -18,12 +18,12 @@
         @{
             Id             = 'PL-4'
             Title          = 'Rules of behavior'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Acceptable use policy drafted as a wireframe.'
-            Evidence       = @('doc:POL-AUP')
+            Implementation = 'The acceptable use policy (POL-AUP, approved 2026-10-15) sets permitted use of client data (its own matter only), prohibited actions (changes outside break-glass, real client data in the lab, downloads outside authorized exports, unapproved tools including AI assistants, shared credentials, undeclared conflicts), device requirements, prompt incident reporting, monitoring and consequences. Reviewers acknowledge it before access (stage 07).'
+            Evidence       = @('doc:POL-AUP', 'doc:POL-HR')
             Gaps           = @(
-                @{ Id = 'GAP-PL-AUP'; Description = 'Acceptable use policy not yet written and acknowledged.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'PCI-DSS', 'NIST-800-53', 'NIST-800-171', 'SOC2'); Remediation = 'Phase C5: write the policy; the owner''s acknowledgement is recorded in the PR that approves it.' }
+                @{ Id = 'GAP-PL-AUP'; Description = 'Policy approved 2026-10-15; the owner''s acknowledgement is not yet recorded.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'PCI-DSS', 'NIST-800-53', 'NIST-800-171', 'SOC2'); Remediation = 'Record the owner''s acknowledgement in POL-AUP and POL-HR by PR; reviewers acknowledge before access (stage 07 user register).' }
             )
         }
         @{
@@ -45,13 +45,10 @@
         @{
             Id             = 'RA-3'
             Title          = 'Risk assessment'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'The risk register (RISK-REGISTER, assessed 2026-10-15) scores 24 risks to the business and the platform - from cross-matter exposure of client data and broken chain of custody to account takeover and regional outage - before and after their measures, each linked to the controls that carry them and the gaps that keep them open. Risks to client data are avoided until the platform that handles it exists (stage 07): no client data is loaded. Re-assessed yearly and in the same pull request as any significant change.'
+            Implementation = 'The risk register (RISK-REGISTER, assessed 2026-10-15) scores 29 risks to the business and the platform - from cross-matter exposure and broken chain of custody to ransomware and account takeover - before and after their measures, each linked to its controls and gaps, with the low appetite enforced by the pipeline. The HIPAA security risk analysis (HIPAA-RISK-ANALYSIS, 2026-10-15) applies it to every place health data would be held. Re-assessed yearly and in the same pull request as any significant change.'
             Evidence       = @('doc:RISK-REGISTER', 'repo:compliance/risks.psd1', 'doc:HIPAA-RISK-ANALYSIS', 'doc:GEN-POAM')
-            Gaps           = @(
-                @{ Id = 'GAP-RA-ASSESSMENT'; Description = 'The HIPAA security risk analysis (45 CFR 164.308(a)(1)(ii)(A)) - required of the company as a business associate for health-record matters - is not yet written; the general risk register exists (2026-10-15).'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('HIPAA'); Remediation = 'Phase C5c: HIPAA-RISK-ANALYSIS for electronic protected health information in matter data, built from the risk register.' }
-            )
         }
         @{
             Id             = 'RA-5'
@@ -82,10 +79,10 @@
             Title          = 'External system services'
             Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'External services are few and listed: Microsoft Azure, Azure DevOps, Microsoft Entra ID (ETSU tenant), HashiCorp (Terraform and provider registry), the winget package source. Microsoft''s ISO 27001, SOC 2 and PCI attestations cover the platform.'
-            Evidence       = @('doc:REG-SUPPLIERS', 'doc:STMT-SHARED-RESP')
+            Implementation = 'External services are few and listed with what each can reach (REG-SUPPLIERS): Microsoft (Azure, Entra ID, Azure DevOps - hosts everything), ETSU (identity tenant), HashiCorp and package sources (code only, pinned and checksummed). Microsoft''s ISO 27001, SOC 2, PCI DSS and HIPAA offerings cover the platform; the annual review procedure and its first record are in REG-SUPPLIERS (2026-10-15).'
+            Evidence       = @('doc:REG-SUPPLIERS', 'doc:STMT-SHARED-RESP', 'doc:REG-BAA')
             Gaps           = @(
-                @{ Id = 'GAP-SA-SUPPLIER-REVIEW'; Description = 'Supplier attestations (Microsoft SOC 2, ISO certificates) not yet collected and reviewed annually.'; Blocker = 'Planned'; Cost = '$0 (Microsoft Service Trust Portal)'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'HIPAA', 'NIST-CSF'); Remediation = 'Phase C5: annual review recorded in the supplier register.' }
+                @{ Id = 'GAP-SA-SUPPLIER-REVIEW'; Description = 'The annual review is defined and its first record made (2026-10-15) from Microsoft''s published compliance offerings; the audit reports themselves (SOC 2 Type 2, ISO certificates) sit behind a Service Trust Portal sign-in and have not been read, and whether Microsoft''s HIPAA business associate agreement covers the Azure for Students offer is unconfirmed.'; Blocker = 'Planned'; Cost = '$0 (Microsoft Service Trust Portal)'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'HIPAA', 'NIST-CSF'); Remediation = 'Owner downloads the current reports from the Service Trust Portal and records the review (bridge-letter period, exceptions, complementary controls) in REG-SUPPLIERS; confirm the business associate agreement before any health data is loaded.' }
             )
         }
         @{
@@ -99,12 +96,11 @@
         @{
             Id             = 'PT-2'
             Title          = 'Authority to process personally identifiable information'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'The environment is designed as if it holds student records, health information and cardholder data; no real regulated data is loaded.'
-            Evidence       = @('doc:POL-PRIVACY', 'doc:REG-PROCESSING')
+            Implementation = 'The company processes personal data only as its clients'' processor, business associate or school official, on their documented instructions (POL-PRIVACY, approved 2026-10-15): purpose limited to the client''s matter, minimized, never sold; rights requests forwarded to the client; every disclosure logged; FERPA handling per FERPA-HANDLING; every processing activity in REG-PROCESSING. No client data is loaded yet.'
+            Evidence       = @('doc:POL-PRIVACY', 'doc:REG-PROCESSING', 'doc:FERPA-HANDLING', 'doc:REG-BAA')
             Gaps           = @(
-                @{ Id = 'GAP-PT-PRIVACY'; Description = 'Privacy policy, processing register and data-subject procedures not yet written.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27701', 'ISO27018', 'HIPAA', 'FERPA'); Remediation = 'Phase C5.' }
                 @{ Id = 'GAP-PT-ISO27018-TEXT'; Description = 'ISO/IEC 27018 has no free edition, so its extended PII-processor controls are not catalogued or mapped. The current edition is ISO/IEC 27018:2025 (edition 3, 2025-08-26, aligned to ISO/IEC 27002:2022); considered 2026-09-30.'; Blocker = 'Budget'; Cost = 'CHF 179 for one copy (IEC webstore, 2026-09-30), roughly USD 220'; RequiredBy = @('ISO27018'); Remediation = 'Would buy the 2025 edition, catalogue its cloud PII-processor controls (own short names) and map them to 800-53 by the author. Compensating: ISO/IEC 27701:2019 Annex B (PII processors, catalogued) covers most of the same obligations.' }
                 @{ Id = 'GAP-PT-ISO27701-2025'; Description = 'The ISO/IEC 27701 catalog follows the superseded 2019 edition. ISO/IEC 27701:2025 (edition 2, 2025-10-14) is a standalone privacy management system with a restructured Annex A; it is sold only, and no free crosswalk to it exists yet; considered 2026-09-30.'; Blocker = 'Budget'; Cost = 'CHF 225 for one copy (IEC webstore, 2026-09-30), roughly USD 280'; RequiredBy = @('ISO27701'); Remediation = 'Would buy the 2025 edition, re-catalogue its clauses and Annex A controls with our own short names, and map them to 800-53 by the author (or through NIST Privacy Framework 1.1 once NIST finalises it and a crosswalk is published). Until then the 2019 catalog stays, labelled superseded on every page.' }
             )
@@ -112,13 +108,10 @@
         @{
             Id             = 'SI-12'
             Title          = 'Information management and retention'
-            Status         = 'Planned'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Retention periods are set per resource in Terraform (logs, backups, soft delete) but not yet driven by a written standard.'
-            Evidence       = @('doc:STD-RETENTION')
-            Gaps           = @(
-                @{ Id = 'GAP-SI-RETENTION-STD'; Description = 'No retention and disposal standard tying each data type to legal requirements (HIPAA 6 years for documentation, PCI 12 months for logs, FERPA disclosure records for the life of the record).'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('HIPAA', 'PCI-DSS', 'FERPA', 'ISO27001', 'NIST-800-171'); Remediation = 'Phase C5, then align Terraform retention settings to it.' }
-            )
+            Implementation = 'The retention and disposal standard (STD-RETENTION, approved 2026-10-15) ties each data type to its requirement: client matter data by matter, with legal holds that nobody can override (Azure Blob legal holds, stage 07) and disposition by reviewed PR with a destruction certificate; logs and evidence 365 days (PCI DSS 10.5.1); security documentation in never-rewritten git history (HIPAA 6 years); FERPA disclosure logs for the life of the records. Live settings in Terraform match it.'
+            Evidence       = @('doc:STD-RETENTION', 'repo:terraform/modules/monitoring/main.tf', 'repo:terraform/modules/database/main.tf', 'repo:terraform/modules/evidence/main.tf')
         }
     )
 }

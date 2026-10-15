@@ -20,7 +20,7 @@ account and Log Analytics workspace.
 - Secrets live in Azure Key Vault (RBAC authorization, soft delete 7 days).
 - No passwords are used for data access (Entra ID only). The repository holds
   no secrets; the one sensitive pipeline value is a secret variable.
-- ☐ Purge protection and 90-day soft delete (phase C4, owner decision).
+- Purge protection on the prod and prod DR vaults (2026-10-13; irreversible); dev and test off by decision. Soft-delete retention is 7 days, fixed at vault creation - 90 days would need new vaults (GAP-SC-KV-PURGE).
 - Customer-managed keys: considered, not adopted (cost and complexity); see
   {{link:REG-RISK-ACCEPT}}.
 

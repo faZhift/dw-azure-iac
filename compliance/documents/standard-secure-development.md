@@ -1,6 +1,6 @@
 # Secure development standard (infrastructure as code)
 
-> **Status: partly populated.** Facts about the deployed system are filled in; sections marked ☐ are completed in the phase shown.
+> **Status: populated** from the deployed system. It changes only through pull requests, in the same PR as the change it describes.
 
 ## 1. Implemented
 - All infrastructure is Terraform in a protected repository; changes by PR only.
