@@ -13,7 +13,7 @@ and described in {{link:SYS-DESCRIPTION}}.
 <figure class="diagram" style="margin:1em 0">
 <svg viewBox="0 0 1000 580" width="100%" role="img" aria-labelledby="dg-Cli-t dg-Cli-d" xmlns="http://www.w3.org/2000/svg">
 <title id="dg-Cli-t">Client data flow and trust boundaries</title><desc id="dg-Cli-d">Data flows from clients and custodians (1) to the forensics lab, (2) to write-once intake storage, (3) to an isolated processing sandbox, (4) into one matter&#x27;s storage and database, where (5) reviewers work through the review application with MFA and no downloads; (6) productions are built, (7) delivered by expiring link and (8) received by opposing counsel or regulators; (9) at matter close the matter is disposed of with a destruction certificate. Dashed boundaries mark the outside world, the forensics lab, the Azure platform, the processing sandbox and each matter.</desc>
-<style>.dg-box{fill:var(--card);stroke:var(--line);stroke-width:1.2}.dg-real{fill:var(--card);stroke:var(--accent);stroke-width:2}.dg-ext{fill:var(--bg);stroke:var(--muted);stroke-width:1.2}.dg-zone{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 4}.dg-zin{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-dasharray:6 4}.dg-t{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--fg)}.dg-b{font-weight:600}.dg-z{font:600 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--muted)}.dg-line{stroke:var(--muted);stroke-width:1.2;fill:none}.dg-a{stroke:var(--accent);stroke-width:1.6;fill:none;marker-end:url(#dg-arrow)}.dg-n{font:700 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--accent)}.dg-m{fill:var(--accent)}.dg-c{fill:var(--bg);stroke:var(--accent);stroke-width:1.4}</style>
+<style>.dg-box{fill:var(--card);stroke:var(--line);stroke-width:1.2}.dg-real{fill:var(--brand-tint,var(--card));stroke:var(--brand,var(--accent));stroke-width:2}.dg-ext{fill:var(--bg);stroke:var(--muted);stroke-width:1.2}.dg-zone{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 4}.dg-zin{fill:none;stroke:var(--brand,var(--accent));stroke-width:1.6;stroke-dasharray:6 4}.dg-t{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--fg)}.dg-b{font-weight:600}.dg-z{font:600 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--muted)}.dg-line{stroke:var(--muted);stroke-width:1.2;fill:none}.dg-a{stroke:var(--brand,var(--accent));stroke-width:1.8;fill:none;marker-end:url(#dg-arrow)}.dg-n{font:700 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--accent)}.dg-m{fill:var(--brand,var(--accent))}.dg-c{fill:var(--card);stroke:var(--brand,var(--accent));stroke-width:1.6}</style>
 <defs><marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-m" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="dg-zone" x="10" y="30" width="150" height="540" rx="10"/>
 <text class="dg-z" x="20" y="47">OUTSIDE THE COMPANY</text>
@@ -108,7 +108,7 @@ and described in {{link:SYS-DESCRIPTION}}.
 </figure>
 <!--/DATAFLOW-->
 
-Dashed lines are trust boundaries; the blue ones are the boundaries the
+Dashed lines are trust boundaries; the light blue ones are the boundaries the
 platform enforces around untrusted content (B3) and around each matter
 (B4). Numbers are the flows in section 2.
 
