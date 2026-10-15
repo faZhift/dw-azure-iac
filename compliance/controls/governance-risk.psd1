@@ -28,8 +28,8 @@
             Title          = 'Security and privacy architectures'
             Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'The security architecture is defence in depth: identity-only access with no storage keys, private network paths behind deny-by-default network security groups, Azure Policy deny guardrails, encryption in transit and at rest, a diagnostic setting on every resource, and tier-0 identities and state kept apart from the pipeline (SYS-DESCRIPTION, STD-CRYPTO). The client data flow (SYS-DATA-FLOW, approved 2026-10-15) sets the trust boundaries for stage 07: an isolated processing sandbox for untrusted content and a boundary around each matter.'
-            Evidence       = @('doc:SYS-DATA-FLOW', 'doc:SYS-DESCRIPTION', 'doc:STD-CRYPTO')
+            Implementation = 'The security architecture is defence in depth: identity-only access with no storage keys, private network paths behind deny-by-default network security groups, Azure Policy deny guardrails, encryption in transit and at rest, a diagnostic setting on every resource, and tier-0 identities and state kept apart from the pipeline (SYS-DESCRIPTION, STD-CRYPTO); the reasoning behind each major choice is kept as architecture decision records (docs/adr). The client data flow (SYS-DATA-FLOW, approved 2026-10-15) sets the trust boundaries for stage 07: an isolated processing sandbox for untrusted content and a boundary around each matter.'
+            Evidence       = @('doc:SYS-DATA-FLOW', 'doc:SYS-DESCRIPTION', 'doc:STD-CRYPTO', 'repo:docs/adr/README.md')
             Gaps           = @(
                 @{ Id = 'GAP-PL-DATAFLOW-ASBUILT'; Description = 'The client data flow is designed, not built: the diagram shows the stage 07 design, and separation between matters is not yet tested.'; Blocker = 'Planned'; Cost = '$0 (part of stage 07)'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53'); Remediation = 'Build stage 07 to the design, update SYS-DATA-FLOW to the as-built flow, and test that one matter cannot reach another (the PCI DSS segmentation test in PCI-SCOPE).' }
             )

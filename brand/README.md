@@ -1,4 +1,4 @@
-<img src="logo-wordmark.svg" alt="DW Security Services, LLC" width="330">
+![DW Security Services, LLC](logo-wordmark.svg)
 
 # Brand guide
 
