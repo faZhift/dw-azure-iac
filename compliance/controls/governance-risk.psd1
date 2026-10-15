@@ -29,13 +29,10 @@
         @{
             Id             = 'PM-9'
             Title          = 'Risk management strategy'
-            Status         = 'Planned'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Risk methodology and register exist as wireframes.'
-            Evidence       = @('doc:RISK-METHOD', 'doc:RISK-REGISTER')
-            Gaps           = @(
-                @{ Id = 'GAP-PM-RISK'; Description = 'Risk methodology and appetite not yet defined.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'NIST-CSF', 'SOC2', 'HIPAA', 'PCI-DSS'); Remediation = 'Phase C5.' }
-            )
+            Implementation = 'The risk method (RISK-METHOD, approved 2026-10-15) sets 5-point likelihood and impact scales, a low risk appetite applied to residual scores (1-6 accepted, 7-14 only as a recorded exception with its gap, 15 or more must be treated) and the treatment options. The risk register is code (compliance/risks.psd1) for the business it serves - DW Security Services, LLC, an eDiscovery provider (fictional; ISMS-SCOPE) - and the completeness check enforces the appetite on every pull request: a residual score of 15 or more, an exception without a recorded gap, or a risk citing a closed gap fails the pipeline.'
+            Evidence       = @('doc:RISK-METHOD', 'doc:RISK-REGISTER', 'repo:compliance/risks.psd1', 'repo:compliance/tools/Test-Compliance.ps1')
         }
         @{
             Id             = 'RA-2'
@@ -48,12 +45,12 @@
         @{
             Id             = 'RA-3'
             Title          = 'Risk assessment'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Gaps in this catalog feed the plan of action; a formal risk assessment (and the HIPAA security risk analysis) is a wireframe.'
-            Evidence       = @('doc:RISK-REGISTER', 'doc:HIPAA-RISK-ANALYSIS', 'doc:GEN-POAM')
+            Implementation = 'The risk register (RISK-REGISTER, assessed 2026-10-15) scores 24 risks to the business and the platform - from cross-matter exposure of client data and broken chain of custody to account takeover and regional outage - before and after their measures, each linked to the controls that carry them and the gaps that keep them open. Risks to client data are avoided until the platform that handles it exists (stage 07): no client data is loaded. Re-assessed yearly and in the same pull request as any significant change.'
+            Evidence       = @('doc:RISK-REGISTER', 'repo:compliance/risks.psd1', 'doc:HIPAA-RISK-ANALYSIS', 'doc:GEN-POAM')
             Gaps           = @(
-                @{ Id = 'GAP-RA-ASSESSMENT'; Description = 'No formal risk assessment or HIPAA security risk analysis yet.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'HIPAA', 'PCI-DSS', 'SOC2', 'NIST-800-53', 'NIST-800-171', 'NIST-CSF'); Remediation = 'Phase C5: assess threats, likelihood and impact per asset; HIPAA risk analysis per 164.308(a)(1)(ii)(A).' }
+                @{ Id = 'GAP-RA-ASSESSMENT'; Description = 'The HIPAA security risk analysis (45 CFR 164.308(a)(1)(ii)(A)) - required of the company as a business associate for health-record matters - is not yet written; the general risk register exists (2026-10-15).'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('HIPAA'); Remediation = 'Phase C5c: HIPAA-RISK-ANALYSIS for electronic protected health information in matter data, built from the risk register.' }
             )
         }
         @{
@@ -72,12 +69,12 @@
         @{
             Id             = 'CA-2'
             Title          = 'Control assessments'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'The completeness check verifies the catalog on every PR; an internal audit programme is a wireframe.'
+            Implementation = 'The completeness check verifies the catalog, the risk register and the appetite on every pull request; Azure Policy measures ten frameworks continuously. The internal audit programme (PROG-AUDIT, approved 2026-10-15) sets an annual audit of every framework in scope, its method (sampling the pipeline-generated evidence, not the operator''s own statements), independence limits and how findings become pull requests.'
             Evidence       = @('doc:PROG-AUDIT', 'repo:compliance/tools')
             Gaps           = @(
-                @{ Id = 'GAP-CA-INTERNAL-AUDIT'; Description = 'No internal audit performed yet.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'NIST-800-53', 'NIST-800-171'); Remediation = 'Phase C5: annual internal audit against every framework, recorded as a PR with findings and corrective actions.' }
+                @{ Id = 'GAP-CA-INTERNAL-AUDIT'; Description = 'Programme defined (2026-10-15); the first internal audit has not been performed yet, and with one operator it is a self-assessment against generated evidence, not an independent audit.'; Blocker = 'Planned'; Cost = '$0 (an independent reviewer for the annual audit: roughly $1,500-5,000, if one were engaged)'; RequiredBy = @('ISO27001', 'SOC2', 'NIST-800-53', 'NIST-800-171'); Remediation = 'First internal audit by 2026-12-31 per PROG-AUDIT, recorded as a PR with findings and corrective actions; an independent reviewer when the company has a second person or budget.' }
             )
         }
         @{

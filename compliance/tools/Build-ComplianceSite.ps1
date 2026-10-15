@@ -55,6 +55,22 @@ function GapsTable($list) {
     foreach ($g in $list) { $t += "| $($g.Id) | $(CtlLink $g.Control) | $(Cell $g.Description) | $($g.Blocker) | $(Cell $g.Cost) | $($g.RequiredBy -join ', ') | $(Cell $g.Remediation) |`n" }
     $t
 }
+# The risk register (compliance/risks.psd1), highest residual score first.
+function RiskRegister {
+    $rr = $data.RiskRegister
+    $list = @($rr.Risks | Sort-Object @{ Expression = { $_.ResidualLikelihood * $_.ResidualImpact }; Descending = $true }, Id)
+    if (-not $list.Count) { return '_No risks recorded._' }
+    $bands = $list | Group-Object { Get-RiskBand ($_.ResidualLikelihood * $_.ResidualImpact) } -AsHashTable
+    $n = { param($b) if ($bands -and $bands.ContainsKey($b)) { @($bands[$b]).Count } else { 0 } }
+    $t = "Assessed **$($rr.Assessed)**: $($list.Count) risks. Residual: **$(& $n 'Treat')** outside the appetite, **$(& $n 'Exception')** recorded exceptions (7-14), **$(& $n 'Accept')** accepted (1-6).`n`n" +
+        "| Risk | Asset | Threat | Inherent | Treatment | Measures today | Residual | Appetite | Controls | Gaps |`n|---|---|---|---|---|---|---|---|---|---|`n"
+    foreach ($r in $list) {
+        $res = $r.ResidualLikelihood * $r.ResidualImpact
+        $g = if ($r.ContainsKey('Gaps')) { @($r.Gaps) -join ', ' } else { '' }
+        $t += "| **$($r.Id)** $(Cell $r.Title) | $(Cell $r.Asset) | $(Cell $r.Threat) | $($r.Likelihood) x $($r.Impact) = $($r.Likelihood * $r.Impact) | $($r.Treatment) | $(Cell $r.Measures) | $($r.ResidualLikelihood) x $($r.ResidualImpact) = **$res** | $(Get-RiskBand $res) | $((@($r.Controls) | ForEach-Object { CtlLink $_ }) -join ', ') | $g |`n"
+    }
+    $t
+}
 function FrameworkRows([string] $fw) { Get-FrameworkRows $data $fw }
 function MetBy($r) {
     $a = @($r.Controls | ForEach-Object {
@@ -220,6 +236,7 @@ function Expand-Tokens([string] $md) {
     $md = [regex]::Replace($md, '\{\{link:([A-Za-z0-9.\-]+)\}\}', { param($m) DocLink $m.Groups[1].Value })
     $md = [regex]::Replace($md, '\{\{control:([A-Za-z0-9.\-]+)\}\}', { param($m) ControlBlock $ctlById[$m.Groups[1].Value] })
     $md = $md.Replace('{{gaps-table}}', (GapsTable $gaps))
+    if ($md.Contains('{{risk-register}}')) { $md = $md.Replace('{{risk-register}}', (RiskRegister)) }
     $md.Replace('{{accepted-risks}}', (GapsTable ($gaps | Where-Object { $_.Blocker -in 'Budget', 'Organizational' } | Sort-Object Blocker, Id)))
 }
 

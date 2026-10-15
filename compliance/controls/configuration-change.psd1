@@ -58,10 +58,13 @@
         @{
             Id             = 'CM-12'
             Title          = 'Information location'
-            Status         = 'Implemented'
+            Status         = 'Partially implemented'
             Responsibility = 'Shared'
-            Implementation = 'Data locations are known and enforced: an Azure Policy (ETSU) restricts deployments to five regions; this environment uses West US (primary), Canada Central (disaster recovery) and North Central US (Terraform state of the region-less roots; each region also holds its own chain''s state). Geo-backups replicate to Microsoft-managed storage in the paired regions East US and Canada East.'
+            Implementation = 'Data locations are known and enforced: an Azure Policy (ETSU) restricts deployments to five regions; this environment uses West US (primary), Canada Central (disaster recovery) and North Central US (Terraform state of the region-less roots; each region also holds its own chain''s state). Geo-backups and geo-redundant storage replicate to Microsoft-managed storage in the paired regions East US and Canada East. Client terms state where copies of matter data are kept (owner, 2026-10-15).'
             Evidence       = @('doc:SYS-DESCRIPTION', 'doc:PLAN-BCDR')
+            Gaps           = @(
+                @{ Id = 'GAP-CM-RESIDENCY'; Description = 'Disaster-recovery copies are in Canada Central, so a client requiring US-only storage of its matter data could not be served as built. The lab is limited to its subscription''s allowed regions (owner, 2026-10-15).'; Blocker = 'Organizational'; Cost = '$0 in the lab; in production, a US region pair for primary and recovery (similar cost to today''s pair)'; RequiredBy = @('ISO27001', 'SOC2'); Remediation = 'In a production subscription: US-only primary and failover regions (for example West US with a US recovery region) for US-only clients, chosen per client at matter intake; the Terraform regions are variables already.' }
+            )
         }
         @{
             Id             = 'SA-10'

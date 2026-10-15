@@ -37,6 +37,8 @@ function Import-ComplianceData {
         Documents     = (Import-PowerShellDataFile (Join-Path $c 'documents.psd1')).Documents
         Controls      = $controls
         ResourceTypes = (Import-PowerShellDataFile (Join-Path $c 'resource-map.psd1')).ResourceTypes
+        # Risk register (RISK-REGISTER): Assessed date + Risks.
+        RiskRegister  = $(if (Test-Path (Join-Path $c 'risks.psd1')) { Import-PowerShellDataFile (Join-Path $c 'risks.psd1') } else { @{ Assessed = ''; Risks = @() } })
         Catalogs      = $catalogs
     }
 }
@@ -105,6 +107,12 @@ function Get-TerraformResourceTypes {
         Sort-Object -Unique
 }
 
+# Risk appetite (RISK-METHOD section 4; owner, 2026-10-15: LOW), applied to a
+# residual score (likelihood x impact, 1-25).
+function Get-RiskBand([int] $Score) {
+    if ($Score -ge 15) { 'Treat' } elseif ($Score -ge 7) { 'Exception' } else { 'Accept' }
+}
+
 # Every gap in the catalog, flattened, with the control it belongs to.
 function Get-ComplianceGaps {
     param($Data)
@@ -121,4 +129,4 @@ function Get-ComplianceGaps {
     }
 }
 
-Export-ModuleMember -Function Get-RepoRoot, Import-ComplianceData, Get-TerraformResourceTypes, Get-ComplianceGaps, Get-FrameworkStatus, Get-FrameworkRows -Variable ValidStatus, ValidResponsibility, ValidBlocker, ValidDocType, Generators
+Export-ModuleMember -Function Get-RepoRoot, Import-ComplianceData, Get-TerraformResourceTypes, Get-ComplianceGaps, Get-RiskBand, Get-FrameworkStatus, Get-FrameworkRows -Variable ValidStatus, ValidResponsibility, ValidBlocker, ValidDocType, Generators

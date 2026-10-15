@@ -51,6 +51,7 @@ foreach ($doc in $data.Documents) {
                         'control'        { if ($arg -notin $data.Controls.Id) { $errors.Add("compliance/documents/$($doc.Source): {{control:$arg}} - unknown control") } }
                         'gaps-table'     { }
                         'accepted-risks' { }
+                        'risk-register'  { }
                         default          { $errors.Add("compliance/documents/$($doc.Source): unknown token {{$tok}}") }
                     }
                 }
@@ -126,6 +127,39 @@ foreach ($ctl in $data.Controls) {
     }
 }
 
+# ---- Risk register (compliance/risks.psd1; scales and appetite in RISK-METHOD)
+# Every risk is scored 1-5 for likelihood and impact, before and after its
+# measures, and linked to real controls and gaps. Appetite is LOW (owner,
+# 2026-10-15): a residual score of 15 or more fails the check (treat it
+# further); 7-14 is an exception and must name the gap(s) that record its
+# blocker, cost and remediation; 1-6 is accepted.
+$risks = @($data.RiskRegister.Risks)
+@($risks | ForEach-Object { $_.Id }) | Group-Object | Where-Object Count -gt 1 | ForEach-Object { $errors.Add("Duplicate risk Id '$($_.Name)'") }
+foreach ($r in $risks) {
+    $w = "Risk '$($r.Id)' (compliance/risks.psd1)"
+    Test-Required $r @('Id', 'Title', 'Asset', 'Threat', 'Likelihood', 'Impact', 'Treatment', 'Measures', 'ResidualLikelihood', 'ResidualImpact', 'Controls') $w
+    $scored = $true
+    foreach ($k in 'Likelihood', 'Impact', 'ResidualLikelihood', 'ResidualImpact') {
+        if ($r[$k] -isnot [int] -or $r[$k] -lt 1 -or $r[$k] -gt 5) { $errors.Add("$w '$k' must be a whole number from 1 to 5"); $scored = $false }
+    }
+    if ($r.Treatment -notin 'Modify', 'Avoid', 'Share', 'Retain') { $errors.Add("$w has invalid Treatment '$($r.Treatment)' (Modify, Avoid, Share or Retain)") }
+    foreach ($c in @($r.Controls)) { if ($c -notin $ctlIds) { $errors.Add("$w cites unknown control '$c'") } }
+    $rg = if ($r.ContainsKey('Gaps')) { @($r.Gaps) } else { @() }
+    foreach ($g in $rg) { if (-not $gapIds.Contains($g)) { $errors.Add("$w cites unknown gap '$g' (closed or renamed? update the risk in the same PR)") } }
+    if (-not $scored) { continue }
+    $inherent = $r.Likelihood * $r.Impact; $residual = $r.ResidualLikelihood * $r.ResidualImpact
+    if ($residual -gt $inherent) { $errors.Add("$w residual score $residual is higher than its inherent score $inherent") }
+    switch (Get-RiskBand $residual) {
+        'Treat'     { $errors.Add("$w residual score $residual is outside the risk appetite (15 or more) - it must be treated further") }
+        'Exception' { if (-not $rg.Count) { $errors.Add("$w residual score $residual (7-14) is an exception and must name the gap(s) recording it") } }
+    }
+}
+if ($risks.Count) {
+    $assessed = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact("$($data.RiskRegister.Assessed)", 'yyyy-MM-dd', $null, 'None', [ref] $assessed)) { $errors.Add("compliance/risks.psd1 'Assessed' must be a yyyy-MM-dd date") }
+    elseif (((Get-Date).Date - $assessed).Days -gt 365) { $warnings.Add("Risk register last assessed $($data.RiskRegister.Assessed) - the annual re-assessment is due (RISK-METHOD)") }
+}
+
 # ---- Edition currency (EDITIONS in import_framework_catalogs.py) -------------
 # Each catalog records which edition it follows, the newest the publisher has
 # released, and when a person last checked. A superseded edition must be
@@ -168,7 +202,7 @@ $coverage = foreach ($fw in $data.Frameworks) {
 
 # ---- Report ------------------------------------------------------------------
 $gapsAll = @(Get-ComplianceGaps $data)
-Write-Host ("Catalog: {0} frameworks, {1} documents, {2} controls, {3} open gaps, {4} resource types mapped." -f $fwIds.Count, $docIds.Count, $ctlIds.Count, $gapsAll.Count, $mapped.Count)
+Write-Host ("Catalog: {0} frameworks, {1} documents, {2} controls, {3} open gaps, {4} risks, {5} resource types mapped." -f $fwIds.Count, $docIds.Count, $ctlIds.Count, $gapsAll.Count, $risks.Count, $mapped.Count)
 Write-Host 'Coverage by framework:'; $coverage | ForEach-Object { Write-Host $_ }
 foreach ($w in $warnings) { Write-Host "WARNING: $w" }
 if ($errors.Count) {
