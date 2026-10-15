@@ -24,9 +24,9 @@
    - *Privacy:* processing only on client instructions ({{link:POL-PRIVACY}}).
 
 3. **Components:** infrastructure, software, people, data, processes - see
-   {{link:SYS-DESCRIPTION}} and {{link:GEN-INVENTORY}}. People: one
-   owner-operator holding every role ({{link:POL-ISP}}); contract reviewers
-   from stage 07.
+   {{link:SYS-DESCRIPTION}} and {{link:GEN-INVENTORY}}. People: the
+   company's departments and roles are in {{link:ORG-ROLES}}; in this lab one
+   person holds every role ({{link:STMT-REAL-SIMULATED}}).
 
 4. **Incidents during the period:** none. One tabletop exercise
    (2026-10-15, {{link:PLAN-IR}}).

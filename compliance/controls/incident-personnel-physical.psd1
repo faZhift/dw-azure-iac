@@ -30,6 +30,14 @@
             )
         }
         @{
+            Id             = 'PS-2'
+            Title          = 'Position risk designation'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'Every position has a risk designation - high, moderate or low - that sets its screening before access; designations are reviewed every year and whenever a role changes (ORG-ROLES, section 6). The system owner, the only real person, is designated high; the screening actually completed is recorded in POL-HR (GAP-PS-SCREENING, under PS-3).'
+            Evidence       = @('doc:ORG-ROLES', 'doc:POL-HR')
+        }
+        @{
             Id             = 'PS-3'
             Title          = 'Personnel screening'
             Status         = 'Partially implemented'

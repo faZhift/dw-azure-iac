@@ -37,8 +37,10 @@ The system owner, as the company's management, commits to:
 
 ## 3. Roles and responsibilities
 
-The company has one owner-operator, who holds every role below; the
-separation-of-duties consequences are accepted with compensating controls
+The company's departments, leadership roles, access by role and
+separation-of-duties rules are in {{link:ORG-ROLES}}. In this lab one
+person, the system owner, holds every role below; the separation-of-duties
+consequences are accepted with compensating controls
 ({{link:REG-RISK-ACCEPT}}).
 
 | Role | Responsibilities |

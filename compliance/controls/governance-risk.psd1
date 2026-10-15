@@ -24,6 +24,41 @@
             Evidence       = @('doc:POL-AUP', 'doc:POL-HR')
         }
         @{
+            Id             = 'PL-8'
+            Title          = 'Security and privacy architectures'
+            Status         = 'Partially implemented'
+            Responsibility = 'Customer'
+            Implementation = 'The security architecture is defence in depth: identity-only access with no storage keys, private network paths behind deny-by-default network security groups, Azure Policy deny guardrails, encryption in transit and at rest, a diagnostic setting on every resource, and tier-0 identities and state kept apart from the pipeline (SYS-DESCRIPTION, STD-CRYPTO). The client data flow (SYS-DATA-FLOW, approved 2026-10-15) sets the trust boundaries for stage 07: an isolated processing sandbox for untrusted content and a boundary around each matter.'
+            Evidence       = @('doc:SYS-DATA-FLOW', 'doc:SYS-DESCRIPTION', 'doc:STD-CRYPTO')
+            Gaps           = @(
+                @{ Id = 'GAP-PL-DATAFLOW-ASBUILT'; Description = 'The client data flow is designed, not built: the diagram shows the stage 07 design, and separation between matters is not yet tested.'; Blocker = 'Planned'; Cost = '$0 (part of stage 07)'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53'); Remediation = 'Build stage 07 to the design, update SYS-DATA-FLOW to the as-built flow, and test that one matter cannot reach another (the PCI DSS segmentation test in PCI-SCOPE).' }
+            )
+        }
+        @{
+            Id             = 'PM-2'
+            Title          = 'Information security program leadership role'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'The system owner is appointed chief information security officer (CISO) and HIPAA security official (ORG-ROLES, 2026-10-15). The CISO reports to the managing member, not to the chief technology officer, so the function that checks the platform is independent of the one that builds it. In this lab one person holds every role (REG-RISK-ACCEPT, separation of duties).'
+            Evidence       = @('doc:ORG-ROLES', 'doc:POL-ISP')
+        }
+        @{
+            Id             = 'PM-11'
+            Title          = 'Mission and business process definition'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'The companys services (ISMS-SCOPE), departments (ORG-ROLES) and business processes, with their impact over time and recovery needs (REC-BIA), are defined and approved (2026-10-15); protection needs follow from data classification (POL-DATA) and the client data flow (SYS-DATA-FLOW). Reviewed every year and when the services change. The company is simulated (STMT-REAL-SIMULATED); the definitions drive the real platforms targets.'
+            Evidence       = @('doc:ISMS-SCOPE', 'doc:ORG-ROLES', 'doc:REC-BIA', 'doc:POL-DATA')
+        }
+        @{
+            Id             = 'PM-29'
+            Title          = 'Risk management program leadership roles'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'The CISO leads the risk management program (RISK-METHOD, RISK-REGISTER); the managing member is the risk executive who accepts any risk in the exception band (ORG-ROLES, responsibility matrix). The roles are confirmed every year in the management review.'
+            Evidence       = @('doc:ORG-ROLES', 'doc:RISK-METHOD', 'doc:REC-MGMT-REVIEW')
+        }
+        @{
             Id             = 'PM-9'
             Title          = 'Risk management strategy'
             Status         = 'Implemented'
@@ -46,6 +81,14 @@
             Responsibility = 'Customer'
             Implementation = 'The risk register (RISK-REGISTER, assessed 2026-10-15) scores 29 risks to the business and the platform - from cross-matter exposure and broken chain of custody to ransomware and account takeover - before and after their measures, each linked to its controls and gaps, with the low appetite enforced by the pipeline. The HIPAA security risk analysis (HIPAA-RISK-ANALYSIS, 2026-10-15) applies it to every place health data would be held. Re-assessed yearly and in the same pull request as any significant change.'
             Evidence       = @('doc:RISK-REGISTER', 'repo:compliance/risks.psd1', 'doc:HIPAA-RISK-ANALYSIS', 'doc:GEN-POAM')
+        }
+        @{
+            Id             = 'RA-9'
+            Title          = 'Criticality analysis'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'The business impact analysis (REC-BIA, 2026-10-15) tiers every business process by maximum tolerable downtime and by integrity needs, names the critical assets behind each Tier 1 process, and ranks suppliers by criticality (Microsoft and ETSU critical). Its findings set the recovery targets, the recovery order and stage 07s design.'
+            Evidence       = @('doc:REC-BIA', 'doc:REG-SUPPLIERS')
         }
         @{
             Id             = 'RA-5'

@@ -44,7 +44,7 @@ foreach ($doc in $data.Documents) {
             $path = Join-Path $root 'compliance' 'documents' $doc.Source
             if (-not (Test-Path $path)) { $errors.Add("Document '$($doc.Id)' file missing: compliance/documents/$($doc.Source)") }
             else {
-                foreach ($m in [regex]::Matches((Get-Content $path -Raw), '\{\{([a-z-]+)(?::([A-Za-z0-9.\-]+))?\}\}')) {
+                foreach ($m in [regex]::Matches((Get-Content $path -Raw), '\{\{([a-z-]+)(?::([A-Za-z0-9.\-()]+))?\}\}')) {
                     $tok = $m.Groups[1].Value; $arg = $m.Groups[2].Value
                     switch ($tok) {
                         'link'           { if ($arg -notin $docIds) { $errors.Add("compliance/documents/$($doc.Source): {{link:$arg}} - unknown document") } }
