@@ -28,6 +28,14 @@
 # with resource_groups are scoped to those resource groups only, so the
 # same check stays measured everywhere else (prod).
 #
+# The same decisions also cover "ASC Default" (assignment
+# SecurityCenterBuiltIn: the Microsoft cloud security benchmark, which
+# Microsoft Defender for Cloud assigns to every subscription itself - not
+# created here, so it's referred to by ID). Its findings are the same
+# budget, organizational and legacy checks, and without the exemptions it
+# showed them a second time (17% compliant; owner, 2026-10-14). Its
+# exemptions are named ex-iaclab-<group>-mcsb.
+#
 # Every exemption expires on exemption_expiry: the annual review renews
 # them by PR (new date) or lets them lapse, so nothing is waived forever.
 #
@@ -180,9 +188,23 @@ locals {
   }
 }
 
+locals {
+  # Every initiative the exemptions apply to, with its assignment: our ten
+  # report-only assignments (main.tf) plus Defender for Cloud's own.
+  exempted_initiatives = merge(
+    { for k, i in local.audit_initiatives : k => { id = i.id, assignment_id = azurerm_subscription_policy_assignment.audit[k].id } },
+    {
+      "mcsb" = {
+        id            = "1f3afdf9-d0c9-4c3d-847f-89da613e70a8" # Microsoft cloud security benchmark (ASC Default)
+        assignment_id = "${data.azurerm_subscription.current.id}/providers/Microsoft.Authorization/policyAssignments/SecurityCenterBuiltIn"
+      }
+    },
+  )
+}
+
 # Each initiative's member policies, to find which references to exempt.
 data "azurerm_policy_set_definition" "audit" {
-  for_each = local.audit_initiatives
+  for_each = local.exempted_initiatives
   name     = each.value.id
 }
 
@@ -192,7 +214,7 @@ locals {
   exemptions = {
     for pair in flatten([
       for g, group in local.exemption_groups : [
-        for i, initiative in local.audit_initiatives : {
+        for i, initiative in local.exempted_initiatives : {
           key        = "${g}-${i}"
           group      = g
           initiative = i
@@ -219,7 +241,7 @@ resource "azurerm_subscription_policy_exemption" "accepted" {
 
   name                            = "ex-iaclab-${each.key}"
   subscription_id                 = data.azurerm_subscription.current.id
-  policy_assignment_id            = azurerm_subscription_policy_assignment.audit[each.value.initiative].id
+  policy_assignment_id            = local.exempted_initiatives[each.value.initiative].assignment_id
   policy_definition_reference_ids = each.value.refs
   exemption_category              = local.exemption_groups[each.value.group].category
   display_name                    = "${local.exemption_groups[each.value.group].category}: ${each.value.group}"
@@ -232,7 +254,7 @@ resource "azurerm_resource_group_policy_exemption" "accepted" {
 
   name                            = "ex-iaclab-${each.value.name}"
   resource_group_id               = "${data.azurerm_subscription.current.id}/resourceGroups/${each.value.resource_group}"
-  policy_assignment_id            = azurerm_subscription_policy_assignment.audit[each.value.initiative].id
+  policy_assignment_id            = local.exempted_initiatives[each.value.initiative].assignment_id
   policy_definition_reference_ids = each.value.refs
   exemption_category              = local.exemption_groups[each.value.group].category
   display_name                    = "${local.exemption_groups[each.value.group].category}: ${each.value.group}"

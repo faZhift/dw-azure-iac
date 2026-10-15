@@ -7,7 +7,8 @@
 # GAP-AU-REVIEW.
 #
 # Costs: activity-log alerts and the first 1,000 emails a month are free;
-# the log search alert (every 15 minutes) is $0.50/month.
+# each log search alert is about $0.50/month (security-denials every 15
+# minutes, policy-noncompliant hourly).
 #
 # No diagnostic settings: action groups and alert rules have no log
 # categories. Creating, changing or firing them is in the subscription
@@ -198,6 +199,76 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
   action {
     action_groups = [azurerm_monitor_action_group.owner.id]
   }
+}
+
+# Azure Policy got worse (GAP-CA-NOTIFY, the remaining half; owner,
+# 2026-10-14): any resource NON-COMPLIANT - and not exempt - with one of
+# our assignments (the pa-iaclab-* report-only and deny assignments) or
+# Defender for Cloud's ASC Default. Since 2026-10-14 every one of them is
+# at 100%, so any row is a regression: a new resource built wrong, a
+# setting changed, or a check Microsoft added. Exempt findings never show
+# (they are "Exempt", not "NonCompliant").
+#
+# Why Azure Resource Graph (arg("")) and not the Activity Log: Policy
+# events in the Activity Log come only from writes (not the daily scan),
+# AuditIfNotExists events don't say which assignment raised them, and
+# Microsoft's own mandatory-MFA audits (sys.mfa-*) would drown it (616 in
+# 30 days). Resource Graph holds the current state of every evaluation,
+# exemptions applied. Query tested 2026-10-14 from the platform workspace.
+#
+# Hourly; once fired it stays quiet for a day (mute_actions), so a finding
+# being fixed doesn't email every hour. About $0.50/month.
+#
+# Its own (system-assigned) identity runs the query - Resource Graph
+# answers only what that identity may read. Its Reader role on the
+# subscription is tier 0 (terraform/shared/identity), granted by the next
+# PR, which also switches the rule on; until then it's created disabled.
+# Not a user-assigned identity: the pipeline's deployer role may not
+# create managed identities (stage 08d).
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "policy_noncompliant" {
+  name                = "alert-iaclab-policy-noncompliant"
+  resource_group_name = azurerm_resource_group.alerts.name
+  location            = azurerm_resource_group.alerts.location
+  description         = "A resource is non-compliant (and not exempt) with an iaclab Azure Policy assignment or Defender for Cloud's ASC Default: something got worse. Each row names the resource, assignment and policy. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
+  severity            = 3
+  enabled             = false # switched on with its Reader role (tier 0), next PR
+  tags                = azurerm_resource_group.alerts.tags
+
+  # A log search alert needs a workspace scope; arg("") reads Resource Graph.
+  scopes                            = [local.capped_workspaces.platform]
+  evaluation_frequency              = "PT1H"
+  window_duration                   = "PT1H"
+  mute_actions_after_alert_duration = "P1D"
+  skip_query_validation             = true # created before its Reader role exists (tier 0 applies later)
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  criteria {
+    # LF-normalized, like the rules above.
+    query = replace(<<-KQL
+      arg("").policyresources
+      | where type =~ "microsoft.policyinsights/policystates"
+      | where tostring(properties.complianceState) =~ "NonCompliant"
+      | extend Assignment = tostring(properties.policyAssignmentName)
+      | where Assignment startswith "pa-iaclab-" or Assignment =~ "SecurityCenterBuiltIn"
+      | project Resource = tostring(properties.resourceId), Assignment, Policy = tostring(properties.policyDefinitionName), Reference = tostring(properties.policyDefinitionReferenceId)
+    KQL
+    , "\r", "")
+    time_aggregation_method = "Count"
+    operator                = "GreaterThan"
+    threshold               = 0
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.owner.id]
+  }
+}
+
+output "policy_alert_principal_id" {
+  description = "Object (principal) ID of alert-iaclab-policy-noncompliant's own identity, for its Reader role in terraform/shared/identity (tier 0)."
+  value       = azurerm_monitor_scheduled_query_rules_alert_v2.policy_noncompliant.identity[0].principal_id
 }
 
 # Microsoft Defender for Cloud's security contact (free; Azure Policy
