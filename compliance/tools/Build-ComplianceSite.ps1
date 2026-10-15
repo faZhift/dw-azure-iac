@@ -242,20 +242,32 @@ function Expand-Tokens([string] $md) {
 }
 
 # ---- HTML shell ----------------------------------------------------------------
-$css = @'
-:root{--bg:#fbfbf9;--fg:#1d2126;--muted:#5d6670;--line:#dfe2e6;--card:#fff;--accent:#1f5fa8;--ok:#1e7a46;--part:#9a6a00;--no:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e6e8eb;--muted:#9aa3ad;--line:#2c3137;--card:#1c2025;--accent:#7fb1ea;--ok:#6fcf97;--part:#e2b04a;--no:#f28b82}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
-a{color:var(--accent)}main,header{max-width:1100px;margin:0 auto;padding:16px}header{border-bottom:1px solid var(--line)}
-h1{font-size:1.6rem;margin:.2em 0}h2{font-size:1.2rem;margin-top:1.6em;border-bottom:1px solid var(--line);padding-bottom:.2em}
+# ---- Brand (brand/: the single source for colors and logos) -------------------
+$brandDir = Join-Path $root 'brand'
+$brand = Get-Content (Join-Path $brandDir 'colors.json') -Raw | ConvertFrom-Json
+function BrandVars($c) {
+    "--bg:$($c.page);--card:$($c.card);--fg:$($c.text);--muted:$($c.muted);--line:$($c.line);--accent:$($c.link);" +
+    "--brand:$($c.brandBlue);--brand-tint:$($c.brandTint);--brand-gray:$($c.brandGray);--ok:$($c.ok);--part:$($c.partial);--no:$($c.no);" +
+    "--logo-d:$($c.brandBlue);--logo-w:$($c.brandGray);--logo-rule:$($c.logoRule);--logo-name:$($c.logoName);--logo-sub:$($c.logoSub)"
+}
+$wordmark = (Get-Content (Join-Path $brandDir 'logo-wordmark.svg') -Raw) -replace '\r?\n', ''
+$favicon = 'data:image/svg+xml,' + [Uri]::EscapeDataString(((Get-Content (Join-Path $brandDir 'logo-mark.svg') -Raw) -replace '\r?\n', ''))
+$css = ":root{$(BrandVars $brand.light)}@media (prefers-color-scheme:dark){:root{$(BrandVars $brand.dark)}}" + @'
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}a:hover{text-decoration-thickness:2px}.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.brandbar{background:var(--card);border-bottom:3px solid var(--brand)}.brandbar .wrap{display:flex;align-items:center;gap:16px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.brandbar .logo{display:block;line-height:0}.brandbar .logo svg{height:58px;width:auto}.brandbar .site{margin-left:auto;color:var(--muted);font-size:.9rem;letter-spacing:.03em}
+.crumbs{padding-top:12px}main{max-width:1100px;margin:0 auto;padding:6px 16px 32px}
+h1{font-size:1.65rem;font-weight:600;margin:.2em 0 .5em}h2{font-size:1.2rem;font-weight:600;margin-top:1.8em;padding-bottom:.25em;border-bottom:2px solid var(--brand-tint)}h3{font-size:1.05rem;font-weight:600}
 .meta{color:var(--muted);font-size:.85rem}table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.88rem;display:block;overflow-x:auto}
-th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--card)}
-blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid var(--accent);background:var(--card)}code{font-size:.9em}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--brand-tint)}td{background:var(--card)}
+blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid var(--brand);background:var(--brand-tint)}code{font-size:.9em}
 .grid{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:16px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
 .fw{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer;font:inherit}
-.fw[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.fw small{display:block;color:var(--muted)}
-.pill{display:inline-block;font-size:.75rem;padding:1px 7px;border-radius:99px;border:1px solid var(--line);margin-right:4px}
+.fw[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset}.fw small{display:block;color:var(--muted)}
+.pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--brand-tint);margin-right:4px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.doclist li{margin:.25em 0}
+footer{border-top:1px solid var(--line);margin-top:24px}footer .wrap{padding-top:12px;padding-bottom:20px;color:var(--muted);font-size:.85rem}
 '@
 $passthrough = @'
 <script>
@@ -265,8 +277,13 @@ document.addEventListener('DOMContentLoaded',function(){passToken()});
 </script>
 '@
 function Page([string] $title, [string] $bodyHtml, [string] $back) {
-    "<!doctype html><html lang=`"en`"><head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width,initial-scale=1`"><title>$([Net.WebUtility]::HtmlEncode($title))</title><style>$css</style>$passthrough</head><body>" +
-    "<header>$back<div class=`"meta`">azure-iac-lab compliance evidence - commit $($commit.Substring(0, [Math]::Min(7, $commit.Length))) - generated $stamp</div></header><main>$bodyHtml</main></body></html>"
+    # $back is set on document pages (they live in docs/); the index has none
+    $homeHref = if ($back) { '../index.html' } else { 'index.html' }
+    $real = if ($back) { 'STMT-REAL-SIMULATED.html' } else { 'docs/STMT-REAL-SIMULATED.html' }
+    "<!doctype html><html lang=`"en`"><head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width,initial-scale=1`"><title>$([Net.WebUtility]::HtmlEncode($title)) &middot; DW Security Services</title><link rel=`"icon`" type=`"image/svg+xml`" href=`"$favicon`"><style>$css</style>$passthrough</head><body>" +
+    "<header class=`"brandbar`"><div class=`"wrap`"><a class=`"logo`" href=`"$homeHref`" aria-label=`"DW Security Services compliance evidence: home`">$wordmark</a><span class=`"site`">Compliance evidence</span></div></header>" +
+    "<div class=`"wrap crumbs`">$back<div class=`"meta`">Commit $($commit.Substring(0, [Math]::Min(7, $commit.Length))) - generated $stamp</div></div><main>$bodyHtml</main>" +
+    "<footer><div class=`"wrap`">DW Security Services, LLC is a fictional company; its platform, controls and evidence are real. <a href=`"$real`">What is real and what is simulated</a></div></footer></body></html>"
 }
 
 # ---- Build -------------------------------------------------------------------
@@ -292,7 +309,7 @@ foreach ($doc in $data.Documents) {
     $meta = "<p class=`"meta`"><b>$($doc.Id)</b> - $($doc.Type) - owner: $($doc.Owner) - review: $($doc.Review)" +
             $(if ($usedBy) { " - used by: $($usedBy -join ', ')" } else { '' }) + '</p>'
     $html = $meta + (ConvertFrom-Markdown -InputObject $md).Html
-    Set-Content -Path (Join-Path $OutDir 'docs' "$($doc.Id).html") -Value (Page "$($doc.Id) - $($doc.Title)" $html '<a href="../index.html">&larr; All frameworks</a>') -Encoding utf8
+    Set-Content -Path (Join-Path $OutDir 'docs' "$($doc.Id).html") -Value (Page "$($doc.Title) ($($doc.Id))" $html '<a href="../index.html">&larr; All frameworks</a>') -Encoding utf8
 }
 
 # Index: all data inline, rendered client-side; #<framework id> deep-links.
@@ -313,6 +330,7 @@ $json = @{ frameworks = @($fwData); commit = $commit; stamp = $stamp; docs = @($
 $json = $json -replace '</', '<\/'
 $indexBody = @"
 <h1>Compliance evidence</h1>
+<p class="meta">New here? Start with <a href="docs/STMT-REAL-SIMULATED.html">What is real and what is simulated</a>.</p>
 <p>Choose the framework being audited to see every document that supports it. Everything here is generated from the environment's source repository on each merged pull request; nothing is maintained by hand.</p>
 <div class="grid"><nav id="fws" aria-label="Frameworks"></nav><section class="panel" id="panel" aria-live="polite"></section></div>
 <script>
@@ -331,5 +349,5 @@ D.frameworks.forEach(function(f){var b=document.createElement('button');b.classN
 show(decodeURIComponent(location.hash.slice(1)));
 </script>
 "@
-Set-Content -Path (Join-Path $OutDir 'index.html') -Value (Page 'Compliance evidence - azure-iac-lab' $indexBody '') -Encoding utf8
+Set-Content -Path (Join-Path $OutDir 'index.html') -Value (Page 'Compliance evidence' $indexBody '') -Encoding utf8
 Write-Host "Built $(@($data.Documents).Count) documents + index.html in $OutDir"

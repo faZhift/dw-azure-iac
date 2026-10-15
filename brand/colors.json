@@ -1,0 +1,37 @@
+{
+  "_comment": "DW Security Services brand colors - the single source for every page and diagram. Contrast ratios (WCAG 2.2) are in brand/README.md; brandBlue and brandGray are decorative only, never text.",
+  "light": {
+    "page": "#F5F7F9",
+    "card": "#FFFFFF",
+    "text": "#2B2F33",
+    "muted": "#5F6670",
+    "line": "#DCE1E6",
+    "link": "#2F6FAE",
+    "brandBlue": "#5B9BD5",
+    "brandTint": "#EAF3FB",
+    "brandGray": "#9A9EA3",
+    "logoName": "#3A4047",
+    "logoSub": "#7D848C",
+    "logoRule": "#D5DAE0",
+    "ok": "#1E7A46",
+    "partial": "#9A6A00",
+    "no": "#B3261E"
+  },
+  "dark": {
+    "page": "#16191D",
+    "card": "#1E2227",
+    "text": "#E6E9EC",
+    "muted": "#A3AAB2",
+    "line": "#2E343B",
+    "link": "#8DBDEB",
+    "brandBlue": "#7FB4E6",
+    "brandTint": "#1C2A38",
+    "brandGray": "#B4B9BF",
+    "logoName": "#E6E9EC",
+    "logoSub": "#A3AAB2",
+    "logoRule": "#3A414A",
+    "ok": "#6FCF97",
+    "partial": "#E2B04A",
+    "no": "#F28B82"
+  }
+}

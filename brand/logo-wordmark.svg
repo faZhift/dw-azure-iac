@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 76" role="img" aria-label="DW Security Services, LLC">
+<style>.dw-d{fill:none;stroke:var(--logo-d,#5B9BD5);stroke-width:8;stroke-linejoin:round}.dw-w{fill:none;stroke:var(--logo-w,#9A9EA3);stroke-width:8;stroke-linejoin:round;stroke-linecap:round}.dw-rule{stroke:var(--logo-rule,#D5DAE0);stroke-width:2}.dw-name{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;font-size:22px;font-weight:600;fill:var(--logo-name,#3A4047)}.dw-sub{font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;font-size:18px;fill:var(--logo-sub,#7D848C)}</style>
+<path class="dw-d" d="M12,6 H25 A21,21 0 0 1 25,48 H12 Z"/>
+<path class="dw-w" d="M50,26 L61,68 L72,40 L83,68 L94,26"/>
+<line class="dw-rule" x1="116" y1="12" x2="116" y2="64"/>
+<text class="dw-name" x="130" y="36">DW Security</text>
+<text class="dw-sub" x="130" y="61">Services, LLC</text>
+</svg>
