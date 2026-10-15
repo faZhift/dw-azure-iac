@@ -93,6 +93,12 @@ would let the service change anything in that network. Instead:
 |---|---|---|
 | `role-iaclab-mdp-subnet-join` (custom: read the VNet; join a subnet; validate, write and delete its service association link - the five actions Microsoft lists) | Here, with a fixed ID (`152ec6ed-…`), so the cicd roots refer to it as a string | By `shared/cicd-wus` and `shared/cicd-cnc` (tier 0), with Reader, on their own agent VNet only |
 
+## The policy regression alert (2026-10-15)
+
+| Role | Scope | Why |
+|---|---|---|
+| Reader | Subscription | `alert-iaclab-policy-noncompliant` (in `shared/subscription`) asks Azure Resource Graph, as its own identity, for any resource that is non-compliant and not exempt; Resource Graph answers only what that identity may read. Read-only. If the alert rule is recreated, its identity changes - update the object ID here in the same PR. |
+
 ## The SQL admin group (stage 08c)
 
 `grp-iaclab-sql-admins` (Microsoft Entra security group, `azuread` provider)

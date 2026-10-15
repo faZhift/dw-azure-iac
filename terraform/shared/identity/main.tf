@@ -500,3 +500,24 @@ output "sql_admin_group_object_id" {
   description = "Object ID of grp-iaclab-sql-admins - the environments' database module takes it (stage 08c)."
   value       = azuread_group.sql_admins.object_id
 }
+
+# ---------------------------------------------------------------------
+# The policy regression alert (owner, 2026-10-14): alert-iaclab-policy-
+# noncompliant (terraform/shared/subscription/alerts.tf) asks Azure
+# Resource Graph for non-compliant policy states, as its own system-
+# assigned identity - and Resource Graph answers only what that identity
+# may read. Reader on the subscription: read-only, nothing else (a
+# narrower custom role was considered and declined, 2026-10-14: Resource
+# Graph shows a policy state only to an identity that can read the
+# resource itself). Referred to by object ID - output
+# policy_alert_principal_id of terraform/shared/subscription - like the
+# pipeline identities. If the rule is ever recreated, its identity is new:
+# update this ID in the same pull request.
+# ---------------------------------------------------------------------
+
+resource "azurerm_role_assignment" "policy_alert_reader" {
+  scope                = local.subscription_id
+  role_definition_name = "Reader"
+  principal_id         = "00000000-0000-0000-0000-000000000019" # alert-iaclab-policy-noncompliant
+  principal_type       = "ServicePrincipal"
+}
