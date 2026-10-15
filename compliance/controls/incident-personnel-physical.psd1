@@ -13,13 +13,10 @@
         @{
             Id             = 'IR-6'
             Title          = 'Incident reporting'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'PLAN-IR section 3 sets who is told and by when for each kind of client data: the covered entity within 60 days at most as a HIPAA business associate (45 CFR 164.410), the school for FERPA records, the data owner under state laws, the client for card numbers (PCI DSS 12.10), counsel under protective orders, client agreements, the FBI for crime, ETSU and Microsoft for their parts. Rules from the 2026-10-15 tabletop: notify on time and supplement later; each client hears only about its own data; requests to courts go through client counsel. Each matter''s notification terms are recorded at intake.'
-            Evidence       = @('doc:PLAN-IR', 'repo:compliance/incidents/2026-10-15-tabletop-wrong-matter.md')
-            Gaps           = @(
-                @{ Id = 'GAP-IR-NOTIFY'; Description = 'Notification duties and timelines are defined (2026-10-15); the contact list they rely on - ETSU''s information security office, Microsoft support, the FBI''s IC3 and, for a real company, each client''s designated contact and breach counsel - is kept by the owner outside the repository and has not yet been confirmed current.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('HIPAA', 'PCI-DSS', 'FERPA', 'ISO27001', 'NIST-800-171'); Remediation = 'Owner confirms the contact list exists and is current (recorded in the next management review); client contacts are captured in the stage 07 matter register at intake.' }
-            )
+            Implementation = 'PLAN-IR section 3 sets who is told and by when for each kind of client data: the covered entity within 60 days at most as a HIPAA business associate (45 CFR 164.410), the school for FERPA records, the data owner under state laws, the client for card numbers (PCI DSS 12.10), counsel under protective orders, client agreements, the FBI for crime, ETSU and Microsoft for their parts. Rules from the 2026-10-15 tabletop: notify on time and supplement later; each client hears only about its own data; requests to courts go through client counsel. Each matter''s notification terms are recorded at intake; the contact list is kept current by the owner outside the repository (confirmed 2026-10-15).'
+            Evidence       = @('doc:PLAN-IR', 'repo:compliance/incidents/2026-10-15-tabletop-wrong-matter.md', 'doc:REG-PROCESSING')
         }
         @{
             Id             = 'AT-2'

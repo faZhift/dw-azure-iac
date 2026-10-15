@@ -1,6 +1,6 @@
 # Access control and identity policy
 
-> **Status: partly populated.** Facts about the deployed system are filled in; sections marked ☐ are completed in the phase shown.
+> **Status: populated** from the deployed system. It changes only through pull requests, in the same PR as the change it describes.
 
 ## 1. Principles (implemented)
 
@@ -25,7 +25,7 @@
 - Standing subscription Owner (the break-glass account) and standing SQL
   admin group membership for the owner - a documented exception (see
   {{control:AC-6}}).
-- ☐ Evidence of ETSU's MFA requirement (owner action).
+- ETSU's MFA prompt is evidenced (2026-10-14, `compliance/evidence/`); MFA is asked once a day, so later tokens carry no MFA claim (GAP-IA-MFA-SESSION).
 
 ## 3. Quarterly access review
 

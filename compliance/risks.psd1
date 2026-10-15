@@ -50,9 +50,9 @@
             Asset = 'Matter data under hold; closed matters'
             Threat = 'Data under a legal hold is deleted (spoliation), or a closed matter''s data is kept after the contract requires its certified destruction.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirement: Azure Blob legal holds and time-based retention per matter, disposition only by reviewed PR with a destruction certificate.'
+            Measures = 'No client data is loaded yet. Retention standard approved (2026-10-15): legal holds nobody can override (Azure Blob legal holds, stage 07), disposition only by reviewed PR with a destruction certificate.'
             ResidualLikelihood = 1; ResidualImpact = 5
-            Controls = @('SI-12', 'CP-9'); Gaps = @('GAP-SI-RETENTION-STD')
+            Controls = @('SI-12', 'CP-9'); Gaps = @()
         }
         @{
             Id = 'R-04'; Source = 'Error'; Title = 'Privileged or protected data produced by mistake'
@@ -77,9 +77,9 @@
             Asset = 'All client data'
             Threat = 'An incident is mishandled: the covered entity (HIPAA business associate agreement), the school (FERPA), clients and regulators are told late or not at all.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'Incident response plan with eDiscovery playbooks and notification duties approved and exercised (tabletop 2026-10-15). No client data is loaded until the privacy documents exist (C5c) and the contact list is confirmed.'
+            Measures = 'Incident response plan with eDiscovery playbooks and notification duties approved and exercised (tabletop 2026-10-15); privacy policy, processing register and FERPA procedure approved; contact list confirmed current (2026-10-15).'
             ResidualLikelihood = 1; ResidualImpact = 5
-            Controls = @('IR-4', 'IR-6', 'PT-2'); Gaps = @('GAP-IR-NOTIFY', 'GAP-PT-PRIVACY')
+            Controls = @('IR-4', 'IR-6', 'PT-2'); Gaps = @()
         }
         @{
             Id = 'R-07'; Source = 'Environmental'; Title = 'Client data stored outside the United States'

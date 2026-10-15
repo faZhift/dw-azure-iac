@@ -18,4 +18,5 @@ virtual machines exist.
 
 Microsoft's own attestations (ISO/IEC 27001, 27017, 27018, 27701, SOC 2 Type
 II, PCI DSS, HIPAA BAA) are available on the Microsoft Service Trust Portal.
-☐ Collect and review annually (phase C5).
+They are reviewed every year and the review is recorded in
+{{link:REG-SUPPLIERS}} (first record 2026-10-15; GAP-SA-SUPPLIER-REVIEW).

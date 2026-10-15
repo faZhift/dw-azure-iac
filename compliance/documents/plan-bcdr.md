@@ -34,8 +34,10 @@
 ## 4. Testing
 
 Full drill 2026-09-27/28, all paths passed (see the runbook's drill history).
-☐ Drill after every significant change to the data layer, and at least
-annually (owner decides when; no fixed schedule).
+A drill runs after every significant change to the data layer, and at
+least once a year (an objective in {{link:ISMS-SCOPE}}); the owner picks the
+date. The next is due by 2027-09-28 - and before client data is loaded in
+stage 07, whose data layer is a significant change.
 
 ## 5. Related controls
 
