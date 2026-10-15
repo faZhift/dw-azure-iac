@@ -32,7 +32,7 @@
             Asset = 'Matter data (review platform, stage 07)'
             Threat = 'A permission mistake, shared storage or a query without a matter filter lets reviewers of one matter see another matter''s documents - a breach of protective orders and client contracts.'
             Likelihood = 3; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirement: per-matter storage and access groups, deny by default, every access logged and reviewed.'
+            Measures = 'No client data is loaded yet. Stage 07 design requirements: per-matter storage and access groups, deny by default, every access logged and reviewed; intake verified against the client''s manifest, held in quarantine until verified (tabletop 2026-10-15, F5).'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('AC-3', 'AC-6'); Gaps = @()
         }
@@ -68,7 +68,7 @@
             Asset = 'Matter data'
             Threat = 'A reviewer copies or leaks documents, or browses matters they don''t work on.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Requirements before it is: per-matter access, removed at matter close; screening and role training; download and export alerts.'
+            Measures = 'No client data is loaded yet. Requirements before it is: conflicts check before assignment, ethical walls; per-matter access, removed at matter close; downloads off by default, export granted per matter (tabletop 2026-10-15, F6 and F8); screening and role training.'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('AC-2', 'AC-6', 'PS-3', 'AT-2'); Gaps = @('GAP-PS-SCREENING', 'GAP-AT-TRAINING')
         }
@@ -77,9 +77,9 @@
             Asset = 'All client data'
             Threat = 'An incident is mishandled: the covered entity (HIPAA business associate agreement), the school (FERPA), clients and regulators are told late or not at all.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded until the incident response plan and notification duties are written and exercised (phase C5b) and the privacy documents exist (C5c).'
+            Measures = 'Incident response plan with eDiscovery playbooks and notification duties approved and exercised (tabletop 2026-10-15). No client data is loaded until the privacy documents exist (C5c) and the contact list is confirmed.'
             ResidualLikelihood = 1; ResidualImpact = 5
-            Controls = @('IR-4', 'IR-6', 'PT-2'); Gaps = @('GAP-IR-PLAN', 'GAP-IR-NOTIFY', 'GAP-PT-PRIVACY')
+            Controls = @('IR-4', 'IR-6', 'PT-2'); Gaps = @('GAP-IR-NOTIFY', 'GAP-PT-PRIVACY')
         }
         @{
             Id = 'R-07'; Source = 'Environmental'; Title = 'Client data stored outside the United States'

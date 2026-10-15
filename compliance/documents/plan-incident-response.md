@@ -36,6 +36,11 @@ evidence must be preserved defensibly, and privilege must be protected.
 - Contacts for clients, ETSU's information security office, Microsoft
   support and law enforcement are kept in the owner's records - **never in
   this repository** (no personal contact data in code).
+- **Each matter's notification terms are recorded at intake** - protective
+  order, client agreement, business associate agreement - with their
+  deadlines, so the shortest one is known on day one (tabletop finding F7).
+- **Conflicts check before anyone is assigned to a matter**; a reviewer with
+  a conflict is walled off from that client's matters (F8).
 - Annual tabletop exercise (section 5).
 
 ### 2.2 Detection and analysis
@@ -65,7 +70,7 @@ afterwards (the nightly drift run will flag it until then).
 |---|---|
 | **A. Owner account compromised** | Sign out all sessions and reset the password through ETSU; re-register MFA; review the Activity Log and role assignments since the suspected start; pause the pipeline; rotate Library secrets; ask ETSU's security office to investigate the tenant side |
 | **B. Pipeline or identity compromised** | Disable the pipeline in Azure DevOps; disable the pipeline identities' federated credentials (tier 0, break-glass if needed); compare the latest plans and applies against approved PRs |
-| **C. Client data exposed** (cross-matter access, misdirected production, external breach) | Revoke links and access for the affected matters; preserve the access logs (section 4); identify exactly which documents, matters, clients and data types were exposed - this drives notification (section 3) |
+| **C. Client data exposed** (cross-matter access, misdirected production, external breach) | **First:** preserve the access logs (section 4), open the incident record, tell whoever reported it to stop and keep it confidential, and take their written account (F2). Then revoke links and access for the affected matters; identify exactly which documents, matters, clients and data types were exposed - this drives notification (section 3). Copies outside the platform: log which files (hashes), then obtain a **signed destruction certification** (F4). A person exposed who has a conflict with the data's owner is removed from both matters at once and walled off; the owner's counsel is told (F8) |
 | **D. Privileged document produced** | Notify client counsel at once so they can send a clawback notice (Federal Rule of Civil Procedure 26(b)(5)(B)) and rely on Federal Rule of Evidence 502(b) or a 502(d) order; record when it was found and what was done - promptness matters to the court |
 | **E. Ransomware or destructive attack** | Contain access (firewalls are already deny-by-default; remove the attacker's roles); preserve evidence before restoring; rebuild from code and restore data from backups and state versions ({{link:PLAN-BCDR}}); report to the FBI; no ransom decision without counsel and law enforcement |
 | **F. Chain of custody broken** | Stop processing of the affected matter; preserve logs and hashes; document the gap precisely for client counsel, who decides what to tell the court |
@@ -114,10 +119,21 @@ and client contracts are often shorter than the law.
 | Tenant identity (ETSU accounts) | ETSU information security office | Promptly | ETSU policy |
 | Platform issue | Microsoft support | When Microsoft action is needed | Microsoft terms |
 
+**Rules (tabletop 2026-10-15):**
+
+1. **Notify on time, supplement later.** Never wait for the full scope: send
+   a preliminary notice within the shortest deadline that applies, then
+   update it as facts are confirmed (F1).
+2. **Each client hears only about its own data.** A notice to one client
+   never describes another client's documents, matters or people - that
+   would be a second disclosure (F3).
+3. **Notices go to the client's counsel.** Requests to a court or opposing
+   party (an extension, a clawback) are made by the client's counsel, not
+   by us.
+
 A notice states, as far as known: what happened and when, when it was
 discovered, what data and which individuals or matters are affected, what
-has been done, and a contact. If facts are still incomplete, notify on time
-and supplement.
+has been done, and a contact.
 
 ## 4. Evidence handling
 
@@ -140,4 +156,6 @@ A tabletop exercise every year, and after a major change to the business
 or platform: a realistic scenario walked through step by step, recorded as
 a pull request under `compliance/incidents/` (marked as an exercise), with
 the gaps it finds turned into PRs or catalog gaps. First exercise:
-2026-10-15.
+2026-10-15, "Wrong matter" (`compliance/incidents/2026-10-15-tabletop-wrong-matter.md`):
+eight findings, four fixed in this plan and four made stage 07 requirements.
+Next: by 2027-10-15 (suggested scenario: ransomware, risk R-26).
