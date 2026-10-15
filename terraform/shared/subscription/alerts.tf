@@ -221,17 +221,17 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
 #
 # Its own (system-assigned) identity runs the query - Resource Graph
 # answers only what that identity may read. Its Reader role on the
-# subscription is tier 0 (terraform/shared/identity), granted by the next
-# PR, which also switches the rule on; until then it's created disabled.
-# Not a user-assigned identity: the pipeline's deployer role may not
-# create managed identities (stage 08d).
+# subscription is tier 0 (terraform/shared/identity, 2026-10-15). Not a
+# user-assigned identity: the pipeline's deployer role may not create
+# managed identities (stage 08d). Created switched off (2026-10-14) and
+# switched on with its Reader role, once the query returned no rows.
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "policy_noncompliant" {
   name                = "alert-iaclab-policy-noncompliant"
   resource_group_name = azurerm_resource_group.alerts.name
   location            = azurerm_resource_group.alerts.location
   description         = "A resource is non-compliant (and not exempt) with an iaclab Azure Policy assignment or Defender for Cloud's ASC Default: something got worse. Each row names the resource, assignment and policy. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
   severity            = 3
-  enabled             = false # switched on with its Reader role (tier 0), next PR
+  enabled             = true
   tags                = azurerm_resource_group.alerts.tags
 
   # A log search alert needs a workspace scope; arg("") reads Resource Graph.
@@ -239,7 +239,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "policy_noncompliant" 
   evaluation_frequency              = "PT1H"
   window_duration                   = "PT1H"
   mute_actions_after_alert_duration = "P1D"
-  skip_query_validation             = true # created before its Reader role exists (tier 0 applies later)
+  skip_query_validation             = true # tier 0 (its Reader role) applies after this root in every run
 
   identity {
     type = "SystemAssigned"
