@@ -5,23 +5,20 @@
         @{
             Id             = 'IR-4'
             Title          = 'Incident handling'
-            Status         = 'Planned'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Outage handling is documented (break-glass and DR runbooks); security incident handling is a wireframe.'
-            Evidence       = @('doc:PLAN-IR', 'doc:REF-BREAK-GLASS')
-            Gaps           = @(
-                @{ Id = 'GAP-IR-PLAN'; Description = 'No security incident response plan or tested procedure.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'SOC2', 'PCI-DSS', 'HIPAA', 'NIST-800-53', 'NIST-800-171', 'NIST-CSF', 'FERPA'); Remediation = 'Phase C5: plan with detection, containment, eradication, recovery, evidence handling and lessons learned; an annual tabletop exercise recorded as a PR.' }
-            )
+            Implementation = 'The incident response plan (PLAN-IR, approved 2026-10-15) defines severities, detection from the platform''s own alerts, seven containment playbooks for an eDiscovery provider (account takeover, pipeline compromise, client data exposure, privileged production, ransomware, broken chain of custody, malware in collected data), breach determination, recovery through PLAN-BCDR, forensic evidence handling with SHA-256 into write-once storage, and lessons learned by PR. Tested by the first annual tabletop exercise (2026-10-15, "Wrong matter"): eight findings, four fixed in the plan the same day, four made stage 07 requirements.'
+            Evidence       = @('doc:PLAN-IR', 'repo:compliance/incidents/2026-10-15-tabletop-wrong-matter.md', 'doc:REF-BREAK-GLASS', 'doc:PLAN-BCDR')
         }
         @{
             Id             = 'IR-6'
             Title          = 'Incident reporting'
-            Status         = 'Planned'
+            Status         = 'Partially implemented'
             Responsibility = 'Customer'
-            Implementation = 'Breach-notification duties (HIPAA 60 days to individuals and HHS; card brands and acquirer for PCI; FERPA disclosure records; ETSU''s incident process) are listed in the incident response wireframe.'
-            Evidence       = @('doc:PLAN-IR')
+            Implementation = 'PLAN-IR section 3 sets who is told and by when for each kind of client data: the covered entity within 60 days at most as a HIPAA business associate (45 CFR 164.410), the school for FERPA records, the data owner under state laws, the client for card numbers (PCI DSS 12.10), counsel under protective orders, client agreements, the FBI for crime, ETSU and Microsoft for their parts. Rules from the 2026-10-15 tabletop: notify on time and supplement later; each client hears only about its own data; requests to courts go through client counsel. Each matter''s notification terms are recorded at intake.'
+            Evidence       = @('doc:PLAN-IR', 'repo:compliance/incidents/2026-10-15-tabletop-wrong-matter.md')
             Gaps           = @(
-                @{ Id = 'GAP-IR-NOTIFY'; Description = 'Notification contacts and timelines not yet defined.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('HIPAA', 'PCI-DSS', 'FERPA', 'ISO27001', 'NIST-800-171'); Remediation = 'Phase C5.' }
+                @{ Id = 'GAP-IR-NOTIFY'; Description = 'Notification duties and timelines are defined (2026-10-15); the contact list they rely on - ETSU''s information security office, Microsoft support, the FBI''s IC3 and, for a real company, each client''s designated contact and breach counsel - is kept by the owner outside the repository and has not yet been confirmed current.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('HIPAA', 'PCI-DSS', 'FERPA', 'ISO27001', 'NIST-800-171'); Remediation = 'Owner confirms the contact list exists and is current (recorded in the next management review); client contacts are captured in the stage 07 matter register at intake.' }
             )
         }
         @{

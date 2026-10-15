@@ -62,12 +62,13 @@ function RiskRegister {
     if (-not $list.Count) { return '_No risks recorded._' }
     $bands = $list | Group-Object { Get-RiskBand ($_.ResidualLikelihood * $_.ResidualImpact) } -AsHashTable
     $n = { param($b) if ($bands -and $bands.ContainsKey($b)) { @($bands[$b]).Count } else { 0 } }
-    $t = "Assessed **$($rr.Assessed)**: $($list.Count) risks. Residual: **$(& $n 'Treat')** outside the appetite, **$(& $n 'Exception')** recorded exceptions (7-14), **$(& $n 'Accept')** accepted (1-6).`n`n" +
-        "| Risk | Asset | Threat | Inherent | Treatment | Measures today | Residual | Appetite | Controls | Gaps |`n|---|---|---|---|---|---|---|---|---|---|`n"
+    $src = ($list | Group-Object Source | Sort-Object Count -Descending | ForEach-Object { "$($_.Count) $($_.Name.ToLower())" }) -join ', '
+    $t = "Assessed **$($rr.Assessed)**: $($list.Count) risks ($src). Residual: **$(& $n 'Treat')** outside the appetite, **$(& $n 'Exception')** recorded exceptions (7-14), **$(& $n 'Accept')** accepted (1-6).`n`n" +
+        "| Risk | Source | Asset | Threat | Inherent | Treatment | Measures today | Residual | Appetite | Controls | Gaps |`n|---|---|---|---|---|---|---|---|---|---|---|`n"
     foreach ($r in $list) {
         $res = $r.ResidualLikelihood * $r.ResidualImpact
         $g = if ($r.ContainsKey('Gaps')) { @($r.Gaps) -join ', ' } else { '' }
-        $t += "| **$($r.Id)** $(Cell $r.Title) | $(Cell $r.Asset) | $(Cell $r.Threat) | $($r.Likelihood) x $($r.Impact) = $($r.Likelihood * $r.Impact) | $($r.Treatment) | $(Cell $r.Measures) | $($r.ResidualLikelihood) x $($r.ResidualImpact) = **$res** | $(Get-RiskBand $res) | $((@($r.Controls) | ForEach-Object { CtlLink $_ }) -join ', ') | $g |`n"
+        $t += "| **$($r.Id)** $(Cell $r.Title) | $($r.Source) | $(Cell $r.Asset) | $(Cell $r.Threat) | $($r.Likelihood) x $($r.Impact) = $($r.Likelihood * $r.Impact) | $($r.Treatment) | $(Cell $r.Measures) | $($r.ResidualLikelihood) x $($r.ResidualImpact) = **$res** | $(Get-RiskBand $res) | $((@($r.Controls) | ForEach-Object { CtlLink $_ }) -join ', ') | $g |`n"
     }
     $t
 }
