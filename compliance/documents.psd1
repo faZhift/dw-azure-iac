@@ -13,6 +13,9 @@
 #             rebuilt on every change (Every merge)
 @{
     Documents = @(
+        # ---- Read first ----------------------------------------------------
+        @{ Id = 'STMT-REAL-SIMULATED'; Type = 'Statement'; Title = 'What is real and what is simulated';             Source = 'statement-real-and-simulated.md'; Owner = 'System owner'; Review = 'Annual' }
+
         # ---- ISMS core -----------------------------------------------------
         @{ Id = 'ISMS-SCOPE';        Type = 'Statement';   Title = 'ISMS scope, context and interested parties';     Source = 'isms-scope.md';               Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'POL-ISP';           Type = 'Policy';      Title = 'Information security policy';                    Source = 'policy-information-security.md'; Owner = 'System owner'; Review = 'Annual' }
@@ -38,9 +41,12 @@
         @{ Id = 'PLAN-CONFIG';       Type = 'Plan';        Title = 'Configuration management plan';                  Source = 'plan-configuration-management.md'; Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'PROC-VULN';         Type = 'Procedure';   Title = 'Vulnerability and patch management procedure';   Source = 'procedure-vulnerability.md';  Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'PLAN-IR';           Type = 'Plan';        Title = 'Incident response and breach notification plan'; Source = 'plan-incident-response.md';   Owner = 'System owner'; Review = 'Annual' }
+        @{ Id = 'REC-BIA';           Type = 'Record';      Title = 'Business impact analysis';                       Source = 'business-impact-analysis.md'; Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'PLAN-BCDR';         Type = 'Plan';        Title = 'Business continuity and disaster recovery plan'; Source = 'plan-bcdr.md';                Owner = 'System owner'; Review = 'Annual' }
 
         # ---- Descriptions and statements ----------------------------------
+        @{ Id = 'ORG-ROLES';         Type = 'Description'; Title = 'Organization, roles and separation of duties';   Source = 'organization-roles.md';       Owner = 'System owner'; Review = 'Annual' }
+        @{ Id = 'SYS-DATA-FLOW';     Type = 'Description'; Title = 'Client data flow and trust boundaries';          Source = 'data-flow.md';                Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'SYS-DESCRIPTION';   Type = 'Description'; Title = 'System description, boundary and architecture';  Source = 'system-description.md';       Owner = 'System owner'; Review = 'Every merge' }
         @{ Id = 'STMT-SHARED-RESP';  Type = 'Statement';   Title = 'Cloud shared-responsibility statement';          Source = 'shared-responsibility.md';    Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'STMT-PHYSICAL';     Type = 'Statement';   Title = 'Physical and environmental security (inherited)'; Source = 'physical-security.md';       Owner = 'System owner'; Review = 'Annual' }

@@ -11,6 +11,14 @@
             Evidence       = @('doc:PLAN-BCDR', 'doc:REF-DR-RUNBOOK', 'doc:REF-BREAK-GLASS')
         }
         @{
+            Id             = 'CP-2(8)'
+            Title          = 'Contingency plan | Identify critical assets'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'The business impact analysis lists the critical assets behind each Tier 1 process - identity, the pipeline and its pools, Terraform state, the production database, the key vaults, matter storage, the log workspaces and evidence storage - with their protection and recovery path (REC-BIA, section 5); the contingency plan recovers them in the analysiss order.'
+            Evidence       = @('doc:REC-BIA', 'doc:PLAN-BCDR')
+        }
+        @{
             Id             = 'CP-4'
             Title          = 'Contingency plan testing'
             Status         = 'Implemented'

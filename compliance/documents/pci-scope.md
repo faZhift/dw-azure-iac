@@ -34,7 +34,8 @@ inside client collections - a spreadsheet, an email, a scanned receipt.
 
 ## 4. To complete with stage 07
 
-- The CDE data-flow diagram for the built platform, and segmentation
-  testing that proves non-cardholder matters can't reach cardholder ones.
+- The data-flow diagram, designed in {{link:SYS-DATA-FLOW}}, brought up to
+  the built platform, and segmentation testing that proves non-cardholder
+  matters can't reach cardholder ones (GAP-PL-DATAFLOW-ASBUILT).
 - External vulnerability scans and penetration testing (GAP-RA-ASV,
   GAP-RA-PENTEST, budget - {{link:REG-RISK-ACCEPT}}).

@@ -9,6 +9,11 @@
 | HashiCorp | Terraform binary and provider registry | None (code only) | Pinned versions and checksums | On upgrade |
 | Microsoft (winget) / package sources | Tool installation on the agent | None | Package signatures | On upgrade |
 
+The company's simulated suppliers - staffing agencies for contract
+reviewers, a secure courier and forensic tool vendors - are described with
+their criticality in {{link:REC-BIA}}; they are not reviewed here because
+they do not exist ({{link:STMT-REAL-SIMULATED}}).
+
 ## Annual review
 
 Each year, for each supplier that can reach client data: confirm the

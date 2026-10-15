@@ -34,7 +34,7 @@
             Likelihood = 3; Impact = 5; Treatment = 'Avoid'
             Measures = 'No client data is loaded yet. Stage 07 design requirements: per-matter storage and access groups, deny by default, every access logged and reviewed; intake verified against the client''s manifest, held in quarantine until verified (tabletop 2026-10-15, F5).'
             ResidualLikelihood = 1; ResidualImpact = 5
-            Controls = @('AC-3', 'AC-6'); Gaps = @()
+            Controls = @('AC-3', 'AC-6', 'PL-8'); Gaps = @()
         }
         @{
             Id = 'R-02'; Source = 'Error'; Title = 'Evidence integrity cannot be proven (chain of custody)'
@@ -97,7 +97,7 @@
             Likelihood = 2; Impact = 4; Treatment = 'Modify'
             Measures = 'State replicated to three regions and a pipeline pool per region; production restorable in Canada Central behind a DNS alias, with drills by PR; every storage account geo-redundant.'
             ResidualLikelihood = 2; ResidualImpact = 2
-            Controls = @('CP-2', 'CP-4', 'CP-6', 'CP-7', 'CP-10'); Gaps = @()
+            Controls = @('CP-2', 'CP-4', 'CP-6', 'CP-7', 'CP-10', 'CP-2(8)', 'RA-9'); Gaps = @()
         }
 
         # ---- The platform ---------------------------------------------------

@@ -9,6 +9,10 @@
 | Recovery time objective (RTO: how long until service is back) | 2 hours (approved by the system owner, 2026-09-28) | Geo-restore about 48 minutes (builds 57 and 69) plus approvals |
 | Recovery point objective (RPO: how much data can be lost) | 1 hour (approved by the system owner, 2026-09-28) | Geo-backups lag up to about 1 hour (Microsoft) |
 
+The targets come from the {{link:REC-BIA}}: they fit inside the shortest
+maximum tolerable downtime of any Tier 1 process (12 hours, a production
+due on a court deadline), and the analysis sets the recovery order.
+
 ## 2. Strategy
 
 - **Primary** West US; **pre-staged recovery site** in Canada Central (no
@@ -42,6 +46,8 @@ stage 07, whose data layer is a significant change.
 ## 5. Related controls
 
 {{control:CP-2}}
+
+{{control:CP-2(8)}}
 
 {{control:CP-4}}
 

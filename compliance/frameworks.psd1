@@ -20,7 +20,7 @@
             Source    = 'https://www.iso.org/standard/27001'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = 'ISO/IEC 27001 2022'
-            Documents = @('GEN-POLICY', 'ISMS-SCOPE', 'POL-ISP', 'RISK-METHOD', 'RISK-REGISTER', 'GEN-SOA', 'GEN-INVENTORY', 'SYS-DESCRIPTION', 'POL-ACCESS', 'PROC-CHANGE', 'PLAN-CONFIG', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'PLAN-BCDR', 'STD-CRYPTO', 'POL-DATA', 'STD-SECDEV', 'REG-SUPPLIERS', 'POL-HR', 'POL-AUP', 'STMT-PHYSICAL', 'PROG-AUDIT', 'REC-MGMT-REVIEW', 'REG-RISK-ACCEPT', 'GEN-POAM', 'GEN-CHANGELOG', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'ISMS-SCOPE', 'POL-ISP', 'ORG-ROLES', 'RISK-METHOD', 'RISK-REGISTER', 'GEN-SOA', 'GEN-INVENTORY', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'POL-ACCESS', 'PROC-CHANGE', 'PLAN-CONFIG', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'STD-CRYPTO', 'POL-DATA', 'STD-SECDEV', 'REG-SUPPLIERS', 'POL-HR', 'POL-AUP', 'STMT-PHYSICAL', 'PROG-AUDIT', 'REC-MGMT-REVIEW', 'REG-RISK-ACCEPT', 'GEN-POAM', 'GEN-CHANGELOG', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'ISO27017'
@@ -30,7 +30,7 @@
             Source    = 'https://www.iso.org/standard/43757.html'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = 'ISO/IEC 27017 2015'
-            Documents = @('GEN-POLICY', 'GEN-27017-MATRIX', 'ISMS-SCOPE', 'STMT-SHARED-RESP', 'SYS-DESCRIPTION', 'GEN-SOA', 'REG-SUPPLIERS', 'PROC-CHANGE', 'STD-LOGGING', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-27017-MATRIX', 'ISMS-SCOPE', 'ORG-ROLES', 'STMT-SHARED-RESP', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-SOA', 'REG-SUPPLIERS', 'PROC-CHANGE', 'STD-LOGGING', 'GEN-EVIDENCE', 'REC-BIA')
         }
         @{
             Id        = 'ISO27018'
@@ -40,7 +40,7 @@
             Source    = 'https://www.iso.org/standard/27018'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = $null
-            Documents = @('ISMS-SCOPE', 'POL-DATA', 'POL-PRIVACY', 'REG-SUPPLIERS', 'PLAN-IR', 'STD-RETENTION', 'GEN-SOA', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'ISMS-SCOPE', 'POL-DATA', 'SYS-DATA-FLOW', 'POL-PRIVACY', 'REG-SUPPLIERS', 'PLAN-IR', 'STD-RETENTION', 'GEN-SOA', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'ISO27701'
@@ -50,7 +50,7 @@
             Source    = 'https://www.iso.org/standard/71670.html'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = $null
-            Documents = @('GEN-27701-MATRIX', 'ISMS-SCOPE', 'POL-PRIVACY', 'POL-DATA', 'REG-PROCESSING', 'STD-RETENTION', 'PLAN-IR', 'REG-SUPPLIERS', 'GEN-SOA', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-27701-MATRIX', 'ISMS-SCOPE', 'POL-PRIVACY', 'POL-DATA', 'SYS-DATA-FLOW', 'REG-PROCESSING', 'STD-RETENTION', 'PLAN-IR', 'REG-SUPPLIERS', 'GEN-SOA', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'CIS-AZURE'
@@ -60,7 +60,7 @@
             Source    = 'https://www.cisecurity.org/benchmark/azure'
             License   = 'CC BY-NC-SA 4.0 (non-commercial use): recommendation titles attributed to the Center for Internet Security'
             Policy    = 'CIS Microsoft Azure Foundations Benchmark v2.0.0'
-            Documents = @('GEN-POLICY', 'GEN-CIS', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'PLAN-CONFIG', 'STD-LOGGING', 'REG-RISK-ACCEPT', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-CIS', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-INVENTORY', 'PLAN-CONFIG', 'STD-LOGGING', 'REG-RISK-ACCEPT', 'GEN-POAM', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'NIST-CSF'
@@ -70,7 +70,7 @@
             Source    = 'https://www.nist.gov/cyberframework'
             License   = 'Public domain'
             Policy    = 'NIST CSF v2.0'
-            Documents = @('GEN-POLICY', 'GEN-CSF-PROFILE', 'POL-ISP', 'RISK-METHOD', 'RISK-REGISTER', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'PLAN-IR', 'PLAN-BCDR', 'REG-SUPPLIERS', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-CSF-PROFILE', 'POL-ISP', 'ORG-ROLES', 'RISK-METHOD', 'RISK-REGISTER', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-INVENTORY', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'REG-SUPPLIERS', 'GEN-POAM', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'NIST-800-53'
@@ -80,7 +80,7 @@
             Source    = 'https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final'
             License   = 'Public domain'
             Policy    = 'NIST SP 800-53 Rev. 5'
-            Documents = @('GEN-POLICY', 'GEN-SSP', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'RISK-METHOD', 'RISK-REGISTER', 'PLAN-CONFIG', 'PLAN-IR', 'PLAN-BCDR', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-SSP', 'ORG-ROLES', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-INVENTORY', 'RISK-METHOD', 'RISK-REGISTER', 'PLAN-CONFIG', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'GEN-POAM', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'NIST-800-171'
@@ -90,7 +90,7 @@
             Source    = 'https://csrc.nist.gov/pubs/sp/800/171/r3/final'
             License   = 'Public domain'
             Policy    = 'NIST 800-171 R3'
-            Documents = @('GEN-POLICY', 'GEN-800-171-MATRIX', 'GEN-SSP', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'POL-DATA', 'PLAN-IR', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-800-171-MATRIX', 'GEN-SSP', 'ORG-ROLES', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-INVENTORY', 'POL-DATA', 'PLAN-IR', 'GEN-POAM', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'SOC2'
@@ -100,7 +100,7 @@
             Source    = 'https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services'
             License   = 'Licensed text: criteria IDs only, own wording'
             Policy    = 'SOC 2 Type 2'
-            Documents = @('GEN-POLICY', 'SOC2-SYSTEM-DESCRIPTION', 'GEN-SOC2-MATRIX', 'POL-ISP', 'RISK-REGISTER', 'PROC-CHANGE', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'PLAN-BCDR', 'REG-SUPPLIERS', 'REG-RISK-ACCEPT', 'GEN-CHANGELOG', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'SOC2-SYSTEM-DESCRIPTION', 'GEN-SOC2-MATRIX', 'POL-ISP', 'ORG-ROLES', 'RISK-REGISTER', 'PROC-CHANGE', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'REG-SUPPLIERS', 'REG-RISK-ACCEPT', 'GEN-CHANGELOG', 'GEN-EVIDENCE', 'SYS-DATA-FLOW')
         }
         @{
             Id        = 'PCI-DSS'
@@ -110,7 +110,7 @@
             Source    = 'https://www.pcisecuritystandards.org/document_library/'
             License   = 'Licensed text: requirement IDs only, own wording'
             Policy    = 'PCI DSS v4.0.1'
-            Documents = @('GEN-POLICY', 'PCI-SCOPE', 'GEN-PCI-MATRIX', 'SYS-DESCRIPTION', 'POL-ISP', 'POL-ACCESS', 'STD-CRYPTO', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'STD-SECDEV', 'PROC-CHANGE', 'REG-SUPPLIERS', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'PCI-SCOPE', 'GEN-PCI-MATRIX', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'POL-ISP', 'ORG-ROLES', 'POL-ACCESS', 'STD-CRYPTO', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'REC-BIA', 'STD-SECDEV', 'PROC-CHANGE', 'REG-SUPPLIERS', 'GEN-POAM', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'HIPAA'
@@ -120,7 +120,7 @@
             Source    = 'https://www.hhs.gov/hipaa/for-professionals/security/index.html'
             License   = 'Public domain'
             Policy    = 'HITRUST/HIPAA'
-            Documents = @('GEN-POLICY', 'HIPAA-RISK-ANALYSIS', 'GEN-HIPAA-MATRIX', 'REG-BAA', 'POL-ISP', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'PLAN-BCDR', 'STD-CRYPTO', 'POL-HR', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'HIPAA-RISK-ANALYSIS', 'GEN-HIPAA-MATRIX', 'REG-BAA', 'POL-ISP', 'ORG-ROLES', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'STD-CRYPTO', 'POL-HR', 'GEN-POAM', 'GEN-EVIDENCE', 'SYS-DATA-FLOW')
         }
         @{
             Id        = 'FERPA'
@@ -130,7 +130,7 @@
             Source    = 'https://studentprivacy.ed.gov/'
             License   = 'Public domain'
             Policy    = $null
-            Documents = @('GEN-FERPA-MATRIX', 'FERPA-HANDLING', 'POL-DATA', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'STD-RETENTION', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-FERPA-MATRIX', 'FERPA-HANDLING', 'POL-DATA', 'SYS-DATA-FLOW', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'STD-RETENTION', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'MCSB'
@@ -140,7 +140,7 @@
             Source    = 'https://learn.microsoft.com/security/benchmark/azure/'
             License   = 'Microsoft documentation'
             Policy    = 'Microsoft cloud security benchmark v2'
-            Documents = @('GEN-POLICY', 'GEN-MCSB-MATRIX', 'SYS-DESCRIPTION', 'GEN-INVENTORY', 'STD-LOGGING', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-MCSB-MATRIX', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-INVENTORY', 'STD-LOGGING', 'GEN-POAM', 'GEN-EVIDENCE')
         }
     )
 }

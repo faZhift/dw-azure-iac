@@ -159,7 +159,7 @@ function Gen-Ssp {
     }
     $n53 = @($data.Catalogs['NIST-800-53'].controls).Count
     $md = "System security plan for the system described in $(DocLink 'SYS-DESCRIPTION'). One section per NIST SP 800-53 Rev. 5 control this environment has assessed (**$(@($data.Controls).Count) of the $n53** active controls and enhancements). Each lists the ISO/IEC 27001, NIST CSF 2.0 and NIST SP 800-171 Rev. 3 controls it helps meet, from NIST's official crosswalks.`n"
-    $sorted = $data.Controls | Sort-Object { $_.Id -replace '-(\d)$', '-0$1' }
+    $sorted = $data.Controls | Sort-Object { [regex]::Replace($_.Id, '\d+', { param($m) $m.Value.PadLeft(3, '0') }) }
     foreach ($c in $sorted) {
         $md += "`n<h2 id=`"$($c.Id.ToLower())`">$($c.Id) - $($c.Title)</h2>`n`n"
         $md += "| | |`n|---|---|`n| Status | $($c.Status) |`n| Responsibility | $($c.Responsibility) |`n"
@@ -235,7 +235,7 @@ function Gen-Cis {
 # ---- Authored documents: expand tokens ---------------------------------------
 function Expand-Tokens([string] $md) {
     $md = [regex]::Replace($md, '\{\{link:([A-Za-z0-9.\-]+)\}\}', { param($m) DocLink $m.Groups[1].Value })
-    $md = [regex]::Replace($md, '\{\{control:([A-Za-z0-9.\-]+)\}\}', { param($m) ControlBlock $ctlById[$m.Groups[1].Value] })
+    $md = [regex]::Replace($md, '\{\{control:([A-Za-z0-9.\-()]+)\}\}', { param($m) ControlBlock $ctlById[$m.Groups[1].Value] })
     $md = $md.Replace('{{gaps-table}}', (GapsTable $gaps))
     if ($md.Contains('{{risk-register}}')) { $md = $md.Replace('{{risk-register}}', (RiskRegister)) }
     $md.Replace('{{accepted-risks}}', (GapsTable ($gaps | Where-Object { $_.Blocker -in 'Budget', 'Organizational' } | Sort-Object Blocker, Id)))

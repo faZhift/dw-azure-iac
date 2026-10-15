@@ -13,7 +13,8 @@ One person writes, approves and applies every change. **Compensating
 controls:** mandatory PRs with automated dry runs; recorded approvals for
 every production apply; immutable git and pipeline history; nightly drift
 detection, which flags any change made outside the pipeline (phase C4). **Would do:** a second person as required reviewer and
-production approver.
+production approver. The company's designed separation of duties is in
+{{link:ORG-ROLES}}.
 
 ## 2. Tenant administrators' root access (exception)
 

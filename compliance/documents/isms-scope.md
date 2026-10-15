@@ -47,7 +47,11 @@ clients' own systems before collection.
 
 - **Clients' security questionnaires** expect ISO/IEC 27001 and SOC 2 Type 2,
   which is why the program is built to those standards.
-- A single-operator company with contract reviewers, fully defined as code.
+- A complete eDiscovery provider on paper - client services, forensics,
+  processing, hosting and review, managed review, support, platform
+  engineering, security, legal, finance and sales ({{link:ORG-ROLES}}) - run
+  in this lab by one person who holds every role
+  ({{link:STMT-REAL-SIMULATED}}).
 - **Data residency:** the lab is limited to its subscription's allowed
   regions, so disaster-recovery copies are in Canada Central. A US-only
   client would need US-only primary and recovery regions
@@ -75,6 +79,10 @@ HIPAA (45 CFR Parts 160 and 164, as a business associate), FERPA (34 CFR
 Part 99), PCI DSS v4.0.1 for "cardholder" matters, state breach-notification
 laws, court orders (protective orders, legal holds), client contracts and
 business associate agreements, and ETSU's policies for use of its tenant.
+
+Industry guidance followed: ISO/IEC 27037 (digital evidence), ISO/IEC 27050
+(electronic discovery), the Electronic Discovery Reference Model (EDRM),
+The Sedona Principles and NIST SP 800-86 ({{link:SYS-DATA-FLOW}}).
 
 ## 6. Objectives (measured)
 
