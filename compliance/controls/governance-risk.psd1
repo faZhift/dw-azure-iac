@@ -18,13 +18,10 @@
         @{
             Id             = 'PL-4'
             Title          = 'Rules of behavior'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'The acceptable use policy (POL-AUP, approved 2026-10-15) sets permitted use of client data (its own matter only), prohibited actions (changes outside break-glass, real client data in the lab, downloads outside authorized exports, unapproved tools including AI assistants, shared credentials, undeclared conflicts), device requirements, prompt incident reporting, monitoring and consequences. Reviewers acknowledge it before access (stage 07).'
+            Implementation = 'The acceptable use policy (POL-AUP, approved 2026-10-15) sets permitted use of client data (its own matter only), prohibited actions (changes outside break-glass, real client data in the lab, downloads outside authorized exports, unapproved tools including AI assistants, shared credentials, undeclared conflicts), device requirements, prompt incident reporting, monitoring and consequences. The owner acknowledged it on 2026-10-15 (recorded in POL-AUP and POL-HR; re-acknowledged every year, next by 2027-10-15); reviewers acknowledge it before access, recorded per person in the stage 07 user register.'
             Evidence       = @('doc:POL-AUP', 'doc:POL-HR')
-            Gaps           = @(
-                @{ Id = 'GAP-PL-AUP'; Description = 'Policy approved 2026-10-15; the owner''s acknowledgement is not yet recorded.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('ISO27001', 'PCI-DSS', 'NIST-800-53', 'NIST-800-171', 'SOC2'); Remediation = 'Record the owner''s acknowledgement in POL-AUP and POL-HR by PR; reviewers acknowledge before access (stage 07 user register).' }
-            )
         }
         @{
             Id             = 'PM-9'

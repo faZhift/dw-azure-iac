@@ -61,5 +61,5 @@ engagement, and notification of the affected client.
 
 | Person | Role | Acknowledged |
 |---|---|---|
-| System owner | All roles | Pending the owner's confirmation |
+| System owner | All roles | 2026-10-15 (owner's written statement, recorded by pull request); next by 2027-10-15 |
 | Contract reviewers | Review (stage 07) | Before any access is granted; recorded per person in the stage 07 user register |
