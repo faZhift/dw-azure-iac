@@ -28,3 +28,6 @@ tfplan
 # Generated compliance site (built locally or in the pipeline; never committed)
 out/
 __pycache__/
+
+# Claude Code: personal, machine-local permissions (never committed)
+.claude/settings.local.json

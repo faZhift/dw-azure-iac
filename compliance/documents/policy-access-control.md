@@ -35,7 +35,12 @@ Every quarter (owner's cadence, 2026-10-07), in a pull request:
    every Azure role assignment on the subscription and everything in it,
    including assignments inherited from above (management groups, the
    tenant root), privileged roles first. People appear by sign-in name
-   without the domain.
+   without the domain. It also lists **Azure DevOps**: the members of each
+   project group and of the organization's Project Collection
+   Administrators, and for each Library variable group whether every
+   pipeline may use it and which checks guard it - Microsoft's Azure DevOps
+   SOC 2 report expects the customer to supervise access to its data there
+   ({{link:REG-SUPPLIERS}}).
 2. The owner confirms each assignment is still needed. Anything not needed
    is removed - in Terraform by PR if Terraform created it, or by asking
    whoever granted it (e.g. ETSU) if it comes from outside.

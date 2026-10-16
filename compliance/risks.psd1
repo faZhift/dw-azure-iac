@@ -142,9 +142,9 @@
             Asset = 'Production secrets (Library, Key Vaults)'
             Threat = 'A pull request changes the pipeline to print the prod secret values its dry run receives.'
             Likelihood = 2; Impact = 4; Treatment = 'Modify'
-            Measures = 'The pipeline file is generated and reviewed in every PR; Azure DevOps masks secret values in logs; every dry-run log is scanned for leaks; no secret is stored in state (write-only values).'
-            ResidualLikelihood = 2; ResidualImpact = 4
-            Controls = @('SC-12', 'IA-5'); Gaps = @('GAP-SC-PR-SECRETS')
+            Measures = 'Since 2026-10-16 dry runs never receive secret values: plans use placeholders (safe because the values are write-only and never in state or the saved plan), the secret variable group is linked only to the production apply stages, and a branch control check on the group admits only runs from main while main''s branch protection is in force - so a pull request that rewrites the pipeline is refused by Azure DevOps itself. Also: Azure DevOps masks secret values in logs and every dry-run log is scanned for leaks.'
+            ResidualLikelihood = 1; ResidualImpact = 4
+            Controls = @('SC-12', 'IA-5'); Gaps = @()
         }
         @{
             Id = 'R-14'; Source = 'Error'; Title = 'Loss or corruption of production data'

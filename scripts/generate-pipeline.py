@@ -305,7 +305,10 @@ def drift_list(dirvar, ind):
 
 def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  ', home=None, secrets=False, groups=()):
     where = where_for(sid, home)
-    groups = list(groups) + ([SECRETS_GROUP] if secrets else [])
+    # secrets=True: the plan gets placeholders, never the variable group
+    # (GAP-SC-PR-SECRETS) - only apply stages, which run on main only,
+    # link vg-iaclab-prod-secrets.
+    groups = list(groups)
     if secrets:
         env = {**(env or {}), **SECRETS_ENV}
     envblock = ''
@@ -322,7 +325,7 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}  jobs:
 {ind}    - job: TerraformPlan
 {ind}      steps:
-{agent_setup(ind + '        ', where)}{(secrets_gather(ind + '        ') + chr(10)) if secrets else ''}{ind}        - pwsh: |
+{agent_setup(ind + '        ', where)}{(secrets_placeholders(ind + '        ') + chr(10)) if secrets else ''}{ind}        - pwsh: |
 {plan_script(dirvar, key, home, ind + '            ')}
 {ind}          name: plan
 {ind}          displayName: "terraform init + plan ({display.lower()})"{envblock}
@@ -503,6 +506,27 @@ def secrets_gather(ind):
 {ind}    Write-Host "$($names.Count) declared secret(s) ready for Terraform: $($names -join ', ')"
 {ind}  displayName: "Gather declared secrets from {SECRETS_GROUP} (R2)"
 ''' + envblock).rstrip('\n')
+
+
+def secrets_placeholders(ind):
+    # Plans never receive secret values (owner, 2026-10-16; closes
+    # GAP-SC-PR-SECRETS). Every declared secret is written with value_wo
+    # from an EPHEMERAL input: it is in neither the state nor the saved
+    # plan, and the apply supplies it again - so a plan needs only the
+    # names, and plans with a placeholder per declared name. A pull
+    # request's dry run therefore has nothing to print, even if it edits
+    # this pipeline: the variable group is linked to apply stages only,
+    # and its Azure DevOps "Branch control" check admits refs/heads/main
+    # only. The apply stage's gather step still fails on a missing value.
+    return f'''{ind}- pwsh: |
+{ind}    $file = Join-Path "$(System.DefaultWorkingDirectory)" "{SECRETS_FILE}"
+{ind}    $names = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name)
+{ind}    $values = [ordered]@{{}}
+{ind}    foreach ($n in $names) {{ $values[$n] = 'placeholder-plans-never-see-secret-values' }}
+{ind}    $json = if ($values.Count) {{ $values | ConvertTo-Json -Compress }} else {{ '{{}}' }}
+{ind}    Write-Host "##vso[task.setvariable variable=prodSecretValues]$json"
+{ind}    Write-Host "$($names.Count) declared secret(s) planned with placeholders; values are supplied only at apply, on main: $($names -join ', ')"
+{ind}  displayName: "Declared secrets: placeholders only (plans never see secret values)"'''
 
 
 def secrets_drift(dirvar, ind):
@@ -1317,13 +1341,12 @@ out += '''
     ${{ else }}:
       condition: and(''' + cnc_first + f''', or(ne({flag('wus')}, 'true'), {PR}, and(eq(dependencies.PlanTest.result, 'Succeeded'), in(dependencies.ApplyTest.result, 'Succeeded', 'Skipped'))))
     variables:
-      - group: ''' + SECRETS_GROUP + '''
       - group: ''' + CONTACTS_GROUP + '''
 ''' + pool_block('    ', 'cnc') + '''
     jobs:
       - job: TerraformPlan
         steps:
-''' + agent_setup('          ', 'cnc') + secrets_gather('          ') + '''
+''' + agent_setup('          ', 'cnc') + secrets_placeholders('          ') + '''
           - pwsh: |
 ''' + plan_script('prodDrDir', 'prod-dr.tfstate', 'cnc', '              ') + '''
             name: plan
