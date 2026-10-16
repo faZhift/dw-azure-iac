@@ -17,4 +17,4 @@ company's **subcontractor** business associate for hosting
 
 | Business associate | Agreement | Status |
 |---|---|---|
-| Microsoft (Azure, Microsoft Entra ID, Azure DevOps) | Microsoft's HIPAA business associate agreement, offered through the Microsoft Products and Services Data Protection Addendum for in-scope services | **Not confirmed for this subscription's offer** (Azure for Students). A production deployment would run under a commercial agreement where the addendum applies; confirming it is a condition before any ePHI is loaded (GAP-SA-SUPPLIER-REVIEW) |
+| Microsoft (Azure, Microsoft Entra ID, Azure DevOps) | Microsoft's HIPAA business associate agreement, offered through the Microsoft Products and Services Data Protection Addendum for in-scope services | **Not available for this subscription** (owner's determination, 2026-10-16): the Azure for Students offer terms name no Data Protection Addendum and limit use to education and non-commercial work. No ePHI may be loaded here; a production deployment runs under a commercial subscription, where the addendum - and with it the agreement - applies by default ({{link:REG-SUPPLIERS}}) |
