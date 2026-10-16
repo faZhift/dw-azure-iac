@@ -429,6 +429,8 @@ stages:
                       # The runners' module is used only by the tier-0 runner roots.
                       if ($f -like 'terraform/modules/agent-pool/*')     { $flags.cicdwus = $true; $flags.cicdcnc = $true; $tier0Code.cicdwus = $true; $tier0Code.cicdcnc = $true }
                       elseif ($f -like 'terraform/modules/*')            { $flags.wus = $true; $flags.cnc = $true }
+                      # The write-once archive's North Central US copy lives in shared/state.
+                      if ($f -like 'terraform/modules/archive/*')        { $flags.state = $true }
                       if ($f -like 'terraform/environments/dev/*')       { $flags.wus = $true }
                       if ($f -like 'terraform/environments/test/*')      { $flags.wus = $true }
                       if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match

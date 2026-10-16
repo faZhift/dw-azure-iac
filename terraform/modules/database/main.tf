@@ -170,6 +170,51 @@ resource "azurerm_mssql_database" "basic" {
   tags = local.common_tags
 }
 
+# Write-once long-term backups (GAP-CP-IMMUTABLE-BACKUP; owner
+# 2026-10-16): a backup Azure SQL takes under this policy can't be
+# deleted or changed until it expires - not by an Owner, not by Microsoft
+# support. Set through the Azure API directly: azurerm 4.81 has an
+# `immutable_backups_enabled` argument, but its request builder sends only
+# the retention periods, so setting it would change nothing in Azure.
+#
+# What the mode means (Microsoft: "Backups aren't immutable until the
+# policy is locked"):
+#   Unlocked - the policy is in place and visible, but the backups it
+#              marks can still be released. Used first, to prove the
+#              wiring.
+#   Locked   - one-way. New backups are immutable for their whole
+#              retention, and Azure refuses to delete this SQL SERVER
+#              while any of them exists (up to 12 months for prod's
+#              monthly backups). No flow here deletes the server: drills
+#              use separate databases, and a real failback replaces the
+#              database, not the server.
+# Not retroactive in either mode: only backups taken after the change.
+resource "azapi_update_resource" "ltr_immutability" {
+  count = var.create_database && !var.use_free_offer && var.long_term_retention != null && var.ltr_immutability_mode != null ? 1 : 0
+
+  type        = "Microsoft.Sql/servers/databases/backupLongTermRetentionPolicies@2025-01-01"
+  resource_id = "${azurerm_mssql_database.basic[0].id}/backupLongTermRetentionPolicies/default"
+
+  # The retention periods are repeated so the request is complete on its
+  # own; they match the long_term_retention_policy block above.
+  body = {
+    properties = {
+      weeklyRetention           = var.long_term_retention.weekly
+      monthlyRetention          = var.long_term_retention.monthly
+      timeBasedImmutability     = "Enabled"
+      timeBasedImmutabilityMode = var.ltr_immutability_mode
+    }
+  }
+
+  lifecycle {
+    # azurerm rewrites the whole policy, without these two properties,
+    # whenever it changes the database's retention - and a real failback
+    # replaces the database. Either way, set immutability again in the
+    # same run.
+    replace_triggered_by = [azurerm_mssql_database.basic[0]]
+  }
+}
+
 # A second, TEMPORARY database built from another server's data - the
 # failback drill (stage 06c): proves prod's data can come back from the
 # Disaster Recovery server into this one, without touching the real

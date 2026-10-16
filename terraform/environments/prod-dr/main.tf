@@ -217,6 +217,9 @@ module "database" {
   # failover): a drill's copy would otherwise leave 12 months of backups
   # of prod's data behind after the drill ends.
   long_term_retention = local.dr_mode == "failover" ? { weekly = "P4W", monthly = "P12M" } : null
+  # Same as prod (DR parity); takes effect only with long-term retention,
+  # i.e. in a failover.
+  ltr_immutability_mode = "Unlocked"
   # Geo backups (the module's default), copied to Canada East. Canada
   # East is outside the allowed regions, but so is East US, where prod's
   # geo-backups live - and restoring from those worked (build 57): the
