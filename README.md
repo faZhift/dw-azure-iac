@@ -1,85 +1,116 @@
-# azure-iac-lab
+![DW Security Services, LLC](brand/logo-wordmark.svg)
 
-A hands-on project for learning Infrastructure as Code on Azure with
-**Terraform**, wired to a real CI/CD pipeline from day one instead of bolted
-on at the end.
+# An audit-ready Azure platform, built entirely as code
 
-All environments (dev, test, prod) run in **West US** (`westus`). The
-project started in North Central US and moved on 2026-09-25, because this
-Azure for Students subscription can't create Azure SQL Database there —
-see [docs/roadmap.md](docs/roadmap.md#subscription-constraints-that-shape-every-stage).
-Terraform state follows its failure domain: each chain keeps its state in
-its own region (West US, Canada Central; the region-less roots in North
-Central US), and every state container is replicated to the other two
-regions, so no single region outage blocks a region that's still up — see
-[terraform/shared/state/README.md](terraform/shared/state/README.md).
+The cloud platform of **DW Security Services, LLC**, an eDiscovery provider.
+Every resource is Terraform, every change goes through one pipeline, nobody
+changes Azure by hand, and the compliance evidence for thirteen frameworks
+is generated from the same repository on every merge.
 
----
+> **Read this first.** DW Security Services is a **fictional** company. The
+> platform, its controls and its evidence are **real**. One person - the
+> system owner - designed, built and operates it and holds every role.
+> Exactly where the line falls:
+> [what is real and what is simulated](compliance/documents/statement-real-and-simulated.md).
 
-## Why CI/CD before any infrastructure code
+## At a glance
 
-Most IaC tutorials write resources first and add a pipeline later, once
-there's something to deploy. This project inverts that: the pipeline is
-stage zero. Two reasons:
+| Area | Where it stands (2026-10-15) |
+|---|---|
+| **Change control** | About 125 pull requests. Each is planned by an automated dry run, reviewed, approved and deployed by the pipeline; a nightly run detects any change made outside it |
+| **Regions** | West US (primary), Canada Central (disaster recovery), North Central US (Terraform state). Any single region can be lost without blocking changes or recovery |
+| **Security** | No storage keys or database passwords: identity-only data access. Deny-by-default firewalls on every data service. Fourteen Azure Policy deny rules. The pipeline proves its own permission limits on every run |
+| **Resilience** | A full disaster recovery drill passed in every direction; restore measured at about 48 minutes against a 2-hour target |
+| **Compliance** | ISO/IEC 27001 (with 27017, 27018, 27701), SOC 2, PCI DSS, HIPAA, FERPA, NIST CSF 2.0, NIST SP 800-53 and 800-171, CIS Azure and the Microsoft cloud security benchmark - from **one control catalog** |
+| **Risk** | 29 risks kept as code; the pipeline enforces a low risk appetite |
+| **Cost** | Under $100 a month (about $25 by mid-October) |
 
-1. **The pipeline is infrastructure too.** It has its own failure modes
-   (auth, agent availability, state locking) that are easier to learn in
-   isolation, on a trivial config, than debugged for the first time
-   alongside a real outage.
-2. **Every later stage is exercised the same way from the start** —
-   `fmt`/`validate` on every push, `plan` on every pull request, `apply` only
-   after review — so the habit is built in, not retrofitted.
+## A five-minute tour
 
-See [docs/01-cicd-setup.md](docs/01-cicd-setup.md) for the full setup, and
-why it uses a self-hosted Azure DevOps agent instead of the usual
-Microsoft-hosted one.
+1. **How a change happens.** The [pipeline](azure-pipelines.yml) plans
+   every affected Terraform root on each pull request and runs Checkov,
+   the compliance completeness check and a disaster-recovery parity check.
+   Merging deploys dev, then test, then production, each production and
+   tier-0 step behind a recorded approval
+   ([change management](compliance/documents/procedure-change-management.md)).
+2. **The security architecture.**
+   [System description](compliance/documents/system-description.md) and
+   the [client data flow with its trust boundaries](compliance/documents/data-flow.md);
+   the reasoning is in decisions
+   [0005](docs/adr/0005-key-less-identity-only-data-access.md) (no keys),
+   [0006](docs/adr/0006-tier-zero-separates-deploying-from-granting.md)
+   (who deploys never grants access) and
+   [0008](docs/adr/0008-firewalls-with-service-endpoints.md) (firewalls).
+3. **Resilience.** The [business impact analysis](compliance/documents/business-impact-analysis.md)
+   sets the recovery targets; the [continuity plan](compliance/documents/plan-bcdr.md)
+   meets them; the [disaster recovery runbook](docs/03-dr-runbook.md)
+   records the drills.
+4. **Compliance as code.** One [control catalog](compliance/controls/README.md)
+   keyed to NIST SP 800-53, mapped to every framework through the
+   publishers' own crosswalks. The Statement of Applicability, system
+   security plan and framework matrices are generated on every merge and
+   stored write-once in two regions ([how it works](compliance/README.md)).
+5. **Governance and risk.** The [risk register](compliance/documents/risk-register.md),
+   the [organization and separation of duties](compliance/documents/organization-roles.md),
+   and the [incident response plan](compliance/documents/plan-incident-response.md)
+   with its [first tabletop exercise](compliance/incidents/2026-10-15-tabletop-wrong-matter.md).
 
----
+The evidence site itself is private. A reviewer can be given a read-only
+link that expires within 7 days.
 
-## Why Azure DevOps, and why a self-hosted agent
+## What it demonstrates
 
-This subscription is an **Azure for Students** account inside a university
-Entra ID tenant. That tenant has `allowedToCreateApps: false` — students
-cannot create App Registrations or Service Principals. That single fact
-rules out both of the usual CI/CD auth patterns:
+| Cloud infrastructure | Governance, risk and compliance |
+|---|---|
+| Terraform at scale: separate roots per region and tier, promotion through dev, test and production | Thirteen frameworks from one control catalog, statuses computed from official crosswalks |
+| Azure DevOps pipelines on Managed DevOps Pools, with a scanned golden image and managed identities | Policies, standards and plans written for a defined business, each approved and reviewed yearly |
+| Least privilege: a custom deployer role, an attribute-based condition on state, just-in-time access through Privileged Identity Management | Risk register as code with an enforced appetite; risk acceptances with cost and the fix they would get |
+| Network security: deny-by-default firewalls, network security groups, flow logs | Business impact analysis, continuity plan, a tested recovery |
+| Resilience: per-region state, geo-restore with a stable DNS alias, drills by pull request | Incident response with notification duties for HIPAA, FERPA, state law and contracts; a recorded tabletop exercise |
+| Azure Policy: report-only benchmarks plus deny guardrails, with exemptions that expire | Honest boundaries: what is real versus simulated, and every open gap published |
 
-- **OIDC federated credentials** — needs an App Registration to federate to.
-- **Service principal + client secret** — same requirement.
+## Constraints that shaped it
 
-The workaround: a **self-hosted Azure DevOps agent**, running on hardware we
-control (to start, this PC), authenticated with a plain `az login` as our
-own user. No app registration involved — it's the same kind of sign-in as
-opening the Azure Portal. Terraform's `azurerm` provider then authenticates
-by reusing that cached Azure CLI session.
+- **The tenant forbids app registrations**, which rules out the usual ways a
+  pipeline signs in to Azure ([decision 0002](docs/adr/0002-azure-devops-without-app-registrations.md)).
+- **Five allowed regions**, and Azure SQL is unavailable in one of them
+  ([roadmap](docs/roadmap.md#subscription-constraints-that-shape-every-stage)).
+- **A $100 monthly budget**: backup-and-restore recovery rather than a
+  running copy; service endpoints rather than private endpoints; every
+  control the budget rules out is priced and recorded with what would be
+  done.
+- **One person in every role**: separation of duties is enforced between
+  *identities* - the pipeline cannot grant itself access - and accepted,
+  with compensating controls, between people.
 
-The trade-off is explicit: pipeline runs only work while this machine is on
-and the agent service is running, and the login will need refreshing
-periodically. That's an acceptable cost for a personal lab; a later
-upgrade path (documented, not yet built) is a small Azure VM with a
-system-assigned Managed Identity as an always-on agent host — Managed
-Identities are exempt from the same tenant policy because Azure creates
-them implicitly rather than through app registration.
+## Architecture decisions
 
----
+Twelve [architecture decision records](docs/adr/README.md) give the context,
+the decision, its cost and the alternatives for each major choice.
 
-## Layout
+## Repository map
 
 | Path | Purpose |
-|------|---------|
-| `terraform/shared/` | One-per-subscription infrastructure (Terraform state storage and its replicas, the budget, each region's Network Watcher, the platform log workspace, prod's database DNS alias), split into roots by region so one region's outage never blocks changes elsewhere. Changed only through pull requests. See [terraform/shared/README.md](terraform/shared/README.md). |
-| `compliance/` | Audit evidence as code: one control catalog mapped to every framework, the audit documents, and the tools that check them and build the evidence site. See [compliance/README.md](compliance/README.md). |
-| `terraform/modules/` | The actual resource definitions, one module per concern: `workload` (resource group), `networking` (stage 03: VNets, subnets, NSGs), `monitoring` and `secrets` (stage 04: Log Analytics, flow logs, Key Vault), `database` (stage 05: Azure SQL). No backend, no provider block - both inherited from whichever environment calls them, which is what keeps dev/test/prod structurally identical. See [terraform/README.md](terraform/README.md). |
-| `terraform/environments/{dev,test,prod}/` | Thin, near-identical wrappers around the module, one per environment, each with its own remote state file. See [terraform/README.md](terraform/README.md#the-promotion-model) for the promotion model - one branch, not one branch per environment. |
-| `azure-pipelines.yml` | The pipeline: validate → detect which parts changed → independent chains per region (shared roots; West US: dev → test → prod; Canada Central: the DR copy of prod), each apply only when there are changes, and every non-dev/test apply behind manual approval. |
-| `docs/` | Setup and concept notes, in the order you need them. |
+|---|---|
+| `terraform/environments/` | Dev, test, prod and prod-dr: thin, near-identical wrappers around the modules ([promotion model](terraform/README.md#the-promotion-model)) |
+| `terraform/modules/` | The resource definitions, one module per concern: networking, monitoring, secrets, database, evidence, agent pools |
+| `terraform/shared/` | One-per-subscription roots, split by region and tier: state, policy, identity (tier 0), build runners ([details](terraform/shared/README.md)) |
+| `azure-pipelines.yml` | The pipeline, generated by `scripts/generate-pipeline.py` |
+| `compliance/` | The control catalog, risk register, documents and the tools that check them and build the evidence site |
+| `docs/` | Runbooks (setup, break-glass, disaster recovery), the [roadmap](docs/roadmap.md) and the [decision records](docs/adr/README.md) |
+| `images/` | The golden agent image (Packer) |
+| `brand/` | The company's logo and colors ([brand guide](brand/README.md)) |
+| `scripts/` | Pipeline helpers, checks and the pinned toolchain |
 
----
+## For engineers
 
-## Getting started
-
-1. [docs/01-cicd-setup.md](docs/01-cicd-setup.md) — tooling, Azure DevOps org/project, the self-hosted agent, the pipeline itself.
-2. [terraform/shared/README.md](terraform/shared/README.md) — the shared, one-per-subscription infrastructure (remote state storage and more), changed through PRs.
-3. [terraform/README.md](terraform/README.md) — the environment/module layout and promotion model.
-4. [docs/roadmap.md](docs/roadmap.md) — what's deployed, and what each upcoming stage (data, Disaster Recovery, compute) will add.
-5. [docs/02-break-glass.md](docs/02-break-glass.md) — what to do when a region, or Azure DevOps, is down.
-6. [docs/03-dr-runbook.md](docs/03-dr-runbook.md) — Disaster Recovery drills, failover and failback, each a pull request that flips one switch.
+1. [CI/CD setup](docs/01-cicd-setup.md) - tooling, the Azure DevOps project,
+   the agents and the pipeline.
+2. [Shared infrastructure](terraform/shared/README.md) - the
+   one-per-subscription roots.
+3. [Environments and modules](terraform/README.md) - layout and promotion.
+4. [Roadmap](docs/roadmap.md) - what is deployed and what comes next.
+5. [Break-glass runbook](docs/02-break-glass.md) - when a region or Azure
+   DevOps is down.
+6. [Disaster recovery runbook](docs/03-dr-runbook.md) - failover, failback
+   and drills, each a pull request.
