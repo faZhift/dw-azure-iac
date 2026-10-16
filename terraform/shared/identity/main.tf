@@ -340,6 +340,52 @@ resource "azurerm_role_assignment" "owner_tier0_state" {
   condition          = local.only_tier0_state
 }
 
+# ---- Write-once archives (owner, 2026-10-16): after every apply the
+# ---- pipeline copies that root's Terraform state into its region's
+# ---- archive (terraform/modules/archive), where it can't be changed or
+# ---- deleted for 365 days. The writers - both pipeline identities (either
+# ---- pool may run any chain during an outage) and the owner (tier-0 runs
+# ---- on the PC) - may only CREATE files there: no read (state holds the
+# ---- alert recipients and the owner's address), no delete.
+locals {
+  archive_state_containers = {
+    wus  = "${local.subscription_id}/resourceGroups/rg-iaclab-archive-wus/providers/Microsoft.Storage/storageAccounts/stiaclabarchivewus/blobServices/default/containers/tfstate-archive"
+    cnc  = "${local.subscription_id}/resourceGroups/rg-iaclab-archive-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabarchivecnc/blobServices/default/containers/tfstate-archive"
+    ncus = "${local.subscription_id}/resourceGroups/rg-iaclab-archive-ncus/providers/Microsoft.Storage/storageAccounts/stiaclabarchivencus/blobServices/default/containers/tfstate-archive"
+  }
+
+  archive_writers = merge(
+    { for p in setproduct(keys(local.pipeline_identities), keys(local.archive_state_containers)) :
+    "${p[0]}-${p[1]}" => { principal = local.pipeline_identities[p[0]], type = "ServicePrincipal", scope = local.archive_state_containers[p[1]] } },
+    { for k, scope in local.archive_state_containers :
+    "owner-${k}" => { principal = data.azurerm_client_config.current.object_id, type = "User", scope = scope } },
+  )
+}
+
+resource "azurerm_role_definition" "state_archive_writer" {
+  name        = "role-iaclab-state-archive-writer"
+  scope       = local.subscription_id
+  description = "Create blobs only - no read, no delete. Assigned on the write-once archives' tfstate-archive containers to the pipeline identities and the owner, for the state copy after every apply. Managed in terraform/shared/identity (tier 0)."
+
+  permissions {
+    data_actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",      # create (an overwrite only adds a version: the old one stays, write-once)
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action", # the block-upload step of a create
+    ]
+  }
+
+  assignable_scopes = [local.subscription_id]
+}
+
+resource "azurerm_role_assignment" "state_archive_writer" {
+  for_each = local.archive_writers
+
+  scope              = each.value.scope
+  role_definition_id = azurerm_role_definition.state_archive_writer.role_definition_resource_id
+  principal_id       = each.value.principal
+  principal_type     = each.value.type
+}
+
 resource "azurerm_role_assignment" "pipeline_key_vault" {
   for_each = local.vault_data
 

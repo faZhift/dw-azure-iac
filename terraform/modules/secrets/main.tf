@@ -110,6 +110,7 @@ resource "azurerm_monitor_diagnostic_setting" "key_vault" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = azurerm_key_vault.this.id
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "AuditEvent" # every operation: who, what, when, from where

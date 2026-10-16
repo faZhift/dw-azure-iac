@@ -143,3 +143,16 @@ variable "admin_ip_address" {
     error_message = "admin_ip_address must be an IPv4 address, or none. If it reads $(ADMIN_IP_ADDRESS), the secret is missing from the Library variable group vg-iaclab-contacts - see docs/01-cicd-setup.md, Step 8."
   }
 }
+
+variable "archive_storage_account_id" {
+  description = <<-EOT
+    This region's write-once archive (terraform/modules/archive): every
+    diagnostic setting in this module also sends its logs there, same
+    categories, unchangeable for 365 days (GAP-AU-IMMUTABLE; owner
+    2026-10-16). Must be in the resources' own region - Azure Monitor
+    writes nowhere else. null = Log Analytics only (dev and test: no
+    audit evidence).
+  EOT
+  type        = string
+  default     = null
+}

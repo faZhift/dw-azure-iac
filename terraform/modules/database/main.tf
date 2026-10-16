@@ -368,6 +368,7 @@ resource "azurerm_monitor_diagnostic_setting" "sql_audit" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = "${azurerm_mssql_server.this.id}/databases/master"
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   dynamic "enabled_log" {
     for_each = local.sql_log_categories
@@ -405,6 +406,7 @@ resource "azurerm_monitor_diagnostic_setting" "database" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = local.database_id
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   dynamic "enabled_log" {
     for_each = local.sql_log_categories
@@ -422,6 +424,7 @@ resource "azurerm_monitor_diagnostic_setting" "restore_test" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = azurerm_mssql_database.restore_test[0].id
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   dynamic "enabled_log" {
     for_each = local.sql_log_categories

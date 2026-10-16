@@ -64,6 +64,10 @@ provider "azapi" {}
 locals {
   location       = "westus"
   location_short = "wus"
+
+  # This region\'s write-once archive (terraform/modules/archive): every
+  # diagnostic setting below also sends its logs there (owner, 2026-10-16).
+  archive_storage_account_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-archive-${local.location_short}/providers/Microsoft.Storage/storageAccounts/stiaclabarchive${local.location_short}"
 }
 
 module "workload" {
@@ -93,6 +97,8 @@ module "networking" {
 module "monitoring" {
   source = "../../modules/monitoring"
 
+  archive_storage_account_id = local.archive_storage_account_id
+
   data_classification = "confidential" # POL-DATA class (owner, 2026-10-08)
 
   workload_name                 = "iaclab"
@@ -117,6 +123,8 @@ module "monitoring" {
 
 module "secrets" {
   source = "../../modules/secrets"
+
+  archive_storage_account_id = local.archive_storage_account_id
 
   data_classification = "restricted" # POL-DATA class (owner, 2026-10-08)
 
@@ -143,6 +151,8 @@ module "secrets" {
 
 module "database" {
   source = "../../modules/database"
+
+  archive_storage_account_id = local.archive_storage_account_id
 
   # Stage 08c (owner, 2026-10-10): the SQL admin is a group, and the owner's
   # firewall rule comes from the Library secret ADMIN_IP_ADDRESS.

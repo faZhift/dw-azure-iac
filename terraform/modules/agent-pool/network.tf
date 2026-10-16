@@ -117,6 +117,7 @@ resource "azurerm_monitor_diagnostic_setting" "agents_vnet" {
   name                       = "diag-to-log-${var.workload_name}-platform-wus"
   target_resource_id         = azurerm_virtual_network.agents.id
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "VMProtectionAlerts" # the VNet's only log category: DDoS-style attack alerts on its public IPs
@@ -127,6 +128,7 @@ resource "azurerm_monitor_diagnostic_setting" "agents_nsg" {
   name                       = "diag-to-log-${var.workload_name}-platform-wus"
   target_resource_id         = azurerm_network_security_group.agents.id
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "NetworkSecurityGroupEvent" # which rule applied to which subnet/NIC

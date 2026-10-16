@@ -79,6 +79,7 @@ resource "azurerm_monitor_diagnostic_setting" "flow_log_storage" {
   name                       = "diag-to-log-${var.workload_name}-platform-wus"
   target_resource_id         = "${azurerm_storage_account.flow_logs.id}/blobServices/default"
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "StorageDelete"

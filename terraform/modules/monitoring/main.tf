@@ -24,6 +24,7 @@ resource "azurerm_monitor_diagnostic_setting" "workspace" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = azurerm_log_analytics_workspace.this.id
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "Audit"
@@ -41,6 +42,7 @@ resource "azurerm_monitor_diagnostic_setting" "nsg" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = each.value
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "NetworkSecurityGroupEvent" # which rule applied to which subnet/NIC
@@ -64,6 +66,7 @@ resource "azurerm_monitor_diagnostic_setting" "vnet" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = each.value
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "VMProtectionAlerts"
@@ -156,6 +159,7 @@ resource "azurerm_monitor_diagnostic_setting" "flow_log_storage" {
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
   target_resource_id         = "${azurerm_storage_account.flow_logs.id}/blobServices/default"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "StorageDelete"

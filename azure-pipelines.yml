@@ -734,6 +734,25 @@ stages:
                     displayName: "terraform apply (shared state, from saved plan)"
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
+                  - pwsh: |
+                      Set-Location "$(sharedStateDir)"
+                      # Holds the same data as state (no secret values: they are
+                      # write-only), so it lives only in this job's temp folder.
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                      $name = "bootstrap/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                      try {
+                          terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                          if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                          az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
+                          Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
+                      } catch {
+                          Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivencus failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                    displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
     # -------------------------------------------------------------------
     # Shared subscription: budget, Activity Log setting, alerts, policy (no
@@ -913,6 +932,25 @@ stages:
                     env:
                       TF_VAR_owner_alert_emails: $(OWNER_ALERT_EMAILS)
                       TF_VAR_security_contact_phone: $(SECURITY_CONTACT_PHONE)
+                  - pwsh: |
+                      Set-Location "$(sharedSubscriptionDir)"
+                      # Holds the same data as state (no secret values: they are
+                      # write-only), so it lives only in this job's temp folder.
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                      $name = "shared-subscription/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                      try {
+                          terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                          if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                          az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
+                          Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
+                      } catch {
+                          Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivencus failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                    displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
     # -------------------------------------------------------------------
     # Shared identity - TIER 0 (owner, 2026-10-09): the pipeline
@@ -1028,6 +1066,25 @@ stages:
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-identity.tfstate"
                       terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedIdentity/tfplan"
                     displayName: "terraform apply (shared identity (tier 0), from saved plan)"
+                  - pwsh: |
+                      Set-Location "$(sharedIdentityDir)"
+                      # Holds the same data as state (no secret values: they are
+                      # write-only), so it lives only in this job's temp folder.
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                      $name = "shared-identity/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                      try {
+                          terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                          if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                          az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
+                          Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
+                      } catch {
+                          Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivencus failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                    displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
     # -------------------------------------------------------------------
     # Shared CI/CD West US - TIER 0 (owner, 2026-10-11, stage 08d): West
@@ -1146,6 +1203,25 @@ stages:
                       terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateWusRg)" -backend-config="storage_account_name=$(stateWusSa)" -backend-config="container_name=$(stateWusContainer)" -backend-config="key=shared-cicd-wus.tfstate"
                       terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedCicdWus/tfplan"
                     displayName: "terraform apply (shared ci/cd west us (tier 0), from saved plan)"
+                  - pwsh: |
+                      Set-Location "$(sharedCicdWusDir)"
+                      # Holds the same data as state (no secret values: they are
+                      # write-only), so it lives only in this job's temp folder.
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                      $name = "shared-cicd-wus/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                      try {
+                          terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                          if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                          az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          if ($LASTEXITCODE) { throw "upload to stiaclabarchivewus failed" }
+                          Write-Host "State copied to stiaclabarchivewus/tfstate-archive/$name (write-once, 365 days)."
+                      } catch {
+                          Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivewus failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                    displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
 
     # -------------------------------------------------------------------
     # West US chain: shared/wus (Network Watcher, platform workspace), then
@@ -1314,6 +1390,25 @@ stages:
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
                       TF_VAR_auditor_ip_addresses: $(AUDITOR_IP_ADDRESSES)
+                  - pwsh: |
+                      Set-Location "$(sharedWusDir)"
+                      # Holds the same data as state (no secret values: they are
+                      # write-only), so it lives only in this job's temp folder.
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                      $name = "shared-wus/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                      try {
+                          terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                          if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                          az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          if ($LASTEXITCODE) { throw "upload to stiaclabarchivewus failed" }
+                          Write-Host "State copied to stiaclabarchivewus/tfstate-archive/$name (write-once, 365 days)."
+                      } catch {
+                          Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivewus failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                    displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
 
     - stage: PlanDev
       displayName: "Plan Dev (dry run)"
@@ -1477,6 +1572,7 @@ stages:
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
+
     - stage: PlanTest
       displayName: "Plan Test (dry run)"
       dependsOn:
@@ -1638,6 +1734,7 @@ stages:
                     displayName: "terraform apply (test, from saved plan)"
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
+
 
     - stage: PlanProd
       displayName: "Plan Prod (dry run)"
@@ -1837,6 +1934,25 @@ stages:
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
                       TF_VAR_prod_secret_values: $(prodSecretValues)
+                  - pwsh: |
+                      Set-Location "$(prodDir)"
+                      # Holds the same data as state (no secret values: they are
+                      # write-only), so it lives only in this job's temp folder.
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                      $name = "prod/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                      try {
+                          terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                          if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                          az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          if ($LASTEXITCODE) { throw "upload to stiaclabarchivewus failed" }
+                          Write-Host "State copied to stiaclabarchivewus/tfstate-archive/$name (write-once, 365 days)."
+                      } catch {
+                          Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivewus failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                    displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
 
                   - pwsh: |
                       Set-Location "$(prodDir)"
@@ -2071,6 +2187,25 @@ stages:
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(stateCncRg)" -backend-config="storage_account_name=$(stateCncSa)" -backend-config="container_name=$(stateCncContainer)" -backend-config="key=shared-cicd-cnc.tfstate"
                     terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedCicdCnc/tfplan"
                   displayName: "terraform apply (shared ci/cd canada central (tier 0), from saved plan)"
+                - pwsh: |
+                    Set-Location "$(sharedCicdCncDir)"
+                    # Holds the same data as state (no secret values: they are
+                    # write-only), so it lives only in this job's temp folder.
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                    $name = "shared-cicd-cnc/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                    try {
+                        terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                        if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                        az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        if ($LASTEXITCODE) { throw "upload to stiaclabarchivecnc failed" }
+                        Write-Host "State copied to stiaclabarchivecnc/tfstate-archive/$name (write-once, 365 days)."
+                    } catch {
+                        Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivecnc failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                  displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
 
   - stage: PlanSharedCnc
     displayName: "Plan Shared Canada Central (dry run)"
@@ -2235,6 +2370,25 @@ stages:
                   env:
                     TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
                     TF_VAR_auditor_ip_addresses: $(AUDITOR_IP_ADDRESSES)
+                - pwsh: |
+                    Set-Location "$(sharedCncDir)"
+                    # Holds the same data as state (no secret values: they are
+                    # write-only), so it lives only in this job's temp folder.
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                    $name = "shared-cnc/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                    try {
+                        terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                        if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                        az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        if ($LASTEXITCODE) { throw "upload to stiaclabarchivecnc failed" }
+                        Write-Host "State copied to stiaclabarchivecnc/tfstate-archive/$name (write-once, 365 days)."
+                    } catch {
+                        Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivecnc failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                  displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
 
   - stage: PlanProdDR
     displayName: "Plan Prod DR (dry run)"
@@ -2444,6 +2598,25 @@ stages:
                   env:
                     TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
                     TF_VAR_prod_secret_values: $(prodSecretValues)
+                - pwsh: |
+                    Set-Location "$(prodDrDir)"
+                    # Holds the same data as state (no secret values: they are
+                    # write-only), so it lives only in this job's temp folder.
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                    $name = "prod-dr/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                    try {
+                        terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                        if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                        az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        if ($LASTEXITCODE) { throw "upload to stiaclabarchivecnc failed" }
+                        Write-Host "State copied to stiaclabarchivecnc/tfstate-archive/$name (write-once, 365 days)."
+                    } catch {
+                        Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivecnc failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                  displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
 
                 - pwsh: |
                     Set-Location "$(prodDrDir)"
@@ -2644,6 +2817,25 @@ stages:
                     terraform init -reconfigure -input=false -backend-config="resource_group_name=$(TFSTATE_RG)" -backend-config="storage_account_name=$(TFSTATE_SA)" -backend-config="container_name=tfstate" -backend-config="key=shared-sqlalias.tfstate"
                     terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-SharedSqlAlias/tfplan"
                   displayName: "terraform apply (shared sql alias, from saved plan)"
+                - pwsh: |
+                    Set-Location "$(sharedSqlAliasDir)"
+                    # Holds the same data as state (no secret values: they are
+                    # write-only), so it lives only in this job's temp folder.
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+                    $name = "shared-sqlalias/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+                    try {
+                        terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+                        if ($LASTEXITCODE) { throw "terraform state pull failed" }
+                        az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
+                        Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
+                    } catch {
+                        Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive stiaclabarchivencus failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                  displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
                 # Stage 06c: prove the alias really points where the switch says.
                 # DNS only - after a failover the restored database may still be

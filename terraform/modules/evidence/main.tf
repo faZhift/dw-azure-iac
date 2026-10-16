@@ -166,6 +166,7 @@ resource "azurerm_monitor_diagnostic_setting" "evidence_blobs" {
   name                       = "diag-to-log-iaclab-platform-wus"
   target_resource_id         = "${azurerm_storage_account.evidence.id}/blobServices/default"
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log { category = "StorageRead" }
   enabled_log { category = "StorageWrite" }

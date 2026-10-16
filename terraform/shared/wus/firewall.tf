@@ -48,6 +48,8 @@ locals {
 module "agent_vnet_flow_logs" {
   source = "../../modules/vnet-flow-logs"
 
+  archive_storage_account_id = module.archive.storage_account_id
+
   workload_name              = "iaclab"
   location                   = azurerm_network_watcher.wus.location
   resource_group_name        = azurerm_resource_group.network_watcher_wus.name
