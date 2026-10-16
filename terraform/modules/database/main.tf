@@ -206,6 +206,22 @@ resource "azapi_update_resource" "ltr_immutability" {
     }
   }
 
+  # Sent, never compared. Azure stores "no yearly backups" as
+  # yearlyRetention PT0S with weekOfYear 0, but refuses that same pair on
+  # a write ("WeekOfYear is required to be set between 1 and 52 in order
+  # to set yearly retention" - Apply Prod, #20261016.6). azurerm always
+  # sends week 1, which is why its writes pass; this sends the same. In
+  # `body`, the stored 0 would differ from the 1 sent on every plan, and
+  # each nightly drift run would report a change. sensitive_body is
+  # azapi's place for properties that go into the request but are not
+  # read back (nothing here is secret).
+  sensitive_body = {
+    properties = {
+      yearlyRetention = "PT0S"
+      weekOfYear      = 1
+    }
+  }
+
   lifecycle {
     # azurerm rewrites the whole policy, without these two properties,
     # whenever it changes the database's retention - and a real failback
