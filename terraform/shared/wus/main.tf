@@ -167,6 +167,31 @@ output "evidence_url" {
   value = module.evidence.evidence_url
 }
 
+# ---------------------------------------------------------------------
+# Write-once archive, West US (module terraform/modules/archive; owner
+# 2026-10-16). Receives this region's diagnostic logs and the state
+# copies from PR 2b on; 365-day immutability, Unlocked until a later PR
+# locks it.
+# ---------------------------------------------------------------------
+
+module "archive" {
+  source = "../../modules/archive"
+
+  workload_name              = "iaclab"
+  location                   = "westus"
+  location_short             = "wus"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+  storage_delete_lock        = local.storage_delete_locks
+
+  firewall_default_action = local.firewall_default_action
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
+}
+
+output "archive_storage_account_id" {
+  value = module.archive.storage_account_id
+}
+
 # Stage 08d (owner, 2026-10-11, option A): the pipeline's runners - pool,
 # identity - moved to tier 0, terraform/shared/cicd-wus,
 # which runs only on the owner's PC agent: the identity that deploys must

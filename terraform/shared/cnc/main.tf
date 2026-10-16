@@ -92,6 +92,31 @@ output "evidence_url" {
   value = module.evidence.evidence_url
 }
 
+# ---------------------------------------------------------------------
+# Write-once archive, Canada Central (module terraform/modules/archive; owner
+# 2026-10-16). Receives this region's diagnostic logs and the state
+# copies from PR 2b on; 365-day immutability, Unlocked until a later PR
+# locks it.
+# ---------------------------------------------------------------------
+
+module "archive" {
+  source = "../../modules/archive"
+
+  workload_name              = "iaclab"
+  location                   = "canadacentral"
+  location_short             = "cnc"
+  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string: planning Canada Central never reads West US
+  storage_delete_lock        = local.storage_delete_locks
+
+  firewall_default_action = local.firewall_default_action
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
+}
+
+output "archive_storage_account_id" {
+  value = module.archive.storage_account_id
+}
+
 # Stage 08d (owner, 2026-10-11, option A): the pipeline's runners - pool,
 # identity, Dev Center and project - moved to tier 0, terraform/shared/cicd-cnc,
 # which runs only on the owner's PC agent: the identity that deploys must

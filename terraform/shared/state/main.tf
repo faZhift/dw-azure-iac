@@ -549,3 +549,29 @@ output "container_name" {
   description = "Pass this to `terraform init -backend-config=` in terraform/environment."
   value       = azurerm_storage_container.tfstate.name
 }
+
+# ---------------------------------------------------------------------
+# Write-once archive, North Central US (module terraform/modules/archive;
+# owner 2026-10-16). This root owns the region: Azure Monitor sends the
+# state primary's logs only to an archive in its own region, and the
+# region-less roots' state copies land here too (from PR 2b on).
+# 365-day immutability, Unlocked until a later PR locks it.
+# ---------------------------------------------------------------------
+
+module "archive" {
+  source = "../../modules/archive"
+
+  workload_name              = "iaclab"
+  location                   = "northcentralus"
+  location_short             = "ncus"
+  log_analytics_workspace_id = local.platform_workspace_id
+  storage_delete_lock        = local.storage_delete_locks
+
+  firewall_default_action = local.state_firewall_default_action.primary
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
+}
+
+output "archive_storage_account_id" {
+  value = module.archive.storage_account_id
+}

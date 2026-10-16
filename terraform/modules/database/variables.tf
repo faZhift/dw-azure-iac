@@ -136,6 +136,22 @@ variable "long_term_retention" {
   default = null
 }
 
+variable "ltr_immutability_mode" {
+  description = <<-EOT
+    Time-based immutability for the long-term backups: "Unlocked" (in
+    place but releasable - proves the wiring), "Locked" (one-way: new
+    backups can't be deleted until they expire, and the server can't be
+    deleted while any exists) or null (none). Needs long_term_retention.
+  EOT
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.ltr_immutability_mode == null || contains(["Unlocked", "Locked"], coalesce(var.ltr_immutability_mode, "none"))
+    error_message = "ltr_immutability_mode must be Unlocked, Locked or null."
+  }
+}
+
 variable "backup_storage_redundancy" {
   description = <<-EOT
     Where a Basic database's backups are kept: "Geo" (copied to the
