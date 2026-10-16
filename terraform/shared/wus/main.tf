@@ -99,6 +99,20 @@ resource "azurerm_log_analytics_workspace" "platform" {
   tags                         = merge(azurerm_resource_group.platform.tags, { data_classification = "confidential" }) # POL-DATA class (owner, 2026-10-08)
 }
 
+# The platform workspace's own audit trail (2026-10-16): who queried it,
+# from where - it holds the Activity Log and every shared resource's
+# logs. Every other workspace already had one; this one didn't. To itself
+# (like the environment workspaces) and to the West US write-once
+# archive, where a purge of the workspace can't reach it.
+resource "azurerm_monitor_diagnostic_setting" "platform_workspace" {
+  name                       = "diag-to-log-iaclab-platform-wus"
+  target_resource_id         = azurerm_log_analytics_workspace.platform.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.platform.id
+  storage_account_id         = module.archive.storage_account_id
+
+  enabled_log { category = "Audit" }
+}
+
 # The subscription's Activity Log: every control-plane action (create,
 # change, delete, role assignment) on every resource, by whom. Azure
 # keeps 90 days in the portal on its own; sending it here makes it
