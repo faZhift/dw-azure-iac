@@ -29,6 +29,7 @@ be weighed correctly.
 |---|---|
 | The company | Name, services, clients and departments ({{link:ISMS-SCOPE}}, {{link:ORG-ROLES}}) |
 | People | Every role is held by one real person, the system owner. Other staff - forensic examiners, processing analysts, reviewers, sales, finance - are described, not hired |
+| Role-specific training | Employees in HIPAA, FERPA and PCI DSS roles would complete that training and provide a certificate before access and yearly ({{link:POL-HR}}). It was **not completed as part of the lab** (owner, 2026-10-17): the owner's general security awareness training is real and recorded; the role modules are not, because the lab holds no such data |
 | Clients and matters | No real client exists. Contracts, business associate agreements and protective orders are described as the company would hold them ({{link:REG-BAA}}) |
 | Forensics lab | Physical collection, imaging and evidence lockers are described as procedures; nothing physical exists beyond Microsoft's datacenters ({{link:SYS-DATA-FLOW}}) |
 | Business figures | Headcount, downtime tolerances and impacts are planning assumptions approved by the owner ({{link:REC-BIA}}) |

@@ -42,7 +42,8 @@ apply to ePHI, with today's residual levels:
 Mapped requirement by requirement in {{link:GEN-HIPAA-MATRIX}}. In short:
 **administrative** - risk management, sanctions ({{link:POL-AUP}}),
 information system activity review (alerts, access reviews), security
-official (owner), training (GAP-AT-TRAINING), incident procedures
+official (owner), training (role-specific HIPAA training required by
+{{link:POL-HR}}; not taken in the lab, which holds no health records), incident procedures
 ({{link:PLAN-IR}}), contingency plan ({{link:PLAN-BCDR}}, drilled);
 **physical** - inherited from Microsoft ({{link:STMT-PHYSICAL}});
 **technical** - unique identities with MFA and just-in-time data roles,
@@ -58,7 +59,8 @@ Before the first ePHI is loaded:
 2. Every business associate agreement is signed and recorded
    ({{link:REG-BAA}}), including confirmation that Microsoft's agreement
    covers the subscription in use.
-3. Role training includes HIPAA (GAP-AT-TRAINING) and reviewers are screened
+3. Everyone assigned to the matter holds a current HIPAA training
+   certificate ({{link:POL-HR}}) and reviewers are screened
    (GAP-PS-SCREENING).
 
 The exceptions stay within appetite and are revisited at least yearly
