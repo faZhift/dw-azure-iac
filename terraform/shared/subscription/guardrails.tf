@@ -39,6 +39,16 @@
 #                 rule itself. It also stops Azure re-creating a Network
 #                 Watcher in a group from another region (how
 #                 NetworkWatcher_northcentralus appeared).
+# Added 2026-10-17 (owner's decision): the last two report-only checks that
+# offer Deny, so every audit policy that CAN deny now does. Both passed on
+# all 14 storage accounts the same day, and neither can refuse our modules'
+# requests (no account sets a key expiration policy; Terraform can't create
+# classic storage):
+#   G9 Storage  - no expired account keys (matches only an account with a
+#                 key expiration policy whose keys are past it - shared keys
+#                 are off everywhere (G4), so this keeps a policy from being
+#                 set while stale keys exist); no classic
+#                 (Microsoft.ClassicStorage) accounts
 #   Not made Deny: Key Vault purge protection (dev and test vaults are
 #   off on purpose - every update to them would be refused) and the
 #   AuditIfNotExists checks (they can't deny; Terraform plus nightly drift
@@ -74,6 +84,10 @@ locals {
     "keyvault-soft-delete"              = { id = "1e66c121-a66a-4b1f-9b83-0fd99bf0fc2d", params = {} } # Key vaults should have soft delete enabled (3.1.0)
     "loganalytics-entra-only-ingestion" = { id = "e15effd4-2278-4c65-a0da-4d6f6d1890e2", params = {} } # Log Analytics Workspaces should block non-Azure Active Directory based ingestion (1.0.0)
     "location-matches-resource-group"   = { id = "0a914e76-4921-4c19-b460-a2d36003525a", params = {} } # Audit resource location matches resource group location (2.1.0; Deny here)
+
+    # G9 (verified 2026-10-17; built-in versions noted).
+    "storage-keys-not-expired" = { id = "044985bb-afe1-42cd-8a36-9d5d42424537", params = {} } # Storage account keys should not be expired (3.0.0)
+    "storage-no-classic"       = { id = "37e0d2fe-28a5-43d6-a273-67d37d1f5606", params = {} } # Storage accounts should be migrated to new Azure Resource Manager resources (1.0.0)
   }
 }
 
@@ -81,7 +95,7 @@ resource "azurerm_policy_set_definition" "guardrails" {
   name         = "psd-iaclab-deny-guardrails"
   policy_type  = "Custom"
   display_name = "iaclab: deny guardrails (storage, SQL, Key Vault, Log Analytics, regions)"
-  description  = "Preventive controls: blocks public blob access, plain HTTP, TLS below 1.2, shared-key access, an open firewall or no trusted-services bypass on storage; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model, a firewall or soft delete; Log Analytics workspaces that accept key-based ingestion; resources outside their resource group's region. Managed by Terraform (terraform/shared/subscription/guardrails.tf)."
+  description  = "Preventive controls: blocks public blob access, plain HTTP, TLS below 1.2, shared-key access, expired account keys, an open firewall or no trusted-services bypass on storage, and classic storage accounts; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model, a firewall or soft delete; Log Analytics workspaces that accept key-based ingestion; resources outside their resource group's region. Managed by Terraform (terraform/shared/subscription/guardrails.tf)."
   metadata     = jsonencode({ category = "Guardrails" })
 
   parameters = jsonencode({
@@ -108,12 +122,12 @@ resource "azurerm_subscription_policy_assignment" "guardrails" {
   subscription_id      = data.azurerm_subscription.current.id
   policy_definition_id = azurerm_policy_set_definition.guardrails.id
   display_name         = "Deny: iaclab guardrails (storage, SQL, Key Vault, Log Analytics, regions)"
-  description          = "Blocks insecure storage, SQL, Key Vault and Log Analytics settings and out-of-region resources (G1-G8). Owner's decisions 2026-10-08 and 2026-10-14. To lift in an emergency, set effect = Audit here by PR."
+  description          = "Blocks insecure storage, SQL, Key Vault and Log Analytics settings and out-of-region resources (G1-G9). Owner's decisions 2026-10-08, 2026-10-14 and 2026-10-17. To lift in an emergency, set effect = Audit here by PR."
   enforce              = true
 
   parameters = jsonencode({ effect = { value = "Deny" } })
 
   non_compliance_message {
-    content = "Blocked by iaclab deny guardrails: storage needs public blob access off, HTTPS only, TLS 1.2, shared keys off, firewall default Deny and the trusted-services bypass; SQL needs Entra-only authentication and TLS 1.2; Key Vault needs the RBAC permission model, a firewall and soft delete; Log Analytics needs Entra-only ingestion; every resource must be in its resource group's region. Fix the setting in Terraform."
+    content = "Blocked by iaclab deny guardrails: storage needs public blob access off, HTTPS only, TLS 1.2, shared keys off, no expired keys, firewall default Deny and the trusted-services bypass, and no classic accounts; SQL needs Entra-only authentication and TLS 1.2; Key Vault needs the RBAC permission model, a firewall and soft delete; Log Analytics needs Entra-only ingestion; every resource must be in its resource group's region. Fix the setting in Terraform."
   }
 }
