@@ -91,11 +91,19 @@ locals {
   }
 }
 
+locals {
+  # Azure refuses a policy set definition description over 512 characters,
+  # and only at apply: the dry run can't see it (G9's first deploy,
+  # #20261017.9, failed on 516 - REG-CHANGES-PIR, PIR-2026-003). The
+  # precondition below makes the plan fail instead.
+  guardrails_description = "Preventive controls: blocks public blob access, plain HTTP, TLS below 1.2, shared-key access, expired keys, an open firewall or no trusted-services bypass on storage, and classic storage; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model, a firewall or soft delete; Log Analytics workspaces accepting key-based ingestion; resources outside their resource group's region. Managed by Terraform (terraform/shared/subscription/guardrails.tf)."
+}
+
 resource "azurerm_policy_set_definition" "guardrails" {
   name         = "psd-iaclab-deny-guardrails"
   policy_type  = "Custom"
   display_name = "iaclab: deny guardrails (storage, SQL, Key Vault, Log Analytics, regions)"
-  description  = "Preventive controls: blocks public blob access, plain HTTP, TLS below 1.2, shared-key access, expired account keys, an open firewall or no trusted-services bypass on storage, and classic storage accounts; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model, a firewall or soft delete; Log Analytics workspaces that accept key-based ingestion; resources outside their resource group's region. Managed by Terraform (terraform/shared/subscription/guardrails.tf)."
+  description  = local.guardrails_description
   metadata     = jsonencode({ category = "Guardrails" })
 
   parameters = jsonencode({
@@ -113,6 +121,13 @@ resource "azurerm_policy_set_definition" "guardrails" {
       reference_id         = policy_definition_reference.key
       policy_definition_id = "/providers/Microsoft.Authorization/policyDefinitions/${policy_definition_reference.value.id}"
       parameter_values     = jsonencode(merge({ effect = { value = "[parameters('effect')]" } }, policy_definition_reference.value.params))
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = length(local.guardrails_description) <= 512
+      error_message = "The guardrails description is over Azure's 512-character limit for a policy set definition: shorten local.guardrails_description."
     }
   }
 }
