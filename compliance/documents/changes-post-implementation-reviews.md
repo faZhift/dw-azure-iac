@@ -39,6 +39,20 @@ pull request, named in its review.
 | Prevent recurrence | A step that depends on a permission granted in the same run must tolerate the permission arriving late. A warn-only PowerShell step must end with `exit 0`. Both are applied in the state-copy step of the pipeline generator (`scripts/generate-pipeline.py`) |
 | Open | The missing shared/wus copy is replaced by the next Shared West US apply. Each apply makes a new, complete copy |
 
+### PIR-2026-003: Apply Shared Subscription failed on a description's length (#20261017.9)
+
+| | |
+|---|---|
+| Change | Pull request 135, "Deny guardrail G9: no expired storage keys, no classic storage" (normal) |
+| Run | #20261017.9, merge of PR 135, 2026-10-17 05:36-05:51 UTC |
+| What failed | **Apply Shared Subscription** at 05:50 UTC. Azure refused the guardrail initiative `psd-iaclab-deny-guardrails` with `InvalidCreatePolicySetDefinitionRequest`: its description had grown to 516 characters, and the limit is 512 |
+| What else happened | Nothing changed in Azure. The initiative was refused before anything was written, so its assignment was not attempted. The state lock was released, and no state copy was due. G1-G8 stayed in force throughout; G9 was not yet active |
+| Impact | None: the two new rules matched no resource. Guardrail coverage was unchanged until the fix |
+| Detection | The failed stage, seen by the owner and the assistant watching the run |
+| Root cause | The G9 pull request lengthened the description to list the two new rules. Azure checks the length only when the request is sent, at apply, so neither the dry run's plan nor the validation could see it. **A pre-flight miss:** the same 512-character limit on policy exemption descriptions was already known (`terraform/shared/subscription/exemptions.tf`). Text fields in policy objects were not checked against it |
+| Fix | Pull request 137: the description is shortened to 497 characters and moved to a local value. A Terraform **precondition** now fails the **plan**, and so the dry run, if it ever exceeds 512 |
+| Prevent recurrence | A known API limit is enforced in code, as a precondition or a variable validation, where the dry run can see it, not only in a comment. The pre-flight now checks text lengths on policy objects |
+
 ## Change failure rate
 
 Failed deploy runs on `main` (merges; scheduled drift runs excluded),
@@ -47,7 +61,7 @@ counted from Azure DevOps on 2026-10-17:
 | Period | Deploy runs | Failed | Rate |
 |---|---|---|---|
 | 2026-09 | 42 | 6 | 14% |
-| 2026-10 (to the 17th) | 87 | 8 | 9% |
+| 2026-10 (to the 17th) | 88 | 9 | 10% |
 
 Failures before 2026-10-16 came before this register. Each was fixed
 forward by a later pull request, listed in {{link:GEN-CHANGELOG}}, with the
