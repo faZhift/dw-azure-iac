@@ -33,6 +33,7 @@ access review ({{link:POL-ACCESS}}) has listed the current settings since
 | Date | System | Change | Why | Made by | Verified |
 |---|---|---|---|---|---|
 | 2026-10-16 | Azure DevOps | Library variable group `vg-iaclab-prod-secrets`: a **Branch control** check (created 02:20 UTC). It has three settings: allowed branches `refs/heads/main`; the branch must be protected; branches of unknown protection status are refused. | Pull request dry runs must never receive production secret values. Only runs from the protected `main` branch may use the group (GAP-SC-PR-SECRETS, closed 2026-10-16) | Owner, Azure DevOps web console | Read back on 2026-10-17 from the Azure DevOps checks API. The quarterly access-review export now prints the check and its settings (`scripts/Export-AccessReview.ps1`) |
+| 2026-10-17 | Owner's workstation (Windows 11 Pro) | Screen lock. Display off and sleep after 15 minutes, with a password required on wake. Then Local Security Policy "Interactive logon: Machine inactivity limit" set to **300 seconds** | AC-11 and POL-AUP section 3 (lock after 5 minutes or less). Azure's SOC 2 report lists a workstation inactivity lock among the controls it expects of customers (REG-SUPPLIERS, GAP-SA-SUPPLIER-REVIEW) | Owner, Windows Settings and Local Security Policy | Read back on 2026-10-17. Power settings: display off and sleep after 900 seconds when plugged in, "Require a password on wakeup" on both plugged in and on battery. Registry: `InactivityTimeoutSecs` = 300, with no Group Policy override |
 
 ## Quarterly reconciliation
 
