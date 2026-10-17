@@ -70,7 +70,7 @@
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
             Measures = 'No client data is loaded yet. Requirements before it is: conflicts check before assignment, ethical walls; per-matter access, removed at matter close; downloads off by default, export granted per matter (tabletop 2026-10-15, F6 and F8); screening and role training.'
             ResidualLikelihood = 1; ResidualImpact = 4
-            Controls = @('AC-2', 'AC-6', 'PS-3', 'AT-2'); Gaps = @('GAP-PS-SCREENING', 'GAP-AT-TRAINING')
+            Controls = @('AC-2', 'AC-6', 'PS-3', 'AT-2'); Gaps = @('GAP-PS-SCREENING')
         }
         @{
             Id = 'R-06'; Source = 'External'; Title = 'A client data breach handled without a plan'

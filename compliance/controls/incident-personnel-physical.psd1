@@ -21,13 +21,10 @@
         @{
             Id             = 'AT-2'
             Title          = 'Literacy training and awareness'
-            Status         = 'Partially implemented'
+            Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'The single operator completes ETSU''s annual information security awareness training: last completed 2026-10-10 (owner attestation, 2026-10-14, recorded in POL-HR); next due by 2027-10-10.'
-            Evidence       = @('doc:POL-HR')
-            Gaps           = @(
-                @{ Id = 'GAP-AT-TRAINING'; Description = 'ETSU''s general awareness training is recorded (2026-10-10); role-specific content - HIPAA privacy and security, PCI DSS, FERPA - is not confirmed as part of it.'; Blocker = 'Organizational'; Cost = '$0 (free courses)'; RequiredBy = @('HIPAA', 'PCI-DSS', 'FERPA'); Remediation = 'Complete free role-specific modules (for example HHS HIPAA training, the PCI Security Standards Council awareness course, the US Department of Education FERPA training) and record each in POL-HR by PR.' }
-            )
+            Implementation = 'The single operator completes ETSU''s annual information security awareness training: last completed 2026-10-10 (owner attestation, 2026-10-14, recorded in POL-HR); next due by 2027-10-10. Role-specific training (HIPAA, FERPA, PCI DSS) is a company requirement in POL-HR - completed, with a certificate, before first access to a matter holding that data type and yearly - and was not taken in the lab (owner''s decision, 2026-10-17), which holds no such data; recorded in STMT-REAL-SIMULATED.'
+            Evidence       = @('doc:POL-HR', 'doc:STMT-REAL-SIMULATED')
         }
         @{
             Id             = 'PS-2'
