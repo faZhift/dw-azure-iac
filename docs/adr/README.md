@@ -21,6 +21,7 @@ evolves.
 | [0011](0011-risk-register-as-code.md) | A risk register as code, with an enforced appetite | Risk | 2026-10-15 |
 | [0012](0012-fictional-company-real-evidence.md) | A fictional company, real evidence | Program | 2026-10-15 |
 | [0013](0013-state-replicas-copied-by-the-pipeline.md) | State replicas copied by the pipeline, not object replication | Resilience, cost | 2026-10-17 |
+| [0014](0014-matters-as-containers-holds-as-code.md) | Matters as containers, holds as code | Stage 07, data protection | 2026-10-17 |
 
 **Constraints behind many of these decisions:** an Azure for Students
 subscription in a university tenant that forbids app registrations; five

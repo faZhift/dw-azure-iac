@@ -32,7 +32,7 @@
             Asset = 'Matter data (review platform, stage 07)'
             Threat = 'A permission mistake, shared storage or a query without a matter filter lets reviewers of one matter see another matter''s documents - a breach of protective orders and client contracts.'
             Likelihood = 3; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirements: per-matter storage and access groups, deny by default, every access logged and reviewed; intake verified against the client''s manifest, held in quarantine until verified (tabletop 2026-10-15, F5).'
+            Measures = 'No client data is loaded yet. Stage 07 design (approved 2026-10-17, ADR-0014): a storage container and an encryption key per matter; the ethical wall enforced on the server before any storage call, a denied attempt logged (404, wall.denied); a pipeline test tries every persona against every matter and fails the build on any leak; every view logged. Intake verification is out of the first version''s scope (tabletop 2026-10-15, F5).'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('AC-3', 'AC-6', 'PL-8'); Gaps = @()
         }
@@ -50,7 +50,7 @@
             Asset = 'Matter data under hold; closed matters'
             Threat = 'Data under a legal hold is deleted (spoliation), or a closed matter''s data is kept after the contract requires its certified destruction.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Retention standard approved (2026-10-15): legal holds nobody can override (Azure Blob legal holds, stage 07), disposition only by reviewed PR with a destruction certificate.'
+            Measures = 'No client data is loaded yet. Retention standard approved (2026-10-15); stage 07 design (2026-10-17, ADR-0014): container legal holds placed and released only by PR, enforced by Azure against everyone, checked nightly against the matter register; a held matter''s key can''t be removed (plan precondition); disposition by PR behind the owner''s manual verification, crypto-shredding, a two-part destruction certificate.'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('SI-12', 'CP-9'); Gaps = @()
         }
@@ -290,6 +290,26 @@
             Measures = 'Azure''s built-in network protection for every public endpoint; productions can be delivered from the recovery region; Network Protection (about $2,900/month) is waived for budget (exemption budget-network).'
             ResidualLikelihood = 2; ResidualImpact = 3
             Controls = @('SC-7', 'CP-7'); Gaps = @()
+        }
+        # ---- Stage 07 (design approved 2026-10-17, ADR-0014) ---------------
+        # R-30 to R-33 are reserved for the public edition (tabled).
+        @{
+            Id = 'R-34'; Source = 'External'; Title = 'A production link forwarded or leaked'
+            Asset = 'Productions (review platform, stage 07)'
+            Threat = 'The expiring link sent to the receiving party is forwarded, posted or intercepted, and someone outside the case downloads the production.'
+            Likelihood = 3; Impact = 4; Treatment = 'Avoid'
+            Measures = 'No client data is loaded yet. Stage 07 design: a link reaches one production only; a random 256-bit token stored as its hash, never logged; 7 days by default, 14 at most; revocable; every download logged with address and file hashes; HTTPS only.'
+            ResidualLikelihood = 1; ResidualImpact = 4
+            Controls = @('AC-3', 'AU-12', 'SC-8'); Gaps = @()
+        }
+        @{
+            Id = 'R-35'; Source = 'Error'; Title = 'A matter key lost or deleted by mistake'
+            Asset = 'Matter data encrypted with its own key (stage 07)'
+            Threat = 'A matter''s customer-managed key is deleted, disabled or unreachable before the matter closes, making its documents unreadable - in effect destroying them while they must be kept.'
+            Likelihood = 2; Impact = 5; Treatment = 'Avoid'
+            Measures = 'No client data is loaded yet. Stage 07 design: keys only in keys-only vaults with purge protection and 90-day retention from creation; deleted only by a disposition PR behind the manual verification gate; a held matter''s key can''t be removed (plan precondition); deleting the key is recoverable for 90 days; Key Vault replicates itself to the paired region.'
+            ResidualLikelihood = 1; ResidualImpact = 5
+            Controls = @('SC-12', 'CP-9'); Gaps = @()
         }
     )
 }

@@ -14,7 +14,7 @@ and approved before any stage is committed.
 | 04d | Terraform state access by identity instead of shared key: `use_azuread_auth` on every backend, "Storage Blob Data Contributor" for the deployer, then disable shared-key access on the state accounts - so state writes are logged with *who*, not just *where* | ✅ deployed |
 | 05 | Data: Azure SQL Database per environment (free offer in dev/test, Basic with geo-redundant backups in prod), Entra-only sign-in, SQL firewall + service endpoint, connection string in Key Vault, auditing to Log Analytics | ✅ deployed |
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and DR drills toggled by PR | ✅ done (06a, 06r, 06b, 06c; first full drill passed 2026-09-28) |
-| 07 | Compute / app: something that runs in the app subnet, and a decision on outbound internet access | planned |
+| 07 | Compute / app: DW Security Services' mock review platform (App Service, a container and a key per matter, legal holds as code); outbound access by service-tag rules, no NAT gateway | designed (2026-10-17): [design](design-stage-07-review-platform.md), [ADR-0014](adr/0014-matters-as-containers-holds-as-code.md), PRs 07-1 to 07-10 |
 | 08 | **Pipeline agents off the owner's PC**: Managed DevOps Pools (Azure VMs that exist only while a job runs), one per region; the pipeline's own managed identity with least privilege; owner access just-in-time through PIM | ✅ done 2026-10-14 (08f last) |
 | C | **Compliance program** (decided 2026-09-28): audit-ready evidence for ISO/IEC 27001 (+27017/27018/27701), CIS Azure, NIST CSF 2.0, 800-53, 800-171, SOC 2, PCI DSS, HIPAA, FERPA, MCSB - see `compliance/README.md` | in progress (C1–C5 ✅; now closing the remaining gaps: write-once archives, Key Vault recreation, change management) |
 
@@ -344,6 +344,16 @@ Traffic Manager) and a real planned failover. Both only make sense once
 stage 07 gives prod something that serves requests.
 
 ## 07 — Compute / app
+
+> **Designed and approved (owner, 2026-10-17):**
+> [design-stage-07-review-platform.md](design-stage-07-review-platform.md)
+> and [ADR-0014](adr/0014-matters-as-containers-holds-as-code.md). The
+> decisions below, as made: the workload is **App Service** (B1 in prod,
+> F1 in test, none in dev); the egress gap is closed by **service-tag
+> rules** (the app reaches only SQL and Storage), no NAT gateway; prod's
+> SQL private endpoint is built (decision D3); the app's identities are
+> **user-assigned**, its database users created by SID; prod-dr gets a
+> cold web tier and drill safety. The original notes follow.
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
