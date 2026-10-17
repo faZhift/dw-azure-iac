@@ -43,6 +43,14 @@
             )
         }
         @{
+            Id             = 'AC-11'
+            Title          = 'Device lock'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'The only device used to reach the platform is the owner''s workstation (Windows 11 Pro). POL-AUP requires a screen lock after 5 minutes or less. Read back on 2026-10-17: Local Security Policy "Interactive logon: Machine inactivity limit" is 300 seconds, so Windows locks the session after 5 minutes without input even when an application keeps the PC awake; behind it, the display turns off and the PC sleeps after 15 minutes, and a password is required on wake. Unlocking needs the owner''s Windows sign-in. Set on 2026-10-17 and recorded in REG-CHANGES-MANUAL. Azure lists this as a complementary user entity responsibility in its SOC 2 report (REG-SUPPLIERS).'
+            Evidence       = @('doc:POL-AUP', 'doc:REG-CHANGES-MANUAL', 'doc:REG-SUPPLIERS')
+        }
+        @{
             Id             = 'IA-2'
             Title          = 'Identification and authentication (organizational users)'
             Status         = 'Implemented'
