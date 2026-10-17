@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-0002",
+  "client": "Mercyvale Health System (fictional)",
+  "caption": "Doucette v. Mercyvale Health System",
+  "case_type": "Employment: disability accommodation, FMLA interference, constructive discharge",
+  "our_role": "Hosting and review for defense counsel Haldane & Pryce LLP; processor of employee personal data on the client's instructions",
+  "opened": "2025-10-06",
+  "data_classes": ["pii", "employee-health", "payroll"],
+  "frameworks": {
+    "ISO27701": "Employees' personal data, including health data, processed for the client as a PII processor",
+    "ISO27018": "Personal data processed in a public cloud on the client's instructions",
+    "NIST-800-53": "Privacy controls (PT family) for Social Security numbers and health data"
+  },
+  "note": "Health information an employer holds as an employer (accommodation and leave files) is not protected health information under HIPAA (45 CFR 160.103, employment records exclusion); it is still sensitive personal data, kept in a confidential medical file apart from the personnel file. Same client as dw-2026-0001, with some shared custodians: the ethical wall keeps each matter's reviewers to their own matter.",
+  "custodians": [
+    "Camille Doucette (former RN, plaintiff)",
+    "Teresa Halloran (HR business partner)",
+    "Gordon Prewitt (nurse manager)",
+    "Victor Assante (general counsel)"
+  ],
+  "documents": [
+    { "id": "DW0002-000001", "file": "documents/DW0002-000001.txt", "type": "letter", "date": "2025-05-19", "custodian": "Teresa Halloran", "title": "Accommodation request from C. Doucette", "data_elements": ["name", "home address", "personal email", "phone", "employee ID", "health condition"] },
+    { "id": "DW0002-000002", "file": "documents/DW0002-000002.txt", "type": "form", "date": "2025-05-12", "custodian": "Teresa Halloran", "title": "Health care provider certification (FMLA)", "data_elements": ["name", "date of birth", "home address", "employee ID", "diagnosis", "treatment"] },
+    { "id": "DW0002-000003", "file": "documents/DW0002-000003.txt", "type": "email", "date": "2025-05-22", "custodian": "Gordon Prewitt", "title": "RE: Doucette - work restrictions", "data_elements": ["work restrictions", "attendance"] },
+    { "id": "DW0002-000004", "file": "documents/DW0002-000004.txt", "type": "case file", "date": "2025-10-03", "custodian": "Teresa Halloran", "title": "Employee relations case ER-2025-0388", "data_elements": ["name", "Social Security number", "date of birth", "home address", "phone", "emergency contact", "leave status"] },
+    { "id": "DW0002-000005", "file": "documents/DW0002-000005.csv", "type": "data extract", "date": "2025-08-31", "custodian": "Payroll system", "title": "4 West RN roster and payroll extract", "data_elements": ["names", "Social Security numbers", "dates of birth", "pay rates", "leave hours", "absences"] },
+    { "id": "DW0002-000006", "file": "documents/DW0002-000006.txt", "type": "email", "date": "2025-08-15", "custodian": "Camille Doucette", "title": "I did not resign", "data_elements": ["name", "personal email", "phone", "health coverage"] }
+  ]
+}

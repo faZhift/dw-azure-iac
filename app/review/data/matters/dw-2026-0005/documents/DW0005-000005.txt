@@ -1,0 +1,63 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+LARCHMONT BIOTHERAPEUTICS, INC. - HUMAN RESOURCES
+EXIT INTERVIEW AND SEPARATION CHECKLIST - CONFIDENTIAL
+
+Employee:          Viktor Seland, PhD
+Employee number:   SYN-LBT-01187
+Department:        Formulation Development (CMC)
+Manager:           Hye-jin Park, PhD, VP Formulation
+Hire date:         2018-09-04
+Last day:          2025-03-21
+Home address:      9 Wexcombe Court, Natick, MA 01760
+Personal email:    v.seland@mailbox.example
+Personal phone:    (508) 555-0108
+Interviewer:       Lorna Fairweather, HR Director
+Also present:      Imogen Thackeray (Legal); DW Security Services
+                   examiner Rafferty Coyle (laptop collection only)
+
+1. REASON FOR LEAVING (employee's words)
+"I need a break after the 207 program. I've been working 60-hour weeks
+for two years. I'm going to take some time off and think about what's
+next."
+Q: Do you have an offer from another company?
+A: "Nothing I'm ready to talk about."
+
+2. RETURN OF PROPERTY
+  [x] Laptop LBT-LT-0842 - returned; forensically imaged on site by DW
+      Security Services (chain of custody CoC-2025-0331, image SHA-256
+      recorded on the form) before being sealed in an evidence bag
+  [x] Badge SYN-BDG-7720
+  [x] Lab notebooks (paper, 3) - returned
+  [ ] Removable media - employee stated "I don't have any company USB
+      drives." Asked whether he had copied company files to any
+      personal device or account: "Only my own notes. Nothing
+      confidential."
+  [x] Hardware token for VPN
+
+3. CONFIDENTIALITY OBLIGATIONS
+Employee was reminded of the Employee Confidential Information and
+Invention Assignment Agreement signed 2018-08-27, sections 2
+(Confidential Information, including formulations, excipient screens
+and stability data), 4 (Return of Materials) and 6 (twelve months'
+non-solicitation). A copy was handed to him. He signed the Termination
+Certification, which states that he has returned all confidential
+materials and kept no copies.
+Employee asked whether "general know-how" is covered. Legal answered
+that general skill and knowledge are not, but specific formulations,
+data and documents are.
+
+4. BENEFITS AND FINAL PAY
+Final paycheck including 11 days' unused vacation issued 2025-03-21.
+COBRA information provided. Unvested equity (14,200 options) forfeited
+on separation.
+
+5. HR NOTES
+Employee was calm and polite and declined to give a forwarding employer.
+At the end he asked whether the company "monitors personal cloud
+accounts." HR did not answer and referred him to Legal.
+
+Lorna Fairweather, 2025-03-21 17:10
+
+[2025-04-03: LinkedIn update shows "Senior Director, Formulation
+Sciences at Ashdown Therapeutics" from April 1. Forwarded to Legal.]

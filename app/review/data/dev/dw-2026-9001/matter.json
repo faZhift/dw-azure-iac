@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-9001",
+  "client": "DW Security Services (internal canary)",
+  "caption": "Dev canary matter",
+  "case_type": "None: proves legal hold, release and disposition in dev",
+  "our_role": "Platform test",
+  "opened": "2026-10-17",
+  "data_classes": ["public"],
+  "frameworks": {},
+  "custodians": ["Platform engineering"],
+  "documents": [
+    { "id": "DW9001-000001", "file": "documents/DW9001-000001.txt", "type": "test document", "date": "2026-10-17", "custodian": "Platform engineering", "title": "Canary document 1", "data_elements": [] },
+    { "id": "DW9001-000002", "file": "documents/DW9001-000002.txt", "type": "test document", "date": "2026-10-17", "custodian": "Platform engineering", "title": "Canary document 2", "data_elements": [] }
+  ]
+}

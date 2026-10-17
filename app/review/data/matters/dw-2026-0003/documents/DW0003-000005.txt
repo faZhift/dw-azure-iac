@@ -1,0 +1,76 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+DRAFT v4 - PRIVILEGED AND CONFIDENTIAL - FOR COUNSEL REVIEW
+(comments from Marlowe Esterhazy LLP in brackets)
+
+CORVANE RETAIL GROUP
+[Store letterhead]
+
+[Date]
+
+[Customer name]
+[Mailing address]
+
+NOTICE OF DATA BREACH
+
+Dear [Customer name],
+
+We are writing to tell you about a security incident that may have
+involved your payment card information. We take the protection of your
+information seriously, and we want to explain what happened, what we
+are doing about it, and steps you can take.
+
+WHAT HAPPENED
+On September 12, 2025, we learned of unusual activity involving payment
+cards used at some of our stores. We immediately began an investigation
+with a leading forensic firm. The investigation found that malicious
+software was installed on payment terminals at 61 of our stores between
+July 8 and September 19, 2025. [Do not name the vendor or the access
+path. Do not say "leading." - JM]
+
+WHAT INFORMATION WAS INVOLVED
+The malicious software may have captured the name, card number,
+expiration date and verification code of cards used at the affected
+stores during that period. [Drop "verification code": the PFI says the
+malware read track data, which does not include the printed CVV. Over-
+stating creates its own problem. - RT] Your Social Security number,
+driver's license number and online account were not involved. Our
+online store was not affected.
+
+[Open issue - JM: the debug-log finding (track data stored in logs since
+March) widens the date range for the 1.9 million cards whose data sat
+on our log server, even if no attacker took it. The forensic firm has
+not found exfiltration from the log server. Notification is not
+triggered by storage alone in most states, but it is a PCI violation and
+it WILL come out in discovery. We recommend the board be told before
+this letter goes out. Do not mention it in the letter until the PFI's
+final report.]
+
+WHAT WE ARE DOING
+We removed the malicious software, rebuilt the affected terminals, and
+added further security measures. We are working with law enforcement
+and the payment card networks. [Confirm: has the FBI field office
+actually been contacted, or only the card brands? - RT]
+
+WHAT YOU CAN DO
+Review your card statements closely and report any charge you do not
+recognize to your bank. You are not responsible for fraudulent charges
+reported promptly. We are offering 24 months of complimentary identity
+monitoring through ClearHarbor Identity Services. To enroll, visit
+https://enroll.clearharbor.example and use code [CODE] by [DATE].
+
+[State-specific inserts: California, Massachusetts, New York, Oregon,
+Washington - see attachment B. Washington requires notice to the
+Attorney General if more than 500 residents; we are at about 31,000.]
+
+FOR MORE INFORMATION
+Call our dedicated line at (800) 555-0190, Monday through Friday, 8 a.m.
+to 8 p.m. Central Time.
+
+Sincerely,
+
+[Name]
+Chief Executive Officer
+
+[EU members: separate letter under GDPR Art. 34 from Corvane Retail
+Group Europe Ltd. - draft to follow from Cork counsel. - JM]

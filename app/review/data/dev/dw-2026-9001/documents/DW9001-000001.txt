@@ -1,0 +1,30 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+DW SECURITY SERVICES - DEV CANARY MATTER
+Document 1 of 2
+
+This matter exists only in the dev environment. It holds no personal,
+health, payment, student or controlled information - only these two
+short documents - so that the platform's most destructive paths can be
+exercised safely before production has any matter:
+
+1. Placing a legal hold on the matter's container by pull request, and
+   showing that Azure then refuses every change and deletion, for the
+   pipeline and for the owner alike.
+2. Releasing the hold by pull request.
+3. Disposing of the matter by pull request: lifting the account's delete
+   lock (which pauses for the owner's manual verification), deleting the
+   container, disabling the matter's encryption scope and deleting its
+   key.
+4. Confirming, with the nightly check, that the container, the scope and
+   the key are gone, and recording a destruction certificate.
+
+If you are reading this in production, something has gone wrong: dev's
+canary matter must never be registered in prod-matters.json.
+
+The fixed text below lets a test confirm that the bytes read back from
+storage are exactly the bytes written, through the matter's own
+encryption scope:
+
+  The quick brown fox jumps over the lazy dog. 0123456789
+  Pack my box with five dozen liquor jugs.

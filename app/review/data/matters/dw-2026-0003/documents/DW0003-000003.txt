@@ -1,0 +1,64 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+From: Nikolai Varga <nikolai.varga@corvane.example>
+To: Simone Achebe <simone.achebe@ridgeline-qsa.example>
+Date: Mon, 14 Apr 2025 09:26:13 -0500
+Subject: RE: 2025 ROC - segmentation testing and vendor access
+
+Simone,
+
+Thanks for the draft scope. Two things before we lock it:
+
+1. Segmentation. I'd like to reuse last year's segmentation test
+   results for the store networks. Nothing has changed architecturally,
+   and the pen test firm is booked solid until August. Can we attest to
+   segmentation based on the 2024 test plus a configuration review?
+
+2. Vendor access. You flagged that StoreTech's remote support account is
+   shared across their technicians. We've asked them twice to move to
+   named accounts with MFA. They say it's on their roadmap for Q3. In the
+   meantime, the account is restricted to their source IP range and
+   logged. I'd like to treat that as a compensating control rather than
+   an open finding, since we can't force a vendor's timeline.
+
+For context, I've been asked by the CFO to keep the ROC "clean" this
+year - we're renegotiating our processing rates, and an open finding on
+remote access would not help. I know that's not your problem, but I'd
+appreciate anything you can do on timing.
+
+Nikolai
+
+Nikolai Varga
+Director, Information Security
+Corvane Retail Group
+
+-----Original Message-----
+From: Simone Achebe <simone.achebe@ridgeline-qsa.example>
+Sent: Friday, April 11, 2025 4:48 PM
+To: Nikolai Varga <nikolai.varga@corvane.example>
+Subject: 2025 ROC - segmentation testing and vendor access
+
+Nikolai,
+
+Attached is the draft scope for this year's Report on Compliance under
+PCI DSS v4.0.1. Two items need decisions from your side:
+
+- Segmentation testing is required at least every twelve months for
+  merchants (requirement 11.4.5). The 2024 test was in May 2024, so a new
+  test is due before we can attest. A configuration review does not
+  replace it.
+
+- StoreTech's shared support account does not meet requirement 8.2.2
+  (shared accounts only by exception, with individual accountability)
+  or 8.4.3 (MFA for all remote network access). A compensating control
+  must meet the intent and rigor of the original requirement; an IP
+  restriction on a shared account without MFA does not. If they cannot
+  fix it before fieldwork, we will need to report it as not in place, or
+  you can disable the account and grant named, time-limited access
+  through your own jump host with MFA.
+
+Happy to talk it through. We can't move either item, but we can help
+you find the fastest path.
+
+Simone Achebe, QSA
+Ridgeline Assurance Partners

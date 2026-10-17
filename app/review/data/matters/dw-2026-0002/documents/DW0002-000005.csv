@@ -1,0 +1,12 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+employee_id,name,ssn,date_of_birth,position,unit,fte,schedule_pattern,hourly_rate_usd,hire_date,status_2025_08_31,fmla_hours_ytd,unscheduled_absences_2025
+SYN-E-204418,Camille Doucette,987-65-4321,1988-10-02,RN II,4 West,1.0,Fixed days (trial 06-16 to 08-14),68.40,2017-06-12,Separated 2025-08-15,40,4
+SYN-E-198702,Hollis Brandt,987-65-4320,1979-03-18,RN III,4 West,1.0,Fixed days,74.15,2009-02-02,Active,0,1
+SYN-E-210055,Marisol Quintana,987-65-4322,1991-07-07,RN II,4 West,1.0,Rotating,66.90,2019-09-23,Active,0,2
+SYN-E-215530,Devika Raman,987-65-4323,1996-12-30,RN I,4 West,0.9,Rotating,58.75,2022-01-10,Active,0,3
+SYN-E-189240,Patrick Oyelaran,987-65-4324,1975-05-25,RN III (charge),4 West,1.0,Fixed days,77.80,2005-08-15,Active,0,0
+SYN-E-212871,Lauren Gilchrist,987-65-4325,1993-02-11,RN II,4 West,1.0,Rotating,65.20,2020-06-01,Active,96,1
+SYN-E-207733,Benedikt Hrabal,987-65-4326,1985-09-04,RN II,4 West,1.0,Fixed days,69.10,2018-03-19,Active,0,2
+SYN-E-216094,Aaliyah Monroe,987-65-4327,1998-04-22,RN I,4 West,1.0,Rotating,57.95,2023-07-17,Active,0,5
+SYN-E-201166,Stellan Moberg,987-65-4328,1982-11-13,RN II,4 West,0.6,Nights only,67.35,2016-10-03,Active,0,0
+SYN-E-213408,Chiamaka Eze,987-65-4329,1990-08-08,RN II,4 West,1.0,Rotating,66.10,2021-02-22,Active,24,2

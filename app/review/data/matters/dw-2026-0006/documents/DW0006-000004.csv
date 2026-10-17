@@ -1,0 +1,12 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+invoice_no,invoice_date,po_line,description,shipsets,unit_price_usd,amount_usd,paid_usd,withheld_usd,withhold_reason,status
+HA-INV-24-0611,2024-06-28,0010,Access door assy HA-K-4410 Rev A (shipsets 1-2),2,48600.00,97200.00,97200.00,0.00,,Paid
+HA-INV-24-0702,2024-07-31,0010,Access door assy HA-K-4410 Rev A (shipsets 3-4),2,48600.00,97200.00,97200.00,0.00,,Paid
+HA-INV-24-0809,2024-08-30,0010,Access door assy HA-K-4410 Rev A (shipsets 5-6),2,48600.00,97200.00,97200.00,0.00,,Paid
+HA-INV-24-1104,2024-11-27,0020,Engineering - ECN-HA-24-0377 redesign and analysis (REA),1,186400.00,186400.00,0.00,186400.00,Not authorized - clause H-14 design responsibility,Disputed
+HA-INV-24-1105,2024-11-27,0030,Fatigue re-test HA-TR-24-131 (REA),1,92750.00,92750.00,0.00,92750.00,Not authorized - clause H-14,Disputed
+HA-INV-25-0115,2025-01-31,0010,Access door assy HA-K-4410 Rev B (shipsets 7-8),2,49740.00,99480.00,97200.00,2280.00,Price increase not accepted (ECN cost),Short paid
+HA-INV-25-0116,2025-01-31,0040,Retrofit kit ECN-HA-24-0378 (shipsets 1-6),6,6820.00,40920.00,0.00,40920.00,Rev A nonconforming - retrofit at subcontractor cost,Disputed
+HA-INV-25-0228,2025-02-28,0010,Access door assy HA-K-4410 Rev B (shipsets 9-10),2,49740.00,99480.00,0.00,99480.00,Payment suspended pending DFARS 7012 cure,Withheld
+HA-INV-25-0331,2025-03-31,0010,Access door assy HA-K-4410 Rev B (shipsets 11-12),2,49740.00,99480.00,0.00,99480.00,Payment suspended pending DFARS 7012 cure,Withheld
+HA-INV-25-0430,2025-04-30,0050,Program K Rev C drawing incorporation (on hold - CUI transfer suspended),1,0.00,0.00,0.00,0.00,No work possible - CUI not released,On hold

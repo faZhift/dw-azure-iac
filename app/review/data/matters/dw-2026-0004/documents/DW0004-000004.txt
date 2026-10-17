@@ -1,0 +1,57 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+From: Dean Adrienne Holcomb <adrienne.holcomb@kestrelridge.example>
+To: Marisa Delacroix-Ng <marisa.delacroixng@kestrelridge.example>
+Cc: Tobias Wren <tobias.wren@kestrelridge.example>
+Date: Thu, 27 Mar 2025 18:20:37 -0400
+Subject: RE: Rivera hearing - date
+
+Marisa,
+
+Keep the April 2 date. I understand his attorney has a conflict, but the
+policy is the policy, and I don't want this sliding into finals week.
+Athletics and the engineering dean's office have both asked me twice
+this week where it stands - the SAE sponsor (Halvorsen Motors) is asking
+whether the team's entry is still viable, and the complainant's family
+has been in touch with the President's office.
+
+On the IT report: let's not bring Yusuf in. The log is the log. If we
+open the door to cross-examining the IT analyst on how device IDs work,
+we'll be there until midnight, and every respondent after this will
+ask for the same thing.
+
+On the complainant's attendance: she's said she doesn't want to be in
+the room, and I'm not going to make her. Her written statement is fine.
+
+Tobias - please make sure the Title IX side stays separate. I don't want
+the conduct record to reference TIX-2025-0047 by name anywhere a
+respondent can see it.
+
+Adrienne
+
+Adrienne Holcomb, EdD
+Dean of Students
+
+-----Original Message-----
+From: Marisa Delacroix-Ng <marisa.delacroixng@kestrelridge.example>
+Sent: Thursday, March 27, 2025 2:05 PM
+To: Adrienne Holcomb <adrienne.holcomb@kestrelridge.example>
+Subject: Rivera hearing - date
+
+Dean Holcomb,
+
+Mr. Rivera's attorney-advisor has asked to move the hearing from
+April 2 to April 16 because of a court appearance. The request came in
+three business days before the hearing; our policy says five, but we
+have granted late requests for advisor conflicts before (SC-2024-0388,
+SC-2024-0451).
+
+He has also asked that the IT analyst who prepared the shared-drive log
+report attend so the panel can ask how the laptop was identified. I
+think that's a fair question - the report identifies the device by its
+network registration, and the team workshop has shared machines.
+
+How would you like me to proceed? I'd suggest granting the postponement
+to avoid an appeal on procedure.
+
+Marisa

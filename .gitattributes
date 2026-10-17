@@ -1,6 +1,11 @@
 # Framework source files: stored byte-for-byte so their SHA-256 hashes stay verifiable
 compliance/sources/** -text
 
+# Synthetic matter documents (stage 07): byte-for-byte too - each file's
+# SHA-256 is its fingerprint in review, productions and the audit workspace,
+# so Windows and the Linux agents must see identical bytes.
+app/review/data/** -text
+
 # Shell scripts run on the Linux pipeline agents (stage 08d): always LF,
 # or bash fails on the carriage returns.
 *.sh text eol=lf

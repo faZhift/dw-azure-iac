@@ -1,0 +1,68 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+PRIVILEGED AND CONFIDENTIAL
+ATTORNEY-CLIENT COMMUNICATION / ATTORNEY WORK PRODUCT
+PREPARED IN ANTICIPATION OF LITIGATION
+
+HALDANE & PRYCE LLP
+
+MEMORANDUM
+
+To:      Victor Assante, General Counsel, Mercyvale Health System
+From:    Juliet Haldane; Rafael Quintero
+Date:    September 9, 2025
+Re:      Civil investigative demand CID-25-0447 - response strategy and
+         preservation
+
+1. Where we are
+
+The United States Attorney's Office served the civil investigative
+demand on August 28. It asks for emergency department billing data,
+template configuration records and communications about "documentation
+improvement" from January 1, 2024. The breadth of the requests, and the
+reference to "information provided by a current or former employee,"
+suggest a sealed qui tam complaint under the False Claims Act. We should
+proceed on that assumption.
+
+2. Exposure
+
+The internal audit (IA-2025-014) found 62.5% of sampled level 5 visits
+unsupported and 1,187 coder corrections reversed by two revenue
+integrity users. If those findings hold up in a statistically valid
+sample, the government will argue reckless disregard at a minimum. The
+January 24 email from Mr. Gale - in particular his request to keep the
+peer benchmark out of the board deck - will be read as knowledge. We
+should assume the relator has it or something like it.
+
+On the other side, the system suspended the template default within a
+week of the audit, held unsubmitted claims and engaged us. That record of
+prompt corrective action matters for damages and for any discussion of
+cooperation credit.
+
+3. Recommendations
+
+a) Preservation. Expand the hold issued on May 2 to the custodians
+   listed in the attachment, including the two revenue integrity users
+   and the template vendor's implementation team. Suspend auto-deletion
+   for those mailboxes and for the coding audit trail tables.
+b) Collection. Engage DW Security Services to collect from mailboxes,
+   the coding system and the template configuration repository, with
+   chain of custody, and host the review. Their platform keeps each
+   matter separate, which we will need: Mercyvale's employment matter
+   (Doe) involves some of the same custodians and must not mix with this
+   one.
+c) Probe sample. Retain a statistician under our privilege to design a
+   probe sample of 100 encounters before we respond on the overpayment
+   question.
+d) Voluntary refund. Do not refund on the 40-encounter sample alone. We
+   will advise on the 60-day rule once the probe results are in.
+e) Interviews. We will interview Ms. Whitlock, Ms. Lindqvist and
+   Mr. Brekke first. Do not discuss the CID with Mr. Gale or the revenue
+   integrity users until we have.
+
+4. Next steps
+
+We will send a draft response letter to the AUSA proposing a rolling
+production schedule by September 19.
+
+J.H. / R.Q.

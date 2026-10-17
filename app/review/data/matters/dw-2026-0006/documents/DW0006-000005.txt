@@ -1,0 +1,67 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+TARRANT DEFENSE SYSTEMS
+Contracts Department
+
+VIA EMAIL AND OVERNIGHT COURIER
+
+March 12, 2025
+
+Nadia Castellanos
+Program Manager, Halcyon Aerostructures, Inc.
+4100 Mesa Verde Parkway
+Wichita, KS 67219
+
+Subject: CURE NOTICE - Subcontract SC-TDS-22-1140 (Program K)
+
+Dear Ms. Castellanos,
+
+Tarrant Defense Systems considers that Halcyon Aerostructures is failing
+to perform the subcontract in the following respects, which endanger
+performance of the prime contract:
+
+1. Cybersecurity requirements. Halcyon did not report the January 14,
+   2025 cyber incident affecting covered defense information within 72
+   hours as required by DFARS 252.204-7012(c), did not preserve images
+   of the affected systems as required by paragraph (e), and reported a
+   NIST SP 800-171 assessment score of 110 that Halcyon's own assessor
+   has since recalculated as 34. Halcyon filed a late incident report on
+   February 7, 2025 (report number SYN-DIB-2025-00418).
+
+2. Delivery. Shipsets 9 through 12 were due by March 3, 2025. Shipsets 9
+   and 10 were delivered on March 10. Shipsets 11 and 12 have not been
+   delivered and no recovery schedule has been provided.
+
+3. Design responsibility. Under clause H-14, the cost and schedule impact
+   of ECN-HA-24-0377 belongs to Halcyon. Halcyon has continued to
+   invoice for the redesign, re-test and retrofit, totaling $320,070,
+   which Tarrant has rejected.
+
+Unless these conditions are cured within ten (10) days of receipt of
+this notice, Tarrant may terminate the subcontract for default under
+clause 52.249-8 as incorporated, and hold Halcyon liable for excess
+reprocurement costs.
+
+To cure, Halcyon must, within ten days:
+
+  a) provide a corrected SPRS score, a plan of action with dates for
+     every requirement not implemented, and evidence that MFA and FIPS-
+     validated encryption now protect all systems holding Program K CUI;
+  b) provide a recovery schedule for shipsets 11 and 12 and the Rev C
+     package;
+  c) withdraw invoices HA-INV-24-1104, HA-INV-24-1105 and the retrofit
+     invoice HA-INV-25-0116, or provide the contractual basis on which
+     Halcyon asserts entitlement.
+
+Tarrant's suspension of CUI transfer remains in place until item (a) is
+accepted by our Supplier Cybersecurity team.
+
+Nothing in this letter waives any of Tarrant's rights under the
+subcontract or at law.
+
+Sincerely,
+
+Garrett Lindell
+Subcontract Manager
+Tarrant Defense Systems
+(817) 555-0175

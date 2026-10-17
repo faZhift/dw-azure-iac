@@ -1,0 +1,63 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+From: Aoife Finnegan <aoife.finnegan@post.example>
+To: Corvane Privacy Office <privacy@corvane.example>
+Date: Wed, 1 Oct 2025 08:12:44 +0100
+Subject: Data subject access request and complaint - card used at your
+         Seattle store
+
+Dear Data Protection Officer,
+
+I am an Irish resident and a member of your Corvane Rewards programme
+(member number SYN-CRV-IE-0041937, registered to my address at 22
+Ashgrove Terrace, Drumcondra, Dublin 9). While visiting family in Seattle
+in August I used my Visa card at your store on 5th Avenue on 2 and 4
+August. On 20 September my bank (Liffey Mutual) blocked the card after
+three fraudulent purchases in Bucharest and Lagos totalling EUR 1,742.
+The bank's fraud team told me that my card was "part of a merchant
+compromise" and named Corvane.
+
+I have had no communication from Corvane about this. I am writing to
+make three requests.
+
+1. Access request under Article 15 of the GDPR. Please provide a copy of
+   all personal data you hold about me, including:
+   - my Rewards profile, purchase history and marketing preferences;
+   - any records of my card transactions, including what card data was
+     stored, for how long and where;
+   - any record of my data being accessed by an unauthorised party, and
+     when you became aware of it;
+   - the recipients to whom my data has been disclosed, including any
+     forensic investigators or law firms.
+
+2. Information about the breach under Article 34. If my personal data
+   was involved in a personal data breach likely to result in a high risk
+   to me, I understand you must tell me without undue delay, describe
+   the likely consequences and the measures taken. I would like that
+   information now.
+
+3. Erasure under Article 17 of any card data you have kept after the
+   transactions were completed, once any legal obligation to retain it
+   ends. I do not understand why a shop would need my card details after
+   I have paid.
+
+I would also like to know whether you have notified the Data Protection
+Commission in Ireland or any other supervisory authority, since your
+Rewards terms say that Corvane Retail Group Europe Ltd. in Cork is the
+controller for European members.
+
+Please reply within one month as required. If I do not receive a
+satisfactory response I will lodge a complaint with the Data Protection
+Commission.
+
+Yours faithfully,
+
+Aoife Finnegan
++353 1 555 0172 (please use email)
+
+--------------------------------------------------------------
+Corvane Privacy Office - intake note (2025-10-01, M. Lindahl):
+DSAR logged as DSAR-2025-0219. Response due 2025-11-01. Legal hold in
+place on POS logs (Marlowe Esterhazy, 2025-09-20): erasure request
+cannot be actioned for logs under hold - counsel to draft response
+explaining retention under Art. 17(3)(e). Forwarded to Legal.
