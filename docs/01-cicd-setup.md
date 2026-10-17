@@ -377,7 +377,7 @@ stages run on **Managed DevOps Pools**: Azure virtual machines (Ubuntu
 Each job on a pool starts with two steps (skipped on the PC):
 
 1. **Install the pinned toolchain** (`scripts/toolchain/install-toolchain.sh`):
-   Terraform, PowerShell 7, the Azure CLI and Checkov at the versions in
+   Terraform, PowerShell 7, the Azure CLI, Checkov and Node.js at the versions in
    `scripts/toolchain/versions.env`. Every download is checked against the
    SHA-256 written there, and the Azure CLI and Checkov install only the
    packages and hashes listed in `scripts/toolchain/requirements-*.txt`

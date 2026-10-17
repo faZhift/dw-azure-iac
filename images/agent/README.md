@@ -3,7 +3,7 @@
 Every Managed DevOps Pools agent boots from this image: Canonical's
 **Ubuntu 24.04 LTS for ARM64**, with security updates applied and the
 pipeline's pinned toolchain (Terraform, PowerShell 7, the Azure CLI,
-Checkov) already installed in `/opt/iaclab`. Roadmap: stage 08e in
+Checkov, and since 1.0.2 Node.js) already installed in `/opt/iaclab`. Roadmap: stage 08e in
 [docs/roadmap.md](../../docs/roadmap.md).
 
 ## Why an image of our own (owner, 2026-10-09 and 2026-10-12)
@@ -54,6 +54,14 @@ Canada Central's pool only.
 A tool changed without a new image still works: the toolchain step sees
 the baked version is stale and installs the new one under the agent's
 tools folder, as before the image existed - slower, never wrong.
+
+## Versions
+
+| Version | Built | What changed |
+|---|---|---|
+| 1.0.0 | stage 08e PR 2 (2026-10-11) | First image, no West US replica (retired 2026-10-14) |
+| 1.0.1 | 2026-10-12 | Built with a West US replica (rollback target) |
+| 1.0.2 | on its deploy | Node.js 24 LTS for stage 07 (the review app's build, tests and database step), and the month's security updates |
 
 ## Cost
 
