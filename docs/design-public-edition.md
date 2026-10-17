@@ -3,8 +3,8 @@
 > **Status: TABLED by the owner (2026-10-16)** until the platform is complete and ready to show employers - the budget goes to closing gaps and stage 07 first. Draft; nothing here is built until the
 > design is approved. **Pre-approved by the owner (2026-10-17):** decision D1 as revised to option B
 > (no web app in dev, test on Free F1, only production on Basic B1), the names in section 4 and the
-> diagnostic categories in section 6. Domain: the owner is considering none - the default
-> `*.azurewebsites.net` addresses (section 4, not yet decided).
+> diagnostic categories in section 6. Domain: **none at launch** (owner, 2026-10-17) - the default
+> `*.azurewebsites.net` addresses (section 4); the owner will buy a domain later.
 >
 > **Refresh before approval:** the run rate and cost (section 13) predate the write-once archives and
 > per-GB log export billing; production diagnostic settings also send to the archives (PR 131); the
@@ -126,9 +126,9 @@ account and its `packages` container, and dev's and test's matter storage.
 | GitHub repository | `dw-azure-iac` (same name as the Azure DevOps repository) |
 | Decision record | `docs/adr/0013-a-public-edition.md` |
 | Control and risks | AC-22 "Publicly accessible content"; R-30 to R-33 |
-| Later, only if a domain is ever added | DNS zone `<your-domain>`, site at `dw.<your-domain>`; Traffic Manager profile `tm-iaclab-public` |
+| Later, when the owner buys a domain | DNS zone `<your-domain>`, site at `dw.<your-domain>`; Traffic Manager profile `tm-iaclab-public` |
 
-**Public addresses without a custom domain (being considered by the owner, 2026-10-17):** The
+**Public addresses (owner's decision, 2026-10-17): no custom domain at launch; the owner will buy one later.** The
 site is `https://app-iaclab-site-prod-wus.azurewebsites.net` and the demo
 `https://app-iaclab-review-prod-wus.azurewebsites.net`, with HTTPS from
 Microsoft's own certificate. During a failover they are the `-prod-cnc`
@@ -308,4 +308,4 @@ four parts (best practice, cost, blocker, revisit).
 | PE-5 | Deploy step and smoke test; test, then production | Deploys |
 | PE-6 | Policy exemptions found in test; diagnostic volume reviewed | Exemptions |
 | Stage 07 | The mock review platform (own design) | Matter storage, app |
-| Later | A web-tier DR drill; a custom domain only if ever wanted | Plans, apps |
+| Later | A web-tier DR drill; the custom domain once bought (hostname binding, free managed certificate, DNS zone, optional Traffic Manager) | DNS, bindings |
