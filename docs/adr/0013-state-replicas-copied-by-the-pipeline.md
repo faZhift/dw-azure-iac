@@ -45,8 +45,9 @@ cost in the subscription:
 - **The nightly drift run checks every replica:** each file must have the
   same Content-MD5 as its home. A replica that differs fails the run.
   Regions declared down in `regions-down.txt` are skipped.
-- **The six replication policies are deleted.** The change feed, which had
-  no other reader, is turned off in the following pull request.
+- **The six replication policies are deleted** (#140). The change feed,
+  which had no other reader, is turned off in the following pull request,
+  and the state accounts' delete locks, lifted for #140, go back on.
 - **Unchanged:** geo-redundancy (GRS), versioning, soft delete, delete
   locks, identity-only access and the firewall.
 
