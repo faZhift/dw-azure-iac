@@ -743,7 +743,13 @@ stages:
                       try {
                           terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                           if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                          az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          # A role granted moments ago (tier 0, same run) can take a few
+                          # minutes to reach storage: try three times, a minute apart.
+                          foreach ($try in 1..3) {
+                              az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                              if (-not $LASTEXITCODE) { break }
+                              if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                          }
                           if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
                           Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
                       } catch {
@@ -752,6 +758,10 @@ stages:
                       } finally {
                           Remove-Item $file -ErrorAction SilentlyContinue
                       }
+                      # The task fails on the last native command's exit code: a failed
+                      # upload must not fail a stage whose apply already succeeded
+                      # (#20261017.1: it did, and stopped the West US chain).
+                      exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
     # -------------------------------------------------------------------
@@ -941,7 +951,13 @@ stages:
                       try {
                           terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                           if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                          az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          # A role granted moments ago (tier 0, same run) can take a few
+                          # minutes to reach storage: try three times, a minute apart.
+                          foreach ($try in 1..3) {
+                              az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                              if (-not $LASTEXITCODE) { break }
+                              if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                          }
                           if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
                           Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
                       } catch {
@@ -950,6 +966,10 @@ stages:
                       } finally {
                           Remove-Item $file -ErrorAction SilentlyContinue
                       }
+                      # The task fails on the last native command's exit code: a failed
+                      # upload must not fail a stage whose apply already succeeded
+                      # (#20261017.1: it did, and stopped the West US chain).
+                      exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
     # -------------------------------------------------------------------
@@ -1075,7 +1095,13 @@ stages:
                       try {
                           terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                           if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                          az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          # A role granted moments ago (tier 0, same run) can take a few
+                          # minutes to reach storage: try three times, a minute apart.
+                          foreach ($try in 1..3) {
+                              az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                              if (-not $LASTEXITCODE) { break }
+                              if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                          }
                           if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
                           Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
                       } catch {
@@ -1084,6 +1110,10 @@ stages:
                       } finally {
                           Remove-Item $file -ErrorAction SilentlyContinue
                       }
+                      # The task fails on the last native command's exit code: a failed
+                      # upload must not fail a stage whose apply already succeeded
+                      # (#20261017.1: it did, and stopped the West US chain).
+                      exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
     # -------------------------------------------------------------------
@@ -1212,7 +1242,13 @@ stages:
                       try {
                           terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                           if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                          az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          # A role granted moments ago (tier 0, same run) can take a few
+                          # minutes to reach storage: try three times, a minute apart.
+                          foreach ($try in 1..3) {
+                              az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                              if (-not $LASTEXITCODE) { break }
+                              if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                          }
                           if ($LASTEXITCODE) { throw "upload to stiaclabarchivewus failed" }
                           Write-Host "State copied to stiaclabarchivewus/tfstate-archive/$name (write-once, 365 days)."
                       } catch {
@@ -1221,6 +1257,10 @@ stages:
                       } finally {
                           Remove-Item $file -ErrorAction SilentlyContinue
                       }
+                      # The task fails on the last native command's exit code: a failed
+                      # upload must not fail a stage whose apply already succeeded
+                      # (#20261017.1: it did, and stopped the West US chain).
+                      exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
 
     # -------------------------------------------------------------------
@@ -1399,7 +1439,13 @@ stages:
                       try {
                           terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                           if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                          az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          # A role granted moments ago (tier 0, same run) can take a few
+                          # minutes to reach storage: try three times, a minute apart.
+                          foreach ($try in 1..3) {
+                              az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                              if (-not $LASTEXITCODE) { break }
+                              if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                          }
                           if ($LASTEXITCODE) { throw "upload to stiaclabarchivewus failed" }
                           Write-Host "State copied to stiaclabarchivewus/tfstate-archive/$name (write-once, 365 days)."
                       } catch {
@@ -1408,6 +1454,10 @@ stages:
                       } finally {
                           Remove-Item $file -ErrorAction SilentlyContinue
                       }
+                      # The task fails on the last native command's exit code: a failed
+                      # upload must not fail a stage whose apply already succeeded
+                      # (#20261017.1: it did, and stopped the West US chain).
+                      exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
 
     - stage: PlanDev
@@ -1943,7 +1993,13 @@ stages:
                       try {
                           terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                           if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                          az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                          # A role granted moments ago (tier 0, same run) can take a few
+                          # minutes to reach storage: try three times, a minute apart.
+                          foreach ($try in 1..3) {
+                              az storage blob upload --auth-mode login --account-name stiaclabarchivewus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                              if (-not $LASTEXITCODE) { break }
+                              if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                          }
                           if ($LASTEXITCODE) { throw "upload to stiaclabarchivewus failed" }
                           Write-Host "State copied to stiaclabarchivewus/tfstate-archive/$name (write-once, 365 days)."
                       } catch {
@@ -1952,6 +2008,10 @@ stages:
                       } finally {
                           Remove-Item $file -ErrorAction SilentlyContinue
                       }
+                      # The task fails on the last native command's exit code: a failed
+                      # upload must not fail a stage whose apply already succeeded
+                      # (#20261017.1: it did, and stopped the West US chain).
+                      exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
 
                   - pwsh: |
@@ -2196,7 +2256,13 @@ stages:
                     try {
                         terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                         if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                        az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        # A role granted moments ago (tier 0, same run) can take a few
+                        # minutes to reach storage: try three times, a minute apart.
+                        foreach ($try in 1..3) {
+                            az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                            if (-not $LASTEXITCODE) { break }
+                            if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                        }
                         if ($LASTEXITCODE) { throw "upload to stiaclabarchivecnc failed" }
                         Write-Host "State copied to stiaclabarchivecnc/tfstate-archive/$name (write-once, 365 days)."
                     } catch {
@@ -2205,6 +2271,10 @@ stages:
                     } finally {
                         Remove-Item $file -ErrorAction SilentlyContinue
                     }
+                    # The task fails on the last native command's exit code: a failed
+                    # upload must not fail a stage whose apply already succeeded
+                    # (#20261017.1: it did, and stopped the West US chain).
+                    exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
 
   - stage: PlanSharedCnc
@@ -2379,7 +2449,13 @@ stages:
                     try {
                         terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                         if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                        az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        # A role granted moments ago (tier 0, same run) can take a few
+                        # minutes to reach storage: try three times, a minute apart.
+                        foreach ($try in 1..3) {
+                            az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                            if (-not $LASTEXITCODE) { break }
+                            if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                        }
                         if ($LASTEXITCODE) { throw "upload to stiaclabarchivecnc failed" }
                         Write-Host "State copied to stiaclabarchivecnc/tfstate-archive/$name (write-once, 365 days)."
                     } catch {
@@ -2388,6 +2464,10 @@ stages:
                     } finally {
                         Remove-Item $file -ErrorAction SilentlyContinue
                     }
+                    # The task fails on the last native command's exit code: a failed
+                    # upload must not fail a stage whose apply already succeeded
+                    # (#20261017.1: it did, and stopped the West US chain).
+                    exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
 
   - stage: PlanProdDR
@@ -2607,7 +2687,13 @@ stages:
                     try {
                         terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                         if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                        az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        # A role granted moments ago (tier 0, same run) can take a few
+                        # minutes to reach storage: try three times, a minute apart.
+                        foreach ($try in 1..3) {
+                            az storage blob upload --auth-mode login --account-name stiaclabarchivecnc --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                            if (-not $LASTEXITCODE) { break }
+                            if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                        }
                         if ($LASTEXITCODE) { throw "upload to stiaclabarchivecnc failed" }
                         Write-Host "State copied to stiaclabarchivecnc/tfstate-archive/$name (write-once, 365 days)."
                     } catch {
@@ -2616,6 +2702,10 @@ stages:
                     } finally {
                         Remove-Item $file -ErrorAction SilentlyContinue
                     }
+                    # The task fails on the last native command's exit code: a failed
+                    # upload must not fail a stage whose apply already succeeded
+                    # (#20261017.1: it did, and stopped the West US chain).
+                    exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
 
                 - pwsh: |
@@ -2826,7 +2916,13 @@ stages:
                     try {
                         terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
                         if ($LASTEXITCODE) { throw "terraform state pull failed" }
-                        az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                        # A role granted moments ago (tier 0, same run) can take a few
+                        # minutes to reach storage: try three times, a minute apart.
+                        foreach ($try in 1..3) {
+                            az storage blob upload --auth-mode login --account-name stiaclabarchivencus --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+                            if (-not $LASTEXITCODE) { break }
+                            if ($try -lt 3) { Start-Sleep -Seconds 60 }
+                        }
                         if ($LASTEXITCODE) { throw "upload to stiaclabarchivencus failed" }
                         Write-Host "State copied to stiaclabarchivencus/tfstate-archive/$name (write-once, 365 days)."
                     } catch {
@@ -2835,6 +2931,10 @@ stages:
                     } finally {
                         Remove-Item $file -ErrorAction SilentlyContinue
                     }
+                    # The task fails on the last native command's exit code: a failed
+                    # upload must not fail a stage whose apply already succeeded
+                    # (#20261017.1: it did, and stopped the West US chain).
+                    exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
 
                 # Stage 06c: prove the alias really points where the switch says.
