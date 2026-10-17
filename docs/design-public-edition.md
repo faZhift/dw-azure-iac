@@ -1,8 +1,10 @@
 # Design: the public edition
 
 > **Status: TABLED by the owner (2026-10-16)** until the platform is complete and ready to show employers - the budget goes to closing gaps and stage 07 first. Draft; nothing here is built until the
-> design is approved. **Pre-approved by the owner (2026-10-17):** decision D1 (test on Free F1, only
-> production on Basic B1), the names in section 4 and the diagnostic categories in section 6.
+> design is approved. **Pre-approved by the owner (2026-10-17):** decision D1 as revised to option B
+> (no web app in dev, test on Free F1, only production on Basic B1), the names in section 4 and the
+> diagnostic categories in section 6. Domain: the owner is considering none - the default
+> `*.azurewebsites.net` addresses (section 4, not yet decided).
 >
 > **Refresh before approval:** the run rate and cost (section 13) predate the write-once archives and
 > per-GB log export billing; production diagnostic settings also send to the archives (PR 131); the
@@ -31,8 +33,9 @@ company name stays, with a "not affiliated" disclaimer.
 |---|---|
 | Azure Static Web Apps is not offered in any of the five allowed regions | Host on **App Service** |
 | App Service Basic B1 (Linux) is offered in all five, at $13.14 a month | B1 where the web tier must match production; Free F1 where it need not |
-| **Run-from-package is not supported for Python apps** | Write the apps in **Node.js (TypeScript)**: each deploy is a read-only package that the app loads with its own identity, and the Kudu deployment site (SCM) can be closed completely |
-| It is not documented whether the package download goes through the app's network integration when the storage firewall denies by default | **Proven first with a canary** in test (section 7); a documented fallback exists |
+| **Run-from-package is not supported for Python apps** | Write the apps in **Node.js (TypeScript)**: each deploy is a read-only package mounted as the app's files |
+| **One Free Linux plan per region per subscription** (error `FreeLinuxAtRegionalCapacityForSubscription`; Microsoft Q&A, 2024) | Dev and test can't both have F1 in West US: **no web app in dev** (option B) |
+| **Storage IP rules have no effect for clients in the same region** (Microsoft Learn, storage firewall limitations) | An F1 app (no VNet integration) can't reach any West US storage account behind guardrail G5's Deny firewall: packages are deployed into the app itself (section 7), and test has no matter storage |
 | The free managed certificate works on a subdomain pointed at Traffic Manager, not on a bare root domain | The custom domain, when chosen, is a subdomain such as `dw.<your-domain>` |
 | `subnet-app` in production is empty | Delegated to App Service in place; no other subnet needed |
 | All 327 commits carry two real author email addresses | Never publish the Azure DevOps history; GitHub receives snapshots only |
@@ -61,11 +64,12 @@ company name stays, with a "not affiliated" disclaimer.
 - **One App Service plan per environment, two apps on it:** the public site
   (static pages served by a small Node.js server) and the mock review
   platform. Two apps on one plan cost the same as one.
-- **Deploys are packages, not file copies:** the pipeline builds each app,
-  uploads a zip to a key-less package storage account, and points the app
-  at it (`WEBSITE_RUN_FROM_PACKAGE`). The app loads it with its own
-  system-assigned identity, read-only. **No publishing passwords, no FTP, no
-  Kudu site.**
+- **Deploys are packages, not file copies:** the pipeline builds each app
+  and pushes the zip into the app itself (`WEBSITE_RUN_FROM_PACKAGE=1`),
+  which mounts it read-only. Same method in every environment; no package
+  storage account. **No publishing passwords, no FTP**; the Kudu deployment
+  endpoint accepts only Microsoft Entra sign-in, from the agent subnets
+  only (section 7).
 - **Network:** each app's outbound traffic goes through `subnet-app` (VNet
   integration, all traffic routed), so SQL and storage keep denying
   everything but named subnets. Inbound is public by design.
@@ -77,37 +81,42 @@ company name stays, with a "not affiliated" disclaimer.
 
 | Environment | Plan | Why |
 |---|---|---|
-| dev | **Free F1**, $0 | Fast feedback |
+| dev | **No web app** | The pipeline builds the package and runs its tests on the agent |
 | test | **Free F1**, $0 | Pre-production checks of the build and the pages; not a load test |
 | prod | **Basic B1**, $13.14 | Production |
 | prod-dr | Basic B1, created only in a drill or failover | Cold standby |
 
-**Decision D1 (owner, 2026-10-17): test on F1, only production on B1.**
-What follows from it:
+**Decision D1 (owner, 2026-10-17), revised the same day to option B after
+the pre-flight (section 2): no web app in dev, test on F1, only production
+on B1.** What follows from it:
 
-- F1 has no VNet integration, so dev's and test's data services admit
-  App Service's published outbound addresses instead of `subnet-app` - a
-  reviewed difference from production. The VNet-integration policy
-  finding is exempted for dev and test.
-- The package canary (section 7) cannot run in test: **production's first
-  deploy is the canary**, made before anything is public, so a failure
-  reaches no visitor.
+- Only one Free Linux plan fits in West US, so it goes to test; dev has no
+  web tier.
+- Test has no VNet integration and can't reach West US storage (section 2),
+  so **test has no matter storage**: the review platform serves synthetic
+  data bundled in its package. Test's SQL firewall admits App Service's
+  published outbound addresses instead of `subnet-app` (SQL's firewall,
+  unlike storage's, applies to same-region clients) - to be proven on the
+  first test deploy. A reviewed difference from production; the
+  VNet-integration policy finding is exempted for test.
+- **Production is the first environment with the network path and matter
+  storage.** Its first deploy is made before anything is public, so a
+  failure reaches no visitor.
 - F1's limits (60 CPU minutes a day, 1 GB memory, no Always On) are
   acceptable for pre-production checks.
-- **Pre-flight check:** whether Azure limits Free Linux plans per region
-  per subscription (dev and test are both in West US).
 
 ## 4. Names (pre-approved by the owner, 2026-10-17)
 
 | Resource | dev | test | prod | prod-dr (cold) |
 |---|---|---|---|---|
-| App Service plan | `asp-iaclab-dev-wus` (F1) | `asp-iaclab-test-wus` (F1) | `asp-iaclab-prod-wus` (B1) | `asp-iaclab-prod-cnc` (B1) |
-| Public site app | `app-iaclab-site-dev-wus` | `app-iaclab-site-test-wus` | `app-iaclab-site-prod-wus` | `app-iaclab-site-prod-cnc` |
-| Mock review platform app | `app-iaclab-review-dev-wus` | `app-iaclab-review-test-wus` | `app-iaclab-review-prod-wus` | `app-iaclab-review-prod-cnc` |
-| Package storage account | `stiaclabpkgdevwus` | `stiaclabpkgtestwus` | `stiaclabpkgprodwus` | `stiaclabpkgprodcnc` |
-| Package container | `packages` | `packages` | `packages` | `packages` |
-| Matter storage (stage 07) | `stiaclabmatterdevwus` | `stiaclabmattertestwus` | `stiaclabmatterprodwus` | none (reads prod's geo-redundant copy) |
-| Diagnostic settings | `diag-to-log-iaclab-dev-wus` | `diag-to-log-iaclab-test-wus` | `diag-to-log-iaclab-prod-wus` | `diag-to-log-iaclab-prod-cnc` |
+| App Service plan | none | `asp-iaclab-test-wus` (F1) | `asp-iaclab-prod-wus` (B1) | `asp-iaclab-prod-cnc` (B1) |
+| Public site app | none | `app-iaclab-site-test-wus` | `app-iaclab-site-prod-wus` | `app-iaclab-site-prod-cnc` |
+| Mock review platform app | none | `app-iaclab-review-test-wus` | `app-iaclab-review-prod-wus` | `app-iaclab-review-prod-cnc` |
+| Matter storage (stage 07) | none | none (bundled synthetic data) | `stiaclabmatterprodwus` | none (reads prod's geo-redundant copy) |
+| Diagnostic settings | - | `diag-to-log-iaclab-test-wus` | `diag-to-log-iaclab-prod-wus` | `diag-to-log-iaclab-prod-cnc` |
+
+Dropped with option B: the dev plan and apps, every `stiaclabpkg*` package
+account and its `packages` container, and dev's and test's matter storage.
 
 | Shared or later | Name |
 |---|---|
@@ -117,10 +126,18 @@ What follows from it:
 | GitHub repository | `dw-azure-iac` (same name as the Azure DevOps repository) |
 | Decision record | `docs/adr/0013-a-public-edition.md` |
 | Control and risks | AC-22 "Publicly accessible content"; R-30 to R-33 |
-| Later, with the domain | DNS zone `<your-domain>`, site at `dw.<your-domain>`; Traffic Manager profile `tm-iaclab-public` (optional) |
+| Later, only if a domain is ever added | DNS zone `<your-domain>`, site at `dw.<your-domain>`; Traffic Manager profile `tm-iaclab-public` |
 
-Web app names are global (`<name>.azurewebsites.net`): pre-flight confirms
-each is free. Each app's system-assigned identity takes the app's name.
+**Public addresses without a custom domain (being considered by the owner, 2026-10-17):** The
+site is `https://app-iaclab-site-prod-wus.azurewebsites.net` and the demo
+`https://app-iaclab-review-prod-wus.azurewebsites.net`, with HTTPS from
+Microsoft's own certificate. During a failover they are the `-prod-cnc`
+addresses; every public page and the README list both. A domain can be
+added later without rebuilding anything.
+
+Web app names are global (`<name>.azurewebsites.net`); all were free at the
+pre-flight (2026-10-17). Each app's system-assigned identity takes the
+app's name.
 
 ## 5. Security configuration of each app
 
@@ -128,7 +145,7 @@ each is free. Each app's system-assigned identity takes the app's name.
 |---|---|
 | HTTPS only; minimum TLS | On; TLS 1.2 minimum |
 | FTP and FTPS; publishing basic authentication | Disabled; both basic-auth publishing methods off |
-| Kudu (SCM) site | Access restricted to deny all: deploys never use it |
+| Kudu (SCM) deployment endpoint | Microsoft Entra sign-in only (basic authentication off); access restricted to the pipeline agents' subnets |
 | Remote debugging; client affinity cookie | Off; off |
 | HTTP/2 | On |
 | Identity | System-assigned; its data roles granted in tier 0 |
@@ -141,7 +158,7 @@ each is free. Each app's system-assigned identity takes the app's name.
 Each resource has its own setting, to its environment's Log Analytics
 workspace. Production and prod-dr also send to the region's write-once
 archive (`stiaclabarchivewus` / `stiaclabarchivecnc`), like every other
-production setting since PR 131; dev and test send to the workspace only.
+production setting since PR 131; test sends to the workspace only.
 
 | Resource | Categories | Why |
 |---|---|---|
@@ -150,33 +167,35 @@ production setting since PR 131; dev and test send to the workspace only.
 | | AppServiceAppLogs | The review platform's audit events ("persona X viewed document Y"): the ethical-wall evidence |
 | | AppServiceAuditLogs | Publishing sign-ins - expected empty, with FTP and basic authentication off |
 | | AppServiceIPSecAuditLogs | Hits on access restrictions, such as the closed Kudu site |
-| | AppServicePlatformLogs | Container start, stop and package mount - where a failed canary shows |
+| | AppServicePlatformLogs | Container start, stop and package mount - where a failed deploy shows |
 | App Service plan | None | It emits metrics only, and metrics are not collected |
-| Package storage (blob) | StorageRead, StorageWrite, StorageDelete | Who uploaded each package; when each app fetched it. Low volume |
 | Matter storage (blob, stage 07) | StorageRead, StorageWrite, StorageDelete | Every read of a client document is evidence of who saw what |
 
 Not enabled: AppServiceAuthenticationLogs (no App Service authentication
 is used), AppServiceAntivirusScanAuditLogs and AppServiceFileAuditLogs
-(Windows or Premium tiers only), and all metrics. The first deploy to dev
+(Windows or Premium tiers only), and all metrics. The first deploy to test
 confirms each category exists on F1 and measures the volume, as with SQL's
-categories; a category F1 does not offer is dropped in dev and test only,
-as a recorded difference.
+categories; a category F1 does not offer is dropped in test only, as a
+recorded difference.
 
-## 7. Proving the unknown: the package canary
+## 7. The deploy path
 
-Whether the app can fetch its package from a storage account that denies
-the internet is not documented. Test is on F1 (no VNet integration, D1), so
-**production's first deploy proves it**, before anything is public:
+Option B (section 3) puts test on F1, which can't reach West US storage, so
+packages don't go through storage at all - in any environment, so test and
+production deploy the same way:
 
-1. Production's package account denies by default and admits only
-   `subnet-app`.
-2. Deploy the site; the pipeline's smoke test checks that the page served
-   is the new build (a build ID in a response header).
-3. **If it works**, the site can go public. **If not**, the fallback is a
-   reviewed exception for the package account only: it admits App
-   Service's published outbound addresses, read-only, through the app's
-   identity. The package holds public code, so nothing confidential depends
-   on it.
+1. The pipeline builds the zip on the agent and runs the app's tests there
+   (this is what dev was for).
+2. It pushes the zip with `az webapp deploy`, signed in with the pipeline's
+   identity (Microsoft Entra; basic authentication stays off).
+   `WEBSITE_RUN_FROM_PACKAGE=1` makes App Service mount it read-only.
+3. The Kudu endpoint admits only the agent subnets: they gain a
+   `Microsoft.Web` service endpoint (a tier-0 change, PE-4).
+4. The smoke test checks that the page served is the new build (a build ID
+   in a response header).
+
+This removes the undocumented step the first draft had to prove with a
+canary (an app fetching its package through a Deny storage firewall).
 
 ## 8. The public site build
 
@@ -273,10 +292,10 @@ four parts (best practice, cost, blocker, revisit).
 | Today's run rate | about $55 |
 | prod B1 plan | $13.14 |
 | dev and test F1 plans | $0 |
-| Package and matter storage, logs | about $2 |
+| Matter storage, logs | about $2 |
 | **Steady state** | **about $70** (to be re-priced: see the status note) |
 | During a DR drill | plus $13.14 a month, prorated hourly (a drill costs cents) |
-| Later: domain and DNS zone | about $1.50 |
+| Custom domain (if any) | about $1.50, plus the domain itself |
 
 ## 14. Pull request sequence
 
@@ -284,9 +303,9 @@ four parts (best practice, cost, blocker, revisit).
 |---|---|---|
 | PE-1 | Public build mode, public content check, disclaimer, ADR-0013, AC-22, risks R-30 to R-33 | None |
 | PE-2 | GitHub mirror stage (after the owner's repository and token exist) | None |
-| PE-3 | `modules/web`, package storage, `subnet-app` delegation; dev, test and prod; prod-dr declared but off | Plans, apps, accounts |
-| PE-4 | Tier 0: each app identity's Storage Blob Data Reader on its package container | Role assignments |
-| PE-5 | Deploy step and smoke test; the canary in test; then production | App settings |
-| PE-6 | Policy exemptions found in dev; diagnostic volume reviewed | Exemptions |
+| PE-3 | `modules/web`, `subnet-app` delegation; test and prod; prod-dr declared but off | Plans, apps |
+| PE-4 | Tier 0: `Microsoft.Web` service endpoint on the agent subnets; the pipeline's deploy rights on the apps | Subnets, role assignments |
+| PE-5 | Deploy step and smoke test; test, then production | Deploys |
+| PE-6 | Policy exemptions found in test; diagnostic volume reviewed | Exemptions |
 | Stage 07 | The mock review platform (own design) | Matter storage, app |
-| Later | Custom domain, certificate, optional Traffic Manager; a web-tier DR drill | DNS |
+| Later | A web-tier DR drill; a custom domain only if ever wanted | Plans, apps |
