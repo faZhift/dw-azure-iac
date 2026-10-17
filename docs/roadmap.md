@@ -360,7 +360,9 @@ stage 07 gives prod something that serves requests.
 > subnets (#144, 2026-10-17) · synthetic matter data: six matters and
 > dev's canary, 38 documents, each matter's data justifying the
 > frameworks it brings into scope, a checker that refuses anything not
-> provably synthetic (`app/review/data/`, this change)
+> provably synthetic (`app/review/data/`, #145) · 07-3 the keys-only
+> vaults `kv-iaclab-keys-dev-wus` and `kv-iaclab-keys-prod-wus`
+> (`terraform/modules/matter-keys`, this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
