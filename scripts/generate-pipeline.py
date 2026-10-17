@@ -368,7 +368,13 @@ def state_copy(dirvar, key, home, ind):
 {ind}    try {{
 {ind}        terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
 {ind}        if ($LASTEXITCODE) {{ throw "terraform state pull failed" }}
-{ind}        az storage blob upload --auth-mode login --account-name {sa} --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+{ind}        # A role granted moments ago (tier 0, same run) can take a few
+{ind}        # minutes to reach storage: try three times, a minute apart.
+{ind}        foreach ($try in 1..3) {{
+{ind}            az storage blob upload --auth-mode login --account-name {sa} --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+{ind}            if (-not $LASTEXITCODE) {{ break }}
+{ind}            if ($try -lt 3) {{ Start-Sleep -Seconds 60 }}
+{ind}        }}
 {ind}        if ($LASTEXITCODE) {{ throw "upload to {sa} failed" }}
 {ind}        Write-Host "State copied to {sa}/tfstate-archive/$name (write-once, 365 days)."
 {ind}    }} catch {{
@@ -377,6 +383,10 @@ def state_copy(dirvar, key, home, ind):
 {ind}    }} finally {{
 {ind}        Remove-Item $file -ErrorAction SilentlyContinue
 {ind}    }}
+{ind}    # The task fails on the last native command's exit code: a failed
+{ind}    # upload must not fail a stage whose apply already succeeded
+{ind}    # (#20261017.1: it did, and stopped the West US chain).
+{ind}    exit 0
 {ind}  displayName: "Copy state to the write-once archive ({sa})"'''
 
 
