@@ -27,8 +27,8 @@
 # (network_rules / network_acls inline), so a new account or vault is
 # never refused half-built:
 #   G5 Storage  - firewall default action Deny, and the trusted Azure
-#                 services bypass kept (object replication of the state
-#                 accounts passes the firewall through it)
+#                 services bypass kept (Azure Monitor's diagnostic
+#                 settings and other platform services pass through it)
 #   G6 Key Vault - firewall on (or public access off); soft delete on
 #   G7 Log Analytics - workspaces accept Microsoft Entra ID ingestion
 #                 only (no workspace keys)

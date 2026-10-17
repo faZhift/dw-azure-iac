@@ -32,7 +32,7 @@ its "audit diagnostic setting" check runs with `metricsEnabled = false`
 | Source | Categories | Destination |
 |---|---|---|
 | Subscription Activity Log | Administrative, Security, Policy, ServiceHealth, Alert | `log-iaclab-platform-wus` |
-| Terraform state storage, all three accounts (blob) | StorageWrite, StorageDelete - each account is the home of one chain's state, so every state write is attributable (replication's own copies are logged too) | `log-iaclab-platform-wus` |
+| Terraform state storage, all three accounts (blob) | StorageWrite, StorageDelete - each account is the home of one chain's state, so every state write is attributable (the pipeline's copies to the other two regions are logged too) | `log-iaclab-platform-wus` |
 | Compliance evidence storage, both accounts (blob) | StorageRead, StorageWrite, StorageDelete - Read records every page an auditor opens and through which signed link; only publishes and auditor visits touch these accounts | `log-iaclab-platform-wus` |
 | SQL server (via `master`) | Every category (since 2026-10-14); the audit ones are SQLSecurityAuditEvents (logins and every query, all databases) and DevOpsOperationsAudit (Microsoft support) | environment workspace |
 | SQL databases | Every category (since 2026-10-14): Errors, Deadlocks, Blocks, Timeouts, SQLInsights, AutomaticTuning, Query Store and wait statistics - about 0.04 MB in 5 days in dev | environment workspace |

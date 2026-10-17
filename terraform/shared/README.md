@@ -11,7 +11,7 @@ DNS alias).
 
 | Root | State key | Holds | Regions it touches |
 |---|---|---|---|
-| [`state/`](state/README.md) | `bootstrap.tfstate` (the name from its bootstrap days) | Terraform state storage: primary account, two replicas, object replication, data-plane roles, their audit settings | **All three** (North Central US, West US, Canada Central): replication is cross-region by nature |
+| [`state/`](state/README.md) | `bootstrap.tfstate` (the name from its bootstrap days) | Terraform state storage: primary account, two replica accounts (kept current by the pipeline, ADR-0013), their audit settings | **All three** (North Central US, West US, Canada Central) |
 | [`subscription/`](subscription/README.md) | `shared-subscription.tfstate` | Cost budget, the subscription Activity Log setting | None; subscription-wide |
 | [`identity/`](identity/README.md) | `shared-identity.tfstate` | **Tier 0** (stage 08b): the pipeline identities' permissions - the custom deployer and lock roles, data roles; the owner's data roles; the SQL admin group. Runs only on the owner's PC agent, as the owner | None; subscription-wide |
 | [`cicd-wus/`](cicd-wus/README.md) | `shared-cicd-wus.tfstate` | **Tier 0** (stage 08d): West US's pipeline runners - pool `mdp-iaclab-cicd-wus` and identity `id-iaclab-pipeline-wus` (module [`agent-pool`](../modules/agent-pool/README.md)). PC agent only, as the owner | West US only |
@@ -73,7 +73,7 @@ would make an unrelated region's outage fail their plans.
 
 ## The one root that can't escape its regions
 
-`state/` holds the replication **between** North Central US, West US and
+`state/` holds the state accounts in North Central US, West US and
 Canada Central. So it can only be planned while all three are
 reachable. It rarely changes and nothing waits on it: every chain keeps
 its state in its own region, so a North Central US outage only pauses

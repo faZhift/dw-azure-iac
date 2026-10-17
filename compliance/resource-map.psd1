@@ -17,7 +17,6 @@
         @{ Type = 'azurerm_monitor_diagnostic_setting';           Controls = @('AU-2', 'AU-12');          Note = 'Per-resource audit logging (owner rule: every resource its own setting)' }
         @{ Type = 'azurerm_storage_account';                      Controls = @('SC-8', 'SC-28', 'CP-6', 'CP-9'); Note = 'State storage and replicas; flow-log storage; evidence and write-once archives' }
         @{ Type = 'azurerm_storage_container';                    Controls = @('CP-9', 'AC-3');           Note = 'Private containers' }
-        @{ Type = 'azurerm_storage_object_replication';           Controls = @('CP-6');                   Note = 'State replicated to two other regions' }
         @{ Type = 'azurerm_management_lock';                      Controls = @('CM-5');                   Note = 'CanNotDelete locks on state and production storage; no log categories (lock changes appear in the Activity Log)' }
         @{ Type = 'azurerm_role_assignment';                      Controls = @('AC-2', 'AC-3', 'AC-6');   Note = 'All access granted as code' }
         @{ Type = 'azurerm_key_vault';                            Controls = @('SC-12', 'AC-3');          Note = 'Secrets store, RBAC authorization' }

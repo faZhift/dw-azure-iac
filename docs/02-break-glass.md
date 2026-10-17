@@ -119,30 +119,20 @@ PRs pass; remove it when the region is back.
 ## A region is lost for good: move a chain's state home
 
 Rare: Microsoft declares a region unrecoverable, or you decide not to wait.
-Every state container exists in all three accounts, so the lost home's
-state has two replicas, a few minutes behind at most.
+Every state container exists in all three accounts: after every apply
+the pipeline copies each state file from its home to the other two
+(ADR-0013), and the nightly drift run checks that every copy matches.
+The lost home's state is therefore in two other regions, current as of
+each root's last apply. No lock or replication policy has to change, so
+this needs no command-line step.
 
-**Step 1 is the one command-line (CLI) exception to "every change
-through a PR"**: replicas are read-only while replication is active, and
-the replication policy's and the delete lock's Terraform records may live
-in the very state that's unreachable. Only do this on the project owner's
-explicit decision. That decision is the manual verification the pipeline
-would otherwise ask for before a lock is removed.
-
-1. **Make a surviving replica writable** (West US shown as the survivor;
-   use the account in whichever region you choose). Lift its delete lock
-   (`lock-iaclab-cannotdelete`; Azure applies a lock to the account's
-   children, so the policy can't be deleted while it's on), then delete
-   **only the policy that feeds the lost home's container** - its source
-   is the lost account:
-
-   ```powershell
-   az lock delete --name lock-iaclab-cannotdelete --resource-group rg-iaclab-tfstate-wus --resource stiaclabtfstatewus --resource-type Microsoft.Storage/storageAccounts
-   az storage account or-policy list --account-name stiaclabtfstatewus --query "[].{id:policyId,source:sourceAccount}" -o table
-   az storage account or-policy delete --account-name stiaclabtfstatewus --policy-id <the lost account's policy>
-   ```
-
-2. **Point the chain at it, by PR where possible.**
+1. **Check the copies are current.** Look at the last nightly run's
+   **"State replicas match their home"** job. It names any replica that
+   differed from its home. Also look at the last deploy of each root in
+   the lost region: a warning on its "Copy state to the other two
+   regions" step means that copy was missed, and the replica is one apply
+   behind.
+2. **Point the chain at a surviving replica, by PR where possible.**
    - Lost **West US** or **Canada Central** home: change that chain's
      `stateWusRg` / `stateWusSa` (or `stateCnc...`) variable in
      `scripts/generate-pipeline.py`, regenerate, PR. The container name
@@ -151,14 +141,16 @@ would otherwise ask for before a lock is removed.
      Edit → Variables**, set `TFSTATE_RG` / `TFSTATE_SA` to the surviving
      account (e.g. `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus`). These
      are pipeline variables, not in the YAML.
-   Your Storage Blob Data Contributor role already covers every container.
-3. **Run a plan before any apply** (**Run pipeline → Run all chains**).
-   Replication is asynchronous, so the replica may be missing the last
-   few minutes. Something Azure has but the state doesn't know about shows
-   up as "already exists" on apply. Fix it with an `import` block, by PR.
-4. **Afterwards**, re-create the replication you deleted (and the
-   replica's lock) with a PR to `terraform/shared/state`, adjusted to the
-   regions that now exist. While North Central US is unavailable,
+   - In the same PR, update `STATE_HOMES` in `scripts/generate-pipeline.py`:
+     the chain's new home, and copy targets that exist.
+   The pipeline identities' Storage Blob Data Contributor role already
+   covers every state container in all three accounts.
+3. **Run a plan before any apply** (**Run pipeline → Run all chains**). If
+   a replica was one apply behind, something Azure has but the state
+   doesn't know about shows up as "already exists" on apply. Fix it with
+   an `import` block, by PR.
+4. **Afterwards,** by PR to `terraform/shared/state`, adjust the accounts
+   to the regions that now exist. While North Central US is unavailable,
    `terraform/shared/state` itself can't be planned (its own state is
    there); it rarely needs to change.
 
@@ -186,6 +178,20 @@ No PRs, no pipeline. Your local git clone and Azure itself are fine.
   # tfstate are frozen backups - never init against them.
   terraform plan -out=breakglass.tfplan   # read it carefully
   terraform apply breakglass.tfplan
+  ```
+
+  Then **copy the state to the other two regions**, as the pipeline does
+  after every apply (ADR-0013). Without this, the nightly check fails, and
+  a later region loss would find an older copy. Example for prod-dr
+  (home Canada Central):
+
+  ```powershell
+  $f = "$env:TEMP\state-replica.tfstate"
+  az storage blob download --auth-mode login --account-name stiaclabtfstatecnc --container-name tfstate-cnc --name prod-dr.tfstate --file $f --overwrite
+  foreach ($sa in 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus') {
+      az storage blob upload --auth-mode login --account-name $sa --container-name tfstate-cnc --name prod-dr.tfstate --file $f --overwrite
+  }
+  Remove-Item $f
   ```
 
   Then, once Azure DevOps is back, **commit the exact change in a PR**
