@@ -1,0 +1,56 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+PRIVILEGED AND CONFIDENTIAL - ATTORNEY-CLIENT COMMUNICATION
+
+From: Imogen Thackeray <imogen.thackeray@larchmontbio.example>
+To: Kwame Asante <kwame.asante@larchmontbio.example>;
+    Hye-jin Park <hyejin.park@larchmontbio.example>
+Cc: Bastian Krull <bkrull@krull-whitcombe.example>
+Date: Tue, 8 Apr 2025 19:44:02 -0400
+Subject: Seland / Ashdown - where we are, and what not to do
+
+All,
+
+Bastian (outside counsel) and I met this afternoon. Summary, so we are
+all working from the same page:
+
+1. What we can prove. The DLP log shows 2,305 Restricted files leaving
+   on March 8-9, the night after he resigned, including the November 14
+   notebook entry that describes the arginine/camphorsulfonate system.
+   He then deleted the two master screening spreadsheets and emptied the
+   recycle bin. At the exit interview he certified he kept nothing. As
+   of April 1 he works for Ashdown on an antibody with the same
+   viscosity problem.
+
+2. What we can't prove yet. That anything reached Ashdown. The personal
+   cloud account is his; we can't access it, and we shouldn't try. That
+   comes through the court.
+
+3. Plan. Bastian will file on Friday for a temporary restraining order
+   and expedited discovery: return of the USB drive and the cloud
+   contents to a neutral forensic examiner, and an order that Ashdown
+   preserve and not use anything he brought. We'll propose DW Security
+   Services as the neutral - they already hold the laptop image under
+   chain of custody, and they can host the review with Attorneys' Eyes
+   Only controls so Ashdown's in-house people never see our formulations.
+
+4. Our own weak spot. Formulation's DLP policy was in audit mode since
+   December because of CR-4471. Ashdown will say we didn't treat this as
+   a secret. Kwame - please pull the change request, who approved it,
+   and the risk acceptance, if there was one. Don't edit anything; just
+   tell me what exists.
+
+5. What not to do.
+   - Nobody contacts Viktor or anyone at Ashdown.
+   - Nobody posts about this, internally or externally.
+   - Don't delete or "clean up" anything about the DLP policy change.
+     A legal hold notice is going out tonight to the Formulation, CMC,
+     IT security and HR custodians.
+   - Hye-jin: I know you want to call Dr. Lindqvist at Ashdown - you
+     trained together. Please don't.
+
+Imogen
+
+Imogen Thackeray
+Associate General Counsel, Larchmont Biotherapeutics
+(617) 555-0149

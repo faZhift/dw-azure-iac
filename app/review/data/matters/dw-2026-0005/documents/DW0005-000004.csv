@@ -1,0 +1,19 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+event_time_local,user,device,action,source_path,destination,file_name,sensitivity_label,size_kb,sha256_prefix
+2025-03-08 21:47:12,vseland,LBT-LT-0842,copy_to_removable,\\lbt-fs02\formulation\LBT-207\ELN-exports,E:\backup\207,ELN-FORM-0218-2024-11-14-03.pdf,Restricted,1844,7f3a91c0
+2025-03-08 21:47:15,vseland,LBT-LT-0842,copy_to_removable,\\lbt-fs02\formulation\LBT-207\ELN-exports,E:\backup\207,ELN-FORM-0218-2024-10-23-02.pdf,Restricted,1621,b04e2d77
+2025-03-08 21:47:19,vseland,LBT-LT-0842,copy_to_removable,\\lbt-fs02\formulation\LBT-207\ELN-exports,E:\backup\207,ELN-FORM-0218-2024-10-02-01.pdf,Restricted,1590,e1c58a03
+2025-03-08 21:52:40,vseland,LBT-LT-0842,copy_to_removable,\\lbt-fs02\formulation\LBT-207\stability,E:\backup\207\stab,LBT207-RT-stability-6mo-summary.xlsx,Restricted,912,5d2290fe
+2025-03-08 21:53:02,vseland,LBT-LT-0842,copy_to_removable,\\lbt-fs02\formulation\LBT-207\stability,E:\backup\207\stab,LBT207-accelerated-40C-armD.xlsx,Restricted,488,a9f1c613
+2025-03-08 22:31:44,vseland,LBT-LT-0842,copy_to_removable,\\lbt-fs02\cmc\tech-transfer\LBT-207,E:\backup\207\tt,LBT207-TT-package-v3.docx,Restricted,6210,33be0d48
+2025-03-08 22:32:10,vseland,LBT-LT-0842,copy_to_removable,\\lbt-fs02\cmc\tech-transfer\LBT-207,E:\backup\207\tt,LBT207-process-description-DS.docx,Restricted,3377,c7e06b9a
+2025-03-08 23:05:27,vseland,LBT-LT-0842,browser_upload,C:\Users\vseland\Documents\Excipient-screens,storage.personalsync.example,excipient-library-2019-2025.xlsx,Restricted,15420,0d6f7e21
+2025-03-08 23:05:58,vseland,LBT-LT-0842,browser_upload,C:\Users\vseland\Documents\Excipient-screens,storage.personalsync.example,counterion-screen-master.xlsx,Restricted,9872,f48a3c55
+2025-03-08 23:41:13,vseland,LBT-LT-0842,browser_upload,\\lbt-fs02\formulation\LBT-207\ELN-exports,storage.personalsync.example,ELN-FORM-0218-2024-11-14-03.pdf,Restricted,1844,7f3a91c0
+2025-03-09 00:12:36,vseland,LBT-LT-0842,browser_upload,\\lbt-fs02\formulation\LBT-207\stability,storage.personalsync.example,LBT207-RT-stability-6mo-summary.xlsx,Restricted,912,5d2290fe
+2025-03-09 00:48:09,vseland,LBT-LT-0842,copy_to_removable,C:\Users\vseland\Documents\Personal,E:\personal,thesis-2014-final.pdf,Public,22610,91aa0c4d
+2025-03-09 00:48:31,vseland,LBT-LT-0842,copy_to_removable,C:\Users\vseland\Documents\Personal,E:\personal,family-photos-2023.zip,None,410228,6b7d1e30
+2025-03-09 01:20:54,vseland,LBT-LT-0842,file_delete,C:\Users\vseland\Documents\Excipient-screens,,counterion-screen-master.xlsx,Restricted,9872,f48a3c55
+2025-03-09 01:21:02,vseland,LBT-LT-0842,file_delete,C:\Users\vseland\Documents\Excipient-screens,,excipient-library-2019-2025.xlsx,Restricted,15420,0d6f7e21
+2025-03-09 01:33:58,vseland,LBT-LT-0842,recycle_bin_empty,C:\$Recycle.Bin,,,,,
+2025-03-21 16:05:40,dw.forensics,LBT-LT-0842,forensic_image_acquired,LBT-LT-0842 internal NVMe,DW evidence locker EV-2025-0331,LBT-LT-0842.E01,Restricted,498112000,2c9e5b81

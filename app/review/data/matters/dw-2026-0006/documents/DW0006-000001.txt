@@ -1,0 +1,67 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+CUI
+Controlled by: Tarrant Defense Systems, Contracts and Export Compliance
+CUI Category: CTI (Controlled Technical Information); EXPT
+Distribution Statement D: Distribution authorized to the Department of
+Defense and U.S. DoD contractors only. Other requests shall be referred
+to the program office.
+WARNING - This document contains technical data whose export is
+restricted by the Arms Export Control Act (22 U.S.C. 2751 et seq.).
+Violations are subject to severe criminal penalties.
+POC: Program Security Office, (817) 555-0131
+
+HALCYON AEROSTRUCTURES, INC.
+ENGINEERING CHANGE NOTICE
+
+ECN number:     ECN-HA-24-0377 Rev B
+Program:        Tarrant subcontract SC-TDS-22-1140 (aft fuselage
+                access door assemblies, "Program K")
+Part numbers:   HA-K-4410-01 / -02 (access door, left/right)
+Originator:     Wendell Purcell, Lead Stress Engineer
+Date:           2024-09-16
+Change class:   Class I (affects form, fit, function) - requires prime
+                approval before implementation
+
+1. DESCRIPTION OF CHANGE
+Replace the existing fastener pattern on the door perimeter (24
+countersunk fasteners at 1.25 in pitch) with a revised pattern (20
+fasteners at 1.50 in pitch plus 4 locally reinforced positions at the
+hinge-line corners), and change the doubler material from the current
+aluminum alloy to a titanium alloy at the four corners.
+
+2. REASON FOR CHANGE
+First-article fatigue testing (report HA-TR-24-112) showed crack
+initiation at two hinge-line corner fastener holes at 61% of the
+required test life. The revised pattern and corner doublers move the
+peak stress away from the fastener rows. Analysis (HA-SA-24-077)
+predicts life above 200% of requirement with the change.
+
+3. EFFECTS
+  Weight:            +0.38 lb per door
+  Unit cost:         +$1,140 per shipset (titanium doublers,
+                     additional machining)
+  Schedule:          +7 weeks to first delivery (re-test required)
+  Interchangeability: Revised doors are not interchangeable with Rev A
+                     doors on the 6 shipsets already delivered; retrofit
+                     kit proposed (ECN-HA-24-0378)
+  Tooling:           New drill fixture DF-K-4410-B
+
+4. PRIME APPROVAL
+  Submitted to Tarrant: 2024-09-17 (transmittal TR-HA-0951)
+  Tarrant disposition:  APPROVED WITH COMMENT, 2024-10-29
+  Comment: "Approval does not constitute acceptance of cost or schedule
+  impact. Subcontractor to absorb per SC clause H-14 (design
+  responsibility)."
+
+5. HALCYON POSITION (attached letter HA-CL-24-218)
+The fatigue requirement was increased by Tarrant's specification change
+TDS-SPEC-K-031 Rev D (2024-05-02), after Halcyon's design was frozen.
+Halcyon considers the change a constructive change under clause H-21
+and reserves its right to an equitable adjustment.
+
+Approvals:
+  W. Purcell (Stress) 2024-09-16   R. Ibarra (Design) 2024-09-16
+  N. Castellanos (Program Manager) 2024-09-17
+
+CUI

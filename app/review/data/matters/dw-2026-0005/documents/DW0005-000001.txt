@@ -1,0 +1,72 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+HIGHLY CONFIDENTIAL - ATTORNEYS' EYES ONLY
+(designated under the Stipulated Protective Order, para. 7)
+
+LARCHMONT BIOTHERAPEUTICS, INC.
+ELECTRONIC LABORATORY NOTEBOOK - EXPORT
+
+Notebook:     ELN-FORM-0218 (Formulation Development - LBT-207)
+Entry:        2024-11-14-03
+Author:       Viktor Seland, PhD, Principal Scientist
+Witness:      Hye-jin Park, PhD (countersigned 2024-11-18)
+Project:      LBT-207 (subcutaneous monoclonal antibody, high-
+              concentration formulation)
+Classification: LARCHMONT RESTRICTED - TRADE SECRET
+
+TITLE
+High-concentration stability: viscosity reduction with the arginine /
+camphorsulfonate excipient pair at 180 mg/mL
+
+OBJECTIVE
+Reduce the viscosity of LBT-207 drug substance at 180 mg/mL below 15 cP
+at 20 C, so the product can be given in one 1.2 mL subcutaneous
+injection with a standard 27-gauge needle, without loss of stability at
+2-8 C over 6 months.
+
+BACKGROUND
+Prior entries (2024-10-02-01, 2024-10-23-02) showed that arginine alone
+reduces viscosity from 41 cP to 24 cP at 180 mg/mL but increases
+subvisible particles after agitation. Literature screening suggested a
+bulky hydrophobic counter-ion might disrupt the self-association that
+drives viscosity. Camphorsulfonic acid was selected from the in-house
+excipient library (lot SYN-EXC-3391).
+
+METHOD (summary; full method in attachment ELN-FORM-0218-14-03-A)
+- Buffer: 20 mM histidine, pH 6.0
+- Arms: (A) control, no excipient; (B) arginine 150 mM; (C) arginine
+  150 mM + camphorsulfonate 25 mM; (D) arginine 120 mM +
+  camphorsulfonate 40 mM; (E) arginine 100 mM + camphorsulfonate 60 mM
+- Polysorbate 80 at 0.02% w/v in all arms
+- Viscosity: cone-and-plate rheometer, 20 C, shear rate 1000 per second
+- Stress: 24 h orbital agitation at 300 rpm; 2 weeks at 40 C
+- Analytics: size-exclusion chromatography (monomer %), micro-flow
+  imaging (particles 2-10 um and over 10 um per mL), osmolality
+
+RESULTS
+  Arm  Viscosity  Monomer %  Monomer %   Particles >=10um/mL  Osmolality
+       (cP)       (t0)       (40C, 2wk)  (after agitation)    (mOsm/kg)
+  A    41.2       99.1       96.4        1,240                 48
+  B    23.8       99.0       96.1        6,880                338
+  C    16.4       99.1       97.0        1,910                362
+  D    12.9       99.2       97.6          980                351
+  E    11.7       98.8       95.2        2,450                349
+
+DISCUSSION
+Arm D meets the viscosity target with the best stability profile: the
+ratio near 3:1 arginine to camphorsulfonate appears to suppress
+agitation-induced particles that arginine alone causes, possibly by
+shielding exposed hydrophobic patches. Arm E's monomer loss suggests
+too much camphorsulfonate destabilizes the protein. Osmolality in D is
+within the range for subcutaneous injection.
+
+This combination is not described in any publication or patent we have
+found (search log ELN-FORM-0218-14-03-B). Recommend IP review before
+any external presentation.
+
+NEXT STEPS
+- Repeat arm D at 3 lots of drug substance (n=3).
+- Start 6-month real-time stability at 2-8 C.
+- Notify the IP committee (done 2024-11-15, IP-DISC-2024-031).
+
+Signed electronically: V. Seland, 2024-11-14 17:52

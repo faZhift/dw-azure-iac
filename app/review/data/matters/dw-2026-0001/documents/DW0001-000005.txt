@@ -1,0 +1,94 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+MERCYVALE HEALTH SYSTEM
+INTERNAL AUDIT - CONFIDENTIAL
+
+To:      Rhea Lindqvist, Chief Compliance Officer
+From:    Anton Brekke, Director, Internal Audit
+Date:    April 22, 2025
+Re:      Limited-scope review of emergency department evaluation and
+         management levels, February 3 - March 31, 2025
+Ref:     IA-2025-014 (hotline report HL-2025-0311)
+
+1. BACKGROUND
+
+On March 11 the compliance hotline received a report from a coding
+specialist that the new emergency department physician template was
+defaulting evaluation and management services to the highest level
+(CPT 99285), and that coder corrections were being reversed by the
+revenue integrity team. You asked Internal Audit for a limited-scope
+review before the April audit committee meeting.
+
+2. SCOPE AND METHOD
+
+We selected a random sample of 40 adult emergency department encounters
+billed at 99285 between February 3 and March 31, 2025, across St. Anselm
+and Halvorsen Valley: 24 Medicare, 9 Medicaid and 7 commercial. Two
+certified coders from our external review firm, working independently
+and blind to the billed level, assigned a level from the documented
+medical decision making under the 2023 AMA guidelines. Where they
+disagreed (3 encounters), a third reviewer decided.
+
+We also extracted the coding audit trail for every 99285 encounter in
+the period (6,412 encounters) to identify level changes made after the
+initial coder assignment.
+
+3. RESULTS
+
+3.1 Level supported by documentation (sample of 40)
+
+    Supported at 99285 ............................. 15  (37.5%)
+    Supported at 99284 ............................. 11  (27.5%)
+    Supported at 99283 ............................. 10  (25.0%)
+    Supported at 99282 or lower .....................  4  (10.0%)
+
+In 25 of 40 encounters (62.5%) the documentation did not support the
+billed level. The reviewers noted that the review of systems was complete
+in all 40, which is consistent with the template's default logic, but
+the review of systems does not determine the level under the current
+guidelines.
+
+3.2 Overpayment estimate (sample)
+
+The difference between the billed and supported levels in the sample is
+$11,948 in allowed amounts, of which $7,602 was paid by Medicare and
+Medicaid. We have not extrapolated to the population: a statistically
+valid extrapolation needs a larger probe sample, and that decision should
+be made with counsel.
+
+3.3 Post-coding changes (population of 6,412)
+
+    Encounters coded below 99285 by HIM, then changed
+    to 99285 by a revenue integrity user ........... 1,187  (18.5%)
+    Of these, changed within 24 hours ................ 1,094
+    Users making the changes .........................     2
+
+Both users belong to the revenue integrity team. We found no
+documentation of the clinical rationale for these changes in the
+encounter record; the change reason recorded is "template level" in all
+1,187.
+
+4. OBSERVATIONS
+
+a) The template's default level is driven by documentation completeness,
+   not by medical decision making.
+b) The second-look queue was configured to review encounters coded
+   below the template level, but not above it.
+c) No compliance review of the template was performed before go-live.
+d) Coders' queries to physicians were in several cases answered by
+   revenue integrity staff, not by the physician.
+
+5. RECOMMENDATIONS
+
+1. Suspend the template default immediately and require the physician to
+   select the level.
+2. Place a billing hold on emergency department 99285 claims not yet
+   submitted.
+3. Engage outside counsel to advise on a probe sample, the 60-day
+   overpayment rule, and any voluntary disclosure.
+4. Remove level-change rights from revenue integrity users pending
+   review.
+
+Management responses are requested by May 6.
+
+Anton Brekke, CIA, CHC

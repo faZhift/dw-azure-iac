@@ -1,0 +1,60 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+From: Martin Gale <martin.gale@mercyvale.example>
+To: Celeste Okafor <celeste.okafor@mercyvale.example>
+Date: Fri, 24 Jan 2025 07:15:51 -0700
+Subject: RE: Q1 margin plan - ED charge capture
+
+Celeste,
+
+Short version for the board slide: the ED documentation improvement
+initiative is our single biggest Q1 lever. We modeled it at $3.1M
+annualized across the three hospitals, almost all of it from E/M level
+mix in the emergency departments.
+
+How we get there:
+
+1. The new physician template goes live 3 Feb. The level defaults to the
+   level the documentation "supports" based on the elements completed.
+   Our consultants' benchmark says peer EDs bill level 5 for 45-50% of
+   adult visits; we are at 21%. Closing half that gap is the $3.1M.
+
+2. Revenue integrity will run a daily second-look queue. Anything coded
+   below the template level gets a second review before the claim drops.
+   I have asked Priya to staff it with two of her people for the first
+   ninety days.
+
+3. HIM coding productivity targets stay where they are, so this should
+   not slow the bill hold.
+
+You asked about compliance risk. Legal has not reviewed the template
+itself; Rhea's team saw the training deck in December and did not raise
+anything. I am comfortable that physicians remain responsible for the
+level they sign. If anyone pushes back, the answer is that we are
+capturing work we were already doing and not getting paid for.
+
+I would rather not put the 45-50% benchmark in the board deck. Let's say
+"aligning documentation with peer practice."
+
+Martin
+
+-----Original Message-----
+From: Celeste Okafor <celeste.okafor@mercyvale.example>
+Sent: Thursday, January 23, 2025 6:02 PM
+To: Martin Gale <martin.gale@mercyvale.example>
+Subject: Q1 margin plan - ED charge capture
+
+Martin - the board finance committee wants the Q1 margin bridge by
+Tuesday. I need the ED number and a sentence on how confident we are,
+and I need to know whether this is going to create any compliance noise
+before the audit committee meets in April. Our Medicare mix in the EDs is
+close to 40%, so any audit there would be expensive.
+
+Also, please make sure HIM is on board. I heard there was friction last
+year when we changed the observation-status rules.
+
+Celeste
+
+Celeste Okafor
+Chief Financial Officer
+Mercyvale Health System

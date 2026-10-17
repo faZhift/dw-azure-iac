@@ -1,0 +1,14 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+report_date,issuer,card_brand,pan_last4,first_fraud_date,fraud_country,fraud_txn_count,fraud_amount_usd,common_point_store,cardholder_country,loyalty_member_id,chargeback_status
+2025-09-08,Cascade Federal Credit Union,VISA,1111,2025-08-21,RO,3,1904.22,CRV-0147,US,SYN-CRV-US-1188204,Accepted
+2025-09-08,Liffey Mutual,VISA,1881,2025-09-19,RO,3,1891.06,CRV-0152,IE,SYN-CRV-IE-0041937,Pending
+2025-09-09,Northgate Bank,MASTERCARD,4444,2025-08-30,NG,2,812.50,CRV-0147,US,SYN-CRV-US-2201557,Accepted
+2025-09-09,Harbor Commerce Bank,AMEX,0005,2025-08-27,US,5,2366.80,CRV-0147,SE,SYN-CRV-SE-0007712,Accepted
+2025-09-10,Prairie Plains Bank,DISCOVER,1117,2025-09-02,BR,1,640.00,CRV-0152,US,,Disputed
+2025-09-10,Banque Lorraine,MASTERCARD,5100,2025-09-11,FR,2,433.19,CRV-0152,FR,SYN-CRV-FR-0019938,Pending
+2025-09-10,Summit Pacific Bank,MASTERCARD,3222,2025-09-04,US,4,1279.96,CRV-0161,US,SYN-CRV-US-0938217,Accepted
+2025-09-11,Harbor Commerce Bank,AMEX,8431,2025-09-06,MX,2,980.00,CRV-0161,US,SYN-CRV-US-3310045,Accepted
+2025-09-11,Kansai Shinkin Bank,JCB,0000,2025-09-07,TH,3,1512.44,CRV-0161,JP,,Pending
+2025-09-11,Vistula Savings Bank,DISCOVER,9424,2025-09-14,PL,2,701.38,CRV-0173,PL,SYN-CRV-PL-0005561,Pending
+2025-09-12,Emerald Isle Bank,DINERS,5904,2025-09-15,GB,1,388.00,CRV-0173,IE,SYN-CRV-IE-0052210,Pending
+2025-09-12,Cascade Federal Credit Union,VISA,1111,2025-09-05,RO,2,742.10,CRV-0195,US,SYN-CRV-US-1188204,Accepted

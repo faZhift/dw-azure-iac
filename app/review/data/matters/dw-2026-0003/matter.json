@@ -1,0 +1,29 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-0003",
+  "client": "Corvane Retail Group (fictional)",
+  "caption": "In re Corvane Retail Group Payment Card Data Security Incident Litigation",
+  "case_type": "Consumer class action and card-brand assessments after a point-of-sale breach",
+  "our_role": "Hosting and review for defense counsel Marlowe Esterhazy LLP; the collected logs contain full card numbers and track data",
+  "opened": "2025-10-08",
+  "data_classes": ["cardholder", "pii", "eu-personal-data"],
+  "frameworks": {
+    "PCI-DSS": "Collected point-of-sale logs hold primary account numbers (and track data the client should never have stored); DW stores, transmits and displays them in review, so the review environment is in PCI DSS scope for this matter: card numbers masked in the viewer (requirement 3.4.1), access logged (10.2)",
+    "ISO27701": "EU loyalty members' personal data; the client's EU entity is the controller, DW a processor (data subject requests arrive through the client)",
+    "ISO27018": "Customers' personal data processed in a public cloud on the client's instructions"
+  },
+  "custodians": [
+    "Nikolai Varga (director, information security)",
+    "Ingrid Solvang (forensic investigator, third party)",
+    "Corvane Privacy Office",
+    "Marlowe Esterhazy LLP (outside counsel)"
+  ],
+  "documents": [
+    { "id": "DW0003-000001", "file": "documents/DW0003-000001.txt", "type": "report", "date": "2025-10-03", "custodian": "Marlowe Esterhazy LLP", "title": "Forensic investigator's preliminary findings", "data_elements": ["breach details", "aggregate card counts"] },
+    { "id": "DW0003-000002", "file": "documents/DW0003-000002.csv", "type": "data extract", "date": "2025-08-05", "custodian": "Central log server", "title": "Payment application debug log sample (track data flag)", "data_elements": ["card numbers", "expiration dates", "cardholder names"] },
+    { "id": "DW0003-000003", "file": "documents/DW0003-000003.txt", "type": "email", "date": "2025-04-14", "custodian": "Nikolai Varga", "title": "RE: 2025 ROC - segmentation testing and vendor access", "data_elements": ["security program"] },
+    { "id": "DW0003-000004", "file": "documents/DW0003-000004.txt", "type": "email", "date": "2025-10-01", "custodian": "Corvane Privacy Office", "title": "EU data subject access request and complaint", "data_elements": ["name", "home address", "email", "phone", "loyalty member ID", "fraud details"] },
+    { "id": "DW0003-000005", "file": "documents/DW0003-000005.txt", "type": "draft letter", "date": "2025-10-06", "custodian": "Marlowe Esterhazy LLP", "title": "Draft breach notification letter with counsel's comments", "data_elements": ["legal advice"] },
+    { "id": "DW0003-000006", "file": "documents/DW0003-000006.csv", "type": "data extract", "date": "2025-09-12", "custodian": "Acquiring bank", "title": "Issuer fraud reports naming Corvane as common point of purchase", "data_elements": ["card last four digits", "loyalty member IDs", "fraud amounts"] }
+  ]
+}

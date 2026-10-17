@@ -1,0 +1,59 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+KESTREL RIDGE UNIVERSITY - STUDENT CONDUCT BOARD
+HEARING RECORD AND DECISION (EDUCATION RECORD - FERPA)
+
+Case:            SC-2025-0612
+Respondent:      Elias Rivera (SYN-S-0478213)
+Hearing date:    April 2, 2025, 13:00-16:20, Lindell Center 305
+Panel:           Prof. Hamid Rostami (chair), Dr. Leona Waterhouse,
+                 student member Priya Venkataraman
+Hearing officer: Marisa Delacroix-Ng (non-voting)
+Advisor:         Respondent's advisor, attorney Gideon Farr (observing
+                 only, per policy 7.3 - may not address the panel)
+
+PROCEDURAL NOTES
+- The respondent asked to postpone the hearing to April 16 because his
+  advisor had a court appearance. Denied by the hearing officer:
+  postponement requests must be made five business days in advance; this
+  one was made three days in advance.
+- The respondent asked to question the complainant through the chair.
+  The complainant did not attend and submitted a written statement.
+  The chair ruled the statement admissible. The respondent objected that
+  he could not test the statement.
+- IT's log report on the shared drive was presented by the faculty
+  advisor, not by the IT analyst who produced it. The respondent asked
+  for the analyst to appear. Denied as unnecessary.
+
+FINDINGS (preponderance of the evidence)
+1. Section 4.2 Harassment: RESPONSIBLE (3-0). The screenshots show
+   repeated messages after a clear request to stop. The respondent
+   acknowledged sending most of them.
+2. Section 4.9 Failure to comply: RESPONSIBLE (3-0). The February 18
+   message was sent after the respondent acknowledged the directive.
+3. Section 5.1 Unauthorized access: RESPONSIBLE (2-1). The majority
+   relied on the IT log showing the session from the respondent's
+   laptop. Dr. Waterhouse dissented: the respondent testified that his
+   laptop was left in the team workshop and used by others, and the
+   panel did not hear from IT about how the device was identified.
+
+SANCTIONS
+- Suspension for the fall 2025 semester, with return conditioned on
+  completion of an education program.
+- Permanent removal from the Formula SAE team.
+- No-contact directive continues through graduation.
+- Notation on the disciplinary record for seven years.
+
+RATIONALE
+The panel considered the respondent's lack of prior conduct history and
+his statement of remorse regarding the messages. The panel weighed the
+unauthorized access finding heavily because the deletions set the team's
+competition entry back by about three weeks.
+
+APPEAL
+The respondent may appeal within five business days on the grounds of
+procedural error, new information, or a disproportionate sanction.
+
+[Appeal filed April 9, 2025 on all three grounds. Appeal denied by the
+Dean of Students, April 30, 2025, without a written explanation beyond
+"the process was followed."]

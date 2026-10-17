@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-0006",
+  "client": "Halcyon Aerostructures (fictional)",
+  "caption": "Halcyon Aerostructures, Inc. v. Tarrant Defense Systems (and counterclaims)",
+  "case_type": "Defense subcontract dispute: constructive change, cure notice, DFARS cybersecurity compliance",
+  "our_role": "Collection, hosting and review for Halcyon's counsel Pellham Ross LLP; documents marked CUI and export-controlled (ITAR) technical data",
+  "opened": "2025-03-17",
+  "data_classes": ["cui", "export-controlled", "contract"],
+  "frameworks": {
+    "NIST-800-171": "Controlled Unclassified Information flowed down under DFARS 252.204-7012: the environment holding it must meet NIST SP 800-171, and access is limited to U.S. persons for the export-controlled documents",
+    "NIST-800-53": "The Moderate baseline the platform is built to, from which 800-171's requirements derive"
+  },
+  "note": "The CUI and export-control markings are part of the synthetic documents, written to show how such a matter is handled: no real controlled technical data appears anywhere. A real deployment would host this matter in a U.S.-only environment (for example a government cloud region) with U.S.-person access controls; the lab's Canada Central disaster-recovery region would not be acceptable for it (recorded as a residency gap, as for US-only clients).",
+  "custodians": [
+    "Nadia Castellanos (program manager)",
+    "Owen Marquardt (IT director)",
+    "Wendell Purcell (lead stress engineer)",
+    "Lucas Brennan (contracts)",
+    "Garrett Lindell (Tarrant subcontract manager, third party)"
+  ],
+  "documents": [
+    { "id": "DW0006-000001", "file": "documents/DW0006-000001.txt", "type": "engineering record", "date": "2024-09-16", "custodian": "Wendell Purcell", "title": "Engineering change notice ECN-HA-24-0377 Rev B", "data_elements": ["CUI: controlled technical information", "export-controlled technical data"], "designation": "CUI" },
+    { "id": "DW0006-000002", "file": "documents/DW0006-000002.txt", "type": "email", "date": "2025-02-05", "custodian": "Nadia Castellanos", "title": "Program K - cyber incident reporting under DFARS 252.204-7012", "data_elements": ["CUI: program information", "security incident"], "designation": "CUI" },
+    { "id": "DW0006-000003", "file": "documents/DW0006-000003.txt", "type": "report", "date": "2025-02-20", "custodian": "Owen Marquardt", "title": "System security plan excerpt and POA&M (NIST 800-171)", "data_elements": ["security posture", "assessment score"] },
+    { "id": "DW0006-000004", "file": "documents/DW0006-000004.csv", "type": "data extract", "date": "2025-04-30", "custodian": "Accounts receivable", "title": "Program K invoices: paid, withheld and disputed", "data_elements": ["contract pricing"] },
+    { "id": "DW0006-000005", "file": "documents/DW0006-000005.txt", "type": "letter", "date": "2025-03-12", "custodian": "Nadia Castellanos", "title": "Cure notice from Tarrant Defense Systems", "data_elements": ["contract terms"] },
+    { "id": "DW0006-000006", "file": "documents/DW0006-000006.txt", "type": "minutes", "date": "2025-03-14", "custodian": "Lucas Brennan", "title": "Program K internal review minutes", "data_elements": ["CUI: program schedule", "financial position"], "designation": "CUI" }
+  ]
+}

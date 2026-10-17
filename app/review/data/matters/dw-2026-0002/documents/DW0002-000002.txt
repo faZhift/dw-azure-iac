@@ -1,0 +1,72 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+CERTIFICATION OF HEALTH CARE PROVIDER FOR EMPLOYEE'S SERIOUS HEALTH CONDITION
+(Family and Medical Leave Act) - completed form, scanned from HR file
+CONFIDENTIAL MEDICAL RECORD - KEEP SEPARATE FROM PERSONNEL FILE
+
+SECTION I - EMPLOYER
+Employer:            Mercyvale Health System
+Employee:            Camille Doucette
+Employee ID:         SYN-E-204418
+Job title:           Registered Nurse II, 4 West
+Regular schedule:    3 x 12-hour shifts per week, rotating day/night
+Essential functions: Direct patient care, medication administration,
+                     patient lifting with assistance, charting
+HR contact:          Teresa Halloran, (530) 555-0164
+
+SECTION II - EMPLOYEE
+Date of birth:       1988-10-02
+Home address:        1418 Larkspur Lane, Apt 3, Bellwater, CA 95601
+
+SECTION III - HEALTH CARE PROVIDER
+Provider:            Anand Sethi, MD
+Specialty:           Neurology
+Practice:            Sierra Foothills Neurology Associates
+Telephone:           (530) 555-0139
+
+PART A - MEDICAL FACTS
+1. Approximate date condition commenced: February 2025.
+   Probable duration: lifelong; managed with ongoing treatment.
+
+2. Was the patient admitted for an overnight stay? No.
+   Date(s) seen for this condition: 02/06/2025, 02/20/2025, 03/27/2025,
+   05/12/2025.
+   Will the patient need follow-up treatment? Yes - disease-modifying
+   infusion every 6 months; neurology follow-up every 3 months; MRI
+   every 6-12 months.
+   Is the medical condition pregnancy? No.
+
+3. Relevant medical facts:
+   Relapsing-remitting multiple sclerosis (ICD-10 G35), diagnosed
+   02/2025 following an episode of optic neuritis in the left eye and
+   MRI findings consistent with demyelination. Currently stable on
+   treatment. Fatigue and heat sensitivity are the main ongoing symptoms.
+   Sleep disruption from rotating night shifts is likely to worsen
+   fatigue and may increase relapse risk.
+
+PART B - AMOUNT OF CARE NEEDED
+4. Incapacity for a single continuous period: not expected at present.
+5. Follow-up appointments or treatment: infusion approximately every 6
+   months (1 day each, plus up to 1 day of recovery); appointments every
+   3 months (half day).
+6. Episodic flare-ups preventing the employee from performing job
+   functions: yes.
+   Estimated frequency: up to 1-2 episodes per month.
+   Duration: 1-2 days per episode.
+
+PART C - WORK RESTRICTIONS (provided at the employee's request for the
+accommodation process)
+- Fixed day shifts recommended; avoid rotation between day and night.
+- No more than 2 consecutive 12-hour shifts.
+- Access to a cool environment and short breaks during heat exposure.
+- No restriction on lifting or patient care beyond the above.
+- Restrictions to be reviewed in 12 months.
+
+Signature of health care provider: Anand Sethi, MD
+Date: 05/12/2025
+
+---------------------------------------------------------------
+HR USE ONLY
+Received: 05/19/2025 (T. Halloran)
+Filed in: confidential medical file CMF-SYN-2025-0412 (not personnel file)
+Shared with manager: work restrictions only (Part C), 05/22/2025

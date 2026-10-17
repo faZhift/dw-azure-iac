@@ -1,0 +1,67 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+CUI (contains Program K schedule and technical discussion)
+
+HALCYON AEROSTRUCTURES - PROGRAM K INTERNAL REVIEW
+MINUTES
+
+Date:      March 14, 2025, 08:00-09:45
+Location:  Wichita plant, Conference Room B (no remote attendees -
+           CUI discussion)
+Present:   Nadia Castellanos (Program Manager), Owen Marquardt (IT
+           Director), Wendell Purcell (Lead Stress Engineer), Felicity
+           Arkwright (CFO), Lucas Brennan (Contracts), Simone Haddix
+           (outside counsel, Pellham Ross LLP - for item 1 only)
+Recorder:  Lucas Brennan
+
+[Item 1 was discussed with counsel present for the purpose of legal
+advice. Minutes of item 1 are maintained separately by counsel and are
+not included here.]
+
+ITEM 2 - DELIVERY RECOVERY
+- Shipsets 11-12: titanium doublers delayed by the supplier (Ridgeway
+  Forge) - new ship date March 28. Doors can ship April 7 at the
+  earliest.
+- WP: Rev C drawings can't be incorporated until Tarrant releases them;
+  every week of CUI suspension pushes Rev C first article one week.
+- ACTION: NC to send recovery schedule to Tarrant by March 19 (within
+  the cure period), showing April 7 for 11-12 and Rev C dependent on CUI
+  release.
+
+ITEM 3 - CYBERSECURITY CURE
+- OM: MFA on VPN live since Feb 10. fs-eng01 volume encryption with
+  FIPS mode: hardware arrives March 20, migration over the weekend of
+  March 22. Program K CUI will then live only on the new encrypted
+  volume; old volume wiped and the drives destroyed with a certificate.
+- OM: SIEM - quotes from two managed providers; cheapest is $4,100 per
+  month. FA objected to the cost; OM: "It's that or we lose the program."
+  Agreed to sign the 12-month contract.
+- OM: Recommends moving CUI to a GCC High enclave longer term. Not
+  decided.
+- ACTION: OM to provide evidence pack (screenshots, configs, POA&M) to
+  counsel by March 18 for review before it goes to Tarrant.
+
+ITEM 4 - FINANCIAL IMPACT
+- FA: Withheld and disputed amounts with Tarrant total $521,310 as of
+  today. Cash runway at current burn: about 9 weeks without Program K
+  payments.
+- LB: Our position on ECN-0377 is strong - Tarrant changed the fatigue
+  spec after design freeze (TDS-SPEC-K-031 Rev D). We should file a
+  request for equitable adjustment rather than keep invoicing.
+- FA: Ask the bank to extend the line of credit; disclose the dispute
+  to the bank? -> counsel to advise.
+
+ITEM 5 - DOCUMENT PRESERVATION
+- Counsel's legal hold notice (March 13) circulated. All attendees
+  confirmed receipt.
+- OM: The MSP rebuilt fs-eng01 in January; no image exists. Backups
+  from January 1-13 still exist in the cloud bucket and have been
+  placed on hold (bucket versioning on, deletion disabled).
+- ACTION: LB to engage DW Security Services for collection of the
+  Program K mailboxes, the backup set and the PLM records, with CUI
+  handling (NIST 800-171 environment) confirmed in their engagement
+  letter.
+
+Next review: March 21, 2025.
+
+CUI

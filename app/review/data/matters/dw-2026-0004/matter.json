@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-0004",
+  "client": "Kestrel Ridge University (fictional)",
+  "caption": "Rivera v. Kestrel Ridge University",
+  "case_type": "Former student's suit over a disciplinary hearing: due process, breach of contract",
+  "our_role": "Hosting and review for the university's Office of General Counsel; contractor performing a service the university would otherwise do itself, under its direct control (FERPA school-official exception, 34 CFR 99.31(a)(1)(i)(B))",
+  "opened": "2025-10-20",
+  "data_classes": ["education-records", "pii", "student-health"],
+  "frameworks": {
+    "FERPA": "Conduct files, grades, financial aid and a counseling record disclosed for the litigation are education records; DW may use them only for the university's purpose and may not redisclose them (34 CFR 99.33). Other students' records in the grade roster are redacted or produced only under a protective order",
+    "ISO27018": "Students' personal data processed in a public cloud on the client's instructions"
+  },
+  "note": "The counseling note was a treatment record (outside FERPA and, at a university clinic serving students, outside HIPAA) until it was disclosed beyond treatment; from then on it is an education record.",
+  "custodians": [
+    "Marisa Delacroix-Ng (student conduct)",
+    "Adrienne Holcomb (dean of students)",
+    "Office of the Registrar",
+    "Office of Financial Aid",
+    "Counseling and Psychological Services"
+  ],
+  "documents": [
+    { "id": "DW0004-000001", "file": "documents/DW0004-000001.txt", "type": "notice", "date": "2025-02-24", "custodian": "Marisa Delacroix-Ng", "title": "Notice of alleged conduct violation SC-2025-0612", "data_elements": ["student name", "student ID", "university email", "disciplinary allegations"] },
+    { "id": "DW0004-000002", "file": "documents/DW0004-000002.txt", "type": "hearing record", "date": "2025-04-02", "custodian": "Marisa Delacroix-Ng", "title": "Conduct board hearing record and decision", "data_elements": ["student name", "student ID", "findings", "sanctions"] },
+    { "id": "DW0004-000003", "file": "documents/DW0004-000003.csv", "type": "data extract", "date": "2025-05-20", "custodian": "Office of the Registrar", "title": "Grade roster ME 3410 and the plaintiff's course history", "data_elements": ["student names", "student IDs", "grades", "accommodation and probation notes of other students"] },
+    { "id": "DW0004-000004", "file": "documents/DW0004-000004.txt", "type": "email", "date": "2025-03-27", "custodian": "Adrienne Holcomb", "title": "RE: Rivera hearing - date", "data_elements": ["disciplinary process"] },
+    { "id": "DW0004-000005", "file": "documents/DW0004-000005.txt", "type": "letter", "date": "2025-06-18", "custodian": "Office of Financial Aid", "title": "Financial aid adjustment and SAP appeal decision", "data_elements": ["student name", "student ID", "home address", "aid amounts", "family contribution", "parents' names"] },
+    { "id": "DW0004-000006", "file": "documents/DW0004-000006.txt", "type": "clinical note", "date": "2025-03-06", "custodian": "Counseling and Psychological Services", "title": "Counseling referral and consultation note", "data_elements": ["student name", "student ID", "date of birth", "mental health assessment", "diagnosis"] }
+  ]
+}

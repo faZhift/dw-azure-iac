@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-0001",
+  "client": "Mercyvale Health System (fictional)",
+  "caption": "United States ex rel. [sealed relator] v. Mercyvale Health System",
+  "case_type": "False Claims Act (qui tam): emergency department billing levels",
+  "our_role": "Hosting and review for defense counsel Haldane & Pryce LLP; business associate of Mercyvale under a business associate agreement",
+  "opened": "2025-09-15",
+  "data_classes": ["phi", "pii"],
+  "frameworks": {
+    "HIPAA": "Claims data and clinical notes are protected health information; DW handles them as a business associate (45 CFR 164.502(e), 164.504(e))",
+    "ISO27018": "Patients' personal data processed in a public cloud on the client's instructions"
+  },
+  "custodians": [
+    "Dana Whitlock (coding specialist, HIM)",
+    "Martin Gale (VP revenue cycle)",
+    "Celeste Okafor (CFO)",
+    "Anton Brekke (internal audit)",
+    "Rhea Lindqvist (chief compliance officer)",
+    "Victor Assante (general counsel)"
+  ],
+  "documents": [
+    { "id": "DW0001-000001", "file": "documents/DW0001-000001.txt", "type": "email", "date": "2025-03-11", "custodian": "Dana Whitlock", "title": "Hotline report: ED E/M levels defaulting to 99285", "data_elements": ["patient record numbers", "dates of service", "diagnoses"] },
+    { "id": "DW0001-000002", "file": "documents/DW0001-000002.txt", "type": "email", "date": "2025-01-24", "custodian": "Martin Gale", "title": "RE: Q1 margin plan - ED charge capture", "data_elements": ["financial plans"] },
+    { "id": "DW0001-000003", "file": "documents/DW0001-000003.csv", "type": "data extract", "date": "2025-03-14", "custodian": "Revenue cycle system", "title": "ED claims extract, March 4-14, 2025", "data_elements": ["patient names", "dates of birth", "record numbers", "insurance member IDs", "diagnosis codes", "procedure codes"] },
+    { "id": "DW0001-000004", "file": "documents/DW0001-000004.txt", "type": "clinical note", "date": "2025-03-04", "custodian": "Electronic health record", "title": "ED physician note, H. Benning", "data_elements": ["patient name", "date of birth", "record number", "insurance member ID", "diagnoses", "medications", "examination findings"] },
+    { "id": "DW0001-000005", "file": "documents/DW0001-000005.txt", "type": "memo", "date": "2025-04-22", "custodian": "Anton Brekke", "title": "Internal audit IA-2025-014: ED E/M levels", "data_elements": ["aggregate billing figures"] },
+    { "id": "DW0001-000006", "file": "documents/DW0001-000006.txt", "type": "memo", "date": "2025-09-09", "custodian": "Victor Assante", "title": "Outside counsel memo: CID response strategy", "data_elements": ["legal advice"] }
+  ]
+}

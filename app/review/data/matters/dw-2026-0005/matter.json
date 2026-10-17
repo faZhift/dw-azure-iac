@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-0005",
+  "client": "Larchmont Biotherapeutics (fictional)",
+  "caption": "Larchmont Biotherapeutics, Inc. v. Seland and Ashdown Therapeutics, Inc.",
+  "case_type": "Trade-secret misappropriation (Defend Trade Secrets Act), breach of contract",
+  "our_role": "Neutral forensic examiner and review host for plaintiff's counsel Krull & Whitcombe LLP; documents designated Attorneys' Eyes Only under the stipulated protective order",
+  "opened": "2025-04-14",
+  "data_classes": ["trade-secret", "aeo", "pii"],
+  "frameworks": {
+    "SOC2": "Confidentiality criteria (C1.1, C1.2): information designated confidential by the client and a court order is identified, protected and disposed of at the end of the matter",
+    "ISO27001": "Information classification and labelling (Annex A 5.12, 5.13) and access restriction (8.3): Attorneys' Eyes Only means only outside counsel personas may view, never the opposing party's in-house staff",
+    "ISO27018": "The departing employee's personal data (home address, personal email, phone) processed on the client's instructions"
+  },
+  "custodians": [
+    "Viktor Seland (former principal scientist, defendant)",
+    "Kwame Asante (CISO)",
+    "Imogen Thackeray (associate general counsel)",
+    "Lorna Fairweather (HR director)",
+    "Security operations (DLP)"
+  ],
+  "documents": [
+    { "id": "DW0005-000001", "file": "documents/DW0005-000001.txt", "type": "lab notebook", "date": "2024-11-14", "custodian": "Viktor Seland", "title": "ELN entry: viscosity reduction with arginine/camphorsulfonate (LBT-207)", "data_elements": ["trade secret: formulation and results"], "designation": "AEO" },
+    { "id": "DW0005-000002", "file": "documents/DW0005-000002.txt", "type": "alert", "date": "2025-03-10", "custodian": "Security operations", "title": "DLP alert: bulk transfer of Restricted files", "data_elements": ["user ID", "device IDs", "file paths"] },
+    { "id": "DW0005-000003", "file": "documents/DW0005-000003.txt", "type": "email", "date": "2025-03-02", "custodian": "Viktor Seland", "title": "Re: Next steps (personal email with Ashdown recruiter)", "data_elements": ["personal email", "employment offer"], "designation": "AEO" },
+    { "id": "DW0005-000004", "file": "documents/DW0005-000004.csv", "type": "data extract", "date": "2025-03-21", "custodian": "Security operations", "title": "Endpoint file activity log, LBT-LT-0842", "data_elements": ["file names", "hashes", "user ID"] },
+    { "id": "DW0005-000005", "file": "documents/DW0005-000005.txt", "type": "form", "date": "2025-03-21", "custodian": "Lorna Fairweather", "title": "Exit interview and separation checklist", "data_elements": ["name", "home address", "personal email", "phone", "employee number", "equity"] },
+    { "id": "DW0005-000006", "file": "documents/DW0005-000006.txt", "type": "email", "date": "2025-04-08", "custodian": "Imogen Thackeray", "title": "Seland / Ashdown - where we are, and what not to do", "data_elements": ["legal advice"] }
+  ]
+}

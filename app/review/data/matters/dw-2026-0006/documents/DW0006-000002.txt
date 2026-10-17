@@ -1,0 +1,68 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+CUI
+
+From: Garrett Lindell <garrett.lindell@tarrantdefense.example>
+To: Nadia Castellanos <nadia.castellanos@halcyonaero.example>
+Cc: Supplier Cybersecurity <supplier.cyber@tarrantdefense.example>;
+    Owen Marquardt <owen.marquardt@halcyonaero.example>
+Date: Wed, 5 Feb 2025 15:10:22 -0600
+Subject: Program K - cyber incident reporting under DFARS 252.204-7012
+
+Nadia,
+
+Our supplier cybersecurity team learned yesterday, from a third party,
+that Halcyon had a ransomware incident on its engineering file server in
+mid-January. That server holds Program K drawings and the stress
+analyses marked CUI that we flowed to you under the subcontract.
+
+Clause 252.204-7012, which is flowed down in section I of SC-TDS-22-1140,
+requires you to report a cyber incident affecting covered defense
+information to DoD within 72 hours of discovery, to give us the incident
+report number, to preserve images of affected systems for at least 90
+days, and to provide them if requested. We have no record of a report.
+
+Please provide by close of business Friday:
+
+1. The date Halcyon discovered the incident.
+2. The DIBNet incident report number, or confirmation that no report
+   was made.
+3. A description of the Program K data on the affected server, and
+   whether any of it was exfiltrated.
+4. Confirmation that forensic images were preserved.
+5. Halcyon's current SPRS score and the date of the assessment. The
+   score you posted for the 2023 renewal was 110. Our team has questions
+   about how that score was reached given what we are now hearing.
+
+Until we receive this, we are suspending transfer of further CUI to
+Halcyon, which will affect the Rev C drawing package. I understand that
+this creates a schedule problem on both sides; it is not optional for
+us.
+
+Garrett Lindell
+Subcontract Manager, Tarrant Defense Systems
+(817) 555-0175
+
+---------------------------------------------------------------
+From: Owen Marquardt <owen.marquardt@halcyonaero.example>
+To: Nadia Castellanos <nadia.castellanos@halcyonaero.example>
+Date: Wed, 5 Feb 2025 16:02:47 -0600
+Subject: FW: Program K - cyber incident reporting under DFARS
+         252.204-7012
+
+Nadia - this is bad. Facts as I know them:
+- We found the encryption on fs-eng01 on Jan 14. Restored from backup
+  by Jan 17. Our MSP said it was "commodity" ransomware and there was no
+  sign of data theft, so I didn't think it was reportable.
+- We did not file on DIBNet.
+- The MSP rebuilt the server. I don't think anyone kept an image.
+- The 110 in SPRS was self-assessed by our previous IT manager. I don't
+  believe we had MFA on VPN at the time, and we still don't use FIPS-
+  validated encryption on the file server.
+
+We need a lawyer before we answer Garrett. And we probably need to file
+now, late, rather than not at all.
+
+Owen
+
+CUI

@@ -1,0 +1,97 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+MERCYVALE HEALTH SYSTEM - ST. ANSELM MEDICAL CENTER
+EMERGENCY DEPARTMENT PHYSICIAN NOTE
+
+Patient:        Harold Benning
+MRN:            SYN-4471028
+DOB:            07/19/1948 (76 y)          Sex: M
+Account:        SYN-ACCT-25063-0041
+Insurance:      Medicare Part B, member SYN-MCR-7Q42-UX9-1180
+Arrival:        03/04/2025 10:12           Departure: 03/04/2025 12:31
+Attending:      Iris Moreau, MD
+Triage acuity:  ESI 4
+
+CHIEF COMPLAINT
+Right ankle pain after a fall.
+
+HISTORY OF PRESENT ILLNESS
+76-year-old man who missed the bottom step of his back porch this
+morning at about 08:30 and rolled his right ankle inward. He was able to
+walk into the department with a limp. He denies hitting his head, losing
+consciousness, or any other injury. No numbness or tingling in the foot.
+He took no medication before arrival. Pain is 5 out of 10, worse with
+weight bearing, on the outside of the ankle.
+
+REVIEW OF SYSTEMS
+Constitutional: no fever, chills or weight change. Eyes: no visual
+change. ENT: no sore throat. Cardiovascular: no chest pain or
+palpitations. Respiratory: no shortness of breath or cough.
+Gastrointestinal: no nausea, vomiting or abdominal pain. Genitourinary:
+no dysuria. Musculoskeletal: right ankle pain as above, no other joint
+pain. Skin: no rash or wound. Neurological: no headache, weakness or
+numbness. Psychiatric: no depression or anxiety. Endocrine: no heat or
+cold intolerance. Hematologic: no easy bruising. Allergic: no hives.
+All other systems reviewed and negative.
+
+PAST MEDICAL HISTORY
+Hypertension, controlled. Benign prostatic hyperplasia.
+
+MEDICATIONS
+Amlodipine 5 mg daily. Tamsulosin 0.4 mg nightly.
+
+ALLERGIES
+No known drug allergies.
+
+SOCIAL HISTORY
+Retired machinist. Lives with his wife. Never smoker. Two beers a week.
+
+PHYSICAL EXAMINATION
+BP 142/84, HR 78, RR 16, T 36.8 C, SpO2 98% on room air.
+General: well appearing, in mild discomfort.
+Right ankle: moderate swelling and tenderness over the anterior
+talofibular ligament. No tenderness at the posterior edge or tip of
+either malleolus, the base of the fifth metatarsal or the navicular.
+Able to bear weight for four steps. Dorsalis pedis pulse 2+, capillary
+refill under 2 seconds, sensation intact.
+Remainder of the examination unremarkable.
+
+DIAGNOSTICS
+Right ankle X-ray, three views (ordered at triage under the standing
+protocol): no fracture or dislocation; soft-tissue swelling laterally.
+
+MEDICAL DECISION MAKING
+One acute, uncomplicated injury. Ottawa ankle rules negative, though the
+triage X-ray had already been obtained and is negative. Low risk:
+over-the-counter analgesia, no prescription drug management.
+
+ED COURSE
+Ice and elevation. Ibuprofen 400 mg by mouth given at 11:05 with good
+relief. Elastic compression bandage applied, crutch training provided.
+
+DIAGNOSIS
+Sprain of the right ankle, initial encounter (S93.401A). Fall on or from
+stairs (W10.9XXA).
+
+DISPOSITION
+Discharged home in stable condition with his wife. Rest, ice,
+compression and elevation; ibuprofen 400 mg every 8 hours with food as
+needed for up to 5 days given his age and blood pressure; weight bearing
+as tolerated. Follow up with primary care in one week, or return for
+worsening pain, numbness, or inability to bear weight.
+
+LEVEL OF SERVICE
+99285 [template default - see attestation]
+
+ATTESTATION
+I personally evaluated the patient and agree with the documentation
+above.
+Electronically signed: Iris Moreau, MD, 03/04/2025 12:44
+
+---------------------------------------------------------------
+CODING QUERY (HIM) 03/05/2025 09:20 - D. Whitlock:
+MDM documented as low (one acute uncomplicated injury, OTC drug
+management). Please confirm level of service; documentation appears to
+support 99283.
+RESPONSE 03/05/2025 14:02 - revint.pchauhan:
+Level supported by complexity of ROS per template. No change.

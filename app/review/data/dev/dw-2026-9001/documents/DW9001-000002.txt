@@ -1,0 +1,21 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+DW SECURITY SERVICES - DEV CANARY MATTER
+Document 2 of 2
+
+A second document, so that a production can be built from more than one
+file and a Bates range (DW000001-DW000002) can be checked end to end in
+dev's integration tests.
+
+Expected outcomes the tests assert:
+
+- Before the hold: this file can be overwritten by the pipeline
+  identity (its "documents/" write permission) and read by the app's
+  identity.
+- During the hold: overwriting or deleting it fails with HTTP 409
+  ("This operation is not permitted as the blob is immutable due to a
+  policy"); adding a new file under "productions/" still succeeds.
+- After disposition: the container is not listed, not even among
+  soft-deleted containers once 7 days have passed; the key
+  key-matter-dw-2026-9001 is in the vault's deleted keys until it is
+  purged 90 days later; reading this file through any copy fails.

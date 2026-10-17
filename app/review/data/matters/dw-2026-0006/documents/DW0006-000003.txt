@@ -1,0 +1,72 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+HALCYON AEROSTRUCTURES, INC.
+SYSTEM SECURITY PLAN - EXCERPT, AND PLAN OF ACTION AND MILESTONES
+NIST SP 800-171 Rev. 2 (as assessed for the 2023 SPRS submission)
+Prepared: 2023-03-08 by Darnell Huckaby, IT Manager (former)
+Reviewed: 2025-02-20 by Halcyon's outside assessor (annotations in
+          brackets)
+
+SYSTEM: Halcyon Engineering Enclave (HEE) - CAD workstations, file
+server fs-eng01, PLM server, VPN
+
+SELF-ASSESSMENT SUMMARY (DoD Assessment Methodology)
+  Requirements assessed .................................... 110
+  Reported as implemented .................................. 110
+  SPRS score reported ...................................... 110 / 110
+  [Assessor: of the 110, we could verify 87 as implemented. Recalculated
+   score with the methodology's weighting: 34.]
+
+SELECTED REQUIREMENTS
+
+3.1.1 Limit system access to authorized users.
+  SSP: Implemented. Active Directory groups per program.
+  [Partly. Program K group contains 14 former employees still enabled.]
+
+3.1.12 Monitor and control remote access sessions.
+  SSP: Implemented. VPN logs retained 90 days.
+  [VPN logs were retained 14 days; the MSP's default.]
+
+3.3.1 Create and retain system audit logs.
+  SSP: Implemented. Windows event logs forwarded to SIEM.
+  [No SIEM was in place in 2023-2024. Logs local, overwritten.]
+
+3.5.3 Use multifactor authentication for local and network access to
+privileged accounts and for network access to non-privileged accounts.
+  SSP: Implemented. MFA required for all VPN access.
+  [Not implemented. VPN used passwords only until 2025-02-10. Weight 5.]
+
+3.6.1 Establish an operational incident-handling capability.
+  SSP: Implemented. Incident response plan IRP-001, MSP on call.
+  [Plan exists; does not mention DFARS reporting or image preservation.
+   Not followed in the January 2025 incident.]
+
+3.8.9 Protect the confidentiality of backup CUI at storage locations.
+  SSP: Implemented. Backups encrypted.
+  [Backups to a cloud bucket without encryption at rest configured by
+   Halcyon; provider default only. Weight 1.]
+
+3.13.11 Employ FIPS-validated cryptography when used to protect the
+confidentiality of CUI.
+  SSP: Implemented. BitLocker on all endpoints.
+  [Workstations yes (FIPS mode not enabled). File server volume not
+   encrypted. Weight 5 if not implemented: not implemented.]
+
+3.14.1 Identify, report and correct system flaws in a timely manner.
+  SSP: Implemented. Monthly patching by MSP.
+  [fs-eng01 missed patches for 7 months; the ransomware used a known
+   remote-access flaw fixed in a patch from June 2024.]
+
+PLAN OF ACTION AND MILESTONES (as of 2025-02-20)
+  ID     Requirement  Action                                    Due
+  P-01   3.5.3        MFA on VPN (done 2025-02-10)               Closed
+  P-02   3.13.11      Encrypt fs-eng01 volume, FIPS mode         2025-04-30
+  P-03   3.3.1        Deploy log collection to a managed SIEM    2025-06-30
+  P-04   3.6.1        Rewrite IRP with DFARS 72-hour reporting   2025-03-15
+  P-05   3.1.1        Disable former employees; quarterly review 2025-03-01
+  P-06   all          Correct the SPRS score to 34 and re-post   2025-02-28
+
+[Assessor's note: a self-assessment score that the contractor knew to
+be inaccurate can create False Claims Act exposure. Correcting it
+promptly (P-06) is strongly recommended. Discuss with counsel before
+re-posting.]

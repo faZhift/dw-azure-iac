@@ -1,0 +1,58 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+From: Endpoint Security Alerts <secops-alerts@larchmontbio.example>
+To: Security Operations <secops@larchmontbio.example>
+Cc: Kwame Asante <kwame.asante@larchmontbio.example>
+Date: Mon, 10 Mar 2025 06:12:09 -0500
+Subject: [DLP-HIGH] Bulk transfer of restricted files - LBT-LT-0842
+         (vseland)
+
+ALERT ID:        DLP-2025-03-0091
+SEVERITY:        High
+POLICY:          RESTRICTED-BULK-EXFIL (more than 200 files labeled
+                 Restricted in 24 hours to removable media or
+                 unsanctioned cloud)
+USER:            vseland (Viktor Seland, Formulation Development)
+DEVICE:          LBT-LT-0842 (company laptop, serial SYN-LT-55K21)
+FIRST EVENT:     2025-03-08 21:47:12 local
+LAST EVENT:      2025-03-09 01:33:58 local
+
+SUMMARY
+  Files labeled Restricted copied to removable media ....... 1,412
+  Files labeled Restricted uploaded to personal cloud ........ 893
+     (destination: storage.personalsync.example, browser upload)
+  Total size ................................................. 7.8 GB
+  Removable device:  USB mass storage, vendor "Kingsgate", serial
+                     SYN-USB-0A7F33C1 (not company-issued)
+  Top source paths:
+     \\lbt-fs02\formulation\LBT-207\ELN-exports\       (611 files)
+     \\lbt-fs02\formulation\LBT-207\stability\         (402 files)
+     \\lbt-fs02\cmc\tech-transfer\LBT-207\             (288 files)
+     C:\Users\vseland\Documents\Excipient-screens\     (204 files)
+
+USER JUSTIFICATION PROMPT
+The user was prompted to justify the first transfer at 21:47:12 and
+entered: "backup before laptop refresh."
+(No laptop refresh ticket exists for this device. - SOC analyst)
+
+AUTOMATED ACTIONS
+- Transfers were allowed (policy in audit mode for Formulation since
+  the 2024-12-02 change request CR-4471, "reduce friction for lab
+  data").
+- Alert raised; ticket SOC-2025-1188 opened.
+
+---------------------------------------------------------------
+SOC ANALYST NOTES (Talia Brunner, 2025-03-10 07:40)
+- HR confirms Seland submitted his resignation on Friday 2025-03-07,
+  effective 2025-03-21. Stated destination: "taking time off."
+- Exfil window began the evening after resignation.
+- Personal cloud destination is not blocked by the web proxy.
+- Recommend: disable account and remote-wipe laptop? -> NO: Legal
+  advises preserve; do not wipe. Collect laptop forensically at exit.
+- Escalated to Kwame Asante (CISO) and Legal (Imogen Thackeray).
+
+(Kwame Asante, 08:15): Agreed - preserve. Suspend his access to
+fs02 now, leave the account active so we don't tip him off before
+Legal decides. Ask DW Security Services to schedule a forensic
+collection of the laptop at the exit meeting. Move Formulation's DLP
+policy back to block mode today.

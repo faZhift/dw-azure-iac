@@ -1,0 +1,79 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+MERCYVALE HEALTH SYSTEM - EMPLOYEE RELATIONS CASE FILE
+Case ER-2025-0388 (exported from the HR case management system)
+
+EMPLOYEE
+Name:              Camille Doucette
+Employee ID:       SYN-E-204418
+SSN:               987-65-4321
+Date of birth:     1988-10-02
+Hire date:         2017-06-12
+Position:          Registered Nurse II, 4 West, Halvorsen Valley Hospital
+Manager:           Gordon Prewitt, Nurse Manager
+Home address:      1418 Larkspur Lane, Apt 3, Bellwater, CA 95601
+Personal phone:    (530) 555-0117
+Emergency contact: Luc Doucette (spouse), (530) 555-0118
+
+CASE TYPE: Accommodation request / interactive process
+OPENED: 2025-05-19     OWNER: Teresa Halloran, HRBP
+STATUS: Closed - separation (2025-08-15)
+
+CASE NOTES
+
+2025-05-19  TH  Accommodation request letter received with provider
+            certification. Medical documents filed in confidential
+            medical file CMF-SYN-2025-0412. Acknowledged receipt to
+            employee by email.
+
+2025-05-22  TH  Shared work restrictions (only) with manager. Asked
+            manager to hold any attendance-related action pending the
+            interactive process. Manager replied the same evening with
+            concerns about staffing and "reliability" (email saved to
+            case).
+
+2025-05-29  TH  Interactive meeting #1 with employee (in person, 45 min).
+            Employee walked through restrictions. Discussed options:
+            (a) fixed days on 4 West; (b) transfer to infusion center
+            (no current RN opening); (c) pre-admission testing (one
+            opening, posted, 0.8 FTE, days). Employee prefers (a), would
+            consider (c) only at 1.0 FTE. Employee raised April 28
+            comment by manager; logged as a separate concern, referred
+            to ER lead.
+
+2025-06-05  TH  Met with manager and nursing director. Manager states
+            fixed days for a fourth RN is "not workable." Director
+            agreed to a 60-day trial of fixed days with no more than two
+            consecutive shifts, starting 2025-06-16.
+
+2025-06-09  TH  Informed employee of 60-day trial. Employee accepted.
+            FMLA intermittent leave approved (benefits team), up to 2
+            days/month.
+
+2025-07-11  GP  (manager entry) Written warning issued for attendance:
+            three unscheduled absences in June. [HR note 2025-07-14 TH:
+            two of the three absences were designated FMLA by the
+            benefits team on 2025-07-02; warning issued without HR
+            review. Escalated to ER lead.]
+
+2025-07-24  TH  ER lead review: warning rescinded as it counted
+            protected absences. Manager counseled on FMLA designation.
+            Employee informed in writing.
+
+2025-08-08  GP  (manager entry) Trial "not successful - unit cannot
+            sustain fixed days." Recommends return to rotation or
+            separation.
+
+2025-08-12  TH  Employee informed trial ending; offered return to
+            rotation or 0.8 FTE pre-admission testing. Employee declined
+            both, stating rotation is against medical advice and 0.8 FTE
+            loses benefits eligibility tier. Requested the decision in
+            writing.
+
+2025-08-15  TH  Separation processed: "voluntary resignation - declined
+            available positions." Employee disputes the characterization
+            (email of 2025-08-15, saved to case).
+
+2025-10-03  VA  Legal hold notice received (Doucette v. Mercyvale,
+            Superior Court, filed 2025-09-30). Case file preserved; do
+            not edit.

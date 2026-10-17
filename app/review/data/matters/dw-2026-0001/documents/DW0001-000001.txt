@@ -1,0 +1,66 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+From: Dana Whitlock <dana.whitlock@mercyvale.example>
+To: Compliance Hotline <compliance.hotline@mercyvale.example>
+Cc: Rhea Lindqvist <rhea.lindqvist@mercyvale.example>
+Date: Tue, 11 Mar 2025 16:42:08 -0700
+Subject: Concern - ED evaluation and management levels defaulting to 99285
+
+To the Compliance Office,
+
+I am a certified coding specialist in Health Information Management and
+have coded emergency department encounters at Mercyvale St. Anselm for
+six years. I want to raise a concern formally, because I raised it with
+my supervisor in January and was told it was "a documentation question,
+not a coding one."
+
+Since the new charge-capture template went live on 3 February, the
+emergency department physician documentation screen pre-selects the
+highest evaluation and management level (CPT 99285) whenever the
+physician completes the review-of-systems section. The physician can
+change it, but in the encounters I code it almost never is changed. Before
+February, level 5 visits were roughly a fifth of our adult ED visits. In
+the last three weeks of February, by my own count, they were more than
+half.
+
+Some examples from my work queue last week, where I believe the medical
+decision making documented supports level 3 or level 4 at most:
+
+- MRN SYN-4471028, date of service 03/04/2025. Ankle sprain after a fall
+  from a step, X-ray negative, discharged with an elastic bandage and
+  ibuprofen. Billed 99285.
+- MRN SYN-4470315, date of service 03/05/2025. Prescription refill for
+  lisinopril, blood pressure 138/86, no other complaint. Billed 99285.
+- MRN SYN-4469902, date of service 03/06/2025. Sore throat, rapid strep
+  negative, discharged. Billed 99285 with modifier 25 and a separate
+  procedure code for a throat swab.
+
+When I queried the physician on the first one, the reply came from the
+revenue integrity team instead, saying the level was "supported by the
+complexity of the review of systems." My understanding of the 2023
+guidelines is that the level is chosen on medical decision making or
+time, not on the length of the review of systems.
+
+I have also noticed that encounters I down-code are re-opened and moved
+back to 99285 by a user in the revenue integrity group, usually within a
+day. I have kept a list of the account numbers where this happened and
+can provide it.
+
+I am not trying to get anyone in trouble. I am worried that we are
+billing Medicare and Medicaid for services at a level our own records do
+not support, and I do not want my name on those claims. I would like to
+know what the right process is, and whether I should keep coding to the
+documentation or to the template while this is reviewed.
+
+I can be reached at extension 555-0142 or at this address. Please let me
+know if you want me to send the account list through a secure channel.
+
+Thank you,
+
+Dana Whitlock, CCS
+Coding Specialist II, Health Information Management
+Mercyvale Health System - St. Anselm Medical Center
+
+CONFIDENTIALITY NOTICE: This message may contain protected health
+information. If you are not the intended recipient, delete it and notify
+the sender.

@@ -1,0 +1,77 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+CONFIDENTIAL - PREPARED AT THE DIRECTION OF COUNSEL
+
+PALISADE FORENSICS GROUP
+Payment Card Industry Forensic Investigation - Preliminary Findings
+
+Client:            Corvane Retail Group, Inc.
+Engagement:        PFG-2025-0917
+Engaged by:        Marlowe Esterhazy LLP, counsel to Corvane
+Report date:       October 3, 2025
+Period examined:   June 1 - September 19, 2025
+Status:            PRELIMINARY - subject to change
+
+1. SUMMARY
+
+Corvane's acquiring bank notified Corvane on September 12, 2025 that
+Corvane had been identified as the common point of purchase for a
+cluster of fraudulent card transactions. We were engaged on September
+15. Our preliminary findings:
+
+a) Memory-scraping malware ("svchelpr.exe") was present on point-of-sale
+   terminals in 61 of Corvane's 214 stores from approximately July 8 to
+   September 19, 2025. It read card data from the memory of the payment
+   application during authorization and wrote it to a hidden file, which
+   a second component sent out every six hours.
+b) The attacker entered through the remote-support account of Corvane's
+   point-of-sale maintenance vendor, which used a shared password and no
+   multi-factor authentication. The same account had access to every
+   store network.
+c) Store networks were not segmented from the corporate network as
+   described in Corvane's 2024 Report on Compliance. A flat route from
+   the vendor jump host reached all terminals.
+d) Separately from the malware, we found that a payment application debug
+   setting enabled during a March 2025 software update caused full track
+   data to be written to local application logs on every terminal. Those
+   logs were collected nightly to a central log server and kept for 180
+   days. Storing track data after authorization is prohibited by PCI DSS
+   requirement 3.3.1, whatever the attacker did.
+
+2. ESTIMATED EXPOSURE
+
+    Cards read by the malware (unique, estimated) ........... 412,000
+    Cards with track data in collected debug logs ........... 1.9 million
+    Online orders affected .................................. none found
+    Customers outside the United States (in-store travelers)  about 2,300
+      of whom with an address in the European Union ......... about 640
+
+The online store runs on a separate, hosted payment page and shows no
+sign of compromise.
+
+3. EVIDENCE COLLECTED
+
+    - Forensic images of 12 terminals across 6 stores
+    - Memory captures of 4 live terminals
+    - Firewall and jump host logs, June 1 - September 19
+    - The central log server's payment application logs (sample of 30
+      days), which contain track data and are handled as cardholder data
+      under our evidence procedures
+    - Vendor account access logs
+
+4. CONTAINMENT (verified)
+
+    - Vendor remote access disabled September 15
+    - Malware removed and terminals re-imaged September 16-19
+    - Debug logging disabled; existing logs quarantined pending legal hold
+      advice (they cannot be deleted while the litigation hold applies -
+      counsel to advise on secure retention)
+
+5. NEXT STEPS
+
+Final report to the card brands within the required timeline. We
+recommend counsel consider notification obligations in all affected U.S.
+states and, for the EU residents, under the GDPR's 72-hour rule (Corvane
+Retail Group Europe Ltd. is the controller for its EU loyalty members).
+
+Lead investigator: Ingrid Solvang, PFI
