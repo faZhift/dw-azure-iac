@@ -1,0 +1,59 @@
+# Post-implementation reviews (failed and emergency changes)
+
+> **Status: populated.** It changes only through pull requests. Started 2026-10-17 ({{link:PROC-CHANGE}} sections 4 and 5).
+
+Every **failed** change is reviewed here within five working days. A failed
+change is a deploy run on `main` that fails, or a change that has to be
+reversed. So is every **emergency** change, whether or not it succeeded.
+
+A failed change is never repaired by hand: it is fixed forward by another
+pull request, named in its review.
+
+## Reviews
+
+### PIR-2026-001: Apply Prod failed on the long-term backup policy (#20261016.6)
+
+| | |
+|---|---|
+| Change | Pull request 128, "Write-once archives in all three regions; immutable long-term SQL backups (Unlocked)" (normal) |
+| Run | #20261016.6, merge of PR 128, 2026-10-16 07:26-08:09 UTC |
+| What failed | **Apply Prod** at 08:08 UTC. Azure refused the new write-once setting on production's long-term backup policy (`azapi_update_resource.ltr_immutability`) with `LongTermRetentionMissingWeekOfYear`. |
+| What else happened | Shared State, Shared West US and Shared Canada Central had already applied. In Prod, Terraform keeps whatever it completed before the error, in state, and stops. Prod DR was planned but not applied in this run. Publish Evidence ran |
+| Impact | None outside the lab: no client data, and no outage. Production ran with its previous, non-write-once backup policy until the fix |
+| Detection | The failed stage, seen by the owner and the assistant watching the run |
+| Root cause | When Azure reads the policy back, it reports week of year `0` and yearly retention `PT0S`. It refuses that same pair when it is written. The request sent exactly what Azure reports. Neither the dry run nor dev or test could catch this: a `terraform plan` doesn't send the request, and dev and test use the free SQL offer, which has no long-term backups. Production was the first environment to send it |
+| Fix | PR 129: the two values are sent with `sensitive_body` (written on every apply, never compared), with week of year `1` (Azure stores it back as `0`). Deploy **#20261016.8** succeeded. Verified in Azure (2026-10-17): time-based immutability **Enabled**, mode **Unlocked** on `sqldb-iaclab-prod`. Production DR holds no database outside a drill or failover, so its policy is applied when one exists |
+| Prevent recurrence | An `azapi` request body is validated only by Azure at apply time. A new request to an API that only production uses is therefore marked in its pull request as untested before production, and watched at the Apply Prod gate. The quirk is recorded in a comment next to the request (`terraform/modules/database/main.tf`) |
+
+### PIR-2026-002: Apply Shared West US failed on the state copy (#20261017.1)
+
+| | |
+|---|---|
+| Change | Pull request 131, "Write-once copies: every production and shared log, and state after every apply" (normal) |
+| Run | #20261017.1, merge of PR 131, 2026-10-17 00:20-01:39 UTC |
+| What failed | **Apply Shared West US** at 00:50 UTC. Its `terraform apply` **succeeded**. The new step that copies the state into the write-once archive (`stiaclabarchivewus`) failed, and the stage failed with it. Dev, Test and Prod did not run in that run. The other chains applied: Shared State, Shared Identity, both CI/CD roots and Shared Canada Central |
+| Impact | None outside the lab. The West US chain's later environments waited for the next run. **One state copy is missing:** shared/wus after this apply. The state itself was safe, in the three replicated state accounts |
+| Detection | The failed stage, seen by the owner and the assistant watching the run |
+| Root cause | Two faults. (1) **Order:** the copy needs a new role (`role-iaclab-state-archive-writer`) that Shared Identity grants in the same run. Shared Identity applied at 00:54, four minutes after the copy ran. (2) **Error handling:** the step was meant only to warn on failure, but the failed upload's exit code was left as the step's result, so Azure DevOps failed the stage |
+| Fix | PR 132: the upload is retried three times, 60 seconds apart, for role propagation, and the step ends with an explicit `exit 0`. A failed copy is now a warning and "succeeded with issues", never a failed stage. Deploy **#20261017.3** succeeded; later runs copied state within seconds of each apply |
+| Prevent recurrence | A step that depends on a permission granted in the same run must tolerate the permission arriving late. A warn-only PowerShell step must end with `exit 0`. Both are applied in the state-copy step of the pipeline generator (`scripts/generate-pipeline.py`) |
+| Open | The missing shared/wus copy is replaced by the next Shared West US apply. Each apply makes a new, complete copy |
+
+## Change failure rate
+
+Failed deploy runs on `main` (merges; scheduled drift runs excluded),
+counted from Azure DevOps on 2026-10-17:
+
+| Period | Deploy runs | Failed | Rate |
+|---|---|---|---|
+| 2026-09 | 42 | 6 | 14% |
+| 2026-10 (to the 17th) | 87 | 8 | 9% |
+
+Failures before 2026-10-16 came before this register. Each was fixed
+forward by a later pull request, listed in {{link:GEN-CHANGELOG}}, with the
+run in the Azure DevOps history. The rate is reviewed each year in
+{{link:REC-MGMT-REVIEW}}.
+
+## Emergency changes
+
+None so far.
