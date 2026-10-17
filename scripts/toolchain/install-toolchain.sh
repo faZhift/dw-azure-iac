@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the pipeline's pinned toolchain on a Linux Managed DevOps Pools
-# agent (stage 08d): Terraform, PowerShell 7, the Azure CLI and Checkov.
+# agent (stage 08d): Terraform, PowerShell 7, the Azure CLI, Checkov and
+# (stage 07) Node.js.
 # Bash, because PowerShell isn't on a fresh agent until this script runs.
 #
 # Supply chain (owner, 2026-10-11):
@@ -61,6 +62,7 @@ finish() {
   "$bin/pwsh" -NoProfile -Command '"PowerShell " + $PSVersionTable.PSVersion'
   "$bin/az" version --query '"azure-cli"' -o tsv | sed 's/^/Azure CLI /'
   "$root/checkov/bin/python" -m checkov.main --version | sed 's/^/Checkov /'
+  "$bin/node" --version | sed 's/^/Node.js /'
 }
 
 # ---- The golden image's toolchain, when it is exactly this one.
@@ -68,7 +70,7 @@ baked=/opt/iaclab
 if [ "$root" != "$baked" ] \
    && installed terraform "$TERRAFORM_VERSION" "$baked" && installed pwsh "$PWSH_VERSION" "$baked" \
    && installed uv "$UV_VERSION" "$baked" && installed azure-cli "$AZURE_CLI_VERSION" "$baked" \
-   && installed checkov "$CHECKOV_VERSION" "$baked"; then
+   && installed checkov "$CHECKOV_VERSION" "$baked" && installed node "$NODE_VERSION" "$baked"; then
   root="$baked"
   bin="$root/bin"
   echo "Toolchain baked into the agent image ($(cat "$baked/IMAGE" 2>/dev/null || echo 'image version unknown')) - nothing to install."
@@ -140,6 +142,18 @@ venv azure-cli "$AZURE_CLI_VERSION" requirements-azure-cli.txt
 ln -sf "$root/azure-cli/bin/az" "$bin/az"
 
 venv checkov "$CHECKOV_VERSION" requirements-checkov.txt
+
+# ---- Node.js (stage 07): the review app's build, tests and database step.
+# ---- npm comes with it; the app's packages install with `npm ci` from its
+# ---- lock file, whose integrity hashes refuse a swapped package.
+if ! installed node "$NODE_VERSION"; then
+  tgz=$(fetch "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-arm64.tar.gz" \
+              "$NODE_SHA256" node.tar.gz)
+  rm -rf "$root/node" && mkdir -p "$root/node"
+  tar -xzf "$tgz" -C "$root/node" --strip-components 1
+  for tool in node npm npx; do ln -sf "$root/node/bin/$tool" "$bin/$tool"; done
+  mark node "$NODE_VERSION"
+fi
 
 # `python` for the pipeline's `script: python scripts/...` steps (Ubuntu
 # only has `python3`).

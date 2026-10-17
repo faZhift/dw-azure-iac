@@ -354,6 +354,10 @@ stage 07 gives prod something that serves requests.
 > SQL private endpoint is built (decision D3); the app's identities are
 > **user-assigned**, its database users created by SID; prod-dr gets a
 > cold web tier and drill safety. The original notes follow.
+>
+> **Progress:** 07-1 design (#143, 2026-10-17) ✅ · 07-2 Node.js in the
+> toolchain, agent image 1.0.2, `Microsoft.Web` endpoint on the agent
+> subnets (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

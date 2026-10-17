@@ -52,7 +52,8 @@ export TRIVY_CACHE_DIR="$trivy_dir/cache"
 skip=/proc,/sys,/dev,/run,/tmp,/mnt,/var/lib/waagent
 
 # The whole file system: operating-system packages and everything in
-# /opt/iaclab (Terraform, PowerShell, the Azure CLI and Checkov packages).
+# /opt/iaclab (Terraform, PowerShell, the Azure CLI and Checkov packages,
+# Node.js and the npm it bundles).
 "$trivy" rootfs --quiet --scanners vuln --skip-dirs "$skip" \
   --format json --output "$evidence/vulnerabilities.json" /
 "$trivy" rootfs --quiet --skip-dirs "$skip" \

@@ -41,8 +41,10 @@ resource "azurerm_subnet" "agents" {
   # (Microsoft.Storage.Global - the state primary is in North Central US,
   # and either pool must reach every account during an outage), Key Vault,
   # and SQL (same region only - each region's SQL checks run on its own
-  # pool).
-  service_endpoints = ["Microsoft.KeyVault", "Microsoft.Sql", "Microsoft.Storage.Global"]
+  # pool). App Service (Microsoft.Web, stage 07): the review apps' access
+  # restrictions admit the agent subnet in their region, for deploys and
+  # smoke tests.
+  service_endpoints = ["Microsoft.KeyVault", "Microsoft.Sql", "Microsoft.Storage.Global", "Microsoft.Web"]
 
   # Only Managed DevOps Pools may place machines here.
   delegation {
