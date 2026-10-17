@@ -197,3 +197,16 @@ variable "subnet_join_role_definition_id" {
     error_message = "subnet_join_role_definition_id must be a role definition GUID."
   }
 }
+
+variable "archive_storage_account_id" {
+  description = <<-EOT
+    This region's write-once archive (terraform/modules/archive): every
+    diagnostic setting in this module also sends its logs there, same
+    categories, unchangeable for 365 days (GAP-AU-IMMUTABLE; owner
+    2026-10-16). Must be in the resources' own region - Azure Monitor
+    writes nowhere else. null = Log Analytics only (dev and test: no
+    audit evidence).
+  EOT
+  type        = string
+  default     = null
+}

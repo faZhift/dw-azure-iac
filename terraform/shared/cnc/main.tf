@@ -76,6 +76,8 @@ locals {
 module "evidence" {
   source = "../../modules/evidence"
 
+  archive_storage_account_id = module.archive.storage_account_id
+
   workload_name              = "iaclab"
   location                   = "canadacentral"
   location_short             = "cnc"

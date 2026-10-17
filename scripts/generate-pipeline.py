@@ -334,6 +334,52 @@ def plan_stage(sid, display, dirvar, key, depends, condition, env=None, ind='  '
 {ind}          artifact: tfplan-{sid}
 '''
 
+# ---- Write-once archives (owner, 2026-10-16): after every apply, a copy
+# ---- of that root's state goes to its region's archive
+# ---- (terraform/modules/archive), where it can't be changed or deleted
+# ---- for 365 days - a version of state out of reach of anyone holding
+# ---- Owner (GAP-CP-IMMUTABLE-BACKUP). Same region as the state's home:
+# ---- West US and Canada Central chains to their own archive, the
+# ---- region-less roots (home None, North Central US state) to North
+# ---- Central US's.
+ARCHIVES = {'wus': 'stiaclabarchivewus', 'cnc': 'stiaclabarchivecnc', None: 'stiaclabarchivencus'}
+
+
+def state_copy(dirvar, key, home, ind):
+    """A step after terraform apply: `terraform state pull`, then upload
+    to <archive>/tfstate-archive/<root>/<run>-attempt<n>.tfstate. The
+    writer's role (role-iaclab-state-archive-writer, tier 0) can create
+    files only - no read, no delete. A failed copy never fails the
+    deploy (the apply already happened): it marks the run "succeeded with
+    issues" and names the archive, so a missing copy is visible."""
+    # Dev and test: no copy - they hold no audit evidence and are rebuilt
+    # from code (owner, 2026-10-16: the archives serve production and
+    # shared resources only).
+    if key in ('dev.tfstate', 'test.tfstate'):
+        return ''
+    sa = ARCHIVES[home]
+    root = key.removesuffix('.tfstate')
+    return f'''{ind}- pwsh: |
+{ind}    Set-Location "$({dirvar})"
+{ind}    # Holds the same data as state (no secret values: they are
+{ind}    # write-only), so it lives only in this job's temp folder.
+{ind}    $file = Join-Path "$(Agent.TempDirectory)" "state-copy.tfstate"
+{ind}    $name = "{root}/$(Build.BuildNumber)-attempt$(System.JobAttempt).tfstate"
+{ind}    try {{
+{ind}        terraform state pull | Set-Content -Path $file -Encoding utf8NoBOM
+{ind}        if ($LASTEXITCODE) {{ throw "terraform state pull failed" }}
+{ind}        az storage blob upload --auth-mode login --account-name {sa} --container-name tfstate-archive --name $name --file $file --no-progress --only-show-errors
+{ind}        if ($LASTEXITCODE) {{ throw "upload to {sa} failed" }}
+{ind}        Write-Host "State copied to {sa}/tfstate-archive/$name (write-once, 365 days)."
+{ind}    }} catch {{
+{ind}        Write-Host "##vso[task.logissue type=warning]State copy to the write-once archive {sa} failed: $_. The apply itself succeeded; this run's state version is missing from the archive."
+{ind}        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+{ind}    }} finally {{
+{ind}        Remove-Item $file -ErrorAction SilentlyContinue
+{ind}    }}
+{ind}  displayName: "Copy state to the write-once archive ({sa})"'''
+
+
 def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False, groups=(), wait_for=None):
     where = where_for(sid, home)
     # wait_for: another stage this apply must follow when it ran (the agent
@@ -398,6 +444,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {init_cmd(key, ind + '                  ', home)}
 {ind}                  terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-{sid}/tfplan"
 {ind}                displayName: "terraform apply ({display.lower()}, from saved plan)"{envblock}
+{state_copy(dirvar, key, home, ind + '              ')}
 ''' + post_steps
 
 def after(prev):

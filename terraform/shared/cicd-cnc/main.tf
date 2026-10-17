@@ -57,6 +57,10 @@ data "azurerm_client_config" "current" {}
 module "agent_pool" {
   source = "../../modules/agent-pool"
 
+  # This region's write-once archive (shared/cnc, terraform/modules/archive):
+  # the runners' diagnostic settings also send there (owner, 2026-10-16).
+  archive_storage_account_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-archive-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabarchivecnc"
+
   workload_name                      = "iaclab"
   location                           = "canadacentral"
   location_short                     = "cnc"

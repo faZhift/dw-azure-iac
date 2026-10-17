@@ -447,6 +447,7 @@ resource "azurerm_monitor_diagnostic_setting" "state_blobs" {
   name                       = "diag-to-log-iaclab-platform-wus"
   target_resource_id         = "${azurerm_storage_account.state.id}/blobServices/default"
   log_analytics_workspace_id = local.platform_workspace_id
+  storage_account_id         = module.archive.storage_account_id # North Central US write-once archive (owner, 2026-10-16)
 
   enabled_log { category = "StorageWrite" }
   enabled_log { category = "StorageDelete" }
@@ -463,6 +464,9 @@ resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
   name                       = "diag-to-log-iaclab-platform-wus"
   target_resource_id         = "${azurerm_storage_account.state_replica[each.key].id}/blobServices/default"
   log_analytics_workspace_id = local.platform_workspace_id
+  # The replica's own region's write-once archive (shared/wus, shared/cnc):
+  # Azure Monitor writes only within a resource's region.
+  storage_account_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-archive-${each.key}/providers/Microsoft.Storage/storageAccounts/stiaclabarchive${each.key}"
 
   enabled_log { category = "StorageWrite" }
   enabled_log { category = "StorageDelete" }

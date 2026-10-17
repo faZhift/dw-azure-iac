@@ -98,3 +98,16 @@ variable "auditor_ip_addresses" {
     error_message = "auditor_ip_addresses must be none, or public IPv4 addresses or CIDR ranges (/8 to /30; Azure Storage refuses /31 and /32 - write a single address without a prefix) separated by commas. Check AUDITOR_IP_ADDRESSES in vg-iaclab-contacts."
   }
 }
+
+variable "archive_storage_account_id" {
+  description = <<-EOT
+    This region's write-once archive (terraform/modules/archive): every
+    diagnostic setting in this module also sends its logs there, same
+    categories, unchangeable for 365 days (GAP-AU-IMMUTABLE; owner
+    2026-10-16). Must be in the resources' own region - Azure Monitor
+    writes nowhere else. null = Log Analytics only (dev and test: no
+    audit evidence).
+  EOT
+  type        = string
+  default     = null
+}

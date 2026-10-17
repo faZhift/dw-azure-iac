@@ -311,6 +311,7 @@ resource "azurerm_monitor_diagnostic_setting" "dev_center" {
   name                       = "diag-to-log-${var.workload_name}-platform-wus"
   target_resource_id         = azurerm_dev_center.cicd[0].id
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   # DataplaneAuditEvent and ResourceOperation are the audit trail; the
   # other three only ever describe Dev Boxes, which this project doesn't
@@ -328,6 +329,7 @@ resource "azurerm_monitor_diagnostic_setting" "pool" {
   name                       = "diag-to-log-${var.workload_name}-platform-wus"
   target_resource_id         = azurerm_managed_devops_pool.cicd.id
   log_analytics_workspace_id = var.log_analytics_workspace_id
+  storage_account_id         = var.archive_storage_account_id
 
   enabled_log {
     category = "ProvisioningLogs" # each agent VM's creation and deletion, with errors (table MDPResourceLog)
