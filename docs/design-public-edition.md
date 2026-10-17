@@ -1,7 +1,12 @@
 # Design: the public edition
 
-> **Status: TABLED by the owner (2026-10-16)** until the platform is complete and ready to show employers - the budget goes to closing gaps and stage 07 first. Draft, never approved. Nothing here is
-> built until it is approved; names are proposals.
+> **Status: TABLED by the owner (2026-10-16)** until the platform is complete and ready to show employers - the budget goes to closing gaps and stage 07 first. Draft; nothing here is built until the
+> design is approved. **Pre-approved by the owner (2026-10-17):** decision D1 (test on Free F1, only
+> production on Basic B1), the names in section 4 and the diagnostic categories in section 6.
+>
+> **Refresh before approval:** the run rate and cost (section 13) predate the write-once archives and
+> per-GB log export billing; production diagnostic settings also send to the archives (PR 131); the
+> pull requests follow the change management process once it lands.
 
 ## 1. Goal
 
@@ -72,30 +77,50 @@ company name stays, with a "not affiliated" disclaimer.
 
 | Environment | Plan | Why |
 |---|---|---|
-| dev | **Free F1**, $0 | Fast feedback. F1 has no VNet integration, so dev's data services admit the app's published outbound addresses instead - a reviewed, dev-only difference |
-| test | **Basic B1**, $13.14 | Pre-production must match production, including VNet integration and the package canary |
+| dev | **Free F1**, $0 | Fast feedback |
+| test | **Free F1**, $0 | Pre-production checks of the build and the pages; not a load test |
 | prod | **Basic B1**, $13.14 | Production |
 | prod-dr | Basic B1, created only in a drill or failover | Cold standby |
 
-**Owner decision needed (D1):** test on B1 as above (recommended), or test
-on F1 to save $13.14 a month - at the price of first proving the
-VNet-integrated path in production.
+**Decision D1 (owner, 2026-10-17): test on F1, only production on B1.**
+What follows from it:
 
-## 4. Proposed names
+- F1 has no VNet integration, so dev's and test's data services admit
+  App Service's published outbound addresses instead of `subnet-app` - a
+  reviewed difference from production. The VNet-integration policy
+  finding is exempted for dev and test.
+- The package canary (section 7) cannot run in test: **production's first
+  deploy is the canary**, made before anything is public, so a failure
+  reaches no visitor.
+- F1's limits (60 CPU minutes a day, 1 GB memory, no Always On) are
+  acceptable for pre-production checks.
+- **Pre-flight check:** whether Azure limits Free Linux plans per region
+  per subscription (dev and test are both in West US).
 
-| Resource | Name (prod shown; dev/test/DR follow the pattern) |
+## 4. Names (pre-approved by the owner, 2026-10-17)
+
+| Resource | dev | test | prod | prod-dr (cold) |
+|---|---|---|---|---|
+| App Service plan | `asp-iaclab-dev-wus` (F1) | `asp-iaclab-test-wus` (F1) | `asp-iaclab-prod-wus` (B1) | `asp-iaclab-prod-cnc` (B1) |
+| Public site app | `app-iaclab-site-dev-wus` | `app-iaclab-site-test-wus` | `app-iaclab-site-prod-wus` | `app-iaclab-site-prod-cnc` |
+| Mock review platform app | `app-iaclab-review-dev-wus` | `app-iaclab-review-test-wus` | `app-iaclab-review-prod-wus` | `app-iaclab-review-prod-cnc` |
+| Package storage account | `stiaclabpkgdevwus` | `stiaclabpkgtestwus` | `stiaclabpkgprodwus` | `stiaclabpkgprodcnc` |
+| Package container | `packages` | `packages` | `packages` | `packages` |
+| Matter storage (stage 07) | `stiaclabmatterdevwus` | `stiaclabmattertestwus` | `stiaclabmatterprodwus` | none (reads prod's geo-redundant copy) |
+| Diagnostic settings | `diag-to-log-iaclab-dev-wus` | `diag-to-log-iaclab-test-wus` | `diag-to-log-iaclab-prod-wus` | `diag-to-log-iaclab-prod-cnc` |
+
+| Shared or later | Name |
 |---|---|
 | Module | `terraform/modules/web` (plan, apps, their settings and diagnostics) |
-| App Service plan | `asp-iaclab-prod-wus` (prod-dr: `asp-iaclab-prod-cnc`) |
-| Public site app | `app-iaclab-site-prod-wus` |
-| Mock review platform app | `app-iaclab-review-prod-wus` |
-| Package storage account | `stiaclabpkgprodwus` (container `packages`) |
-| Matter storage account (stage 07) | `stiaclabmatterprodwus` (one container per matter) |
-| Diagnostic settings | `diag-to-log-iaclab-prod-wus`, as today |
 | GitHub variable group | `vg-iaclab-github` (secret `GITHUB_MIRROR_TOKEN`; never a `SECRET_` name) |
 | Pipeline stage | `Publish GitHub Mirror (public snapshot)` |
+| GitHub repository | `dw-azure-iac` (same name as the Azure DevOps repository) |
 | Decision record | `docs/adr/0013-a-public-edition.md` |
-| Later, with the domain | DNS zone `<your-domain>`; Traffic Manager profile `tm-iaclab-public` (optional) |
+| Control and risks | AC-22 "Publicly accessible content"; R-30 to R-33 |
+| Later, with the domain | DNS zone `<your-domain>`, site at `dw.<your-domain>`; Traffic Manager profile `tm-iaclab-public` (optional) |
+
+Web app names are global (`<name>.azurewebsites.net`): pre-flight confirms
+each is free. Each app's system-assigned identity takes the app's name.
 
 ## 5. Security configuration of each app
 
@@ -111,30 +136,43 @@ VNet-integrated path in production.
 | Runtime | Node.js LTS, pinned |
 | Response headers (in the app) | Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, Referrer-Policy, frame-ancestors none |
 
-## 6. Diagnostic settings (for the owner's approval)
+## 6. Diagnostic settings (pre-approved by the owner, 2026-10-17)
 
-| Resource | Categories |
-|---|---|
-| Each web app | AppServiceHTTPLogs, AppServiceConsoleLogs, AppServiceAppLogs, AppServiceAuditLogs, AppServiceIPSecAuditLogs, AppServicePlatformLogs |
-| App Service plan | None: it emits metrics only |
-| Package storage (blob) | StorageRead, StorageWrite, StorageDelete |
-| Matter storage (blob, stage 07) | StorageRead, StorageWrite, StorageDelete - every read of a client document is evidence of who saw what |
+Each resource has its own setting, to its environment's Log Analytics
+workspace. Production and prod-dr also send to the region's write-once
+archive (`stiaclabarchivewus` / `stiaclabarchivecnc`), like every other
+production setting since PR 131; dev and test send to the workspace only.
+
+| Resource | Categories | Why |
+|---|---|---|
+| Each web app | AppServiceHTTPLogs | Every request: who visited what, and the status code |
+| | AppServiceConsoleLogs | The app's own output, crashes included |
+| | AppServiceAppLogs | The review platform's audit events ("persona X viewed document Y"): the ethical-wall evidence |
+| | AppServiceAuditLogs | Publishing sign-ins - expected empty, with FTP and basic authentication off |
+| | AppServiceIPSecAuditLogs | Hits on access restrictions, such as the closed Kudu site |
+| | AppServicePlatformLogs | Container start, stop and package mount - where a failed canary shows |
+| App Service plan | None | It emits metrics only, and metrics are not collected |
+| Package storage (blob) | StorageRead, StorageWrite, StorageDelete | Who uploaded each package; when each app fetched it. Low volume |
+| Matter storage (blob, stage 07) | StorageRead, StorageWrite, StorageDelete | Every read of a client document is evidence of who saw what |
 
 Not enabled: AppServiceAuthenticationLogs (no App Service authentication
 is used), AppServiceAntivirusScanAuditLogs and AppServiceFileAuditLogs
-(Windows or Premium tiers only). Dev measures the volume first, as with
-SQL's categories.
+(Windows or Premium tiers only), and all metrics. The first deploy to dev
+confirms each category exists on F1 and measures the volume, as with SQL's
+categories; a category F1 does not offer is dropped in dev and test only,
+as a recorded difference.
 
 ## 7. Proving the unknown: the package canary
 
 Whether the app can fetch its package from a storage account that denies
-the internet is not documented. Test proves it before production depends on
-it:
+the internet is not documented. Test is on F1 (no VNet integration, D1), so
+**production's first deploy proves it**, before anything is public:
 
-1. Test's package account denies by default and admits only `subnet-app`.
+1. Production's package account denies by default and admits only
+   `subnet-app`.
 2. Deploy the site; the pipeline's smoke test checks that the page served
    is the new build (a build ID in a response header).
-3. **If it works**, production follows. **If not**, the fallback is a
+3. **If it works**, the site can go public. **If not**, the fallback is a
    reviewed exception for the package account only: it admits App
    Service's published outbound addresses, read-only, through the app's
    identity. The package holds public code, so nothing confidential depends
@@ -206,7 +244,7 @@ four parts (best practice, cost, blocker, revisit).
 
 | Finding | Handling |
 |---|---|
-| HTTPS only, latest TLS, FTP off, remote debugging off, managed identity, HTTP/2, latest runtime, resource logs, VNet integration | Fixed by configuration (dev's F1 VNet finding: exempted, dev only) |
+| HTTPS only, latest TLS, FTP off, remote debugging off, managed identity, HTTP/2, latest runtime, resource logs, VNet integration | Fixed by configuration (the F1 VNet finding: exempted, dev and test only) |
 | Public network access should be disabled | Exempted: public by design (waiver) |
 | Private endpoints should be used | Exempted: budget, about $95 a month for the estate (waiver) |
 | Client certificates should be required | Exempted: anonymous visitors (waiver) |
@@ -233,10 +271,10 @@ four parts (best practice, cost, blocker, revisit).
 | Item | Monthly |
 |---|---|
 | Today's run rate | about $55 |
-| test and prod B1 plans | $26.28 |
-| dev F1 plan | $0 |
+| prod B1 plan | $13.14 |
+| dev and test F1 plans | $0 |
 | Package and matter storage, logs | about $2 |
-| **Steady state** | **about $83** |
+| **Steady state** | **about $70** (to be re-priced: see the status note) |
 | During a DR drill | plus $13.14 a month, prorated hourly (a drill costs cents) |
 | Later: domain and DNS zone | about $1.50 |
 
