@@ -85,7 +85,7 @@ The minimum level of service, whatever the cause:
 |---|---|---|---|
 | Microsoft Entra ID (ETSU's tenant) | Every sign-in, including recovery work | ETSU's multi-factor authentication; a Microsoft global service | None in the company's control (finding F4) |
 | Azure DevOps project and the Managed DevOps Pools | Every change and every recovery | Pull-request-only main branch, approvals, a pool in each of two regions | The other region's pool; the break-glass runbook for an Azure DevOps outage ({{link:REF-BREAK-GLASS}}) |
-| Terraform state, in three regions | Every change | Identity-only access, versioning, delete locks, replicated to all three regions | Any region's replica |
+| Terraform state, in three regions | Every change | Identity-only access, versioning, delete locks, copied to all three regions after every apply and checked nightly (ADR-0013) | Any region's replica |
 | Production database (Azure SQL, West US) | Matter records and coding (stage 07) | Geo-redundant backups, 7 days point-in-time, weekly and monthly long-term copies | Geo-restore to Canada Central, measured at 48 minutes; the DNS alias keeps the address ({{link:REF-DR-RUNBOOK}}) |
 | Key vaults, prod and prod DR | Connection settings | Soft delete; every secret written to both vaults | The DR vault is already populated |
 | Matter storage (stage 07) | Originals, holds, productions | Designed: write-once and geo-redundant | Read from the secondary region; GAP-CP-IMMUTABLE-BACKUP closes before client data |

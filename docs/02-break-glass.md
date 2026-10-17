@@ -17,7 +17,7 @@ normal path is unavoidable.
 
 **State follows its failure domain** (since 2026-09-30): each chain keeps
 its Terraform state in its own region, and every state container is
-replicated to the other two regions. So no single-region outage needs
+copied to the other two regions after every apply (ADR-0013). So no single-region outage needs
 break-glass; a region's outage only stops Terraform for resources that
 are down anyway. To let module and pipeline PRs pass during any outage,
 **declare it**: a PR adding the region's code (`wus`, `cnc` or `ncus`) to
