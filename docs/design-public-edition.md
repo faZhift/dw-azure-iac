@@ -124,7 +124,7 @@ account and its `packages` container, and dev's and test's matter storage.
 | GitHub variable group | `vg-iaclab-github` (secret `GITHUB_MIRROR_TOKEN`; never a `SECRET_` name) |
 | Pipeline stage | `Publish GitHub Mirror (public snapshot)` |
 | GitHub repository | `dw-azure-iac` (same name as the Azure DevOps repository) |
-| Decision record | `docs/adr/0014-a-public-edition.md` |
+| Decision record | `docs/adr/0015-a-public-edition.md` |
 | Control and risks | AC-22 "Publicly accessible content"; R-30 to R-33 |
 | Later, when the owner buys a domain | DNS zone `<your-domain>`, site at `dw.<your-domain>`; Traffic Manager profile `tm-iaclab-public` |
 
@@ -272,7 +272,7 @@ four parts (best practice, cost, blocker, revisit).
 
 ## 12. Governance
 
-- **ADR-0014** "A public edition": what is published, what never is, and why.
+- **ADR-0015** "A public edition": what is published, what never is, and why.
 - **New control AC-22** (publicly accessible content): only the pipeline
   publishes; every publication passes the public content check; what may
   never be published is listed.
@@ -304,7 +304,7 @@ four parts (best practice, cost, blocker, revisit).
 
 | PR | Scope | Azure changes |
 |---|---|---|
-| PE-1 | Public build mode, public content check, disclaimer, ADR-0014, AC-22, risks R-30 to R-33 | None |
+| PE-1 | Public build mode, public content check, disclaimer, ADR-0015, AC-22, risks R-30 to R-33 | None |
 | PE-2 | GitHub mirror stage (after the owner's repository and token exist) | None |
 | PE-3 | `modules/web`, `subnet-app` delegation; test and prod; prod-dr declared but off | Plans, apps |
 | PE-4 | Tier 0: `Microsoft.Web` service endpoint on the agent subnets; the pipeline's deploy rights on the apps | Subnets, role assignments |
