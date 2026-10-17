@@ -96,12 +96,11 @@ resource "azurerm_storage_account" "state" {
 
   # Blob versioning means an accidental `terraform apply` that corrupts
   # state isn't unrecoverable — previous blob versions are still there.
-  # Change feed (a log of every blob change) was what object replication
-  # read; it has no reader since 2026-10-17 (ADR-0013) and is turned off
-  # by the next pull request, once the replication policies are gone.
+  # Change feed off (2026-10-17, ADR-0013): it was what object
+  # replication read, and the pipeline now copies the state instead.
   blob_properties {
     versioning_enabled  = true
-    change_feed_enabled = true
+    change_feed_enabled = false
 
     # Soft delete (Checkov CKV2_AZURE_38, 2026-10-06): a deleted state blob
     # or a whole deleted container can be restored for 7 days. The delete
@@ -216,12 +215,12 @@ resource "azurerm_storage_account" "state_replica" {
   allow_nested_items_to_be_public = false
 
   # Versioning: every earlier copy of each state file is kept, as on the
-  # primary. Change feed: no longer read (ADR-0013); turned off by the
-  # next pull request. Each replica account is also the HOME of one
-  # chain's state (tfstate-wus / tfstate-cnc).
+  # primary. Change feed off, as on the primary (ADR-0013). Each replica
+  # account is also the HOME of one chain's state (tfstate-wus /
+  # tfstate-cnc).
   blob_properties {
     versioning_enabled  = true
-    change_feed_enabled = true
+    change_feed_enabled = false
 
     # Soft delete, as on the primary.
     delete_retention_policy {
@@ -355,8 +354,9 @@ removed {
 # writes and setting changes still work.
 #
 # A lock also applies to the account's children - its role assignments
-# and diagnostic settings can't be deleted while it's on. When a change must delete one of those (or the account
-# itself), lift the locks by PR - in the same PR as the change, or before:
+# and diagnostic settings can't be deleted while it's on. When a change
+# must delete one of those (or the account itself), lift the locks by PR -
+# in the same PR as the change, or before:
 #   storage_delete_locks = false  -> apply removes the locks first
 #   (the replacement / DR change)
 #   storage_delete_locks = true   -> a later PR puts them back
@@ -369,10 +369,9 @@ removed {
 # ---------------------------------------------------------------------
 
 locals {
-  # false (2026-10-17, ADR-0013): lifted so this PR can delete the six
-  # object replication policies, which the locks protect as the accounts'
-  # children. The next pull request sets it back to true.
-  storage_delete_locks = false
+  # Lifted for one PR on 2026-10-17 (#140, ADR-0013) to delete the six
+  # object replication policies; back on since the next PR.
+  storage_delete_locks = true
 
   # The North Central US write-once archive's lock has its own switch:
   # lifting the state accounts' locks must not lift the archive's.
