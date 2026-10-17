@@ -390,6 +390,58 @@ def state_copy(dirvar, key, home, ind):
 {ind}  displayName: "Copy state to the write-once archive ({sa})"'''
 
 
+# ---- State in three regions (ADR-0013, owner 2026-10-17): after every
+# ---- apply, the pipeline copies the state file from its home account to
+# ---- the same container in the other two state accounts. This replaced
+# ---- Azure object replication, whose constant polling of each account's
+# ---- change feed cost about $60 a month for files that change a few times
+# ---- a day. Each home: (account, container, region code in regions-down.txt).
+STATE_HOMES = {
+    None: ('stiaclabtfstated4zp8b', 'tfstate', 'ncus'),
+    'wus': ('stiaclabtfstatewus', 'tfstate-wus', 'wus'),
+    'cnc': ('stiaclabtfstatecnc', 'tfstate-cnc', 'cnc'),
+}
+
+
+def state_replicate(key, home, ind):
+    """A step after every apply: download the state file from its home and
+    upload it, byte for byte, to the same container in the other two state
+    accounts, so the nightly check can compare hashes. Runs after a FAILED
+    apply too - Terraform may already have written part of the state. Tier-0
+    roots run on the owner's PC, signed in as the owner, whose tier-0 state
+    role covers their paths; every other root runs as the pipeline identity.
+    A missed copy (that region down, say) is a warning, never a failed
+    stage: the next apply copies again, and the nightly check names any
+    replica that differs from its home."""
+    sa, container, _ = STATE_HOMES[home]
+    others = [a for h, (a, _, _) in STATE_HOMES.items() if h != home]
+    targets = ', '.join(f"'{a}'" for a in others)
+    return f'''{ind}- pwsh: |
+{ind}    $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+{ind}    $missed = @()
+{ind}    try {{
+{ind}        az storage blob download --auth-mode login --account-name {sa} --container-name {container} --name "{key}" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+{ind}        if ($LASTEXITCODE) {{ throw "download from its home {sa}/{container} failed" }}
+{ind}        foreach ($target in @({targets})) {{
+{ind}            az storage blob upload --auth-mode login --account-name $target --container-name {container} --name "{key}" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+{ind}            if ($LASTEXITCODE) {{ $missed += $target }} else {{ Write-Host "State copied to $target/{container}/{key}." }}
+{ind}        }}
+{ind}    }} catch {{
+{ind}        Write-Host "$_"
+{ind}        $missed = @({targets})
+{ind}    }} finally {{
+{ind}        Remove-Item $file -ErrorAction SilentlyContinue
+{ind}    }}
+{ind}    if ($missed) {{
+{ind}        Write-Host "##vso[task.logissue type=warning]State {key} was not copied to: $($missed -join ', '). Its home {sa} is current; the next apply copies it again, and the nightly check names any replica that differs."
+{ind}        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+{ind}    }}
+{ind}    # Never fail the stage on a missed copy (see #20261017.1).
+{ind}    exit 0
+{ind}  displayName: "Copy state to the other two regions"
+{ind}  condition: succeededOrFailed()'''
+
+
 def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind='  ', post_steps='', home=None, secrets=False, groups=(), wait_for=None):
     where = where_for(sid, home)
     # wait_for: another stage this apply must follow when it ran (the agent
@@ -455,6 +507,7 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}                  terraform apply -input=false -lock-timeout=15m "$(Pipeline.Workspace)/tfplan-{sid}/tfplan"
 {ind}                displayName: "terraform apply ({display.lower()}, from saved plan)"{envblock}
 {state_copy(dirvar, key, home, ind + '              ')}
+{state_replicate(key, home, ind + '              ')}
 ''' + post_steps
 
 def after(prev):
@@ -1202,7 +1255,7 @@ out += '''
   # =====================================================================
   - ${{ if not(parameters.drOnly) }}:
     # -------------------------------------------------------------------
-    # Shared state: the Terraform state accounts and their replication
+    # Shared state: the Terraform state accounts in all three regions
     # (spans all three regions - planned only when this folder changes).
     # -------------------------------------------------------------------
 '''
@@ -1671,7 +1724,52 @@ out += """
               Write-Host "No drift: every checked root matches the code."
             displayName: "Which roots drifted?"
             env:
-""" + ''.join(f"              RES_{s}: $(res_{s})" + chr(10) + f"              CHG_{s}: $(chg_{s})" + chr(10) for s, d, g in DRIFT_ROOTS)
+""" + ''.join(f"              RES_{s}: $(res_{s})" + chr(10) + f"              CHG_{s}: $(chg_{s})" + chr(10) for s, d, g in DRIFT_ROOTS) + """
+      # State replicas (ADR-0013): every state file in its home container
+      # must have an identical copy (same Content-MD5) in the other two
+      # accounts. A replica that differs or is missing fails the run; an
+      # account in a region declared down (regions-down.txt) is skipped
+      # with a warning. Listing is all it needs: names and hashes, never
+      # contents (listing is allowed even on tier-0 paths).
+      - job: Replicas
+        displayName: "State replicas match their home"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+""" + agent_setup('          ', 'any') + """          - pwsh: |
+              $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              $accounts = @(""" + ', '.join(f"@('{a}', '{r}')" for a, c, r in [('stiaclabtfstated4zp8b', 'tfstate', 'ncus'), ('stiaclabtfstatewus', 'tfstate-wus', 'wus'), ('stiaclabtfstatecnc', 'tfstate-cnc', 'cnc')]) + """)
+              $homes = @(""" + ', '.join(f"@('{c}', '{a}', '{r}')" for a, c, r in [('stiaclabtfstated4zp8b', 'tfstate', 'ncus'), ('stiaclabtfstatewus', 'tfstate-wus', 'wus'), ('stiaclabtfstatecnc', 'tfstate-cnc', 'cnc')]) + """)
+              function Get-Hashes($account, $container) {
+                  $json = az storage blob list --auth-mode login --account-name $account --container-name $container --query "[].{n:name, md5:properties.contentSettings.contentMd5}" -o json --only-show-errors
+                  if ($LASTEXITCODE) { return $null }
+                  $h = @{}; foreach ($b in ($json | ConvertFrom-Json)) { $h[$b.n] = $b.md5 }; $h
+              }
+              $problems = @()
+              foreach ($entry in $homes) {
+                  $container, $homeAccount, $homeRegion = $entry
+                  if ($homeRegion -in $down) { Write-Host "##vso[task.logissue type=warning]$container not checked: its home region $homeRegion is declared down."; continue }
+                  $source = Get-Hashes $homeAccount $container
+                  if ($null -eq $source) { $problems += "$container`: its home $homeAccount could not be listed"; continue }
+                  foreach ($acct in $accounts) {
+                      $account, $region = $acct
+                      if ($account -eq $homeAccount) { continue }
+                      if ($region -in $down) { Write-Host "##vso[task.logissue type=warning]$account/$container not checked: region $region is declared down."; continue }
+                      $replica = Get-Hashes $account $container
+                      if ($null -eq $replica) { $problems += "$account/$container could not be listed"; continue }
+                      $differ = @($source.Keys | Where-Object { $replica[$_] -ne $source[$_] })
+                      if ($differ) { $problems += "$account/$container differs from its home for: $($differ -join ', ')" }
+                      else { Write-Host "match     $account/$container ($($source.Count) files)" }
+                  }
+              }
+              if ($problems) {
+                  foreach ($p in $problems) { Write-Host "##vso[task.logissue type=error]State replica: $p." }
+                  Write-Host "##vso[task.logissue type=error]A state replica differs from its home: the next apply of that root copies it again; see terraform/shared/state/README.md (How the copies stay current)."
+                  exit 1
+              }
+              Write-Host "Every state replica matches its home."
+            displayName: "Do the state replicas match their home?"
+"""
 
 
 if '--check' in sys.argv:

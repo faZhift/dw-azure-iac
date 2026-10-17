@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Accepted. Its replication mechanism (object replication) is superseded by [ADR-0013](0013-state-replicas-copied-by-the-pipeline.md), 2026-10-17 |
 | Date | 2026-09-30 (resilience phase R1) |
 | Area | Resilience |
 | Decided by | System owner |

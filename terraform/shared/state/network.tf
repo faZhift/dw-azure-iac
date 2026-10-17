@@ -14,7 +14,8 @@
 # not documented. It does: replication runs on Azure's trusted path
 # (TrustedAccessSas in the logs) - versions replicated into and out of the
 # canary behind Deny, every source blob "complete", no refused write. Then
-# West US and North Central US (PR 7). Per account, so an emergency
+# West US and North Central US (PR 7). (Object replication was replaced
+# by the pipeline's own copies on 2026-10-17, ADR-0013.) Per account, so an emergency
 # "Allow" (by PR) can be limited to one account.
 
 # The owner's public IPv4 address. Set by the pipeline (TF_VAR_admin_ip_address,

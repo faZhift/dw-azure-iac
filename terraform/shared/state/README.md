@@ -5,10 +5,10 @@ the storage every Terraform state file lives in, including its own:
 
 | Resource | Name | Region | Why it's here |
 |---|---|---|---|
-| State account | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` | North Central US | Home of container `tfstate` (the region-less roots); read-only replicas of `tfstate-wus` and `tfstate-cnc` |
-| State account | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` | West US | Home of container `tfstate-wus` (the West US chain); read-only replicas of `tfstate` and `tfstate-cnc` |
-| State account | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` | Canada Central | Home of container `tfstate-cnc` (the Canada Central chain); read-only replicas of `tfstate` and `tfstate-wus` |
-| Replication | Object replication policies, each home to the other two accounts | - | Every chain's state survives losing its home region |
+| State account | `rg-iaclab-tfstate` / `stiaclabtfstated4zp8b` | North Central US | Home of container `tfstate` (the region-less roots); copies of `tfstate-wus` and `tfstate-cnc` |
+| State account | `rg-iaclab-tfstate-wus` / `stiaclabtfstatewus` | West US | Home of container `tfstate-wus` (the West US chain); copies of `tfstate` and `tfstate-cnc` |
+| State account | `rg-iaclab-tfstate-cnc` / `stiaclabtfstatecnc` | Canada Central | Home of container `tfstate-cnc` (the Canada Central chain); copies of `tfstate` and `tfstate-wus` |
+| Copies | Made by the pipeline after every apply, each home to the other two accounts (ADR-0013; object replication until 2026-10-17) | - | Every chain's state survives losing its home region |
 | Data-plane roles | Storage Blob Data Contributor on all nine containers | - | Lets whoever runs Terraform read and write state as themselves (see below) |
 
 None of this can be created by an environment, since every environment
@@ -19,8 +19,8 @@ The primary state account's random suffix (`d4zp8b`) predates the
 project's meaningful-names rule and is a deliberate exception; renaming
 it would mean recreating it and moving every state file.
 
-**This root spans all three regions** (replication is cross-region by
-nature), so it can only be planned while all three are reachable.
+**This root spans all three regions**, so it can only be planned while
+all three are reachable.
 Nothing else waits on it, and it rarely changes.
 
 ## Changing it
@@ -37,17 +37,15 @@ would delete them, even an approved one.
 Manager CanNotDelete lock, `lock-iaclab-cannotdelete` (CIS Foundations
 9.3.9), which stops the portal, the CLI or any other tool from deleting
 it. Reads, writes and setting changes are unaffected. Azure applies the
-lock to the account's children too: its replication policy, role
-assignments and diagnostic settings can't be deleted while it's on. A
+lock to the account's children too: its role assignments and
+diagnostic settings can't be deleted while it's on. A
 change that must delete one sets `storage_delete_locks = false` in
 `main.tf` (the same PR is fine: Terraform deletes the lock first), and a
 later PR sets it back to `true`. Any PR that turns a lock off, and any
 apply whose plan deletes one, waits for the owner's manual verification
 in the pipeline. ReadOnly locks were considered and rejected: they block
-the setting updates Terraform itself makes. Only if a region is lost for
-good does the break-glass procedure lift a surviving replica's lock by
-CLI, because this root can't run without all three regions
-([`docs/02-break-glass.md`](../../../docs/02-break-glass.md)).
+the setting updates Terraform itself makes. A region lost for good needs
+no lock change ([`docs/02-break-glass.md`](../../../docs/02-break-glass.md)).
 
 ## State follows its failure domain (from 2026-09-30)
 
@@ -61,10 +59,9 @@ single-region outage needs break-glass:
 | `tfstate-wus` | `stiaclabtfstatewus` (West US) | shared/wus, dev, test, prod |
 | `tfstate-cnc` | `stiaclabtfstatecnc` (Canada Central) | shared/cnc, prod-dr |
 
-All three accounts hold all three containers: each home is replicated
-(object replication, read-only copies) to the other two accounts, so
-every chain's state also survives losing its home region. That is two
-outgoing and two incoming policies per account, Azure's maximum. The
+All three accounts hold all three containers: each home is copied to
+the other two accounts after every apply, so every chain's state also
+survives losing its home region. The
 state files were moved home by the pipeline (roadmap R1, copy-if-newer
 with a lineage check): the West US chain on 2026-09-30 (build 108), the
 Canada Central chain on 2026-10-01 (build 111). The old copies of those
@@ -73,11 +70,30 @@ only, nothing reads them.
 
 ## How the copies stay current
 
-Terraform writes each state file only in its home container. Azure
-Storage **object replication** asynchronously copies every change
-(including old blob versions) to the same container in the other two
-accounts, usually within a minute (30-45 seconds when R1 was verified).
-Copies are read-only while replication is active.
+Terraform writes each state file only in its home container. Right after
+every apply, the pipeline step **"Copy state to the other two regions"**
+downloads that file and uploads it, byte for byte, to the same container
+in the other two accounts (ADR-0013). It runs after a failed apply too,
+because Terraform may have written part of the state. Tier-0 roots copy
+from the owner's PC, as the owner; the rest copy as the pipeline identity.
+A missed copy (that region down, say) is a warning, never a failed stage,
+and the next apply copies again.
+
+**The nightly drift run checks every copy.** Its job **"State replicas
+match their home"** lists each container in all three accounts. Every
+file must have the same Content-MD5 as its home, or the run fails, naming
+the replica. Regions declared down in `regions-down.txt` are skipped with
+a warning. A replica that differs is repaired by the next apply of that
+root.
+
+**Until 2026-10-17, Azure Storage object replication made these copies**,
+six policies in all. It polled each account's change feed constantly:
+15,000 to 117,000 list calls a day per account, about $60 a month at
+geo-redundant prices, for files that change a few times a day. The
+pipeline's copies cost cents and land seconds after each apply.
+
+**Break-glass applies from the PC** must copy the state by hand
+afterwards ([docs/02-break-glass.md](../../../docs/02-break-glass.md)).
 
 Every state account is **also** geo-redundant (GRS, since 2026-10-14):
 Azure keeps three more copies in the region's official pair (South
@@ -86,9 +102,8 @@ Canada Central). An earlier version of this README said the
 allowed-regions policy blocked GRS; it doesn't - the policy checks only an
 account's own location, which a dev-first rollout proved. GRS alone isn't
 the recovery plan, though: reaching a GRS copy needs a customer-initiated
-failover that takes hours, while the object-replication copies in our own
-three regions are usable immediately. Object replication can target any
-region, up to two per source account.
+failover that takes hours, while the copies in our own three regions
+are usable immediately.
 
 Why each replica has its own resource group **in its own region**: a
 resource group's region holds the metadata for everything in it. If
@@ -103,11 +118,8 @@ the same reason.
 A region being **down** needs nothing here: its own chain waits, the
 others carry on, and `regions-down.txt` keeps module PRs flowing
 ([docs/02-break-glass.md](../../../docs/02-break-glass.md)). A region
-**lost for good** is the one documented exception to "every change
-through a PR": making a surviving replica writable needs one
-command-line step, because the replication policy's Terraform record
-lives in this root, which can't run without all three regions (same
-document, "A region is lost for good").
+**lost for good** means pointing its chain at a surviving copy, by PR
+(same document, "A region is lost for good").
 
 ## Where this root's own state lives
 
@@ -142,16 +154,16 @@ The state accounts send audit logs to the platform workspace,
 | All three state accounts (blob service) | `diag-to-log-iaclab-platform-wus` | StorageWrite, StorageDelete | StorageRead - the pipeline reads state constantly |
 
 Each account is the home of one chain's state, so every Terraform write
-is logged where it happens. Replication's own copies into the other
-accounts are logged too, with no `RequesterUpn`.
+is logged where it happens. The pipeline's copies into the other
+accounts are logged too, under the identity that made them.
 
 ### Querying: who changed Terraform state
 
 `StorageWrite` on the state accounts also records Azure's own
-bookkeeping, not just Terraform: object replication marking which blobs
-it has copied (`SetBlobOrsProperties`), and the change feed writing its
-own log files into hidden `$blobchangefeed` containers (`AppendBlock`,
-`PutBlob`). A diagnostic setting can't filter by operation, so filter
+bookkeeping, not just Terraform: until 2026-10-17, object replication
+marking which blobs it had copied (`SetBlobOrsProperties`) and the change
+feed writing its own log files into hidden `$blobchangefeed` containers
+(`AppendBlock`, `PutBlob`). A diagnostic setting can't filter by operation, so filter
 when querying instead - by operation *and* by the state containers.
 In the Azure portal: **log-iaclab-platform-wus → Logs**, then:
 
@@ -162,7 +174,7 @@ StorageBlobLogs
 | where OperationName in ("PutBlob", "PutBlockList", "DeleteBlob")
 | extend Path = tostring(split(Uri, "?")[0])
 | where Path matches regex @"/tfstate(-wus|-cnc)?/"
-| where isnotempty(RequesterUpn)      // Terraform, not replication's copies
+| where isnotempty(RequesterUpn)      // a named identity, not Azure's own bookkeeping
 | project TimeGenerated, AccountName, OperationName,
           StateFile = extract(@"/(tfstate(-wus|-cnc)?/.+)$", 1, Path),
           AuthenticationType, RequesterUpn, CallerIpAddress
@@ -198,8 +210,8 @@ in - a key, even a leaked one, is refused with
 - The Azure portal's blob browser defaults to "Access key" - switch the
   container page's authentication method to "Microsoft Entra user
   account".
-- Object replication and diagnostic settings are unaffected; they work
-  at the management level, not with keys.
+- Diagnostic settings are unaffected; they work at the management
+  level, not with keys.
 - Rollback, if ever needed, doesn't require a key (it's a
   management-level setting): set `shared_access_key_enabled = true` in
   `main.tf` and merge it through a PR like any other change.

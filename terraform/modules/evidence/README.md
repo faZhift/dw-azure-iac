@@ -28,7 +28,7 @@ and why: [compliance/README.md](../../../compliance/README.md),
 
 ## Why not one account replicated to the other
 
-Azure object replication (used for Terraform state) can't be combined
+Azure object replication (used for Terraform state until 2026-10-17) can't be combined
 with immutability on the receiving side: Microsoft documents that
 replicated updates can fail against an immutable destination. So the
 pipeline uploads every snapshot to both accounts directly.

@@ -1,12 +1,12 @@
-# Terraform state storage: the primary account (North Central US), its
-# replicas (West US, Canada Central) and the replication between them.
+# Terraform state storage: the primary account (North Central US) and its
+# replicas (West US, Canada Central). The pipeline keeps the replicas
+# current (ADR-0013).
 # One of four "shared" roots - see terraform/shared/README.md. Changed
 # ONLY through pull requests; the pipeline plans it when this folder
 # changes and applies it after approval.
 #
-# The one root that spans all three regions - replication is
-# cross-region by nature - so it can only be planned while all three are
-# reachable. Nothing else waits on it.
+# The one root that spans all three regions, so it can only be planned
+# while all three are reachable. Nothing else waits on it.
 
 terraform {
   required_version = ">= 1.9.0"
@@ -96,8 +96,9 @@ resource "azurerm_storage_account" "state" {
 
   # Blob versioning means an accidental `terraform apply` that corrupts
   # state isn't unrecoverable — previous blob versions are still there.
-  # Change feed (a log of every blob change) is what object replication
-  # reads to know what to copy to the West US / Canada Central replicas.
+  # Change feed (a log of every blob change) was what object replication
+  # read; it has no reader since 2026-10-17 (ADR-0013) and is turned off
+  # by the next pull request, once the replication policies are gone.
   blob_properties {
     versioning_enabled  = true
     change_feed_enabled = true
@@ -137,8 +138,8 @@ resource "azurerm_storage_container" "tfstate" {
 }
 
 # ---------------------------------------------------------------------
-# State replicas: read-only copies of the state container in two more
-# regions, so losing North Central US never means losing Terraform state.
+# State replicas: copies of the state container in two more regions, so
+# losing North Central US never means losing Terraform state.
 #
 # Two layers of redundancy (owner, 2026-10-09; GRS applied 2026-10-14):
 #   - every state account is also geo-redundant (GRS): Azure keeps three
@@ -146,11 +147,13 @@ resource "azurerm_storage_container" "tfstate" {
 #     North Central US, East US for West US, Canada East for Canada
 #     Central). The allowed-regions policy checks only an account's own
 #     location, so the pair is allowed - proven in dev first.
-#   - object replication (below) keeps a live, read-only copy in our own
-#     other two regions. GRS alone would not do: reaching a GRS copy
-#     needs a customer-initiated failover that takes hours, while a
-#     replica is usable at once. Object replication can target any
-#     region, up to two destinations per source account.
+#   - a copy in our own other two regions, written by the pipeline right
+#     after every apply (ADR-0013, 2026-10-17; object replication did this
+#     until then, but its constant change-feed polling cost about $60 a
+#     month). GRS alone would not do: reaching a GRS copy needs a
+#     customer-initiated failover that takes hours, while a replica is
+#     usable at once. The nightly drift run checks every replica's hash
+#     against its home.
 #
 # Each replica has its own resource group IN ITS OWN REGION: a resource
 # group's region holds the metadata for everything in it, and if that
@@ -158,10 +161,8 @@ resource "azurerm_storage_container" "tfstate" {
 # physically elsewhere. A West US replica managed from a North Central US
 # group would be frozen during exactly the outage it exists for.
 #
-# Replicas are read-only while replication is active. Only if a region is
-# lost for good: delete the lost account's policy on a surviving replica
-# (makes it writable) and point that chain at it - see
-# docs/02-break-glass.md. A plain outage needs none of this.
+# Only if a region is lost for good: point that chain at a surviving
+# replica - see docs/02-break-glass.md. A plain outage needs none of this.
 # ---------------------------------------------------------------------
 
 locals {
@@ -214,10 +215,10 @@ resource "azurerm_storage_account" "state_replica" {
   shared_access_key_enabled       = false # same as the primary - identity-only access
   allow_nested_items_to_be_public = false
 
-  # Versioning: required on every destination of an object replication
-  # policy. Change feed: required on every source - each replica account
-  # is also the HOME of one chain's state (tfstate-wus / tfstate-cnc),
-  # which it replicates to the other two accounts.
+  # Versioning: every earlier copy of each state file is kept, as on the
+  # primary. Change feed: no longer read (ADR-0013); turned off by the
+  # next pull request. Each replica account is also the HOME of one
+  # chain's state (tfstate-wus / tfstate-cnc).
   blob_properties {
     versioning_enabled  = true
     change_feed_enabled = true
@@ -256,18 +257,6 @@ resource "azurerm_storage_container" "tfstate_replica" {
   }
 }
 
-resource "azurerm_storage_object_replication" "state" {
-  for_each = local.state_replicas
-
-  source_storage_account_id      = azurerm_storage_account.state.id
-  destination_storage_account_id = azurerm_storage_account.state_replica[each.key].id
-
-  rules {
-    source_container_name      = azurerm_storage_container.tfstate.name
-    destination_container_name = azurerm_storage_container.tfstate_replica[each.key].name
-    copy_blobs_created_after   = "Everything" # include the state files that already exist, not just new writes
-  }
-}
 
 # ---------------------------------------------------------------------
 # State follows its failure domain (owner's decision, 2026-09-30): each
@@ -277,10 +266,9 @@ resource "azurerm_storage_object_replication" "state" {
 #                 (shared/state, subscription, sqlalias)
 #   tfstate-wus - home West US: shared/wus, dev, test, prod
 #   tfstate-cnc - home Canada Central: shared/cnc, prod-dr
-# Every account holds all three containers - its own home plus read-only
-# replicas of the other two - so each chain's state also survives the
-# loss of its home region. Object replication allows each account two
-# outgoing and two incoming policies: exactly what three regions need.
+# Every account holds all three containers - its own home plus copies of
+# the other two, written by the pipeline after every apply (ADR-0013) - so
+# each chain's state also survives the loss of its home region.
 # ---------------------------------------------------------------------
 
 locals {
@@ -296,12 +284,6 @@ locals {
     "${pair[0]}-in-${pair[1]}" => { chain = pair[0], account = pair[1] }
   }
 
-  # Each chain's home replicates to the two other accounts.
-  chain_replication = {
-    for pair in setproduct(keys(local.state_replicas), keys(local.state_account_ids)) :
-    "${pair[0]}-to-${pair[1]}" => { chain = pair[0], destination = pair[1] }
-    if pair[0] != pair[1]
-  }
 }
 
 resource "azurerm_storage_container" "chain" {
@@ -318,18 +300,6 @@ resource "azurerm_storage_container" "chain" {
   }
 }
 
-resource "azurerm_storage_object_replication" "chain" {
-  for_each = local.chain_replication
-
-  source_storage_account_id      = local.state_account_ids[each.value.chain]
-  destination_storage_account_id = local.state_account_ids[each.value.destination]
-
-  rules {
-    source_container_name      = azurerm_storage_container.chain["${each.value.chain}-in-${each.value.chain}"].name
-    destination_container_name = azurerm_storage_container.chain["${each.value.chain}-in-${each.value.destination}"].name
-    copy_blobs_created_after   = "Everything"
-  }
-}
 
 # ---------------------------------------------------------------------
 # State access by identity (stage 04d). Terraform's backends read and
@@ -384,9 +354,8 @@ removed {
 # portal, the CLI and any other tool from deleting a state account. Reads,
 # writes and setting changes still work.
 #
-# A lock also applies to the account's children - its replication
-# policy, role assignments and diagnostic settings can't be deleted
-# while it's on. When a change must delete one of those (or the account
+# A lock also applies to the account's children - its role assignments
+# and diagnostic settings can't be deleted while it's on. When a change must delete one of those (or the account
 # itself), lift the locks by PR - in the same PR as the change, or before:
 #   storage_delete_locks = false  -> apply removes the locks first
 #   (the replacement / DR change)
@@ -395,14 +364,19 @@ removed {
 # (azure-pipelines.yml). ReadOnly locks (CIS 9.3.10) were considered and
 # rejected: they block the setting updates Terraform itself makes.
 #
-# A region lost for good: this root may not be able to run (its own state
-# is in North Central US), so the break-glass procedure removes a
-# surviving replica's lock by CLI before it deletes the lost account's
-# replication policy (docs/02-break-glass.md).
+# A region lost for good needs no lock change: the chain is pointed at a
+# surviving replica (docs/02-break-glass.md).
 # ---------------------------------------------------------------------
 
 locals {
-  storage_delete_locks = true
+  # false (2026-10-17, ADR-0013): lifted so this PR can delete the six
+  # object replication policies, which the locks protect as the accounts'
+  # children. The next pull request sets it back to true.
+  storage_delete_locks = false
+
+  # The North Central US write-once archive's lock has its own switch:
+  # lifting the state accounts' locks must not lift the archive's.
+  archive_delete_lock = true
 }
 
 resource "azurerm_management_lock" "state" {
@@ -416,8 +390,7 @@ resource "azurerm_management_lock" "state" {
   # Destroy order: Terraform deletes a resource before what it depends on,
   # so with these the lock goes first and the lift and the change can be
   # one PR.
-  depends_on = [azurerm_storage_object_replication.state, azurerm_storage_object_replication.chain, azurerm_storage_container.chain,
-  azurerm_monitor_diagnostic_setting.state_blobs]
+  depends_on = [azurerm_storage_container.chain, azurerm_monitor_diagnostic_setting.state_blobs]
 }
 
 resource "azurerm_management_lock" "state_replica" {
@@ -428,8 +401,7 @@ resource "azurerm_management_lock" "state_replica" {
   lock_level = "CanNotDelete"
   notes      = "Terraform state replica. Lift only by PR, or by the break-glass procedure (docs/02-break-glass.md)."
 
-  depends_on = [azurerm_storage_object_replication.state, azurerm_storage_object_replication.chain, azurerm_storage_container.chain,
-  azurerm_monitor_diagnostic_setting.state_replica_blobs]
+  depends_on = [azurerm_storage_container.chain, azurerm_monitor_diagnostic_setting.state_replica_blobs]
 }
 
 # ---------------------------------------------------------------------
@@ -456,8 +428,8 @@ resource "azurerm_monitor_diagnostic_setting" "state_blobs" {
 # The West US and Canada Central accounts: writes and deletes. Each is
 # the home of one chain's state, so every state write there must be
 # attributable, like on the primary (owner-approved 2026-09-30).
-# Replication's own copies into the replica containers are logged too -
-# a few per pipeline run.
+# The pipeline's copies into the replica containers are logged too - two
+# per apply.
 resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
   for_each = local.state_replicas
 
@@ -569,7 +541,7 @@ module "archive" {
   location                   = "northcentralus"
   location_short             = "ncus"
   log_analytics_workspace_id = local.platform_workspace_id
-  storage_delete_lock        = local.storage_delete_locks
+  storage_delete_lock        = local.archive_delete_lock
 
   firewall_default_action = local.state_firewall_default_action.primary
   firewall_subnet_ids     = local.agent_subnet_ids

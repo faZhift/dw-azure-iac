@@ -560,7 +560,7 @@ stages:
   # =====================================================================
   - ${{ if not(parameters.drOnly) }}:
     # -------------------------------------------------------------------
-    # Shared state: the Terraform state accounts and their replication
+    # Shared state: the Terraform state accounts in all three regions
     # (spans all three regions - planned only when this folder changes).
     # -------------------------------------------------------------------
     - stage: PlanSharedState
@@ -763,6 +763,30 @@ stages:
                       # (#20261017.1: it did, and stopped the West US chain).
                       exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstated4zp8b --container-name tfstate --name "bootstrap.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstated4zp8b/tfstate failed" }
+                          foreach ($target in @('stiaclabtfstatewus', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate --name "bootstrap.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate/bootstrap.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstatewus', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State bootstrap.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstated4zp8b is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
     # -------------------------------------------------------------------
     # Shared subscription: budget, Activity Log setting, alerts, policy (no
@@ -971,6 +995,30 @@ stages:
                       # (#20261017.1: it did, and stopped the West US chain).
                       exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstated4zp8b --container-name tfstate --name "shared-subscription.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstated4zp8b/tfstate failed" }
+                          foreach ($target in @('stiaclabtfstatewus', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate --name "shared-subscription.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate/shared-subscription.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstatewus', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State shared-subscription.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstated4zp8b is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
     # -------------------------------------------------------------------
     # Shared identity - TIER 0 (owner, 2026-10-09): the pipeline
@@ -1115,6 +1163,30 @@ stages:
                       # (#20261017.1: it did, and stopped the West US chain).
                       exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstated4zp8b --container-name tfstate --name "shared-identity.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstated4zp8b/tfstate failed" }
+                          foreach ($target in @('stiaclabtfstatewus', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate --name "shared-identity.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate/shared-identity.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstatewus', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State shared-identity.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstated4zp8b is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
     # -------------------------------------------------------------------
     # Shared CI/CD West US - TIER 0 (owner, 2026-10-11, stage 08d): West
@@ -1262,6 +1334,30 @@ stages:
                       # (#20261017.1: it did, and stopped the West US chain).
                       exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstatewus --container-name tfstate-wus --name "shared-cicd-wus.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatewus/tfstate-wus failed" }
+                          foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate-wus --name "shared-cicd-wus.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-wus/shared-cicd-wus.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State shared-cicd-wus.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatewus is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
     # -------------------------------------------------------------------
     # West US chain: shared/wus (Network Watcher, platform workspace), then
@@ -1459,6 +1555,30 @@ stages:
                       # (#20261017.1: it did, and stopped the West US chain).
                       exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstatewus --container-name tfstate-wus --name "shared-wus.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatewus/tfstate-wus failed" }
+                          foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate-wus --name "shared-wus.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-wus/shared-wus.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State shared-wus.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatewus is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
     - stage: PlanDev
       displayName: "Plan Dev (dry run)"
@@ -1622,6 +1742,30 @@ stages:
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstatewus --container-name tfstate-wus --name "dev.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatewus/tfstate-wus failed" }
+                          foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate-wus --name "dev.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-wus/dev.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State dev.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatewus is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
     - stage: PlanTest
       displayName: "Plan Test (dry run)"
@@ -1785,6 +1929,30 @@ stages:
                     env:
                       TF_VAR_admin_ip_address: $(ADMIN_IP_ADDRESS)
 
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstatewus --container-name tfstate-wus --name "test.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatewus/tfstate-wus failed" }
+                          foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate-wus --name "test.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-wus/test.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State test.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatewus is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
     - stage: PlanProd
       displayName: "Plan Prod (dry run)"
@@ -2013,6 +2181,30 @@ stages:
                       # (#20261017.1: it did, and stopped the West US chain).
                       exit 0
                     displayName: "Copy state to the write-once archive (stiaclabarchivewus)"
+                  - pwsh: |
+                      $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                      $missed = @()
+                      try {
+                          az storage blob download --auth-mode login --account-name stiaclabtfstatewus --container-name tfstate-wus --name "prod.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                          if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatewus/tfstate-wus failed" }
+                          foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')) {
+                              az storage blob upload --auth-mode login --account-name $target --container-name tfstate-wus --name "prod.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                              if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-wus/prod.tfstate." }
+                          }
+                      } catch {
+                          Write-Host "$_"
+                          $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatecnc')
+                      } finally {
+                          Remove-Item $file -ErrorAction SilentlyContinue
+                      }
+                      if ($missed) {
+                          Write-Host "##vso[task.logissue type=warning]State prod.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatewus is current; the next apply copies it again, and the nightly check names any replica that differs."
+                          Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                      }
+                      # Never fail the stage on a missed copy (see #20261017.1).
+                      exit 0
+                    displayName: "Copy state to the other two regions"
+                    condition: succeededOrFailed()
 
                   - pwsh: |
                       Set-Location "$(prodDir)"
@@ -2281,6 +2473,30 @@ stages:
                     # (#20261017.1: it did, and stopped the West US chain).
                     exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
+                - pwsh: |
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                    $missed = @()
+                    try {
+                        az storage blob download --auth-mode login --account-name stiaclabtfstatecnc --container-name tfstate-cnc --name "shared-cicd-cnc.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                        if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatecnc/tfstate-cnc failed" }
+                        foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatewus')) {
+                            az storage blob upload --auth-mode login --account-name $target --container-name tfstate-cnc --name "shared-cicd-cnc.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                            if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-cnc/shared-cicd-cnc.tfstate." }
+                        }
+                    } catch {
+                        Write-Host "$_"
+                        $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatewus')
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                    if ($missed) {
+                        Write-Host "##vso[task.logissue type=warning]State shared-cicd-cnc.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatecnc is current; the next apply copies it again, and the nightly check names any replica that differs."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    }
+                    # Never fail the stage on a missed copy (see #20261017.1).
+                    exit 0
+                  displayName: "Copy state to the other two regions"
+                  condition: succeededOrFailed()
 
   - stage: PlanSharedCnc
     displayName: "Plan Shared Canada Central (dry run)"
@@ -2474,6 +2690,30 @@ stages:
                     # (#20261017.1: it did, and stopped the West US chain).
                     exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
+                - pwsh: |
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                    $missed = @()
+                    try {
+                        az storage blob download --auth-mode login --account-name stiaclabtfstatecnc --container-name tfstate-cnc --name "shared-cnc.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                        if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatecnc/tfstate-cnc failed" }
+                        foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatewus')) {
+                            az storage blob upload --auth-mode login --account-name $target --container-name tfstate-cnc --name "shared-cnc.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                            if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-cnc/shared-cnc.tfstate." }
+                        }
+                    } catch {
+                        Write-Host "$_"
+                        $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatewus')
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                    if ($missed) {
+                        Write-Host "##vso[task.logissue type=warning]State shared-cnc.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatecnc is current; the next apply copies it again, and the nightly check names any replica that differs."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    }
+                    # Never fail the stage on a missed copy (see #20261017.1).
+                    exit 0
+                  displayName: "Copy state to the other two regions"
+                  condition: succeededOrFailed()
 
   - stage: PlanProdDR
     displayName: "Plan Prod DR (dry run)"
@@ -2712,6 +2952,30 @@ stages:
                     # (#20261017.1: it did, and stopped the West US chain).
                     exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivecnc)"
+                - pwsh: |
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                    $missed = @()
+                    try {
+                        az storage blob download --auth-mode login --account-name stiaclabtfstatecnc --container-name tfstate-cnc --name "prod-dr.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                        if ($LASTEXITCODE) { throw "download from its home stiaclabtfstatecnc/tfstate-cnc failed" }
+                        foreach ($target in @('stiaclabtfstated4zp8b', 'stiaclabtfstatewus')) {
+                            az storage blob upload --auth-mode login --account-name $target --container-name tfstate-cnc --name "prod-dr.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                            if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate-cnc/prod-dr.tfstate." }
+                        }
+                    } catch {
+                        Write-Host "$_"
+                        $missed = @('stiaclabtfstated4zp8b', 'stiaclabtfstatewus')
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                    if ($missed) {
+                        Write-Host "##vso[task.logissue type=warning]State prod-dr.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstatecnc is current; the next apply copies it again, and the nightly check names any replica that differs."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    }
+                    # Never fail the stage on a missed copy (see #20261017.1).
+                    exit 0
+                  displayName: "Copy state to the other two regions"
+                  condition: succeededOrFailed()
 
                 - pwsh: |
                     Set-Location "$(prodDrDir)"
@@ -2946,6 +3210,30 @@ stages:
                     # (#20261017.1: it did, and stopped the West US chain).
                     exit 0
                   displayName: "Copy state to the write-once archive (stiaclabarchivencus)"
+                - pwsh: |
+                    $file = Join-Path "$(Agent.TempDirectory)" "state-replica.tfstate"
+                    $missed = @()
+                    try {
+                        az storage blob download --auth-mode login --account-name stiaclabtfstated4zp8b --container-name tfstate --name "shared-sqlalias.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                        if ($LASTEXITCODE) { throw "download from its home stiaclabtfstated4zp8b/tfstate failed" }
+                        foreach ($target in @('stiaclabtfstatewus', 'stiaclabtfstatecnc')) {
+                            az storage blob upload --auth-mode login --account-name $target --container-name tfstate --name "shared-sqlalias.tfstate" --file $file --overwrite --no-progress --only-show-errors | Out-Null
+                            if ($LASTEXITCODE) { $missed += $target } else { Write-Host "State copied to $target/tfstate/shared-sqlalias.tfstate." }
+                        }
+                    } catch {
+                        Write-Host "$_"
+                        $missed = @('stiaclabtfstatewus', 'stiaclabtfstatecnc')
+                    } finally {
+                        Remove-Item $file -ErrorAction SilentlyContinue
+                    }
+                    if ($missed) {
+                        Write-Host "##vso[task.logissue type=warning]State shared-sqlalias.tfstate was not copied to: $($missed -join ', '). Its home stiaclabtfstated4zp8b is current; the next apply copies it again, and the nightly check names any replica that differs."
+                        Write-Host "##vso[task.complete result=SucceededWithIssues;]"
+                    }
+                    # Never fail the stage on a missed copy (see #20261017.1).
+                    exit 0
+                  displayName: "Copy state to the other two regions"
+                  condition: succeededOrFailed()
 
                 # Stage 06c: prove the alias really points where the switch says.
                 # DNS only - after a failover the restored database may still be
@@ -3442,3 +3730,71 @@ stages:
               CHG_ProdDR: $(chg_ProdDR)
               RES_SharedSqlAlias: $(res_SharedSqlAlias)
               CHG_SharedSqlAlias: $(chg_SharedSqlAlias)
+
+      # State replicas (ADR-0013): every state file in its home container
+      # must have an identical copy (same Content-MD5) in the other two
+      # accounts. A replica that differs or is missing fails the run; an
+      # account in a region declared down (regions-down.txt) is skipped
+      # with a warning. Listing is all it needs: names and hashes, never
+      # contents (listing is allowed even on tier-0 paths).
+      - job: Replicas
+        displayName: "State replicas match their home"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: bash scripts/toolchain/install-toolchain.sh
+            displayName: "Install the pinned toolchain (pools only)"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+          - bash: |
+              set -euo pipefail
+              az login --identity --client-id "$PIPELINE_CLIENT_ID" --output none
+              az account set --subscription "00000000-0000-0000-0000-000000000000"
+              tenant=$(az account show --query tenantId --output tsv)
+              # Terraform (providers and state backend) signs in as the same
+              # managed identity; these become environment variables of the
+              # job's later steps.
+              echo "##vso[task.setvariable variable=ARM_USE_MSI]true"
+              echo "##vso[task.setvariable variable=ARM_CLIENT_ID]$PIPELINE_CLIENT_ID"
+              echo "##vso[task.setvariable variable=ARM_SUBSCRIPTION_ID]00000000-0000-0000-0000-000000000000"
+              echo "##vso[task.setvariable variable=ARM_TENANT_ID]$tenant"
+              echo "Signed in as the pipeline identity, client ID $PIPELINE_CLIENT_ID."
+            displayName: "Sign in as the pipeline identity (pools only)"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+            env:
+              ${{ if parameters.drOnly }}:
+                PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000007
+              ${{ else }}:
+                PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000008
+          - pwsh: |
+              $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              $accounts = @(@('stiaclabtfstated4zp8b', 'ncus'), @('stiaclabtfstatewus', 'wus'), @('stiaclabtfstatecnc', 'cnc'))
+              $homes = @(@('tfstate', 'stiaclabtfstated4zp8b', 'ncus'), @('tfstate-wus', 'stiaclabtfstatewus', 'wus'), @('tfstate-cnc', 'stiaclabtfstatecnc', 'cnc'))
+              function Get-Hashes($account, $container) {
+                  $json = az storage blob list --auth-mode login --account-name $account --container-name $container --query "[].{n:name, md5:properties.contentSettings.contentMd5}" -o json --only-show-errors
+                  if ($LASTEXITCODE) { return $null }
+                  $h = @{}; foreach ($b in ($json | ConvertFrom-Json)) { $h[$b.n] = $b.md5 }; $h
+              }
+              $problems = @()
+              foreach ($entry in $homes) {
+                  $container, $homeAccount, $homeRegion = $entry
+                  if ($homeRegion -in $down) { Write-Host "##vso[task.logissue type=warning]$container not checked: its home region $homeRegion is declared down."; continue }
+                  $source = Get-Hashes $homeAccount $container
+                  if ($null -eq $source) { $problems += "$container`: its home $homeAccount could not be listed"; continue }
+                  foreach ($acct in $accounts) {
+                      $account, $region = $acct
+                      if ($account -eq $homeAccount) { continue }
+                      if ($region -in $down) { Write-Host "##vso[task.logissue type=warning]$account/$container not checked: region $region is declared down."; continue }
+                      $replica = Get-Hashes $account $container
+                      if ($null -eq $replica) { $problems += "$account/$container could not be listed"; continue }
+                      $differ = @($source.Keys | Where-Object { $replica[$_] -ne $source[$_] })
+                      if ($differ) { $problems += "$account/$container differs from its home for: $($differ -join ', ')" }
+                      else { Write-Host "match     $account/$container ($($source.Count) files)" }
+                  }
+              }
+              if ($problems) {
+                  foreach ($p in $problems) { Write-Host "##vso[task.logissue type=error]State replica: $p." }
+                  Write-Host "##vso[task.logissue type=error]A state replica differs from its home: the next apply of that root copies it again; see terraform/shared/state/README.md (How the copies stay current)."
+                  exit 1
+              }
+              Write-Host "Every state replica matches its home."
+            displayName: "Do the state replicas match their home?"
