@@ -124,7 +124,7 @@ others carry on, and `regions-down.txt` keeps module PRs flowing
 ## Where this root's own state lives
 
 This root's state is stored **in the primary state container it
-creates**, as `bootstrap.tfstate` — so it's replicated to all three
+creates**, as `bootstrap.tfstate` — so it's copied to the other two
 regions like every other state file. It got there in two steps: the
 first `apply` used local state (the account didn't exist yet), then
 `backend.tf` was added and `terraform init -migrate-state` moved the
@@ -280,7 +280,8 @@ account): `stiaclabtfstatecnc` first as a canary (stage 08f PR 6), the
 West US and North Central US accounts once replication through it was
 proven (PR 7, 2026-10-14).
 
-Why one at a time: object replication between the accounts is not
+Why one at a time (2026-10-14, when object replication still made the
+copies): object replication between the accounts is not
 documented to pass a storage firewall. The canary proved it does - it
 runs on Azure's trusted path (`TrustedAccessSas` in the logs, admitted by
 the `AzureServices` bypass): new versions replicated into and out of

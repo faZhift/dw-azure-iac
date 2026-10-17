@@ -95,7 +95,7 @@
             Asset = 'Review and production services'
             Threat = 'A regional outage or failed deployment stops a production due under a court order.'
             Likelihood = 2; Impact = 4; Treatment = 'Modify'
-            Measures = 'State replicated to three regions and a pipeline pool per region; production restorable in Canada Central behind a DNS alias, with drills by PR; every storage account geo-redundant.'
+            Measures = 'State copied to three regions after every apply and checked nightly (ADR-0013), and a pipeline pool per region; production restorable in Canada Central behind a DNS alias, with drills by PR; every storage account geo-redundant.'
             ResidualLikelihood = 2; ResidualImpact = 2
             Controls = @('CP-2', 'CP-4', 'CP-6', 'CP-7', 'CP-10', 'CP-2(8)', 'RA-9'); Gaps = @()
         }
@@ -260,7 +260,7 @@
             Asset = 'Production data, backups, state, evidence'
             Threat = 'An attacker with administrative access encrypts or deletes data and its backups, then demands payment.'
             Likelihood = 3; Impact = 5; Treatment = 'Modify'
-            Measures = 'No servers or file shares to encrypt; everything rebuilds from code; state versioned and replicated to three regions under delete locks; evidence snapshots immutable for 365 days; database backups managed by Microsoft (point-in-time and long-term, geo-redundant); deletions alert the owner.'
+            Measures = 'No servers or file shares to encrypt; everything rebuilds from code; state versioned and copied to three regions under delete locks; evidence snapshots immutable for 365 days; database backups managed by Microsoft (point-in-time and long-term, geo-redundant); deletions alert the owner.'
             ResidualLikelihood = 2; ResidualImpact = 4
             Controls = @('CP-9', 'CP-10', 'AU-9'); Gaps = @('GAP-CP-IMMUTABLE-BACKUP')
         }

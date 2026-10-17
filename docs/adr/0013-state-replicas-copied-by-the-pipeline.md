@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Accepted. Implemented 2026-10-17 (#140: copies, nightly check, policies deleted; #141: change feed off, delete locks back on) |
 | Date | 2026-10-17 |
 | Area | Resilience, cost |
 | Decided by | System owner |
