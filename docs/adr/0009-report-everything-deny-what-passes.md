@@ -20,10 +20,14 @@ report lets a fixed problem quietly come back.
 - **Report:** every benchmark initiative is assigned report-only, and its
   results are published to the evidence site after every deploy.
 - **Deny what already passes:** once a check passes everywhere, it becomes a
-  **deny guardrail** - eight groups (G1 to G8), fourteen rules today:
-  secure transfer, TLS 1.2, no public blobs, no storage keys, storage and
-  Key Vault firewalls, Entra-only SQL and log ingestion, soft delete, and
-  resources in their resource group's region.
+  **deny guardrail** - nine groups (G1 to G9), sixteen rules today:
+  secure transfer, TLS 1.2, no public blobs, no storage keys (and none
+  expired), no classic storage, storage and Key Vault firewalls, Entra-only
+  SQL and log ingestion, soft delete, and resources in their resource
+  group's region. Since G9 (2026-10-17), every report-only policy that
+  offers Deny and is evaluated here denies; the rest are "audit if not
+  exists" or audit-only checks, enforced by Terraform review, Checkov and
+  nightly drift detection instead.
 - **Exempt explicitly:** a finding that cannot be met is an exemption with a
   category (waiver or mitigated), the reason, the fix it would otherwise
   get, and a one-year expiry.

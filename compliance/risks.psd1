@@ -115,7 +115,7 @@
             Asset = 'All infrastructure (Terraform on main)'
             Threat = 'A mistaken or malicious pull request is approved and applied by the same person who wrote it.'
             Likelihood = 3; Impact = 4; Treatment = 'Modify'
-            Measures = 'Every change is a PR with an automated dry run, Checkov scan and recorded approval at each production gate; deny guardrails G1-G8 refuse insecure settings whoever applies them; delete locks; nightly drift detection; immutable git and pipeline history.'
+            Measures = 'Every change is a PR with an automated dry run, Checkov scan and recorded approval at each production gate; deny guardrails G1-G9 refuse insecure settings whoever applies them; delete locks; nightly drift detection; immutable git and pipeline history.'
             ResidualLikelihood = 2; ResidualImpact = 4
             Controls = @('AC-5', 'CM-3', 'CM-6', 'SA-11'); Gaps = @('GAP-AC-SOD')
         }
