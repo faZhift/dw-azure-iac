@@ -20,7 +20,7 @@
             Source    = 'https://www.iso.org/standard/27001'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = 'ISO/IEC 27001 2022'
-            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'ISMS-SCOPE', 'POL-ISP', 'ORG-ROLES', 'RISK-METHOD', 'RISK-REGISTER', 'GEN-SOA', 'GEN-INVENTORY', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'POL-ACCESS', 'PROC-CHANGE', 'PLAN-CONFIG', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'STD-CRYPTO', 'POL-DATA', 'STD-SECDEV', 'REG-SUPPLIERS', 'POL-HR', 'POL-AUP', 'STMT-PHYSICAL', 'PROG-AUDIT', 'REC-MGMT-REVIEW', 'REG-RISK-ACCEPT', 'GEN-POAM', 'GEN-CHANGELOG', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'ISMS-SCOPE', 'POL-ISP', 'ORG-ROLES', 'RISK-METHOD', 'RISK-REGISTER', 'GEN-SOA', 'GEN-INVENTORY', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'POL-ACCESS', 'PROC-CHANGE', 'REG-CHANGES-MANUAL', 'REG-CHANGES-PIR', 'PLAN-CONFIG', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'STD-CRYPTO', 'POL-DATA', 'STD-SECDEV', 'REG-SUPPLIERS', 'POL-HR', 'POL-AUP', 'STMT-PHYSICAL', 'PROG-AUDIT', 'REC-MGMT-REVIEW', 'REG-RISK-ACCEPT', 'GEN-POAM', 'GEN-CHANGELOG', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'ISO27017'
@@ -30,7 +30,7 @@
             Source    = 'https://www.iso.org/standard/43757.html'
             License   = 'Licensed text: control IDs only, own wording'
             Policy    = 'ISO/IEC 27017 2015'
-            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-27017-MATRIX', 'ISMS-SCOPE', 'ORG-ROLES', 'STMT-SHARED-RESP', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-SOA', 'REG-SUPPLIERS', 'PROC-CHANGE', 'STD-LOGGING', 'GEN-EVIDENCE', 'REC-BIA')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'GEN-27017-MATRIX', 'ISMS-SCOPE', 'ORG-ROLES', 'STMT-SHARED-RESP', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'GEN-SOA', 'REG-SUPPLIERS', 'PROC-CHANGE', 'REG-CHANGES-MANUAL', 'REG-CHANGES-PIR', 'STD-LOGGING', 'GEN-EVIDENCE', 'REC-BIA')
         }
         @{
             Id        = 'ISO27018'
@@ -100,7 +100,7 @@
             Source    = 'https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services'
             License   = 'Licensed text: criteria IDs only, own wording'
             Policy    = 'SOC 2 Type 2'
-            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'SOC2-SYSTEM-DESCRIPTION', 'GEN-SOC2-MATRIX', 'POL-ISP', 'ORG-ROLES', 'RISK-REGISTER', 'PROC-CHANGE', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'REG-SUPPLIERS', 'REG-RISK-ACCEPT', 'GEN-CHANGELOG', 'GEN-EVIDENCE', 'SYS-DATA-FLOW')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'SOC2-SYSTEM-DESCRIPTION', 'GEN-SOC2-MATRIX', 'POL-ISP', 'ORG-ROLES', 'RISK-REGISTER', 'PROC-CHANGE', 'REG-CHANGES-MANUAL', 'REG-CHANGES-PIR', 'POL-ACCESS', 'STD-LOGGING', 'PLAN-IR', 'PLAN-BCDR', 'REC-BIA', 'REG-SUPPLIERS', 'REG-RISK-ACCEPT', 'GEN-CHANGELOG', 'GEN-EVIDENCE', 'SYS-DATA-FLOW')
         }
         @{
             Id        = 'PCI-DSS'
@@ -110,7 +110,7 @@
             Source    = 'https://www.pcisecuritystandards.org/document_library/'
             License   = 'Licensed text: requirement IDs only, own wording'
             Policy    = 'PCI DSS v4.0.1'
-            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'PCI-SCOPE', 'GEN-PCI-MATRIX', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'POL-ISP', 'ORG-ROLES', 'POL-ACCESS', 'STD-CRYPTO', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'REC-BIA', 'STD-SECDEV', 'PROC-CHANGE', 'REG-SUPPLIERS', 'GEN-POAM', 'GEN-EVIDENCE')
+            Documents = @('STMT-REAL-SIMULATED', 'GEN-POLICY', 'PCI-SCOPE', 'GEN-PCI-MATRIX', 'SYS-DESCRIPTION', 'SYS-DATA-FLOW', 'POL-ISP', 'ORG-ROLES', 'POL-ACCESS', 'STD-CRYPTO', 'STD-LOGGING', 'PROC-VULN', 'PLAN-IR', 'REC-BIA', 'STD-SECDEV', 'PROC-CHANGE', 'REG-CHANGES-MANUAL', 'REG-CHANGES-PIR', 'REG-SUPPLIERS', 'GEN-POAM', 'GEN-EVIDENCE')
         }
         @{
             Id        = 'HIPAA'

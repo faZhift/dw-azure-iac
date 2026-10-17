@@ -38,6 +38,8 @@
 
         # ---- Procedures and plans -----------------------------------------
         @{ Id = 'PROC-CHANGE';       Type = 'Procedure';   Title = 'Change management procedure';                    Source = 'procedure-change-management.md'; Owner = 'System owner'; Review = 'Annual' }
+        @{ Id = 'REG-CHANGES-MANUAL'; Type = 'Register';   Title = 'Manual change register (changes the pipeline can''t make)'; Source = 'changes-manual.md'; Owner = 'System owner'; Review = 'Annual' }
+        @{ Id = 'REG-CHANGES-PIR';   Type = 'Register';    Title = 'Post-implementation reviews (failed and emergency changes)'; Source = 'changes-post-implementation-reviews.md'; Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'PLAN-CONFIG';       Type = 'Plan';        Title = 'Configuration management plan';                  Source = 'plan-configuration-management.md'; Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'PROC-VULN';         Type = 'Procedure';   Title = 'Vulnerability and patch management procedure';   Source = 'procedure-vulnerability.md';  Owner = 'System owner'; Review = 'Annual' }
         @{ Id = 'PLAN-IR';           Type = 'Plan';        Title = 'Incident response and breach notification plan'; Source = 'plan-incident-response.md';   Owner = 'System owner'; Review = 'Annual' }

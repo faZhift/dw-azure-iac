@@ -124,9 +124,9 @@
             Asset = 'All infrastructure'
             Threat = 'Someone with Azure rights changes a resource in the portal or CLI, so Azure no longer matches the reviewed code.'
             Likelihood = 3; Impact = 3; Treatment = 'Modify'
-            Measures = 'Nightly drift detection plans every root and fails, naming the resource, on any difference; failed runs email the owner; security-relevant changes and policy regressions alert.'
+            Measures = 'Nightly drift detection plans every root and fails, naming the resource, on any difference; failed runs email the owner; security-relevant changes and policy regressions alert. Changes the pipeline cannot make (Azure DevOps settings, the tenant, the workstation) are recorded the same day in REG-CHANGES-MANUAL and reconciled quarterly against the Azure DevOps audit log (2026-10-17).'
             ResidualLikelihood = 2; ResidualImpact = 2
-            Controls = @('CM-5', 'CM-3', 'CA-7'); Gaps = @('GAP-CM-PORTAL')
+            Controls = @('CM-5', 'CM-3', 'CA-7'); Gaps = @('GAP-CM-PORTAL', 'GAP-CM-ADO-AS-CODE')
         }
         @{
             Id = 'R-12'; Source = 'Supplier'; Title = 'Compromise of the pipeline or its supply chain'

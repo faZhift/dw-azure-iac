@@ -15,8 +15,16 @@
             Title          = 'Configuration change control'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Every change is a pull request to a protected main branch: an automatic dry run (terraform plan of every affected root) must pass before merge; the merge runs the pipeline, which re-plans and applies each root only when it has changes, with a recorded manual approval for everything but dev and test. No portal or CLI changes (owner rule).'
-            Evidence       = @('doc:PROC-CHANGE', 'repo:azure-pipelines.yml', 'doc:GEN-CHANGELOG', 'doc:REF-CICD')
+            Implementation = 'Every change is a pull request to a protected main branch: an automatic dry run (terraform plan of every affected root) must pass before merge; the merge runs the pipeline, which re-plans and applies each root only when it has changes, with a recorded manual approval for everything but dev and test. No portal or CLI changes (owner rule). Since 2026-10-17 the procedure defines three change classes (standard: documents or no-change plans; normal; emergency, with named triggers and a mandatory post-implementation review), maps the pull request to the change request and the merge plus production gates to change-board approval, and records every failed or emergency change in REG-CHANGES-PIR and every change the pipeline cannot make in REG-CHANGES-MANUAL. Production changes follow a change-window policy (no normal changes in the 48 hours before a client production).'
+            Evidence       = @('doc:PROC-CHANGE', 'repo:azure-pipelines.yml', 'doc:GEN-CHANGELOG', 'doc:REF-CICD', 'doc:REG-CHANGES-PIR', 'doc:REG-CHANGES-MANUAL', 'repo:.azuredevops/pull_request_template.md')
+        }
+        @{
+            Id             = 'CM-4'
+            Title          = 'Impact analyses'
+            Status         = 'Implemented'
+            Responsibility = 'Customer'
+            Implementation = 'Every pull request is analyzed before it merges: the pull request template asks for the expected plan of every affected root, the risk and impact (what could break, how far it reaches, anything replaced or irreversible, anything sent to Azure for the first time in production) and a rollback plan; the automatic dry run then produces a real terraform plan of each affected root and a Checkov security scan, and the owner compares each plan with the expected one before merging and again at each production gate. Changes are proven in dev and test before production; a request only production can exercise is named as such in its pull request (lesson of PIR-2026-001).'
+            Evidence       = @('repo:.azuredevops/pull_request_template.md', 'doc:PROC-CHANGE', 'doc:REG-CHANGES-PIR', 'repo:scripts/generate-pipeline.py')
         }
         @{
             Id             = 'CM-5'
@@ -28,6 +36,7 @@
             Mappings       = @{ 'CIS-AZURE' = @('9.3.9', '9.3.10', 'ST-16.14', 'ST-16.15') }
             MappingSource  = 'The four CIS lock recommendations cite the whole CIS Control 3, which CIS maps to no 800-53 control. Assessed directly 2026-09-30: CanNotDelete locks on the critical storage accounts (9.3.9, ST-16.14); ReadOnly locks considered and rejected (9.3.10, ST-16.15 ask only that they be considered).'
             Gaps           = @(
+                @{ Id = 'GAP-CM-ADO-AS-CODE'; Description = 'The settings that control the pipeline itself - Azure DevOps branch policies, environment approvals and checks, Library permissions and checks - are changed by hand in the Azure DevOps console, not as code, so they have no pull request, dry run or drift detection of their own.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('SOC2', 'PCI-DSS', 'NIST-800-53'); Remediation = 'Manage them with the azuredevops Terraform provider from a tier-0 root (owner to decide). Until then each change is recorded in REG-CHANGES-MANUAL the same day and reconciled quarterly against the Azure DevOps audit log, and the quarterly access review exports the current settings.' }
                 @{ Id = 'GAP-CM-PORTAL'; Description = 'The owner could still change resources in the portal or CLI (policy, not technology, prevents it).'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('PCI-DSS', 'SOC2', 'NIST-800-53'); Remediation = 'Owner decision (future state): pipeline managed identity holds write access; humans become Reader. Until then nightly drift detection (phase C4, done) detects out-of-band changes within a day.' }
             )
         }
