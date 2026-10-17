@@ -280,6 +280,9 @@ four parts (best practice, cost, blocker, revisit).
   R-31 information disclosure through the public site; R-32 confusion with a
   real company of a similar name; R-33 licensed material published by
   mistake.
+- **Deny guardrails for App Service (queued by the owner, 2026-10-17):**
+  HTTPS only, minimum TLS 1.2, FTP off, remote debugging off - added to
+  `pa-iaclab-deny-guardrails` in PE-3, once the apps pass them in test.
 - **Data classification:** a `public` label.
 - **What is real and what is simulated:** updated to say the site is public.
 - **SC-5** (denial-of-service protection): partial; a web application
