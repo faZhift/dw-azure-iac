@@ -6,6 +6,14 @@ One of the shared roots (see [../README.md](../README.md)). Holds West US's
 [`agent-pool`](../../modules/agent-pool/README.md). Roadmap: stage 08 in
 [docs/roadmap.md](../../../docs/roadmap.md).
 
+**Stage 07 workload identities** (`workload-identities.tf`, PR 07-4,
+owner 2026-10-17): `id-iaclab-review-prod-wus`, `id-iaclab-matter-dev-wus` and `id-iaclab-matter-prod-wus`, each in the resource group of the environment
+it serves, with a CanNotDelete lock. They are here, not in the
+environments' roots, because the pipeline identities can neither create
+nor attach user-assigned identities; and not in `shared/identity`, which
+reads no region. Their roles are granted in `shared/identity` by object
+ID string (PR 07-4b).
+
 ## Why tier 0 (owner, 2026-10-11, stage 08d)
 
 The identity that deploys must not be able to change **who it is** or
