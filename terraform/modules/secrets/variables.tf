@@ -133,3 +133,22 @@ variable "archive_storage_account_id" {
   type        = string
   default     = null
 }
+
+variable "vault_enabled" {
+  description = <<-EOT
+    false removes the vault, its secrets and its diagnostic setting. Used
+    once (PR 3, owner 2026-10-17) to recreate prod's and prod-dr's vaults
+    with 90-day soft-delete retention, which Azure sets only at creation:
+    false, wait until Azure purges the deleted vault (purge protection
+    holds the name for its 7-day retention), then true again. With
+    declared secrets still listed it refuses: they would be deleted with
+    the vault.
+  EOT
+  type        = bool
+  default     = true
+
+  validation {
+    condition     = var.vault_enabled || length(var.declared_secrets) == 0
+    error_message = "vault_enabled = false would delete the declared secrets (terraform/environments/prod-secrets.json): remove them from the file first."
+  }
+}

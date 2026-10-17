@@ -95,12 +95,16 @@ locals {
   }
 
   # Key Vault Secrets Officer: Terraform writes the connection strings and
-  # prod's Library secrets (value_wo) into each vault.
+  # prod's Library secrets (value_wo) into each vault. On the vault's
+  # RESOURCE GROUP (PR 3, 2026-10-17), not the vault: a grant on a vault
+  # dies with it, and the prod vaults are deleted and recreated (90-day
+  # retention). Same reach - each of these groups holds exactly one vault
+  # (checked 2026-10-11), as for the owner's eligible role below.
   key_vaults = {
-    "kv-dev"     = "${local.subscription_id}/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.KeyVault/vaults/kv-iaclab-dev-wus"
-    "kv-test"    = "${local.subscription_id}/resourceGroups/rg-iaclab-test-wus/providers/Microsoft.KeyVault/vaults/kv-iaclab-test-wus"
-    "kv-prod"    = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.KeyVault/vaults/kv-iaclab-prod-wus"
-    "kv-prod-dr" = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.KeyVault/vaults/kv-iaclab-prod-cnc"
+    "kv-dev"     = "${local.subscription_id}/resourceGroups/rg-iaclab-dev-wus"
+    "kv-test"    = "${local.subscription_id}/resourceGroups/rg-iaclab-test-wus"
+    "kv-prod"    = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-wus"
+    "kv-prod-dr" = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-cnc"
   }
 
   # Every (identity, role or scope) pair, keyed for stable for_each addresses.

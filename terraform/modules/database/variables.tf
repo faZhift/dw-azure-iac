@@ -211,7 +211,7 @@ variable "app_subnet_id" {
 }
 
 variable "key_vault_id" {
-  description = "The environment's Key Vault, where the connection string is written. The runner needs Key Vault Secrets Officer on it."
+  description = "The environment's Key Vault, where the connection string is written - or null while the environment has none (the secrets module's vault_enabled = false; set write_connection_string = false with it). The runner needs Key Vault Secrets Officer on it."
   type        = string
 }
 
@@ -252,4 +252,10 @@ variable "archive_storage_account_id" {
   EOT
   type        = string
   default     = null
+}
+
+variable "write_connection_string" {
+  description = "Write the connection string into key_vault_id. false only while the environment's vault is removed (PR 3, 2026-10-17) - the same value as the secrets module's vault_enabled."
+  type        = bool
+  default     = true
 }

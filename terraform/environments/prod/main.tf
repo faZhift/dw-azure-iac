@@ -30,9 +30,14 @@ provider "azurerm" {
     # instead of failing. This vault has purge protection on (owner,
     # 2026-10-13), so a destroy can't purge it: it stays recoverable for
     # its 7-day retention - see terraform/modules/secrets/README.md.
+    #
+    # recover_soft_deleted_key_vaults = false (PR 3, 2026-10-17) while the
+    # vault is recreated with 90-day retention: a create that met the
+    # deleted 7-day vault would otherwise quietly recover it instead of
+    # making the new one. Back to true once the new vault exists.
     key_vault {
       purge_soft_delete_on_destroy    = true
-      recover_soft_deleted_key_vaults = true
+      recover_soft_deleted_key_vaults = false
     }
 
     # Traffic Analytics makes Azure create two resources of its own in
