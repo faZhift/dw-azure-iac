@@ -52,6 +52,7 @@ stays tabled).
 | App Service Linux offers `NODE\|24-lts`, supported until 2028-04-30 | Node.js 24 LTS, pinned |
 | **The agent image has no Node.js and no SQL client** | Node.js 24 joins the pinned toolchain; agent image 1.0.2 (tier 0, built on the owner's PC). The database step is a small Node.js script (`tedious`, an access token from `az`), so there is one runtime |
 | **The pipeline identities cannot grant roles** (their only `Microsoft.Authorization` permission is locks) | The app's roles are granted in tier 0 (`shared/identity`), so the app needs an identity that exists before it: **user-assigned identities** (section 7) |
+| **The pipeline identities can't create or attach user-assigned identities either** (found in PR 07-3's pre-flight, 2026-10-17): their deployer role excludes `Microsoft.ManagedIdentity/userAssignedIdentities/write` and `.../*/action` (attach, token revocation), so the pipeline can neither mint an identity nor borrow one's permissions | **All four identities are created in tier 0** (`shared/identity`, PR 07-4) with their locks and roles. The pipeline gets **Managed Identity Operator on those four identities only**, so it can attach them to the apps and the matter accounts and to nothing else: it gains no access it doesn't already have (it is already SQL admin and writes the matter documents) |
 | The pipeline identities are members of the SQL admin group | They can create the app's database users. `CREATE USER ... FROM EXTERNAL PROVIDER` run by a service principal needs the server to read Microsoft Graph (Directory Readers, which the tenant won't grant), so the users are created **by SID** (`WITH SID = ..., TYPE = E`), which needs no Graph lookup |
 | `subnet-app` (prod 10.5.1.0/24, prod-dr 10.9.1.0/24) is empty: no delegation, only the `Microsoft.Sql` endpoint | Delegated to `Microsoft.Web/serverFarms` in place; `Microsoft.Storage.Global` endpoint added |
 | `nsg-app-prod` outbound: data subnet 1433, `Sql.WestUS` 1433, then deny all | The "egress gap" closes with **service-tag rules, no NAT gateway**: the app needs only SQL and Storage (section 8) |
@@ -309,13 +310,15 @@ lock back on.
 
 | Identity | Created by | Roles (granted in tier 0, `shared/identity`) |
 |---|---|---|
-| `id-iaclab-review-prod-wus` (user-assigned), production's app | prod root | Storage Blob Data Contributor on `stiaclabmatterprodwus` **with a condition: writes only under `productions/`**, reads anywhere; database user (db_datareader, db_datawriter) |
-| `id-iaclab-review-prod-cnc` (user-assigned), the DR app | prod-dr root (warm: exists all the time, free) | The same, so a failover needs no new grant and no new database user |
+| `id-iaclab-review-prod-wus` (user-assigned), production's app | tier 0 (`shared/identity`), in prod's resource group | Storage Blob Data Contributor on `stiaclabmatterprodwus` **with a condition: writes only under `productions/`**, reads anywhere; database user (db_datareader, db_datawriter) |
+| `id-iaclab-review-prod-cnc` (user-assigned), the DR app | tier 0, in prod-dr's resource group (warm: exists all the time, free) | The same, so a failover needs no new grant and no new database user |
+| Matter accounts' identities `id-iaclab-matter-<env>-wus` (user-assigned) | tier 0, in dev's and prod's resource groups | Key Vault Crypto Service Encryption User on the keys resource group (section 7.1) |
 | Pipeline identities | (existing) | Storage Blob Data Contributor on the matter accounts with a condition: writes only under `documents/` (loading the synthetic documents) |
 
 - **Why user-assigned:** a system-assigned identity only exists once the
   app does, and the pipeline can't grant it roles. A user-assigned
-  identity is created first, granted in tier 0, then attached.
+  identity is created first, granted in tier 0, then attached by the
+  pipeline (Managed Identity Operator on that identity alone).
 - **Why one per region:** an identity is a regional resource; the DR app
   must not depend on a West US resource during a West US outage.
 - **Database users are made by the pipeline** for both identities in
@@ -509,8 +512,8 @@ production and prod-dr also to the region's write-once archive.
 |---|---|---|
 | 07-1 | This design, ADR-0014, risks R-34 and R-35, R-01 and R-03 updated | None |
 | 07-2 | Tier 0: Node.js in the toolchain, agent image 1.0.2; `Microsoft.Web` endpoint on the agent subnets | Image, subnets (owner's PC) |
-| 07-3 | Identities first: the four user-assigned identities (app wus/cnc, matter dev/prod) with their locks; both keys vaults and their resource groups | Identities, vaults |
-| 07-4 | Tier 0: every role of section 7 and 7.1 (keys, data, the owner's eligible Crypto Officer) | Role assignments (owner's PC) |
+| 07-3 | Both keys vaults and their resource groups (`terraform/modules/matter-keys`), with their locks | Vaults |
+| 07-4 | Tier 0: the four user-assigned identities with their locks; the key roles of section 7.1 (pipeline Crypto Officer, matter identities' Crypto Service Encryption User, the owner's eligible Crypto Officer); the pipeline's Managed Identity Operator on the four identities | Identities, role assignments (owner's PC) |
 | 07-5 | Dev: `stiaclabmatterdevwus`, `dev-matters.json` with a canary matter - key, scope, container, hold placed | Dev keys and storage |
 | 07-6 | Dev: hold released, canary matter disposed and crypto-shredded (the full path, lock lift and gate included) | Dev storage |
 | 07-7 | Prod and prod-dr: `stiaclabmatterprodwus`, subnet delegation and endpoint, NSG rules, the SQL private endpoint | Prod network and storage |

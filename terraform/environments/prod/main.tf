@@ -162,6 +162,25 @@ module "secrets" {
   admin_ip_address        = var.admin_ip_address
 }
 
+# Matter keys (stage 07, PR 07-3; ADR-0014): the keys-only vault. No keys
+# yet: the matter storage PRs add one per matter, after tier 0 creates the
+# identities and grants the roles (PR 07-4).
+module "matter_keys" {
+  source = "../../modules/matter-keys"
+
+  archive_storage_account_id = local.archive_storage_account_id
+
+  workload_name              = "iaclab"
+  environment                = "prod"
+  location                   = local.location
+  location_short             = local.location_short
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+
+  firewall_default_action = local.firewall_default_action
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
+}
+
 module "database" {
   source = "../../modules/database"
 

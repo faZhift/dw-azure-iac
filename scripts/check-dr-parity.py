@@ -26,6 +26,16 @@ DR = REPO / 'terraform/environments/prod-dr'
 # Intended differences. 'args' = module arguments whose value may differ
 # (or exist on one side only); everything else is compared exactly.
 ALLOWED = {
+    # Module calls on one side only.
+    'modules': {
+        # The matter keys (stage 07, ADR-0014): prod-dr reads prod's matter
+        # storage through its geo-redundant secondary, so its keys are
+        # prod's vault, which Key Vault itself replicates to the paired
+        # region and keeps readable during a West US outage. A Canada
+        # Central keys vault would hold no key anyone uses.
+        'prod': {'matter_keys'},
+        'prod-dr': set(),
+    },
     'module_args': {
         # The region itself comes in through locals, so module text is
         # identical; only what has to be spelled out differs.
@@ -204,7 +214,8 @@ def differences(prod, dr):
             problems.append(f'the "{name}" block differs between prod and prod-dr')
 
     # Modules: the same calls; arguments identical unless allowed.
-    one_sided('module', set(prod['modules']), set(dr['modules']))
+    one_sided('module', set(prod['modules']), set(dr['modules']),
+              ALLOWED['modules']['prod'], ALLOWED['modules']['prod-dr'])
     for mod in sorted(set(prod['modules']) & set(dr['modules'])):
         p, d = prod['modules'][mod], dr['modules'][mod]
         allowed = ALLOWED['module_args'].get(mod, set())
