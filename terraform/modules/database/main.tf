@@ -321,6 +321,12 @@ resource "azurerm_mssql_virtual_network_rule" "agents" {
 # ---------------------------------------------------------------------
 
 resource "azurerm_key_vault_secret" "connection_string" {
+  # No vault (the secrets module's vault_enabled = false), no connection
+  # string; it is written again when the vault returns. A plain switch, not
+  # "key_vault_id is null": a vault being created has no ID until apply, and
+  # Terraform can't plan a count it doesn't know.
+  count = var.write_connection_string ? 1 : 0
+
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_41:Rotation is by pull request (a version bump); a hard expiry would silently break whatever uses it
   name         = "sql-connection-string"
@@ -443,4 +449,10 @@ locals {
     # POL-DATA class, set per environment (audited by Azure Policy).
     data_classification = var.data_classification
   }
+}
+
+# The connection string gained a count (PR 3a): same object, index 0.
+moved {
+  from = azurerm_key_vault_secret.connection_string
+  to   = azurerm_key_vault_secret.connection_string[0]
 }

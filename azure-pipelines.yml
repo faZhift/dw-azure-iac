@@ -2016,7 +2016,12 @@ stages:
 
                   - pwsh: |
                       Set-Location "$(prodDir)"
-                      $vault = terraform output -raw key_vault_name
+                      $vault = terraform output -raw key_vault_name 2>$null
+                      if ($LASTEXITCODE -ne 0 -or -not $vault) {
+                          # vault_enabled = false (PR 3: the vault is being recreated).
+                          Write-Host "No Key Vault in this environment right now: nothing to check."
+                          exit 0
+                      }
                       $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
                       $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
                       $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)
@@ -2710,7 +2715,12 @@ stages:
 
                 - pwsh: |
                     Set-Location "$(prodDrDir)"
-                    $vault = terraform output -raw key_vault_name
+                    $vault = terraform output -raw key_vault_name 2>$null
+                    if ($LASTEXITCODE -ne 0 -or -not $vault) {
+                        # vault_enabled = false (PR 3: the vault is being recreated).
+                        Write-Host "No Key Vault in this environment right now: nothing to check."
+                        exit 0
+                    }
                     $file = Join-Path "$(System.DefaultWorkingDirectory)" "terraform/environments/prod-secrets.json"
                     $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
                     $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)

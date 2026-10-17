@@ -48,6 +48,26 @@ for the 7-day retention, and Azure removes it after that. A re-create
 within the 7 days recovers it with its secrets, which Terraform would then
 have to import - production vaults are never meant to be torn down.
 
+## Recreating a vault (`vault_enabled`)
+
+Soft-delete retention is fixed when a vault is created, so moving a vault
+from 7 to 90 days means a new vault (PR 3, owner 2026-10-17). With purge
+protection on, it can't be done in one step: the old vault, once deleted,
+holds its name for its retention, and a create under that name would either
+fail or - with the provider's `recover_soft_deleted_key_vaults` - quietly
+bring the old 7-day vault back. So:
+
+1. `vault_enabled = false` (and `write_connection_string = false` on the
+   database module): the vault, its secrets and its diagnostic setting are
+   deleted. Prod and prod-dr set `recover_soft_deleted_key_vaults = false`
+   for the duration, so nothing recovers the old vault by accident.
+2. Wait until Azure purges it (`az keyvault list-deleted` no longer lists
+   it - 7 days for these vaults).
+3. `vault_enabled = true` with the new retention; recovery back on.
+
+The pipeline's Key Vault role is granted on the resource group, not the
+vault (tier 0), so it survives the gap.
+
 ## Application secrets (prod and prod-dr)
 
 `declared_secrets` (names and versions) and `secret_values` (ephemeral)

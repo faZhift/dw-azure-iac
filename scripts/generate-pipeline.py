@@ -595,7 +595,12 @@ def secrets_drift(dirvar, ind):
     return f'''
 {ind}- pwsh: |
 {ind}    Set-Location "$({dirvar})"
-{ind}    $vault = terraform output -raw key_vault_name
+{ind}    $vault = terraform output -raw key_vault_name 2>$null
+{ind}    if ($LASTEXITCODE -ne 0 -or -not $vault) {{
+{ind}        # vault_enabled = false (PR 3: the vault is being recreated).
+{ind}        Write-Host "No Key Vault in this environment right now: nothing to check."
+{ind}        exit 0
+{ind}    }}
 {ind}    $file = Join-Path "$(System.DefaultWorkingDirectory)" "{SECRETS_FILE}"
 {ind}    $known = @((Get-Content -Raw $file | ConvertFrom-Json).secrets.PSObject.Properties | ForEach-Object Name) + @('sql-connection-string')
 {ind}    $inVault = @(az keyvault secret list --vault-name $vault --query "[].name" -o tsv)

@@ -13,6 +13,11 @@ locals {
 }
 
 resource "azurerm_key_vault" "this" {
+  # vault_enabled = false removes the vault (PR 3, 2026-10-17: recreating
+  # prod's vaults with 90-day soft-delete retention, which Azure sets only
+  # at creation). See variables.tf.
+  count = var.vault_enabled ? 1 : 0
+
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_189:Public endpoint stays on, restricted by network_acls (stage 08f) to the agent subnets, the owner's PC and trusted Azure services; access is RBAC (Entra ID) only
   #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month): network_acls admit the agent subnets through free service endpoints (stage 08f)
@@ -94,10 +99,10 @@ removed {
 resource "azurerm_key_vault_secret" "declared" {
   # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
   #checkov:skip=CKV_AZURE_41:Rotation is by pull request (a version bump); a hard expiry would silently break whatever uses it
-  for_each = var.declared_secrets
+  for_each = var.vault_enabled ? var.declared_secrets : {}
 
   name             = each.key
-  key_vault_id     = azurerm_key_vault.this.id
+  key_vault_id     = azurerm_key_vault.this[0].id
   value_wo         = var.secret_values[each.key]
   value_wo_version = each.value.version
   content_type     = each.value.description
@@ -107,8 +112,10 @@ resource "azurerm_key_vault_secret" "declared" {
 }
 
 resource "azurerm_monitor_diagnostic_setting" "key_vault" {
+  count = var.vault_enabled ? 1 : 0
+
   name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
-  target_resource_id         = azurerm_key_vault.this.id
+  target_resource_id         = azurerm_key_vault.this[0].id
   log_analytics_workspace_id = var.log_analytics_workspace_id
   storage_account_id         = var.archive_storage_account_id
 
@@ -133,4 +140,16 @@ locals {
     # POL-DATA class, set per environment (audited by Azure Policy).
     data_classification = var.data_classification
   }
+}
+
+# The vault and its diagnostic setting gained a count (vault_enabled, PR 3a):
+# the same objects, now at index 0 - nothing in Azure changes.
+moved {
+  from = azurerm_key_vault.this
+  to   = azurerm_key_vault.this[0]
+}
+
+moved {
+  from = azurerm_monitor_diagnostic_setting.key_vault
+  to   = azurerm_monitor_diagnostic_setting.key_vault[0]
 }
