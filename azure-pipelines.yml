@@ -364,6 +364,11 @@ stages:
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-Compliance.ps1"
               exit $LASTEXITCODE
             displayName: "Compliance completeness check"
+          # Stage 07 (ADR-0014): a matter register entry is never removed,
+          # and a status only moves forward (open -> closed -> disposed) -
+          # a disposed matter's entry is its destruction certificate's record.
+          - script: python scripts/check-matter-register.py
+            displayName: "Matter registers: no entry removed, no status moved backwards"
           - pwsh: |
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir "$(Build.ArtifactStagingDirectory)/compliance-site"
             displayName: "Build the compliance evidence site"
@@ -436,6 +441,10 @@ stages:
                       if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match
                       if ($f -like 'terraform/environments/prod-dr/*')   { $flags.cnc = $true }
                       if ($f -eq 'terraform/environments/prod-secrets.json') { $flags.wus = $true; $flags.cnc = $true }  # R2: both prod vaults
+                      # Stage 07: the matter registers (dev's and prod's roots read
+                      # them - a hold placed or released is a change to one alone),
+                      # the matter documents and their loader (Matter Documents stage).
+                      if ($f -like 'terraform/environments/*-matters.json' -or $f -like 'app/review/data/*' -or $f -eq 'scripts/Sync-MatterDocuments.ps1') { $flags.wus = $true }
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
@@ -1766,6 +1775,58 @@ stages:
                       exit 0
                     displayName: "Copy state to the other two regions"
                     condition: succeededOrFailed()
+
+    # -------------------------------------------------------------------
+    # Matter Documents (dev): every live matter's synthetic documents
+    # into its container (documents/, never overwriting), each legal hold
+    # proven by an overwrite Azure must refuse, and every hold checked
+    # against the register. Runs whenever this chain's plan ran on a
+    # deploy - also when the apply had nothing to change, so a new
+    # document is loaded without any Terraform change. As the pipeline
+    # identity (role-iaclab-matter-loader: read and create only), so on a
+    # pool only: the owner's PC holds no matter data access.
+    # -------------------------------------------------------------------
+    - stage: MatterDocumentsDev
+      displayName: "Matter Documents (dev): load, and prove the legal holds"
+      dependsOn:
+        - PlanDev
+        - ApplyDev
+      condition: and(not(canceled()), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanDev.result, 'Succeeded'), in(dependencies.ApplyDev.result, 'Succeeded', 'Skipped'))
+      pool:
+        ${{ if parameters.runOnPc }}:
+          name: "local-pc"
+        ${{ else }}:
+          name: "mdp-iaclab-cicd-wus"
+      jobs:
+        - job: Load
+          steps:
+            - checkout: self
+              fetchDepth: 1
+            - bash: bash scripts/toolchain/install-toolchain.sh
+              displayName: "Install the pinned toolchain (pools only)"
+              condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+            - bash: |
+                set -euo pipefail
+                az login --identity --client-id "$PIPELINE_CLIENT_ID" --output none
+                az account set --subscription "00000000-0000-0000-0000-000000000000"
+                tenant=$(az account show --query tenantId --output tsv)
+                # Terraform (providers and state backend) signs in as the same
+                # managed identity; these become environment variables of the
+                # job's later steps.
+                echo "##vso[task.setvariable variable=ARM_USE_MSI]true"
+                echo "##vso[task.setvariable variable=ARM_CLIENT_ID]$PIPELINE_CLIENT_ID"
+                echo "##vso[task.setvariable variable=ARM_SUBSCRIPTION_ID]00000000-0000-0000-0000-000000000000"
+                echo "##vso[task.setvariable variable=ARM_TENANT_ID]$tenant"
+                echo "Signed in as the pipeline identity, client ID $PIPELINE_CLIENT_ID."
+              displayName: "Sign in as the pipeline identity (pools only)"
+              condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+              env:
+                PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000008
+            - pwsh: |
+                & "$(System.DefaultWorkingDirectory)/scripts/Sync-MatterDocuments.ps1" -Environment dev -Mode Load
+                exit $LASTEXITCODE
+              displayName: "Load the matter documents; Azure must refuse an overwrite under each hold"
+              condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 
     - stage: PlanTest
       displayName: "Plan Test (dry run)"
@@ -3813,3 +3874,50 @@ stages:
               }
               Write-Host "Every state replica matches its home."
             displayName: "Do the state replicas match their home?"
+
+      # Legal holds (stage 07, ADR-0014): every live matter's container
+      # must carry exactly the hold its register says - placed with the
+      # register's tag, or none. Terraform's plan can't see this: a hold is
+      # an action, not a resource it reads back. Read-only (Azure Resource
+      # Manager). The matter accounts are in West US: skipped with a
+      # warning while regions-down.txt declares it down.
+      - job: Holds
+        displayName: "Legal holds match the register"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - bash: bash scripts/toolchain/install-toolchain.sh
+            displayName: "Install the pinned toolchain (pools only)"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+          - bash: |
+              set -euo pipefail
+              az login --identity --client-id "$PIPELINE_CLIENT_ID" --output none
+              az account set --subscription "00000000-0000-0000-0000-000000000000"
+              tenant=$(az account show --query tenantId --output tsv)
+              # Terraform (providers and state backend) signs in as the same
+              # managed identity; these become environment variables of the
+              # job's later steps.
+              echo "##vso[task.setvariable variable=ARM_USE_MSI]true"
+              echo "##vso[task.setvariable variable=ARM_CLIENT_ID]$PIPELINE_CLIENT_ID"
+              echo "##vso[task.setvariable variable=ARM_SUBSCRIPTION_ID]00000000-0000-0000-0000-000000000000"
+              echo "##vso[task.setvariable variable=ARM_TENANT_ID]$tenant"
+              echo "Signed in as the pipeline identity, client ID $PIPELINE_CLIENT_ID."
+            displayName: "Sign in as the pipeline identity (pools only)"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+            env:
+              ${{ if parameters.drOnly }}:
+                PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000007
+              ${{ else }}:
+                PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000008
+          - pwsh: |
+              $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              if ('wus' -in $down) { Write-Host "##vso[task.logissue type=warning]Legal holds not checked: West US is declared down."; exit 0 }
+              $failed = $false
+              foreach ($e in @('dev', 'prod')) {
+                  if (-not (Test-Path "terraform/environments/$e-matters.json")) { Write-Host "$e has no matter register yet."; continue }
+                  & "$(System.DefaultWorkingDirectory)/scripts/Sync-MatterDocuments.ps1" -Environment $e -Mode CheckHolds
+                  if ($LASTEXITCODE) { $failed = $true }
+              }
+              if ($failed) { Write-Host "##vso[task.logissue type=error]A legal hold differs from its register: a hold is placed or released only by PR (SOD-07) - see terraform/modules/matter-storage/README.md (Legal holds)."; exit 1 }
+            displayName: "Do the legal holds match the register?"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

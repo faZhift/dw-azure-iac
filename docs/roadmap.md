@@ -371,7 +371,10 @@ stage 07 gives prod something that serves requests.
 > matter under legal hold (`terraform/modules/matter-storage`, #150) ✅ ·
 > the pipeline's document-loading role `role-iaclab-matter-loader` (read
 > and create only, `matter-*` containers and `documents/` only; tier 0,
-> this change)
+> #151) ✅ · 07-6a the Matter Documents stage: the canary's documents
+> loaded, Azure refusing an overwrite under its hold on every deploy, the
+> nightly "Legal holds match the register" job, the register guard, and
+> a register-only change running the West US chain (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

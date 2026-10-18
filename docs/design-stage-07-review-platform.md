@@ -259,7 +259,8 @@ next to the documents themselves.
 Terraform makes one container per matter, `matter-<matter id>`
 (`matter-dw-2026-0001`), and gives the app the list. The pipeline loads the
 synthetic documents generated for each matter into `documents/`
-(only files that aren't there yet: never overwriting).
+(only files that aren't there yet: never overwriting) - the Matter
+Documents stage, `scripts/Sync-MatterDocuments.ps1` (PR 07-6a).
 
 ### 6.2 Legal hold
 
@@ -272,7 +273,10 @@ synthetic documents generated for each matter into `documents/`
   client's written instruction approved by general counsel (SOD-07). The
   instruction is cited in the register and in the PR.
 - The nightly drift run compares each container's actual hold with the
-  register: a hold missing in Azure fails the run.
+  register: a hold missing in Azure, or one the register doesn't have,
+  fails the run (*"Legal holds match the register"*, PR 07-6a; tags
+  compared without regard to case - Azure stores them in lower case).
+  Every deploy also proves each hold: an overwrite Azure must refuse.
 
 ### 6.3 Closing a matter
 
@@ -525,7 +529,9 @@ production and prod-dr also to the region's write-once archive.
 | 07-4 | Tier 0, regional roots `shared/cicd-wus` / `-cnc`: the four user-assigned identities with their locks | Identities (owner's PC) |
 | 07-4b | Tier 0, `shared/identity`: the key roles of section 7.1 (pipeline Crypto Officer, matter identities' Crypto Service Encryption User, the owner's eligible Crypto Officer); the pipeline's Managed Identity Operator on the four identities only, and an access check that it holds it nowhere else (its "and on all four" half follows in the next PR: the checks run before tier 0 applies) | Role assignments (owner's PC) |
 | 07-5 | Dev: `stiaclabmatterdevwus`, `dev-matters.json` with a canary matter - key, scope, container, hold placed | Dev keys and storage |
-| 07-6 | Dev: hold released, canary matter disposed and crypto-shredded (the full path, lock lift and gate included) | Dev storage |
+| 07-6a | Dev: the canary's documents loaded (Matter Documents stage), Azure refusing an overwrite under the hold on every deploy, the nightly "Legal holds match the register" job, the register guard (no entry removed, no status backwards); a register-only change now runs the West US chain. Needs tier 0's `role-iaclab-matter-loader` (PR 151) | Dev storage (data only) |
+| 07-6b | Dev: the canary's hold released (a one-line register change) | Dev storage |
+| 07-6c | Dev: canary matter disposed and crypto-shredded (the full path, lock lift and gate included), the nightly "Closed matters are gone" job | Dev storage |
 | 07-7 | Prod and prod-dr: `stiaclabmatterprodwus`, subnet delegation and endpoint, NSG rules, the SQL private endpoint | Prod network and storage |
 | 07-8 | The app, `modules/web`, test and prod apps, ledger tables, build/deploy/seed/smoke steps, database users | Apps |
 | 07-9 | Prod-dr cold web tier, drill safety; then a drill by PR | DR |
