@@ -378,7 +378,8 @@ stage 07 gives prod something that serves requests.
 > canary's legal hold released by a one-line register change (#153) ✅ ·
 > 07-6c the canary disposed and crypto-shredded: lock lifted behind both
 > manual verifications, container deleted, scope disabled, key deleted,
-> and the nightly "Closed matters are gone" job (this change)
+> and the nightly "Closed matters are gone" job (#154) ✅ · 07-6d the
+> matter account's lock back on (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

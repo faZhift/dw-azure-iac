@@ -177,13 +177,8 @@ module "matter_storage" {
   firewall_default_action = local.firewall_default_action
   firewall_subnet_ids     = local.agent_subnet_ids
   admin_ip_address        = var.admin_ip_address
-
-  # PR 07-6c, the canary's disposition: the account's CanNotDelete lock also
-  # refuses deleting a container, so it is lifted for this apply - which
-  # pauses the dry run and the deploy for the owner's manual verification
-  # (the second approval of a destruction). Back to the default (true) in
-  # the next PR.
-  delete_lock = false
+  # delete_lock: the module's default (true). Lifted (false) only by a
+  # disposition PR - last in PR 07-6c, the canary's - and restored by the next.
 }
 
 module "database" {
