@@ -32,6 +32,14 @@ provider "azurerm" {
     key_vault {
       purge_soft_delete_on_destroy    = true
       recover_soft_deleted_key_vaults = true
+
+      # Matter keys (stage 07): a destroyed key stays soft-deleted - purge
+      # protection forbids an early purge, and the disposition's 90-day
+      # wait is the point (crypto-shredding, STD-CRYPTO section 4). And a
+      # key created with a deleted key's name must fail, never quietly
+      # recover the deleted key: that would un-shred a disposed matter.
+      purge_soft_deleted_keys_on_destroy = false
+      recover_soft_deleted_keys          = false
     }
 
     # Traffic Analytics makes Azure create two resources of its own in
@@ -135,6 +143,31 @@ module "matter_keys" {
   environment                = "dev"
   location                   = local.location
   location_short             = local.location_short
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+
+  firewall_default_action = local.firewall_default_action
+  firewall_subnet_ids     = local.agent_subnet_ids
+  admin_ip_address        = var.admin_ip_address
+}
+
+# Matter storage (stage 07, PR 07-5; ADR-0014): dev's matter account with
+# the canary matter from dev-matters.json - its key, encryption scope,
+# container and legal hold - proving the path before production has any
+# matter. Geo-redundant (GRS): dev never needs a readable secondary.
+module "matter_storage" {
+  source = "../../modules/matter-storage"
+
+  workload_name       = "iaclab"
+  environment         = "dev"
+  location            = local.location
+  location_short      = local.location_short
+  resource_group_name = module.workload.resource_group_name
+  replication_type    = "GRS"
+
+  storage_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-matter-dev-wus" # tier 0 (shared/cicd-wus)
+  key_vault_id        = module.matter_keys.key_vault_id
+  matters             = jsondecode(file("${path.module}/../dev-matters.json")).matters
+
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
 
   firewall_default_action = local.firewall_default_action

@@ -1,0 +1,13 @@
+{
+  "_comment": "Dev's matter register (stage 07, ADR-0014). One entry per matter, never removed: status open -> closed -> disposed (owner, 2026-10-18). A legal hold is placed and released only by PR, on the client's written instruction approved by general counsel (SOD-07); a held matter can't be disposed. Descriptive data (client, case, documents) is in app/review/data/dev/<matter id>/matter.json.",
+  "matters": {
+    "dw-2026-9001": {
+      "status": "open",
+      "legal_hold": {
+        "on": true,
+        "tag": "DW20269001",
+        "instruction": "Dev canary (PR 07-5): proves that Azure enforces a hold placed by PR; released in PR 07-6 before the canary's disposition"
+      }
+    }
+  }
+}

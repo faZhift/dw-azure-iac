@@ -1580,19 +1580,18 @@ def access_checks_stage():
               }}
               if (-not $failed) {{ Write-Host "Effective permissions: no role-granting; identities, pools and Dev Centers excluded." }}
               # 4. Managed Identity Operator (attach an identity): each
-              #    pipeline identity may hold it on the four stage 07
-              #    workload identities and nowhere else - no other identity,
-              #    no wider scope. ($principal, not $pid: PowerShell's $PID
-              #    is read-only.) The "and on all four" half joins in the
-              #    next PR: these checks run before tier 0 applies, so it
-              #    would fail the run that creates the grants.
+              #    pipeline identity holds it on exactly the four stage 07
+              #    workload identities - no other identity, no wider scope,
+              #    none missing (so an empty answer can't pass). ($principal,
+              #    not $pid: PowerShell's $PID is read-only.)
               $allowed = @({attachable})
               foreach ($principal in @({principals})) {{
                   $ra = az rest --method get --url "https://management.azure.com/subscriptions/{SUBSCRIPTION_GUID}/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=principalId eq '$principal'" | ConvertFrom-Json
                   if ($LASTEXITCODE -ne 0) {{ $failed += "could not read the role assignments of $principal"; continue }}
                   $scopes = @($ra.value | Where-Object {{ $_.properties.roleDefinitionId -like '*/{OPERATOR_ROLE}' }} | ForEach-Object {{ $_.properties.scope.ToLower() }})
                   foreach ($s in $scopes) {{ if ($s -notin $allowed) {{ $failed += "$principal may attach identities at $s (allowed: the four stage 07 workload identities only)" }} }}
-                  Write-Host "Managed Identity Operator for ${{principal}}: $($scopes.Count) assignment(s), all on the stage 07 workload identities."
+                  foreach ($s in $allowed) {{ if ($s -notin $scopes) {{ $failed += "$principal lacks Managed Identity Operator on $s (tier 0, shared/identity workload-roles.tf)" }} }}
+                  Write-Host "Managed Identity Operator for ${{principal}}: $($scopes.Count) assignment(s), on exactly the four stage 07 workload identities."
               }}
               if ($failed) {{
                   foreach ($f in $failed) {{ Write-Host "##vso[task.logissue type=error]$f" }}

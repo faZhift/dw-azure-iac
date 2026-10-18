@@ -366,7 +366,9 @@ stage 07 gives prod something that serves requests.
 > identities, in tier 0's regional roots (#147) ✅ · 07-4b their key roles
 > and the pipeline's Managed Identity Operator on them alone, with an
 > access check (#148) ✅ · the matter keys' one-year cryptoperiod in
-> STD-CRYPTO, the compliance initiatives' rotation check set to it (this
+> STD-CRYPTO, the compliance initiatives' rotation check set to it (#149)
+> ✅ · 07-5 dev's matter account `stiaclabmatterdevwus` and the canary
+> matter under legal hold (`terraform/modules/matter-storage`, this
 > change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
