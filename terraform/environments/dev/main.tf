@@ -165,8 +165,12 @@ module "matter_storage" {
   replication_type    = "GRS"
 
   storage_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-matter-dev-wus" # tier 0 (shared/cicd-wus)
-  key_vault_id        = module.matter_keys.key_vault_id
-  matters             = jsondecode(file("${path.module}/../dev-matters.json")).matters
+  # A string, not module.matter_keys.key_vault_id: Checkov can't evaluate a
+  # module-output reference, and then resolves none of this call's inputs -
+  # it flagged the account's Deny firewall as unset (CKV_AZURE_35, dry run
+  # #20261018.6). The vault exists since PR 07-3, so no ordering is lost.
+  key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-keys-dev-wus/providers/Microsoft.KeyVault/vaults/kv-iaclab-keys-dev-wus"
+  matters      = jsondecode(file("${path.module}/../dev-matters.json")).matters
 
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
 
