@@ -25,7 +25,35 @@ One environment's **matter account** for the review platform (stage 07,
   destruction certificate, and loses its container, scope and key.
 - **A held matter can't be disposed** (a validation fails the plan): the
   hold is released by its own PR first (SOD-07), never as a side effect.
-- A hold's tag is the matter ID without hyphens, in capitals.
+- A hold's tag is the matter ID without hyphens, in capitals. Azure
+  stores it in lower case (`dw20269001`), so checks compare without
+  regard to case.
+- **Checked on every PR and deploy** (`scripts/check-matter-register.py`,
+  in Validate's compliance job): no entry removed, no status moved
+  backwards. A change to a register alone runs the West US chain (Detect
+  Changes), so placing or releasing a hold is a one-file PR.
+
+## Documents and the proof of each hold
+
+The **Matter Documents** stage (after the environment's apply, deploys
+only, `scripts/Sync-MatterDocuments.ps1`) runs as the pipeline identity,
+whose role `role-iaclab-matter-loader` (tier 0) can read and create blobs
+in `matter-*` containers under `documents/` - no delete, no move:
+
+1. **Loads** each live matter's documents
+   (`app/review/data/dev/<id>/documents` for dev's canary,
+   `app/review/data/matters/<id>/documents` for prod) into
+   `documents/<file>` - only files not there yet, each upload checked by
+   its MD5 hash. A file already there with other content fails the
+   stage: documents are never overwritten.
+2. **Proves each hold**: overwrites one held document with its own bytes.
+   Azure must refuse it (`BlobImmutableDueToLegalHold`); if it is
+   accepted, the hold isn't enforced and the stage fails (nothing
+   changed: the bytes were the same).
+3. **Checks every hold against the register** - the same check the
+   nightly drift run makes (*"Legal holds match the register"*): on, with
+   the register's tag, or off. Terraform can't see a hold removed outside
+   a PR: `azapi_resource_action` is an action, never read back.
 
 ## Cryptoperiod (STD-CRYPTO section 4)
 

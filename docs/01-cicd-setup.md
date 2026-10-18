@@ -683,6 +683,12 @@ standard time) the pipeline runs on its own schedule (`schedules:` in
   drifted root's Plan stage, the step *"Drift: what differs from the
   code?"* names the resources: `Changed outside Terraform: <address>` and
   `Plan would <action>: <address>`.
+- **Two checks Terraform's plans can't make**, as jobs of the same stage:
+  *"State replicas match their home"* (every state file's two copies have
+  its hash, ADR-0013) and *"Legal holds match the register"* (stage 07:
+  every live matter's container carries exactly the hold its
+  `<env>-matters.json` says - a hold is an action, which no plan reads
+  back; `scripts/Sync-MatterDocuments.ps1 -Mode CheckHolds`).
 - **This PC is the agent.** If it's off at 07:00 UTC, the run waits in the
   queue and starts when the agent is back.
 

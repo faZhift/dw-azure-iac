@@ -1061,6 +1061,11 @@ val += r'''
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-Compliance.ps1"
               exit $LASTEXITCODE
             displayName: "Compliance completeness check"
+          # Stage 07 (ADR-0014): a matter register entry is never removed,
+          # and a status only moves forward (open -> closed -> disposed) -
+          # a disposed matter's entry is its destruction certificate's record.
+          - script: python scripts/check-matter-register.py
+            displayName: "Matter registers: no entry removed, no status moved backwards"
           - pwsh: |
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir "$(Build.ArtifactStagingDirectory)/compliance-site"
             displayName: "Build the compliance evidence site"
@@ -1126,6 +1131,10 @@ DETECT = r'''
                       if ($f -like 'terraform/environments/prod/*')      { $flags.wus = $true }  # not prod-dr/: no slash match
                       if ($f -like 'terraform/environments/prod-dr/*')   { $flags.cnc = $true }
                       if ($f -eq 'terraform/environments/prod-secrets.json') { $flags.wus = $true; $flags.cnc = $true }  # R2: both prod vaults
+                      # Stage 07: the matter registers (dev's and prod's roots read
+                      # them - a hold placed or released is a change to one alone),
+                      # the matter documents and their loader (Matter Documents stage).
+                      if ($f -like 'terraform/environments/*-matters.json' -or $f -like 'app/review/data/*' -or $f -eq 'scripts/Sync-MatterDocuments.ps1') { $flags.wus = $true }
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
@@ -1309,6 +1318,45 @@ out += plan_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfs
 out += '\n' + apply_stage('SharedWus', 'Shared West US', 'sharedWusDir', 'shared-wus.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', env=SHARED_REGION_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + plan_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', ['PlanSharedWus', 'ApplySharedWus'], first('wus', 'SharedWus'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Dev', 'Dev', 'devDir', 'dev.tfstate', 'dev', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+
+
+def matter_documents_stage(sid, env, ind):
+    """Stage 07 (ADR-0014): after the environment's apply - or its plan
+    finding nothing to apply - load the matter documents and prove the
+    legal holds (scripts/Sync-MatterDocuments.ps1). Deploys only. Nothing
+    waits for it: test and prod don't depend on dev's documents."""
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Matter Documents ({env}): every live matter's synthetic documents
+{ind}# into its container (documents/, never overwriting), each legal hold
+{ind}# proven by an overwrite Azure must refuse, and every hold checked
+{ind}# against the register. Runs whenever this chain's plan ran on a
+{ind}# deploy - also when the apply had nothing to change, so a new
+{ind}# document is loaded without any Terraform change. As the pipeline
+{ind}# identity (role-iaclab-matter-loader: read and create only), so on a
+{ind}# pool only: the owner's PC holds no matter data access.
+{ind}# -------------------------------------------------------------------
+{ind}- stage: MatterDocuments{sid}
+{ind}  displayName: "Matter Documents ({env}): load, and prove the legal holds"
+{ind}  dependsOn:
+{ind}    - Plan{sid}
+{ind}    - Apply{sid}
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq(dependencies.Plan{sid}.result, 'Succeeded'), in(dependencies.Apply{sid}.result, 'Succeeded', 'Skipped'))
+{pool_block(ind + '  ', 'wus')}
+{ind}  jobs:
+{ind}    - job: Load
+{ind}      steps:
+{ind}        - checkout: self
+{ind}          fetchDepth: 1
+{agent_setup(ind + '        ', 'wus')}{ind}        - pwsh: |
+{ind}            & "$(System.DefaultWorkingDirectory)/scripts/Sync-MatterDocuments.ps1" -Environment {env} -Mode Load
+{ind}            exit $LASTEXITCODE
+{ind}          displayName: "Load the matter documents; Azure must refuse an overwrite under each hold"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+'''
+
+
+out += matter_documents_stage('Dev', 'dev', ind).rstrip(chr(10)) + chr(10)
 out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
@@ -1797,6 +1845,30 @@ out += """
               }
               Write-Host "Every state replica matches its home."
             displayName: "Do the state replicas match their home?"
+
+      # Legal holds (stage 07, ADR-0014): every live matter's container
+      # must carry exactly the hold its register says - placed with the
+      # register's tag, or none. Terraform's plan can't see this: a hold is
+      # an action, not a resource it reads back. Read-only (Azure Resource
+      # Manager). The matter accounts are in West US: skipped with a
+      # warning while regions-down.txt declares it down.
+      - job: Holds
+        displayName: "Legal holds match the register"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+""" + agent_setup('          ', 'any') + """          - pwsh: |
+              $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              if ('wus' -in $down) { Write-Host "##vso[task.logissue type=warning]Legal holds not checked: West US is declared down."; exit 0 }
+              $failed = $false
+              foreach ($e in @('dev', 'prod')) {
+                  if (-not (Test-Path "terraform/environments/$e-matters.json")) { Write-Host "$e has no matter register yet."; continue }
+                  & "$(System.DefaultWorkingDirectory)/scripts/Sync-MatterDocuments.ps1" -Environment $e -Mode CheckHolds
+                  if ($LASTEXITCODE) { $failed = $true }
+              }
+              if ($failed) { Write-Host "##vso[task.logissue type=error]A legal hold differs from its register: a hold is placed or released only by PR (SOD-07) - see terraform/modules/matter-storage/README.md (Legal holds)."; exit 1 }
+            displayName: "Do the legal holds match the register?"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 """
 
 
