@@ -531,7 +531,8 @@ production and prod-dr also to the region's write-once archive.
 | 07-5 | Dev: `stiaclabmatterdevwus`, `dev-matters.json` with a canary matter - key, scope, container, hold placed | Dev keys and storage |
 | 07-6a | Dev: the canary's documents loaded (Matter Documents stage), Azure refusing an overwrite under the hold on every deploy, the nightly "Legal holds match the register" job, the register guard (no entry removed, no status backwards); a register-only change now runs the West US chain. Needs tier 0's `role-iaclab-matter-loader` (PR 151) | Dev storage (data only) |
 | 07-6b | Dev: the canary's hold released (a one-line register change) | Dev storage |
-| 07-6c | Dev: canary matter disposed and crypto-shredded (the full path, lock lift and gate included), the nightly "Closed matters are gone" job | Dev storage |
+| 07-6c | Dev: canary matter disposed and crypto-shredded (the full path, lock lift and both manual verifications included), the nightly "Closed matters are gone" job; VerifyLockRemoval also recognises a matter account's `delete_lock` | Dev storage |
+| 07-6d | Dev: the matter account's lock back on | Dev storage |
 | 07-7 | Prod and prod-dr: `stiaclabmatterprodwus`, subnet delegation and endpoint, NSG rules, the SQL private endpoint | Prod network and storage |
 | 07-8 | The app, `modules/web`, test and prod apps, ledger tables, build/deploy/seed/smoke steps, database users | Apps |
 | 07-9 | Prod-dr cold web tier, drill safety; then a drill by PR | DR |

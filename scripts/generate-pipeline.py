@@ -1211,8 +1211,10 @@ DETECT = r'''
                   foreach ($line in $diff) {
                       # Assignments only (the line starts with the switch), so
                       # comments and notes that mention it don't count.
-                      if (($line -match '^-\s*storage_delete_locks?\s*=' -and $line -notmatch '=\s*false\b') -or
-                          ($line -match '^\+\s*storage_delete_locks?\s*=\s*false\b') -or
+                      # storage_delete_lock(s): the environment and state switches;
+                      # delete_lock: the matter accounts' (a stage 07 disposition).
+                      if (($line -match '^-\s*(storage_)?delete_locks?\s*=' -and $line -notmatch '=\s*false\b') -or
+                          ($line -match '^\+\s*(storage_)?delete_locks?\s*=\s*false\b') -or
                           ($line -match '^-\s*resource\s+"azurerm_management_lock"')) {
                           $flags.lockremoval = $true
                           Write-Host "removes a lock: $line"
@@ -1250,7 +1252,7 @@ DETECT = r'''
             timeoutInMinutes: 4320
             inputs:
               notifyUsers: \'''' + NOTIFY + '''\'
-              instructions: "This pull request removes a resource lock (lock-iaclab-cannotdelete): a lock switch (storage_delete_locks) is turned off, or lock code is deleted. The Detect Changes log lists the lines. Resume only if lifting the lock is intended (a replacement, a disaster-recovery step, a teardown) and a later PR will put it back; otherwise Reject."
+              instructions: "This pull request removes a resource lock (lock-iaclab-cannotdelete): a lock switch (storage_delete_locks, or a matter account's delete_lock) is turned off, or lock code is deleted. The Detect Changes log lists the lines. Resume only if lifting the lock is intended (a replacement, a disaster-recovery step, a teardown, a matter's disposition) and a later PR will put it back; otherwise Reject."
               onTimeout: reject
 '''
 
@@ -1868,6 +1870,29 @@ out += """
               }
               if ($failed) { Write-Host "##vso[task.logissue type=error]A legal hold differs from its register: a hold is placed or released only by PR (SOD-07) - see terraform/modules/matter-storage/README.md (Legal holds)."; exit 1 }
             displayName: "Do the legal holds match the register?"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+
+      # Disposed matters (stage 07, design section 6.4): every matter the
+      # register says is disposed is crypto-shredded - container deleted
+      # (soft-deleted for 7 days: a warning until Azure removes it),
+      # encryption scope disabled, key deleted. Read-only. Skipped with a
+      # warning while regions-down.txt declares West US down.
+      - job: Disposed
+        displayName: "Closed matters are gone"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+""" + agent_setup('          ', 'any') + """          - pwsh: |
+              $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              if ('wus' -in $down) { Write-Host "##vso[task.logissue type=warning]Disposed matters not checked: West US is declared down."; exit 0 }
+              $failed = $false
+              foreach ($e in @('dev', 'prod')) {
+                  if (-not (Test-Path "terraform/environments/$e-matters.json")) { Write-Host "$e has no matter register yet."; continue }
+                  & "$(System.DefaultWorkingDirectory)/scripts/Sync-MatterDocuments.ps1" -Environment $e -Mode CheckDisposed
+                  if ($LASTEXITCODE) { $failed = $true }
+              }
+              if ($failed) { Write-Host "##vso[task.logissue type=error]A disposed matter is not fully gone: see terraform/modules/matter-storage/README.md (Disposition)."; exit 1 }
+            displayName: "Are the disposed matters' container, scope and key gone?"
             condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 """
 
