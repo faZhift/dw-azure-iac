@@ -34,6 +34,8 @@ must be able to run any chain during an outage.
 | Storage Blob Data Contributor | The 2 evidence containers, the 4 flow-log accounts; the 2 Network Watcher resource groups (stage 08f) | Exactly the data scopes the owner's account used before (checked 2026-10-09). The agent VNets' flow-log accounts are created in `rg-iaclab-networkwatcher-wus` / `-cnc` after this grant, so it is on the resource group - a role can't be granted on an account that doesn't exist yet |
 | Storage Blob Data Contributor, **with a condition** (stage 08g) | The 3 state resource groups (`rg-iaclab-tfstate`, `-wus`, `-cnc`) | Every blob operation except listing names must be on a path that is **not** tier-0 state (`shared-identity.tfstate*`, `shared-cicd-*`): the pipeline can neither read nor rewrite tier 0's state. Replaced the unconditional assignments on the 9 state containers (stage 08g) |
 | Key Vault Secrets Officer | The 4 Key Vaults | Terraform writes connection strings and prod's Library secrets |
+| Key Vault Crypto Officer (stage 07, `workload-roles.tf`) | The 2 keys resource groups (`rg-iaclab-keys-dev-wus`, `-prod-wus`), each holding only its keys-only vault | Create and rotate the matter keys; delete one only in a disposition PR (purge protection still forbids an early purge) |
+| Managed Identity Operator (stage 07) | The 4 stage 07 workload identities **only** | Attach them to the review apps and the matter accounts (the deployer role excludes attaching any identity). No reach the pipeline lacks today: it is already SQL admin and writes the matter documents. The access checks prove on every run it holds this role nowhere else |
 
 No role-granting right: the conditional Role Based Access Control
 Administrator assignment of stage 08b was removed in stage 08d. Since 08c
@@ -64,6 +66,7 @@ no data access. Their data access is:
 | `role-iaclab-tier0-state` (custom: blob read, write, delete, add), **with a condition** | The 3 state resource groups | **Always on**, but only for tier-0 state paths (`shared-identity.tfstate*`, `shared-cicd-*`), plus listing names. Tier 0 runs as the owner on the PC, so it must never wait for an activation |
 | Storage Blob Data Contributor, **PIM-eligible** | The 11 resource groups holding state, evidence and flow-log storage (2 added in stage 08f: the Network Watcher groups, for the agent VNets' flow logs) | **Just-in-time**: activated in the Azure portal (Privileged Identity Management) for up to 4 hours, with a reason and multi-factor authentication |
 | Key Vault Secrets Officer, **PIM-eligible** | The 4 resource groups holding the Key Vaults | The same |
+| Key Vault Crypto Officer, **PIM-eligible** (stage 07) | The 2 keys resource groups | The same |
 
 Why resource groups, not the storage accounts and vaults: the state,
 evidence and production flow-log accounts carry CanNotDelete locks, and a
@@ -80,6 +83,17 @@ through PIM must expire within 180 days (standing access comes only from
 Terraform role assignments). They replaced the owner's
 standing Storage Blob Data Contributor and Key Vault Secrets Officer
 assignments (adopted from tier 1 in stage 08c, removed in 08g PR C).
+
+## The stage 07 workload identities (PR 07-4b)
+
+Created by `shared/cicd-wus` and `shared/cicd-cnc` (tier 0, PR 07-4) and
+referred to here by object ID string, so this root still reads no region.
+
+| Identity | Role | Scope |
+|---|---|---|
+| `id-iaclab-matter-dev-wus` | Key Vault Crypto Service Encryption User (read, wrap, unwrap) | `rg-iaclab-keys-dev-wus` |
+| `id-iaclab-matter-prod-wus` | Key Vault Crypto Service Encryption User | `rg-iaclab-keys-prod-wus` |
+| `id-iaclab-review-prod-wus`, `id-iaclab-review-prod-cnc` | None yet: their storage and database access come with the matter accounts and the app | - |
 
 ## The Managed DevOps Pools service (stage 08f)
 

@@ -514,7 +514,7 @@ production and prod-dr also to the region's write-once archive.
 | 07-2 | Tier 0: Node.js in the toolchain, agent image 1.0.2; `Microsoft.Web` endpoint on the agent subnets | Image, subnets (owner's PC) |
 | 07-3 | Both keys vaults and their resource groups (`terraform/modules/matter-keys`), with their locks | Vaults |
 | 07-4 | Tier 0, regional roots `shared/cicd-wus` / `-cnc`: the four user-assigned identities with their locks | Identities (owner's PC) |
-| 07-4b | Tier 0, `shared/identity`: the key roles of section 7.1 (pipeline Crypto Officer, matter identities' Crypto Service Encryption User, the owner's eligible Crypto Officer); the pipeline's Managed Identity Operator on the four identities only, and an access check proving it | Role assignments (owner's PC) |
+| 07-4b | Tier 0, `shared/identity`: the key roles of section 7.1 (pipeline Crypto Officer, matter identities' Crypto Service Encryption User, the owner's eligible Crypto Officer); the pipeline's Managed Identity Operator on the four identities only, and an access check that it holds it nowhere else (its "and on all four" half follows in the next PR: the checks run before tier 0 applies) | Role assignments (owner's PC) |
 | 07-5 | Dev: `stiaclabmatterdevwus`, `dev-matters.json` with a canary matter - key, scope, container, hold placed | Dev keys and storage |
 | 07-6 | Dev: hold released, canary matter disposed and crypto-shredded (the full path, lock lift and gate included) | Dev storage |
 | 07-7 | Prod and prod-dr: `stiaclabmatterprodwus`, subnet delegation and endpoint, NSG rules, the SQL private endpoint | Prod network and storage |

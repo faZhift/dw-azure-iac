@@ -1509,18 +1509,32 @@ DEPLOYER_EXCLUSIONS = [
     'Microsoft.DevOpsInfrastructure/*/write', 'Microsoft.DevOpsInfrastructure/*/delete', 'Microsoft.DevOpsInfrastructure/*/action',
     'Microsoft.DevCenter/*/write', 'Microsoft.DevCenter/*/delete', 'Microsoft.DevCenter/*/action',
 ]
+# Stage 07 (PR 07-4b): the only identities the pipeline may attach - Managed
+# Identity Operator on each of these, nowhere else (terraform/shared/identity,
+# workload-roles.tf). Object IDs of the pipeline identities, and the role's ID.
+PIPELINE_PRINCIPALS = {'wus': '00000000-0000-0000-0000-000000000001', 'cnc': '00000000-0000-0000-0000-000000000003'}
+OPERATOR_ROLE = 'f1a07417-d97a-45cb-824c-7a7467783830'  # Managed Identity Operator
+ATTACHABLE_IDENTITIES = [
+    f'/subscriptions/{SUBSCRIPTION_GUID}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-review-prod-wus',
+    f'/subscriptions/{SUBSCRIPTION_GUID}/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-review-prod-cnc',
+    f'/subscriptions/{SUBSCRIPTION_GUID}/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-matter-dev-wus',
+    f'/subscriptions/{SUBSCRIPTION_GUID}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-matter-prod-wus',
+]
 
 
 def access_checks_stage():
     tier0 = ', '.join(f"@('{a}', '{c}', '{k}')" for a in STATE_ACCOUNTS for c, k in TIER0_STATE)
     excl = ', '.join(f"'{x}'" for x in DEPLOYER_EXCLUSIONS)
+    principals = ', '.join(f"'{x}'" for x in PIPELINE_PRINCIPALS.values())
+    attachable = ', '.join(f"'{x.lower()}'" for x in ATTACHABLE_IDENTITIES)
     a, c, k = TIER1_PROBE
     return f"""
   # ---------------------------------------------------------------------
   # Access checks: the pipeline identity proves its own limits (separation
   # of duties, NIST 800-53 AC-5 / AC-6). Fails the run if it can read a
-  # tier-0 state file, holds a role-granting permission, or lacks the
-  # deployer role's exclusions. Every run, in parallel with the plans.
+  # tier-0 state file, holds a role-granting permission, lacks the
+  # deployer role's exclusions, or may attach any identity but the four
+  # stage 07 workload identities. Every run, in parallel with the plans.
   # ---------------------------------------------------------------------
   - stage: AccessChecks
     displayName: "Access checks (the pipeline identity's own limits)"
@@ -1565,6 +1579,21 @@ def access_checks_stage():
                   }}
               }}
               if (-not $failed) {{ Write-Host "Effective permissions: no role-granting; identities, pools and Dev Centers excluded." }}
+              # 4. Managed Identity Operator (attach an identity): each
+              #    pipeline identity may hold it on the four stage 07
+              #    workload identities and nowhere else - no other identity,
+              #    no wider scope. ($principal, not $pid: PowerShell's $PID
+              #    is read-only.) The "and on all four" half joins in the
+              #    next PR: these checks run before tier 0 applies, so it
+              #    would fail the run that creates the grants.
+              $allowed = @({attachable})
+              foreach ($principal in @({principals})) {{
+                  $ra = az rest --method get --url "https://management.azure.com/subscriptions/{SUBSCRIPTION_GUID}/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=principalId eq '$principal'" | ConvertFrom-Json
+                  if ($LASTEXITCODE -ne 0) {{ $failed += "could not read the role assignments of $principal"; continue }}
+                  $scopes = @($ra.value | Where-Object {{ $_.properties.roleDefinitionId -like '*/{OPERATOR_ROLE}' }} | ForEach-Object {{ $_.properties.scope.ToLower() }})
+                  foreach ($s in $scopes) {{ if ($s -notin $allowed) {{ $failed += "$principal may attach identities at $s (allowed: the four stage 07 workload identities only)" }} }}
+                  Write-Host "Managed Identity Operator for ${{principal}}: $($scopes.Count) assignment(s), all on the stage 07 workload identities."
+              }}
               if ($failed) {{
                   foreach ($f in $failed) {{ Write-Host "##vso[task.logissue type=error]$f" }}
                   exit 1

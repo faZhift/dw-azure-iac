@@ -3429,8 +3429,9 @@ stages:
   # ---------------------------------------------------------------------
   # Access checks: the pipeline identity proves its own limits (separation
   # of duties, NIST 800-53 AC-5 / AC-6). Fails the run if it can read a
-  # tier-0 state file, holds a role-granting permission, or lacks the
-  # deployer role's exclusions. Every run, in parallel with the plans.
+  # tier-0 state file, holds a role-granting permission, lacks the
+  # deployer role's exclusions, or may attach any identity but the four
+  # stage 07 workload identities. Every run, in parallel with the plans.
   # ---------------------------------------------------------------------
   - stage: AccessChecks
     displayName: "Access checks (the pipeline identity's own limits)"
@@ -3504,6 +3505,21 @@ stages:
                   }
               }
               if (-not $failed) { Write-Host "Effective permissions: no role-granting; identities, pools and Dev Centers excluded." }
+              # 4. Managed Identity Operator (attach an identity): each
+              #    pipeline identity may hold it on the four stage 07
+              #    workload identities and nowhere else - no other identity,
+              #    no wider scope. ($principal, not $pid: PowerShell's $PID
+              #    is read-only.) The "and on all four" half joins in the
+              #    next PR: these checks run before tier 0 applies, so it
+              #    would fail the run that creates the grants.
+              $allowed = @('/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-prod-wus/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-review-prod-wus', '/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-prod-cnc/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-review-prod-cnc', '/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-dev-wus/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-matter-dev-wus', '/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-prod-wus/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-matter-prod-wus')
+              foreach ($principal in @('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003')) {
+                  $ra = az rest --method get --url "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=principalId eq '$principal'" | ConvertFrom-Json
+                  if ($LASTEXITCODE -ne 0) { $failed += "could not read the role assignments of $principal"; continue }
+                  $scopes = @($ra.value | Where-Object { $_.properties.roleDefinitionId -like '*/f1a07417-d97a-45cb-824c-7a7467783830' } | ForEach-Object { $_.properties.scope.ToLower() })
+                  foreach ($s in $scopes) { if ($s -notin $allowed) { $failed += "$principal may attach identities at $s (allowed: the four stage 07 workload identities only)" } }
+                  Write-Host "Managed Identity Operator for ${principal}: $($scopes.Count) assignment(s), all on the stage 07 workload identities."
+              }
               if ($failed) {
                   foreach ($f in $failed) { Write-Host "##vso[task.logissue type=error]$f" }
                   exit 1
