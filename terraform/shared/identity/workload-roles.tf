@@ -22,8 +22,9 @@
 #   - The owner's Crypto Officer is just-in-time (eligible), with the other
 #     data roles below in main.tf.
 #
-# The storage data roles on the matter accounts follow when those accounts
-# exist (matter storage PRs).
+# The pipeline's document-loading role on the matter accounts is at the end
+# of this file (role-iaclab-matter-loader); the review apps' storage roles
+# follow with the apps.
 # ---------------------------------------------------------------------
 locals {
   workload_identities = {
@@ -80,4 +81,95 @@ resource "azurerm_role_assignment" "pipeline_identity_operator" {
   role_definition_name = "Managed Identity Operator"
   principal_id         = local.pipeline_identities[each.value.identity]
   principal_type       = "ServicePrincipal"
+}
+
+# ---------------------------------------------------------------------
+# The pipeline loads matter documents (owner, 2026-10-18): the synthetic
+# documents in app/review/data/matters/<matter>/documents go into each
+# matter's container, under documents/, only where not there yet (design
+# section 6.1). A custom role - read and create, NO delete and no move,
+# like role-iaclab-state-archive-writer: loading never removes anything,
+# so the pipeline can never delete a client document, held or not.
+# Disposition deletes whole containers through Terraform (control plane,
+# behind the lock lift and the owner's manual verification), not blobs.
+#
+# The condition (Azure attribute-based access control, checked by Azure
+# Storage on every request):
+#   every operation - only in containers named matter-*, so the
+#                     dev/prod flow-log accounts in the same resource
+#                     groups stay out of reach;
+#   every operation but listing names - only under documents/: the
+#                     pipeline can't read or write the app's productions/.
+# An overwrite is a write, so the role can't tell it from a create: the
+# loader never overwrites, and a legal hold makes Azure refuse it anyway.
+#
+# Resource-group scope, as for the state and Key Vault grants: the matter
+# accounts carry CanNotDelete locks, which would refuse removing a role
+# assignment on the account. dev and prod (prod's account follows in PR
+# 07-7 - a role can be granted before the account exists, as for the
+# Network Watcher groups); each group's only other storage account is its
+# flow-log account, which has no matter-* container.
+# ---------------------------------------------------------------------
+locals {
+  matter_resource_groups = {
+    dev  = "${local.subscription_id}/resourceGroups/rg-iaclab-dev-wus"
+    prod = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-wus"
+  }
+
+  matter_loaders = {
+    for pair in setproduct(keys(local.pipeline_identities), keys(local.matter_resource_groups)) :
+    "${pair[0]}-${pair[1]}" => { identity = pair[0], scope = local.matter_resource_groups[pair[1]] }
+  }
+
+  blob_create = [
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+  ]
+
+  only_matter_documents = join("\n", [
+    "(",
+    " (",
+    "  !(ActionMatches{'${local.blob_read}'})",
+    join("\n", [for a in local.blob_create : "  AND !(ActionMatches{'${a}'})"]),
+    " )",
+    " OR",
+    " (",
+    "  @Resource[Microsoft.Storage/storageAccounts/blobServices/containers:name] StringStartsWith 'matter-'",
+    " )",
+    ")",
+    "AND",
+    "(",
+    " (",
+    "  !(ActionMatches{'${local.blob_read}'} AND NOT SubOperationMatches{'Blob.List'})",
+    join("\n", [for a in local.blob_create : "  AND !(ActionMatches{'${a}'})"]),
+    " )",
+    " OR",
+    " (",
+    "  ${local.blob_path} StringStartsWith 'documents/'",
+    " )",
+    ")",
+  ])
+}
+
+resource "azurerm_role_definition" "matter_loader" {
+  name        = "role-iaclab-matter-loader"
+  scope       = local.subscription_id
+  description = "Read and create blobs - no delete, no move. Assigned to the pipeline identities on the matter accounts' resource groups with a condition: matter-* containers only, documents/ only. Managed in terraform/shared/identity (tier 0)."
+
+  permissions {
+    data_actions = concat([local.blob_read], local.blob_create)
+  }
+
+  assignable_scopes = [local.subscription_id]
+}
+
+resource "azurerm_role_assignment" "pipeline_matter_loader" {
+  for_each = local.matter_loaders
+
+  scope              = each.value.scope
+  role_definition_id = azurerm_role_definition.matter_loader.role_definition_resource_id
+  principal_id       = local.pipeline_identities[each.value.identity]
+  principal_type     = "ServicePrincipal"
+  condition_version  = "2.0"
+  condition          = local.only_matter_documents
 }
