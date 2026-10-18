@@ -363,7 +363,9 @@ stage 07 gives prod something that serves requests.
 > provably synthetic (`app/review/data/`, #145) · 07-3 the keys-only
 > vaults `kv-iaclab-keys-dev-wus` and `kv-iaclab-keys-prod-wus`
 > (`terraform/modules/matter-keys`, #146) ✅ · 07-4 the four workload
-> identities, in tier 0's regional roots (this change); 07-4b their roles
+> identities, in tier 0's regional roots (#147) ✅ · 07-4b their key roles
+> and the pipeline's Managed Identity Operator on them alone, with an
+> access check (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

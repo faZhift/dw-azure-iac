@@ -408,7 +408,9 @@ for the PC.
 pipeline identity tests its own limits - it must be *refused* every copy
 of tier 0's state, must be able to read a tier-1 state file (so the test
 isn't vacuous), and Azure's own list of its effective permissions must
-show no role-granting and the deployer role's exclusions. A failure fails
+show no role-granting and the deployer role's exclusions; and (stage 07)
+it may attach no identity but the four stage 07 workload identities
+(Managed Identity Operator nowhere else). A failure fails
 the run; the passing runs are the audit evidence that separation of
 duties holds day to day, not just on the day it was built.
 

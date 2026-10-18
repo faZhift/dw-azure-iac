@@ -425,6 +425,7 @@ locals {
   role_ids = {
     blob  = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/ba92f5b4-2d11-453d-a403-e96b0029c9fe" # Storage Blob Data Contributor
     vault = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/b86a8fe4-44ce-4948-aee5-eccb2c155cd7" # Key Vault Secrets Officer
+    keys  = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/14b46e9e-c2b7-41b4-b07b-48a6ebf60603" # Key Vault Crypto Officer
   }
 
   # Every resource group holding state, evidence, flow-log storage or a
@@ -440,6 +441,8 @@ locals {
   owner_eligible = merge(
     { for rg in local.blob_resource_groups : "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob } },
     { for rg in local.vault_resource_groups : "vault-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.vault } },
+    # The keys-only vaults (stage 07, workload-roles.tf): matter keys, just in time.
+    { for env, rg in local.keys_resource_groups : "keys-${env}" => { scope = rg, role = local.role_ids.keys } },
   )
 }
 
