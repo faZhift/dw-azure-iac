@@ -54,6 +54,35 @@ in `matter-*` containers under `documents/` - no delete, no move:
    nightly drift run makes (*"Legal holds match the register"*): on, with
    the register's tag, or off. Terraform can't see a hold removed outside
    a PR: `azapi_resource_action` is an action, never read back.
+4. **Checks every disposed matter is gone** (below).
+
+## Disposition
+
+A disposition PR (design section 6.4; dev's canary in PR 07-6c):
+
+1. sets the matter's `status` to `disposed` - its hold must already be
+   released, by its own PR (a validation refuses a held disposal);
+2. sets the calling root's `delete_lock = false`: the account's
+   CanNotDelete lock also refuses deleting a container, so it is lifted
+   for that apply. **Both the dry run (VerifyLockRemoval) and the deploy
+   (VerifyLockDeletion) pause for the owner's manual verification** - the
+   second approval of a destruction. The next PR puts the lock back.
+
+Terraform then destroys, in dependency order: the lock, the container
+(soft-deleted, restorable for 7 days), the encryption scope - which
+Azure can't delete, so the provider **disables** it: nothing encrypted
+under it can be read or written again - and the matter's key (soft-
+deleted; Azure purges it after 90 days, never earlier: purge protection).
+With the scope disabled and the key deleted the matter is
+**crypto-shredded**: no copy of its documents - soft-deleted, replicated
+to the secondary region, or anywhere else - can be decrypted.
+
+The Matter Documents stage after the apply, and the nightly drift run's
+*"Closed matters are gone"* job, check it (`-Mode CheckDisposed`): the
+container gone (a soft-deleted one is a warning until Azure removes it),
+the scope `Disabled`, the key deleted (only Key Vault's own `KeyNotFound`
+answer counts - a refusal fails the check). The matter's database rows
+follow with the app (PR 07-8).
 
 ## Cryptoperiod (STD-CRYPTO section 4)
 

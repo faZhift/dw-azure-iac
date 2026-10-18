@@ -688,7 +688,9 @@ standard time) the pipeline runs on its own schedule (`schedules:` in
   its hash, ADR-0013) and *"Legal holds match the register"* (stage 07:
   every live matter's container carries exactly the hold its
   `<env>-matters.json` says - a hold is an action, which no plan reads
-  back; `scripts/Sync-MatterDocuments.ps1 -Mode CheckHolds`).
+  back; `scripts/Sync-MatterDocuments.ps1 -Mode CheckHolds`), and
+  *"Closed matters are gone"* (every disposed matter's container deleted,
+  encryption scope disabled and key deleted; `-Mode CheckDisposed`).
 - **This PC is the agent.** If it's off at 07:00 UTC, the run waits in the
   queue and starts when the agent is back.
 
