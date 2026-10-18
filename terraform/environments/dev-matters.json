@@ -4,9 +4,9 @@
     "dw-2026-9001": {
       "status": "open",
       "legal_hold": {
-        "on": true,
+        "on": false,
         "tag": "DW20269001",
-        "instruction": "Dev canary (PR 07-5): proves that Azure enforces a hold placed by PR; released in PR 07-6 before the canary's disposition"
+        "instruction": "Dev canary: placed in PR 07-5 to prove Azure enforces a hold placed by PR (proven on every deploy from PR 07-6a); released in PR 07-6b so the canary can be disposed in PR 07-6c. Synthetic matter - there is no client and no general counsel approval; the PR stands in for that step of SOD-07"
       }
     }
   }
