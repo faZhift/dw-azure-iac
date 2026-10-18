@@ -221,6 +221,24 @@ locals {
     "hipaa-hitrust" = {
       "metricsEnabled-7f89b1eb-583c-429a-8828-af049802c1d9" = { value = false }
     }
+
+    # "Keys should have a rotation policy ensuring that their rotation is
+    # scheduled within the specified number of days after creation"
+    # (d8cf8476): these four initiatives default to 30 days. Our
+    # cryptoperiod (STD-CRYPTO, owner's decision 2026-10-18) is ONE YEAR
+    # for the matter keys - key-wrapping keys, within NIST SP 800-57 Part 1's
+    # "up to 2 years" - with automatic rotation; PCI DSS 3.6.1.4 asks for a
+    # defined cryptoperiod, not 30 days. As for HITRUST's metrics above,
+    # the parameter makes the check measure our standard instead of an
+    # exemption hiding it. CIS also has the parameter but not the policy.
+    "iso27002-2022"   = local.key_rotation_parameter
+    "iso27017-2015"   = local.key_rotation_parameter
+    "nist-800-171-r3" = local.key_rotation_parameter
+    "pci-dss-4-0-1"   = local.key_rotation_parameter
+  }
+
+  key_rotation_parameter = {
+    "maximumDaysToRotate-d8cf8476-a2ec-4916-896e-992351803c44" = { value = 365 }
   }
 }
 

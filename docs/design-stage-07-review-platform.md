@@ -333,7 +333,8 @@ lock back on.
 | Piece | Setting |
 |---|---|
 | Vault | `kv-iaclab-keys-<env>-wus` in its own resource group `rg-iaclab-keys-<env>-wus` (dev, prod). Holds keys only, never secrets. RBAC, firewall Deny (agent subnets, the owner's address, trusted Azure services - Azure Storage reaches it as one), **purge protection on and 90-day retention from creation** |
-| Key per matter | `key-matter-<matter id>`: RSA 3072 (decision D10), wrap and unwrap only, **rotated automatically every year**, expiring after two; the scope follows the newest version |
+| Key per matter | `key-matter-<matter id>`: RSA 3072 (decision D10), wrap and unwrap only, **rotated automatically every year** (cryptoperiod in STD-CRYPTO; the compliance initiatives' rotation check set to 365 days, 2026-10-18), expiring after two; the scope follows the newest version |
+| Account key | `key-matter-account`: the same settings. Azure requires customer-managed keys at account level before any scope can use one; it protects only what is outside the matter scopes |
 | Encryption scope per matter | `matter<matter id without hyphens>` (`matterdw20260001`), the key above, **infrastructure encryption required** (a second, platform-key layer underneath); the container's default scope, with no per-file override |
 | Account | `infrastructure_encryption_enabled`; its own user-assigned identity `id-iaclab-matter-<env>-wus`, the one Azure Storage uses to reach the keys |
 | Roles (tier 0) | Pipeline identities: Key Vault Crypto Officer on the keys resource groups (create, rotate, delete keys - by PR only). Each matter account's identity: Key Vault Crypto Service Encryption User on its resource group. The owner: Crypto Officer **eligible** through PIM, like the other data roles (SOD-02) |
@@ -437,6 +438,7 @@ New:
 | Matter accounts' identities (user-assigned) | `id-iaclab-matter-dev-wus`, `id-iaclab-matter-prod-wus` |
 | Key vaults (keys only) and their resource groups | `kv-iaclab-keys-dev-wus` in `rg-iaclab-keys-dev-wus`; `kv-iaclab-keys-prod-wus` in `rg-iaclab-keys-prod-wus` |
 | Key and encryption scope per matter | `key-matter-dw-2026-0001`; `matterdw20260001` |
+| The matter account's own key (found 2026-10-18: Azure requires account-level customer-managed keys before a scope can use one), in each environment's keys vault | `key-matter-account` |
 | Matter containers; hold tag | `matter-<matter id>`, matter IDs `dw-<year>-<4 digits>`; tag = the ID without hyphens (`DW20260001`) |
 | Matter registers | `terraform/environments/prod-matters.json`, `dev-matters.json` |
 | App source | `app/review/` |
@@ -500,10 +502,11 @@ production and prod-dr also to the region's write-once archive.
 | Run rate today (without object replication) | about $18 |
 | Production B1 plan | $13.14 |
 | SQL private endpoint and DNS zone (D3) | about $7.80 |
-| Matter storage (dev, prod; RA-GRS), logs | about $1 |
+| Matter storage (prod read-access geo-redundant, dev geo-redundant), logs | about $1 |
+| **Encryption scopes** (found 2026-10-18): $1.95 a month each on read-access geo-redundant storage, $1.30 on geo-redundant, at least 30 days each; disabling a scope at disposition stops it | about $11.70 (6 prod matters) + $1.30 (dev canary) |
 | Keys vaults and matter keys (software-protected, D10): operations at $0.03 per 10,000, $1 per automatic rotation (once a year per key) | under $0.50 |
 | Test F1 | $0 |
-| **Steady state** | **about $40** |
+| **Steady state** | **about $53** |
 | A DR drill | the B1 plan prorated by the hour: cents |
 
 ## 16. Pull request sequence
