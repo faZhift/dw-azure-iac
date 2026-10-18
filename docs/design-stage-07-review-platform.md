@@ -236,19 +236,25 @@ The auditor's own activity is logged like everyone's
 
 `terraform/environments/prod-matters.json` (read by prod and prod-dr, like
 `prod-secrets.json`) and `dev-matters.json` declare each matter, with no
-document content:
+document content. **Entries are never removed** (owner, 2026-10-18): the
+status goes `open` -> `closed` -> `disposed`, and a matter under legal
+hold can't be disposed (a validation fails the plan). Built by
+`terraform/modules/matter-storage`:
 
 ```json
 {
-  "dw-2026-0001": {
-    "client": "Example Clinic Group (fictional)",
-    "title": "Contract dispute",
-    "data_classes": ["pii", "phi"],
-    "legal_hold": { "on": true, "tag": "DW20260001", "instruction": "client letter 2026-10-20, approved by general counsel" },
-    "status": "open"
+  "matters": {
+    "dw-2026-0001": {
+      "status": "open",
+      "legal_hold": { "on": true, "tag": "DW20260001", "instruction": "client letter 2026-10-20, approved by general counsel" }
+    }
   }
 }
 ```
+
+The descriptive data - client, case, custodians, the documents and their
+data elements - is in `app/review/data/matters/<matter id>/matter.json`,
+next to the documents themselves.
 
 Terraform makes one container per matter, `matter-<matter id>`
 (`matter-dw-2026-0001`), and gives the app the list. The pipeline loads the

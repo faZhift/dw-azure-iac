@@ -17,6 +17,8 @@
         @{ Type = 'azurerm_monitor_diagnostic_setting';           Controls = @('AU-2', 'AU-12');          Note = 'Per-resource audit logging (owner rule: every resource its own setting)' }
         @{ Type = 'azurerm_storage_account';                      Controls = @('SC-8', 'SC-28', 'CP-6', 'CP-9'); Note = 'State storage and replicas; flow-log storage; evidence and write-once archives' }
         @{ Type = 'azurerm_storage_container';                    Controls = @('CP-9', 'AC-3');           Note = 'Private containers' }
+        @{ Type = 'azurerm_key_vault_key';                        Controls = @('SC-12', 'SC-13');         Note = 'Matter keys (stage 07): one per matter and per matter account, RSA 3072, rotated yearly, expiring after two (STD-CRYPTO section 4); key operations logged by the vault (AuditEvent)' }
+        @{ Type = 'azurerm_storage_encryption_scope';             Controls = @('SC-28', 'SC-12');         Note = 'One per matter (stage 07): the container''s only scope, with the matter''s own key and infrastructure encryption; disabled at disposition (crypto-shredding); no log categories' }
         @{ Type = 'azurerm_management_lock';                      Controls = @('CM-5');                   Note = 'CanNotDelete locks on state and production storage; no log categories (lock changes appear in the Activity Log)' }
         @{ Type = 'azurerm_role_assignment';                      Controls = @('AC-2', 'AC-3', 'AC-6');   Note = 'All access granted as code' }
         @{ Type = 'azurerm_key_vault';                            Controls = @('SC-12', 'AC-3');          Note = 'Secrets store, RBAC authorization' }
@@ -29,7 +31,7 @@
         @{ Type = 'azurerm_mssql_server_extended_auditing_policy'; Controls = @('AU-2', 'AU-12');         Note = 'Server-wide audit of logins and queries' }
         @{ Type = 'azurerm_mssql_server_microsoft_support_auditing_policy'; Controls = @('AU-2', 'SA-9'); Note = 'Audits Microsoft support engineers'' actions' }
         @{ Type = 'azurerm_mssql_server_dns_alias';               Controls = @('CP-7', 'CP-10');          Note = 'Drill alias' }
-        @{ Type = 'azapi_resource_action';                        Controls = @('CP-7', 'CP-10', 'CM-2');  Note = 'Prod DNS alias create / failover / failback; retiring old agent image versions (stage 08e retention)' }
+        @{ Type = 'azapi_resource_action';                        Controls = @('CP-7', 'CP-10', 'CM-2', 'SI-12');  Note = 'Legal holds placed and released by PR (stage 07, SI-12); prod DNS alias create / failover / failback; retiring old agent image versions (stage 08e retention)' }
         @{ Type = 'azapi_update_resource';                        Controls = @('CP-9', 'AU-9');           Note = 'Write-once (time-based immutable) long-term database backups: azurerm 4.81 does not send its own setting; no log categories (policy changes appear in the Activity Log)' }
         @{ Type = 'azurerm_storage_management_policy';            Controls = @('AU-11', 'SI-12');         Note = 'Archive lifecycle: delete the day after the 365-day write-once period (STD-RETENTION); no log categories' }
         @{ Type = 'azurerm_consumption_budget_subscription';      Controls = @('CA-7');                   Note = 'Cost anomaly detection (availability / capacity)' }
