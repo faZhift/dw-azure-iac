@@ -368,8 +368,10 @@ stage 07 gives prod something that serves requests.
 > access check (#148) ✅ · the matter keys' one-year cryptoperiod in
 > STD-CRYPTO, the compliance initiatives' rotation check set to it (#149)
 > ✅ · 07-5 dev's matter account `stiaclabmatterdevwus` and the canary
-> matter under legal hold (`terraform/modules/matter-storage`, this
-> change)
+> matter under legal hold (`terraform/modules/matter-storage`, #150) ✅ ·
+> the pipeline's document-loading role `role-iaclab-matter-loader` (read
+> and create only, `matter-*` containers and `documents/` only; tier 0,
+> this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
