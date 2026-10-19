@@ -243,6 +243,40 @@ module "matter_keys" {
   admin_ip_address        = var.admin_ip_address
 }
 
+# Matter storage (stage 07, PR 07-7b; ADR-0014): prod's matter account with
+# the six matters of prod-matters.json - each with its own key, encryption
+# scope, container and (all six, owner 2026-10-19) legal hold. Read-access
+# geo-redundant (RA-GRS): the DR app reads the secondary in East US.
+# IDs as strings, not module outputs: Checkov can't evaluate a module
+# output passed into a module, and then resolves none of the call's inputs
+# (dry run #20261018.6). The firewall admits the agent subnets and both
+# regions' app subnets (their Microsoft.Storage.Global endpoints exist
+# since PR 07-7a - Azure Storage refuses a subnet without one).
+module "matter_storage" {
+  source = "../../modules/matter-storage"
+
+  workload_name       = "iaclab"
+  environment         = "prod"
+  location            = local.location
+  location_short      = local.location_short
+  resource_group_name = module.workload.resource_group_name
+  replication_type    = "RAGRS"
+
+  storage_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-matter-prod-wus" # tier 0 (shared/cicd-wus)
+  key_vault_id        = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-keys-prod-wus/providers/Microsoft.KeyVault/vaults/kv-iaclab-keys-prod-wus"
+  matters             = jsondecode(file("${path.module}/../prod-matters.json")).matters
+
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+  archive_storage_account_id = local.archive_storage_account_id
+
+  firewall_default_action = local.firewall_default_action
+  firewall_subnet_ids = concat(local.agent_subnet_ids, [
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-internal-prod-wus/subnets/subnet-app", # the review app
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-internal-prod-cnc/subnets/subnet-app", # the DR app (reads the secondary)
+  ])
+  admin_ip_address = var.admin_ip_address
+}
+
 module "database" {
   source = "../../modules/database"
 

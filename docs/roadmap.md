@@ -381,8 +381,10 @@ stage 07 gives prod something that serves requests.
 > and the nightly "Closed matters are gone" job (#154) ✅ · 07-6d the
 > matter account's lock back on (#155) ✅ · 07-7a prod and prod-dr's app
 > subnets ready for App Service (delegation, cross-region storage
-> endpoint, storage NSG rules) and prod's SQL private endpoint (this
-> change)
+> endpoint, storage NSG rules) and prod's SQL private endpoint (#156) ✅
+> · 07-7b prod's matter account `stiaclabmatterprodwus` with the six
+> matters, all under legal hold, and the Matter Documents (prod) stage
+> (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
