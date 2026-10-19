@@ -38,6 +38,16 @@ provider "azurerm" {
     key_vault {
       purge_soft_delete_on_destroy    = true
       recover_soft_deleted_key_vaults = false
+
+      # Matter keys (stage 07, PR 07-7a; prod's from PR 07-7b): a destroyed
+      # key stays soft-deleted - purge protection forbids an early purge,
+      # and the disposition's 90-day wait is the point (crypto-shredding,
+      # STD-CRYPTO section 4). And a key created with a deleted key's name
+      # must fail, never quietly recover the deleted key: that would
+      # un-shred a disposed matter. In prod-dr too, for parity (it holds no
+      # matter keys).
+      purge_soft_deleted_keys_on_destroy = false
+      recover_soft_deleted_keys          = false
     }
 
     # Traffic Analytics makes Azure create two resources of its own in
@@ -104,6 +114,58 @@ module "networking" {
   internal_vnet_cidr  = "10.5.0.0/16"
   app_subnet_cidr     = "10.5.1.0/24"
   data_subnet_cidr    = "10.5.2.0/24"
+
+  # Stage 07 (PR 07-7a): subnet-app ready for the review app's virtual
+  # network integration, and its one storage rule - the matter account.
+  app_service_integration = true
+  app_storage_outbound    = { name = "AllowStorageOutbound", service_tag = "Storage.WestUS" }
+}
+
+# ---------------------------------------------------------------------
+# Prod's SQL private endpoint (stage 07, PR 07-7a; design decision D3):
+# the integrated review app reaches the database on a private address in
+# subnet-data (nsg-data admits subnet-app on 1433 only - network policies
+# are on for private endpoints there). The private DNS zone, linked to the
+# internal VNet only, makes the server's name - and the SQL alias, which
+# resolves through it - answer with that address inside the VNet.
+# Everything else (the pipeline agents, the owner's PC) keeps resolving
+# and using the public endpoint and its firewall rules, and so does the
+# app's fallback path (allow-subnet-app). Prod only: prod-dr's database
+# exists only in a drill or failover and keeps the service endpoint path.
+# No log categories on any of the three (design section 12).
+# ---------------------------------------------------------------------
+resource "azurerm_private_dns_zone" "sql" {
+  name                = "privatelink.database.windows.net"
+  resource_group_name = module.workload.resource_group_name
+}
+
+resource "azurerm_private_dns_zone_virtual_network_link" "sql" {
+  name                  = "link-vnet-iaclab-internal-prod-wus"
+  resource_group_name   = module.workload.resource_group_name
+  private_dns_zone_name = azurerm_private_dns_zone.sql.name
+  virtual_network_id    = module.networking.internal_vnet_id
+  registration_enabled  = false
+}
+
+resource "azurerm_private_endpoint" "sql" {
+  name                          = "pe-sql-iaclab-prod-wus"
+  location                      = local.location
+  resource_group_name           = module.workload.resource_group_name
+  subnet_id                     = module.networking.data_subnet_id
+  custom_network_interface_name = "nic-pe-sql-iaclab-prod-wus"
+
+  private_service_connection {
+    name                           = "psc-sql-iaclab-prod-wus"
+    private_connection_resource_id = module.database.sql_server_id
+    subresource_names              = ["sqlServer"]
+    is_manual_connection           = false
+  }
+
+  # Azure writes the endpoint's A record into the zone and keeps it current.
+  private_dns_zone_group {
+    name                 = "default"
+    private_dns_zone_ids = [azurerm_private_dns_zone.sql.id]
+  }
 }
 
 module "monitoring" {

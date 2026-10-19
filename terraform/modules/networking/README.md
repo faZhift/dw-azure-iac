@@ -126,3 +126,20 @@ tier down. That's fine while this stage only builds networking with no
 compute in it yet. Once actual VMs land in these subnets, expect to
 revisit this — likely a NAT Gateway with a narrow, logged allow-list,
 not a blanket internet-outbound rule.
+
+## App Service integration (stage 07)
+
+Two inputs, both off by default (dev and test unchanged), on in prod and
+prod-dr from PR 07-7a:
+
+| Input | Effect |
+|---|---|
+| `app_service_integration = true` | `subnet-app` is **delegated to `Microsoft.Web/serverFarms`** (the review app's virtual network integration: its outbound traffic leaves from this subnet) and gains the **`Microsoft.Storage.Global`** service endpoint beside `Microsoft.Sql`, so the matter account's firewall can admit the subnet from either region |
+| `app_storage_outbound = { name, service_tag }` | One more outbound rule on `nsg-app-<env>`: subnet-app to Azure Storage on 443 by service tag. Prod: `AllowStorageOutbound` to `Storage.WestUS` (the matter account); prod-dr: `AllowStorageSecondaryOutbound` to `Storage.EastUS` (that account's read-only secondary, West US's pair) |
+
+This closes the egress gap for the app without a NAT gateway: deny-all
+outbound stays, and the integrated app reaches only SQL (the private
+endpoint in `subnet-data`, or the `Sql.<region>` tag) and Storage.
+Managed identity tokens come from App Service's local endpoint, not the
+VNet - to be confirmed on production's first deploy (PR 07-8; fallback
+an `AzureActiveDirectory` 443 rule).

@@ -44,6 +44,9 @@ ALLOWED = {
             # connected later without renumbering.
             'dmz_vnet_cidr', 'dmz_subnet_cidr', 'internal_vnet_cidr',
             'app_subnet_cidr', 'data_subnet_cidr',
+            # Stage 07: prod's app writes to its own region's storage;
+            # prod-dr's reads that account's secondary in East US.
+            'app_storage_outbound',
         },
         'monitoring': {
             'flow_log_storage_account_name',  # ...prodwus / ...prodcnc
@@ -70,7 +73,10 @@ ALLOWED = {
     },
     # Resources declared outside the modules.
     'resources': {
-        'prod': set(),
+        # Prod's SQL private endpoint (stage 07, design decision D3):
+        # prod-dr's database exists only in a drill or failover, and keeps
+        # the service endpoint path.
+        'prod': {'azurerm_private_dns_zone.sql', 'azurerm_private_dns_zone_virtual_network_link.sql', 'azurerm_private_endpoint.sql'},
         'prod-dr': {'azurerm_mssql_server_dns_alias.drill'},  # the drill's own address
     },
 }

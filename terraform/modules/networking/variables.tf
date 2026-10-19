@@ -79,3 +79,32 @@ variable "db_port" {
   type        = number
   default     = 1433
 }
+
+variable "app_service_integration" {
+  description = <<-EOT
+    Stage 07: prepare subnet-app for App Service virtual network
+    integration - delegated to Microsoft.Web/serverFarms (an integrated
+    app's outbound traffic then leaves from this subnet) and given the
+    cross-region storage service endpoint (Microsoft.Storage.Global), so
+    the matter account's firewall can admit the subnet from either region.
+    true in prod and prod-dr only: test's app runs without integration.
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "app_storage_outbound" {
+  description = <<-EOT
+    Stage 07: one outbound NSG rule from subnet-app to Azure Storage on 443,
+    the integrated app's only other outbound need besides the database:
+    { name, service_tag }. prod: AllowStorageOutbound to Storage.WestUS (the
+    matter account); prod-dr: AllowStorageSecondaryOutbound to
+    Storage.EastUS (that account's read-only secondary, West US's pair).
+    null: no rule.
+  EOT
+  type = object({
+    name        = string
+    service_tag = string
+  })
+  default = null
+}
