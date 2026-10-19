@@ -33,7 +33,9 @@ ALLOWED = {
         # prod's vault, which Key Vault itself replicates to the paired
         # region and keeps readable during a West US outage. A Canada
         # Central keys vault would hold no key anyone uses.
-        'prod': {'matter_keys'},
+        # The matter account too (PR 07-7b): one account, read-access
+        # geo-redundant - prod-dr's app reads its secondary in East US.
+        'prod': {'matter_keys', 'matter_storage'},
         'prod-dr': set(),
     },
     'module_args': {

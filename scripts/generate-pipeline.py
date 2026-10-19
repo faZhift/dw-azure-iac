@@ -1326,7 +1326,8 @@ def matter_documents_stage(sid, env, ind):
     """Stage 07 (ADR-0014): after the environment's apply - or its plan
     finding nothing to apply - load the matter documents and prove the
     legal holds (scripts/Sync-MatterDocuments.ps1). Deploys only. Nothing
-    waits for it: test and prod don't depend on dev's documents."""
+    waits for it: no later stage depends on matter documents (dev: PR 07-6a;
+    prod: PR 07-7b)."""
     return f'''
 {ind}# -------------------------------------------------------------------
 {ind}# Matter Documents ({env}): every live matter's synthetic documents
@@ -1363,6 +1364,9 @@ out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 
 out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+# Prod's six matters (PR 07-7b): loaded after the approved apply, every
+# hold proven by an overwrite Azure must refuse.
+out += matter_documents_stage('Prod', 'prod', ind).rstrip(chr(10)) + chr(10)
 
 # ---- Build agent image (stage 08e, owner 2026-10-12). TIER 0: whoever
 # ---- publishes the image controls every agent, so Packer runs on the

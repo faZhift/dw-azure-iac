@@ -1,0 +1,53 @@
+{
+  "_comment": "Prod's matter register (stage 07, ADR-0014). One entry per matter, never removed: status open -> closed -> disposed (owner, 2026-10-18). A legal hold is placed and released only by PR, on the client's written instruction approved by general counsel (SOD-07); a held matter can't be disposed. Descriptive data (client, case, documents) is in app/review/data/matters/<matter id>/matter.json.",
+  "matters": {
+    "dw-2026-0001": {
+      "status": "open",
+      "legal_hold": {
+        "on": true,
+        "tag": "DW20260001",
+        "instruction": "Placed in PR 07-7b when the matter's container is created: False Claims Act (qui tam) - active litigation, so its documents are preserved (owner, 2026-10-19, option A). Synthetic matter: there is no client instruction and no general counsel approval; the PR stands in for that step of SOD-07"
+      }
+    },
+    "dw-2026-0002": {
+      "status": "open",
+      "legal_hold": {
+        "on": true,
+        "tag": "DW20260002",
+        "instruction": "Placed in PR 07-7b when the matter's container is created: Employment - active litigation, so its documents are preserved (owner, 2026-10-19, option A). Synthetic matter: there is no client instruction and no general counsel approval; the PR stands in for that step of SOD-07"
+      }
+    },
+    "dw-2026-0003": {
+      "status": "open",
+      "legal_hold": {
+        "on": true,
+        "tag": "DW20260003",
+        "instruction": "Placed in PR 07-7b when the matter's container is created: Consumer class action and card-brand assessments after a point-of-sale breach - active litigation, so its documents are preserved (owner, 2026-10-19, option A). Synthetic matter: there is no client instruction and no general counsel approval; the PR stands in for that step of SOD-07"
+      }
+    },
+    "dw-2026-0004": {
+      "status": "open",
+      "legal_hold": {
+        "on": true,
+        "tag": "DW20260004",
+        "instruction": "Placed in PR 07-7b when the matter's container is created: Former student's suit over a disciplinary hearing - active litigation, so its documents are preserved (owner, 2026-10-19, option A). Synthetic matter: there is no client instruction and no general counsel approval; the PR stands in for that step of SOD-07"
+      }
+    },
+    "dw-2026-0005": {
+      "status": "open",
+      "legal_hold": {
+        "on": true,
+        "tag": "DW20260005",
+        "instruction": "Placed in PR 07-7b when the matter's container is created: Trade-secret misappropriation (Defend Trade Secrets Act), breach of contract - active litigation, so its documents are preserved (owner, 2026-10-19, option A). Synthetic matter: there is no client instruction and no general counsel approval; the PR stands in for that step of SOD-07"
+      }
+    },
+    "dw-2026-0006": {
+      "status": "open",
+      "legal_hold": {
+        "on": true,
+        "tag": "DW20260006",
+        "instruction": "Placed in PR 07-7b when the matter's container is created: Defense subcontract dispute - active litigation, so its documents are preserved (owner, 2026-10-19, option A). Synthetic matter: there is no client instruction and no general counsel approval; the PR stands in for that step of SOD-07"
+      }
+    }
+  }
+}

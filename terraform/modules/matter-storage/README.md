@@ -3,8 +3,8 @@
 One environment's **matter account** for the review platform (stage 07,
 [ADR-0014](../../../docs/adr/0014-matters-as-containers-holds-as-code.md),
 [design](../../../docs/design-stage-07-review-platform.md) sections 6 and
-7.1). Called by `environments/dev` (PR 07-5) and, from PR 07-7,
-`environments/prod`. Its keys are in the environment's keys-only vault
+7.1). Called by `environments/dev` (PR 07-5: the canary, since disposed)
+and `environments/prod` (PR 07-7b: six matters, all under legal hold). Its keys are in the environment's keys-only vault
 ([`matter-keys`](../matter-keys/README.md)).
 
 | Resource | Name (dev) | Notes |
