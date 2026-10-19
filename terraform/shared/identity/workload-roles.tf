@@ -23,8 +23,8 @@
 #     data roles below in main.tf.
 #
 # The pipeline's document-loading role on the matter accounts is at the end
-# of this file (role-iaclab-matter-loader); the review apps' storage roles
-# follow with the apps.
+# of this file (role-iaclab-matter-loader), then the review apps'
+# (role-iaclab-review-app, PR 07-8a).
 # ---------------------------------------------------------------------
 locals {
   workload_identities = {
@@ -172,4 +172,75 @@ resource "azurerm_role_assignment" "pipeline_matter_loader" {
   principal_type     = "ServicePrincipal"
   condition_version  = "2.0"
   condition          = local.only_matter_documents
+}
+
+# ---------------------------------------------------------------------
+# The review apps' storage access (stage 07, PR 07-8a; owner 2026-10-19):
+# id-iaclab-review-prod-wus (production's app) and id-iaclab-review-prod-cnc
+# (the DR app, so a failover needs no new grant) on prod's matter account,
+# through prod's resource group (the account's CanNotDelete lock would
+# refuse removing an assignment on the account itself).
+#
+# role-iaclab-review-app: read and create blobs - no delete, no move. The
+# app reads documents and writes productions (design section 5.4); it
+# never removes either - disposition deletes whole containers through
+# Terraform. Its condition:
+#   every operation - only in containers named matter-*;
+#   creating        - only under productions/: the app can never write
+#                     into documents/, the client's originals.
+# Reads are not limited by path: a reviewer reads documents/, the
+# receiving party's download reads productions/. Which persona may read
+# what is the app's ethical wall (section 5.2), on top of this.
+# ---------------------------------------------------------------------
+locals {
+  review_apps = {
+    "id-iaclab-review-prod-wus" = local.workload_identities["id-iaclab-review-prod-wus"].principal
+    "id-iaclab-review-prod-cnc" = local.workload_identities["id-iaclab-review-prod-cnc"].principal
+  }
+
+  only_matter_productions = join("\n", [
+    "(",
+    " (",
+    "  !(ActionMatches{'${local.blob_read}'})",
+    join("\n", [for a in local.blob_create : "  AND !(ActionMatches{'${a}'})"]),
+    " )",
+    " OR",
+    " (",
+    "  @Resource[Microsoft.Storage/storageAccounts/blobServices/containers:name] StringStartsWith 'matter-'",
+    " )",
+    ")",
+    "AND",
+    "(",
+    " (",
+    join("\n", [for i, a in local.blob_create : "  ${i == 0 ? "" : "AND "}!(ActionMatches{'${a}'})"]),
+    " )",
+    " OR",
+    " (",
+    "  ${local.blob_path} StringStartsWith 'productions/'",
+    " )",
+    ")",
+  ])
+}
+
+resource "azurerm_role_definition" "review_app" {
+  name        = "role-iaclab-review-app"
+  scope       = local.subscription_id
+  description = "Read and create blobs - no delete, no move. Assigned to the review apps' identities on prod's resource group with a condition: matter-* containers only, creating only under productions/. Managed in terraform/shared/identity (tier 0)."
+
+  permissions {
+    data_actions = concat([local.blob_read], local.blob_create)
+  }
+
+  assignable_scopes = [local.subscription_id]
+}
+
+resource "azurerm_role_assignment" "review_app" {
+  for_each = local.review_apps
+
+  scope              = local.matter_resource_groups.prod
+  role_definition_id = azurerm_role_definition.review_app.role_definition_resource_id
+  principal_id       = each.value
+  principal_type     = "ServicePrincipal"
+  condition_version  = "2.0"
+  condition          = local.only_matter_productions
 }
