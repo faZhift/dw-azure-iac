@@ -533,7 +533,8 @@ production and prod-dr also to the region's write-once archive.
 | 07-6b | Dev: the canary's hold released (a one-line register change) | Dev storage |
 | 07-6c | Dev: canary matter disposed and crypto-shredded (the full path, lock lift and both manual verifications included), the nightly "Closed matters are gone" job; VerifyLockRemoval also recognises a matter account's `delete_lock` | Dev storage |
 | 07-6d | Dev: the matter account's lock back on | Dev storage |
-| 07-7 | Prod and prod-dr: `stiaclabmatterprodwus`, subnet delegation and endpoint, NSG rules, the SQL private endpoint | Prod network and storage |
+| 07-7a | Prod and prod-dr: subnet delegation and `Microsoft.Storage.Global` endpoint, the storage NSG rules, the matter-key provider settings; prod: the SQL private endpoint, zone and link. Split from 07-7b (owner, 2026-10-19): Azure Storage refuses a firewall rule for a subnet without its storage endpoint, and prod-dr's endpoint comes from another root | Prod network |
+| 07-7b | Prod: `stiaclabmatterprodwus` with the six matters, all under legal hold (owner, 2026-10-19: option A - every matter is active litigation), `prod-matters.json`, the Matter Documents (prod) stage | Prod storage |
 | 07-8 | The app, `modules/web`, test and prod apps, ledger tables, build/deploy/seed/smoke steps, database users | Apps |
 | 07-9 | Prod-dr cold web tier, drill safety; then a drill by PR | DR |
 | 07-10 | App Service deny guardrails, exemptions, the dev canary's destruction certificate, control statuses with evidence | Policy |

@@ -38,8 +38,23 @@ resource "azurerm_subnet" "app" {
 
   # Service endpoint: traffic from this subnet to Azure SQL travels over
   # Azure's backbone and carries the subnet's identity, which the SQL
-  # server's virtual network rule (allow-subnet-app) admits. Free.
-  service_endpoints = ["Microsoft.Sql"]
+  # server's virtual network rule (allow-subnet-app) admits. Free. With
+  # App Service integration (stage 07), also the cross-region storage
+  # endpoint: the matter account's firewall admits the subnet by it.
+  service_endpoints = var.app_service_integration ? ["Microsoft.Sql", "Microsoft.Storage.Global"] : ["Microsoft.Sql"]
+
+  # Stage 07: the review app's virtual network integration needs the
+  # subnet delegated to App Service (in place: the subnet is empty).
+  dynamic "delegation" {
+    for_each = var.app_service_integration ? [1] : []
+    content {
+      name = "app-service"
+      service_delegation {
+        name    = "Microsoft.Web/serverFarms"
+        actions = ["Microsoft.Network/virtualNetworks/subnets/action"]
+      }
+    }
+  }
 }
 
 resource "azurerm_subnet" "data" {
@@ -208,6 +223,23 @@ resource "azurerm_network_security_group" "app" {
     destination_port_range     = tostring(var.db_port)
     source_address_prefix      = var.app_subnet_cidr
     destination_address_prefix = "Sql.${local.service_tag_region}"
+  }
+
+  # Stage 07: the integrated review app reads and writes matter documents
+  # in Azure Storage (443) - by service tag, like the SQL rule above.
+  dynamic "security_rule" {
+    for_each = var.app_storage_outbound == null ? [] : [var.app_storage_outbound]
+    content {
+      name                       = security_rule.value.name
+      priority                   = 120
+      direction                  = "Outbound"
+      access                     = "Allow"
+      protocol                   = "Tcp"
+      source_port_range          = "*"
+      destination_port_range     = "443"
+      source_address_prefix      = var.app_subnet_cidr
+      destination_address_prefix = security_rule.value.service_tag
+    }
   }
 
   security_rule {

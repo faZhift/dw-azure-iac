@@ -10,6 +10,9 @@
         @{ Type = 'azurerm_subnet';                               Controls = @('SC-7', 'CM-7');           Note = 'App and data tiers separated' }
         @{ Type = 'azurerm_network_security_group';               Controls = @('SC-7', 'CM-7');           Note = 'Deny-by-default rules' }
         @{ Type = 'azurerm_subnet_network_security_group_association'; Controls = @('SC-7');            Note = 'Every subnet has an NSG' }
+        @{ Type = 'azurerm_private_endpoint';                     Controls = @('SC-7', 'SC-8');           Note = 'Prod SQL on a private address in subnet-data (stage 07), behind nsg-data; no log categories' }
+        @{ Type = 'azurerm_private_dns_zone';                     Controls = @('SC-7', 'SC-8');           Note = 'privatelink.database.windows.net: the server name answers privately inside the internal VNet only, keeping the app on the private path; no log categories' }
+        @{ Type = 'azurerm_private_dns_zone_virtual_network_link'; Controls = @('SC-7');                 Note = 'The private zone linked to the internal VNet only (agents and the owner keep public resolution); no log categories' }
         @{ Type = 'azurerm_virtual_network_peering';              Controls = @('SC-7');                   Note = 'DMZ-internal connectivity, filtered by NSGs' }
         @{ Type = 'azurerm_network_watcher';                      Controls = @('SI-4');                   Note = 'Required for flow logs' }
         @{ Type = 'azurerm_network_watcher_flow_log';             Controls = @('SI-4', 'AU-2', 'AU-12');  Note = 'Network traffic records + traffic analytics' }

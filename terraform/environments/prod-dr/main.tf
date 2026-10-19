@@ -38,6 +38,16 @@ provider "azurerm" {
     key_vault {
       purge_soft_delete_on_destroy    = true
       recover_soft_deleted_key_vaults = false
+
+      # Matter keys (stage 07, PR 07-7a; prod's from PR 07-7b): a destroyed
+      # key stays soft-deleted - purge protection forbids an early purge,
+      # and the disposition's 90-day wait is the point (crypto-shredding,
+      # STD-CRYPTO section 4). And a key created with a deleted key's name
+      # must fail, never quietly recover the deleted key: that would
+      # un-shred a disposed matter. In prod-dr too, for parity (it holds no
+      # matter keys).
+      purge_soft_deleted_keys_on_destroy = false
+      recover_soft_deleted_keys          = false
     }
 
     # Traffic Analytics makes Azure create two resources of its own in
@@ -149,6 +159,12 @@ module "networking" {
   internal_vnet_cidr = "10.9.0.0/16"
   app_subnet_cidr    = "10.9.1.0/24"
   data_subnet_cidr   = "10.9.2.0/24"
+
+  # Stage 07 (PR 07-7a): subnet-app ready for the DR review app's virtual
+  # network integration, and its one storage rule - the matter account's
+  # read-only secondary in East US (West US's pair).
+  app_service_integration = true
+  app_storage_outbound    = { name = "AllowStorageSecondaryOutbound", service_tag = "Storage.EastUS" }
 }
 
 module "monitoring" {
