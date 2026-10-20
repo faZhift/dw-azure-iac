@@ -1,0 +1,85 @@
+variable "workload_name" {
+  description = "Workload name, part of every resource name (iaclab)."
+  type        = string
+}
+
+variable "environment" {
+  description = "test or prod (dev has no web tier, design section 4)."
+  type        = string
+}
+
+variable "location" {
+  description = "Azure region."
+  type        = string
+}
+
+variable "location_short" {
+  description = "Short region name in resource names (wus, cnc)."
+  type        = string
+}
+
+variable "resource_group_name" {
+  description = "The environment's resource group."
+  type        = string
+}
+
+variable "sku_name" {
+  description = "F1 in test (free, no VNet integration), B1 in prod."
+  type        = string
+
+  validation {
+    condition     = contains(["F1", "B1"], var.sku_name)
+    error_message = "The review app runs on F1 (test) or B1 (prod)."
+  }
+}
+
+variable "app_settings" {
+  description = "Settings for the app (STORE, DRILL_MODE...). Nothing secret: the app holds no secret."
+  type        = map(string)
+  default     = {}
+}
+
+variable "user_assigned_identity_id" {
+  description = "Prod: the review app's user-assigned identity (tier 0). null = a system-assigned identity with no role (test)."
+  type        = string
+  default     = null
+}
+
+variable "integration_subnet_id" {
+  description = "Prod: subnet-app, delegated to Microsoft.Web/serverFarms (PR 07-7a). null = no VNet integration (test, F1)."
+  type        = string
+  default     = null
+}
+
+variable "agent_subnet_id" {
+  description = "The pipeline agents' subnet in the app's region: admitted to the main site (smoke test) and the deployment site (deploys)."
+  type        = string
+}
+
+variable "admin_ip_address" {
+  description = "The owner's public IPv4 address, admitted to the main site, or none."
+  type        = string
+  sensitive   = true
+  default     = "none"
+
+  validation {
+    condition     = contains(["", "none"], lower(trimspace(var.admin_ip_address))) || can(regex("^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$", trimspace(var.admin_ip_address)))
+    error_message = "admin_ip_address must be an IPv4 address, or none. If it reads $(ADMIN_IP_ADDRESS), the secret is missing from the Library variable group vg-iaclab-contacts - see docs/01-cicd-setup.md, Step 8."
+  }
+}
+
+variable "log_analytics_workspace_id" {
+  description = "The environment's Log Analytics workspace."
+  type        = string
+}
+
+variable "archive_storage_account_id" {
+  description = "This region's write-once archive for the app's logs too (prod); null = Log Analytics only (test)."
+  type        = string
+  default     = null
+}
+
+variable "data_classification" {
+  description = "POL-DATA class of what the app shows: internal in test (synthetic data bundled in the package), restricted in prod (client matters)."
+  type        = string
+}

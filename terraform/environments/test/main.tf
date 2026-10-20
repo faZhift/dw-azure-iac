@@ -152,6 +152,32 @@ module "database" {
   agent_subnet_id = local.agent_subnet_by_region[local.location_short] # this server's own region (SQL service endpoints don't cross regions; stage 08f)
 }
 
+# The review app (stage 07, PR 07-8b; design section 4): F1, free, with
+# the synthetic documents bundled in its package and an in-memory store
+# (STORE=memory, decision D5) - it reaches no database and no storage, so
+# its identity holds no role and it needs no VNet integration (F1 has
+# none). Proves the package starts and behaves on the real platform.
+# Inbound: the owner's address and the West US agent subnet only (D2).
+module "web" {
+  source = "../../modules/web"
+
+  workload_name       = "iaclab"
+  environment         = "test"
+  location            = local.location
+  location_short      = local.location_short
+  resource_group_name = module.workload.resource_group_name
+  sku_name            = "F1"
+  data_classification = "internal" # synthetic, public-safe documents; no client data
+
+  app_settings = {
+    STORE = "memory"
+  }
+
+  agent_subnet_id            = local.agent_subnet_by_region[local.location_short]
+  admin_ip_address           = var.admin_ip_address
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+}
+
 # The owner's public IPv4 address for the allow-admin-pc SQL firewall rule,
 # or "none" for no rule. Set by the pipeline (TF_VAR_admin_ip_address, from
 # the Library secret ADMIN_IP_ADDRESS in vg-iaclab-contacts); for a local

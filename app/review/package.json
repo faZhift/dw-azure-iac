@@ -1,0 +1,19 @@
+{
+  "name": "dw-review",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DW Security Services review platform (stage 07) - synthetic data only.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.21.0 <25"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test --test-reporter=spec \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "24.19.1",
+    "typescript": "7.0.2"
+  }
+}

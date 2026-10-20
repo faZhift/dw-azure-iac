@@ -33,3 +33,13 @@ output "sql_server_fqdn" {
 output "sql_database_name" {
   value = module.database.sql_database_name
 }
+
+output "review_app_name" {
+  description = "The review app (stage 07): the pipeline deploys to it and smoke-tests it."
+  value       = module.web.app_name
+}
+
+output "review_app_hostname" {
+  description = "The review app's default host name (reachable only from the owner's address and the agent subnet)."
+  value       = module.web.app_hostname
+}
