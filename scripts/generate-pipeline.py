@@ -1415,11 +1415,18 @@ def build_review_app_stage(ind):
 {ind}            Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json $stage
 {ind}            Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
 {ind}            $build = '$(Build.BuildNumber)-' + '$(Build.SourceVersion)'.Substring(0, 7)
-{ind}            Set-Content -NoNewline "$stage/build-id.txt" $build
+{ind}            # Named parameters: "Set-Content -NoNewline <path> <value>" binds them
+{ind}            # differently and silently writes another file (deploy #20261020.3).
+{ind}            Set-Content -LiteralPath "$stage/build-id.txt" -Value $build -NoNewline
 {ind}            $out = "$(Build.ArtifactStagingDirectory)/review-app"
 {ind}            New-Item -ItemType Directory -Force $out | Out-Null
 {ind}            Compress-Archive -Path "$stage/*" -DestinationPath "$out/review-app.zip"
-{ind}            Set-Content -NoNewline "$out/build-id.txt" $build
+{ind}            Set-Content -LiteralPath "$out/build-id.txt" -Value $build -NoNewline
+{ind}            Add-Type -AssemblyName System.IO.Compression.FileSystem
+{ind}            $zip = [IO.Compression.ZipFile]::OpenRead("$out/review-app.zip")
+{ind}            $inside = @($zip.Entries.FullName) -contains 'build-id.txt'
+{ind}            $zip.Dispose()
+{ind}            if (-not $inside -or -not (Test-Path "$out/build-id.txt")) {{ Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }}
 {ind}            Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"
 {ind}          displayName: "Package the review app"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

@@ -2063,11 +2063,18 @@ stages:
                 Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json $stage
                 Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
                 $build = '$(Build.BuildNumber)-' + '$(Build.SourceVersion)'.Substring(0, 7)
-                Set-Content -NoNewline "$stage/build-id.txt" $build
+                # Named parameters: "Set-Content -NoNewline <path> <value>" binds them
+                # differently and silently writes another file (deploy #20261020.3).
+                Set-Content -LiteralPath "$stage/build-id.txt" -Value $build -NoNewline
                 $out = "$(Build.ArtifactStagingDirectory)/review-app"
                 New-Item -ItemType Directory -Force $out | Out-Null
                 Compress-Archive -Path "$stage/*" -DestinationPath "$out/review-app.zip"
-                Set-Content -NoNewline "$out/build-id.txt" $build
+                Set-Content -LiteralPath "$out/build-id.txt" -Value $build -NoNewline
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $zip = [IO.Compression.ZipFile]::OpenRead("$out/review-app.zip")
+                $inside = @($zip.Entries.FullName) -contains 'build-id.txt'
+                $zip.Dispose()
+                if (-not $inside -or -not (Test-Path "$out/build-id.txt")) { Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }
                 Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"
               displayName: "Package the review app"
               condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
