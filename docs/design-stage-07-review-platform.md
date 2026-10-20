@@ -320,7 +320,7 @@ lock back on.
 
 | Identity | Created by | Roles (granted in tier 0, `shared/identity`) |
 |---|---|---|
-| `id-iaclab-review-prod-wus` (user-assigned), production's app | tier 0 (`shared/cicd-wus`), in prod's resource group | Storage Blob Data Contributor on `stiaclabmatterprodwus` **with a condition: writes only under `productions/`**, reads anywhere; database user (db_datareader, db_datawriter) |
+| `id-iaclab-review-prod-wus` (user-assigned), production's app | tier 0 (`shared/cicd-wus`), in prod's resource group | `role-iaclab-review-app` (custom: read and create, no delete or move; owner 2026-10-19, instead of Storage Blob Data Contributor) on prod's resource group **with a condition: `matter-*` containers only, creating only under `productions/`**, reads anywhere in them (PR 07-8a); database user (db_datareader, db_datawriter) |
 | `id-iaclab-review-prod-cnc` (user-assigned), the DR app | tier 0 (`shared/cicd-cnc`), in prod-dr's resource group (warm: exists all the time, free) | The same, so a failover needs no new grant and no new database user |
 | Matter accounts' identities `id-iaclab-matter-<env>-wus` (user-assigned) | tier 0 (`shared/cicd-wus`), in dev's and prod's resource groups | Key Vault Crypto Service Encryption User on the keys resource group (section 7.1) |
 | Pipeline identities | (existing) | `role-iaclab-matter-loader` (custom: read and create blobs, no delete, no move; owner 2026-10-18, instead of Storage Blob Data Contributor) on dev's and prod's resource groups, with a condition: `matter-*` containers only, and everything but listing names only under `documents/` (loading the synthetic documents) |

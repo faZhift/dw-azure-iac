@@ -384,7 +384,8 @@ stage 07 gives prod something that serves requests.
 > endpoint, storage NSG rules) and prod's SQL private endpoint (#156) ✅
 > · 07-7b prod's matter account `stiaclabmatterprodwus` with the six
 > matters, all under legal hold, and the Matter Documents (prod) stage
-> (this change)
+> (#157) ✅ · 07-8a the review apps' storage role `role-iaclab-review-app`
+> (read, create only under `productions/`; tier 0, this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

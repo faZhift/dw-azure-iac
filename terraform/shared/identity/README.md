@@ -38,6 +38,12 @@ must be able to run any chain during an outage.
 | Managed Identity Operator (stage 07) | The 4 stage 07 workload identities **only** | Attach them to the review apps and the matter accounts (the deployer role excludes attaching any identity). No reach the pipeline lacks today: it is already SQL admin and writes the matter documents. The access checks prove on every run it holds this role nowhere else |
 | `role-iaclab-matter-loader` (custom, stage 07: read and create blobs - **no delete, no move**), **with a condition** | dev's and prod's resource groups (`rg-iaclab-dev-wus`, `-prod-wus`); prod's matter account follows in PR 07-7 | Load the synthetic matter documents. Only containers named `matter-*` (each group's flow-log account stays out of reach), and every operation but listing names only under `documents/` - never the app's `productions/`. Without delete, the pipeline can't remove a client document even where no legal hold applies. Resource-group scope because the matter accounts' CanNotDelete locks would refuse removing an assignment on the account |
 
+The review apps' identities (stage 07, PR 07-8a; `workload-roles.tf`):
+
+| Role | To | Scope | Why |
+|---|---|---|---|
+| `role-iaclab-review-app` (custom: read and create blobs - **no delete, no move**), **with a condition** | `id-iaclab-review-prod-wus` (production's app) and `id-iaclab-review-prod-cnc` (the DR app: a failover needs no new grant) | `rg-iaclab-prod-wus` (prod's matter account) | Read documents and productions; **create only under `productions/`** - the client's originals in `documents/` can't be written; `matter-*` containers only. Which persona reads what is the app's ethical wall, on top |
+
 No role-granting right: the conditional Role Based Access Control
 Administrator assignment of stage 08b was removed in stage 08d. Since 08c
 no tier-1 code creates a role assignment, and an identity that can grant
