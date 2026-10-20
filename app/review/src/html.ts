@@ -1,0 +1,124 @@
+// HTML pages. Server-rendered, no scripts at all (the Content-Security-
+// Policy allows none): every value goes through esc(), and documents are
+// shown as escaped text, never as markup.
+
+import type { DocumentRecord, Matter } from './data.ts';
+import { maskCardNumbers } from './mask.ts';
+import type { Persona } from './personas.ts';
+import type { MatterAccess } from './wall.ts';
+
+export function esc(value: string | number): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+interface LayoutOptions {
+  title: string;
+  body: string;
+  persona?: Persona | undefined;
+  drillMode: boolean;
+}
+
+export function layout({ title, body, persona, drillMode }: LayoutOptions): string {
+  const who = persona
+    ? `<div class="who">Signed in as <strong>${esc(persona.label)}</strong>
+         <form method="post" action="/session/end"><button type="submit">Switch persona</button></form></div>`
+    : '';
+  const drill = drillMode
+    ? '<div class="drill">Disaster-recovery drill: productions and links are off; nothing is written to storage.</div>'
+    : '';
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} - DW Review</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="synthetic">Synthetic data, simulated accounts: a DW Security Services lab. Every person, company, case and number here is fictional.</div>
+${drill}
+<header>
+  <a class="logo" href="/" aria-label="DW Review home"><span class="d">D</span><span class="w">W</span></a>
+  <span class="product">Review</span>
+  ${who}
+</header>
+<main>
+${body}
+</main>
+</body>
+</html>`;
+}
+
+export function signInPage(personas: Persona[]): string {
+  const cards = personas
+    .map(
+      (p) => `<li class="card">
+  <form method="post" action="/session">
+    <input type="hidden" name="persona" value="${esc(p.id)}">
+    <button type="submit"><span class="label">${esc(p.label)}</span>
+    <span class="desc">${esc(p.description)}</span></button>
+  </form>
+</li>`,
+    )
+    .join('\n');
+  return `<h1>Sign in as...</h1>
+<p class="note">There are no real accounts: the tenant allows no app registrations. Pick a persona.
+What each one may see is decided on the server, and everything it does is logged.</p>
+<ul class="cards">
+${cards}
+</ul>`;
+}
+
+export function homePage(persona: Persona, matters: Matter[]): string {
+  if (matters.length === 0) return '<h1>Your matters</h1><p>No matters.</p>';
+  const rows = matters
+    .map(
+      (m) => `<tr><td><a href="/matters/${esc(m.id)}">${esc(m.id)}</a></td><td>${esc(m.client)}</td>
+<td>${esc(m.caption)}</td><td>${esc(m.documents.length)}</td></tr>`,
+    )
+    .join('\n');
+  const heading = persona.role === 'auditor' ? 'Matters (document IDs and hashes only)' : 'Your matters';
+  return `<h1>${esc(heading)}</h1>
+<table><thead><tr><th>Matter</th><th>Client</th><th>Case</th><th>Documents</th></tr></thead>
+<tbody>
+${rows}
+</tbody></table>`;
+}
+
+export function matterPage(matter: Matter, access: MatterAccess, docs: DocumentRecord[]): string {
+  const full = access === 'full';
+  const rows = docs
+    .map((d) => {
+      const id = full ? `<a href="/matters/${esc(matter.id)}/documents/${esc(d.id)}">${esc(d.id)}</a>` : esc(d.id);
+      const title = full ? `<td>${esc(d.title)}</td>` : '';
+      return `<tr><td>${id}</td>${title}<td>${esc(d.type)}</td><td>${esc(d.date)}</td><td>${esc(d.custodian)}</td>
+<td class="hash">${esc(d.sha256)}</td></tr>`;
+    })
+    .join('\n');
+  const titleHead = full ? '<th>Title</th>' : '';
+  const note = full ? '' : '<p class="note">Metadata only: this persona never sees document content.</p>';
+  return `<h1>${esc(matter.id)}</h1>
+<p class="caption">${esc(matter.caption)}</p>
+<p>Client: ${esc(matter.client)}. ${esc(matter.caseType)}. Opened ${esc(matter.opened)}.</p>
+${note}
+<table><thead><tr><th>Document</th>${titleHead}<th>Type</th><th>Date</th><th>Custodian</th><th>SHA-256</th></tr></thead>
+<tbody>
+${rows}
+</tbody></table>`;
+}
+
+export function documentPage(matter: Matter, doc: DocumentRecord): string {
+  return `<p><a href="/matters/${esc(matter.id)}">${esc(matter.id)}</a></p>
+<h1>${esc(doc.id)}: ${esc(doc.title)}</h1>
+<p>${esc(doc.type)}, ${esc(doc.date)}, custodian ${esc(doc.custodian)}. SHA-256 <span class="hash">${esc(doc.sha256)}</span></p>
+<pre class="document">${esc(maskCardNumbers(doc.text))}</pre>`;
+}
+
+export function notFoundPage(): string {
+  return '<h1>Not found</h1><p>There is nothing here, or nothing you may see.</p>';
+}

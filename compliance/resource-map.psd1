@@ -10,6 +10,8 @@
         @{ Type = 'azurerm_subnet';                               Controls = @('SC-7', 'CM-7');           Note = 'App and data tiers separated' }
         @{ Type = 'azurerm_network_security_group';               Controls = @('SC-7', 'CM-7');           Note = 'Deny-by-default rules' }
         @{ Type = 'azurerm_subnet_network_security_group_association'; Controls = @('SC-7');            Note = 'Every subnet has an NSG' }
+        @{ Type = 'azurerm_service_plan';                         Controls = @('CM-8');                   Note = 'The review app''s App Service plan (stage 07): F1 in test, B1 in prod; metrics only, no log categories' }
+        @{ Type = 'azurerm_linux_web_app';                        Controls = @('AC-3', 'SC-7', 'SC-8', 'AU-12'); Note = 'The review app (stage 07): ethical wall, access restricted to the owner and the agent subnet, HTTPS/TLS 1.2 only, no basic-auth publishing; all six log categories to Log Analytics' }
         @{ Type = 'azurerm_private_endpoint';                     Controls = @('SC-7', 'SC-8');           Note = 'Prod SQL on a private address in subnet-data (stage 07), behind nsg-data; no log categories' }
         @{ Type = 'azurerm_private_dns_zone';                     Controls = @('SC-7', 'SC-8');           Note = 'privatelink.database.windows.net: the server name answers privately inside the internal VNet only, keeping the app on the private path; no log categories' }
         @{ Type = 'azurerm_private_dns_zone_virtual_network_link'; Controls = @('SC-7');                 Note = 'The private zone linked to the internal VNet only (agents and the owner keep public resolution); no log categories' }

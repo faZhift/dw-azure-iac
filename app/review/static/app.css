@@ -1,0 +1,90 @@
+/* DW branding: light blue and light gray; the logo's D sits raised above the W. */
+:root {
+  --blue: #9cc9ea;
+  --blue-deep: #2d6a94;
+  --gray: #e8ebee;
+  --gray-deep: #5b6670;
+  --ink: #1d2730;
+  --paper: #ffffff;
+  --warn: #fff2c2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --blue: #3b6f93;
+    --blue-deep: #9cc9ea;
+    --gray: #262d33;
+    --gray-deep: #a9b4bd;
+    --ink: #e6ebef;
+    --paper: #161b20;
+    --warn: #4a3f17;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+.synthetic, .drill {
+  padding: 6px 16px;
+  font-size: 13px;
+  background: var(--warn);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--gray);
+  border-bottom: 3px solid var(--blue);
+}
+.logo {
+  display: inline-flex;
+  align-items: flex-end;
+  font-weight: 800;
+  font-size: 26px;
+  text-decoration: none;
+  color: var(--blue-deep);
+  line-height: 1;
+}
+.logo .d { position: relative; top: -7px; }
+.logo .w { color: var(--gray-deep); }
+.product { font-weight: 600; color: var(--gray-deep); }
+.who { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.who form { margin: 0; }
+main { padding: 16px; max-width: 1100px; }
+h1 { font-size: 22px; }
+.note { color: var(--gray-deep); }
+.caption { font-style: italic; }
+.cards { list-style: none; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.card form { margin: 0; height: 100%; }
+.card button {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--blue);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.card button:hover, .card button:focus { background: var(--gray); }
+.card .label { display: block; font-weight: 600; }
+.card .desc { display: block; font-size: 13px; color: var(--gray-deep); }
+button { font: inherit; }
+table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--gray); vertical-align: top; }
+.hash { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; }
+pre.document {
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 12px;
+  background: var(--gray);
+  border-radius: 6px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+}
+a { color: var(--blue-deep); }

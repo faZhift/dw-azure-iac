@@ -535,7 +535,11 @@ production and prod-dr also to the region's write-once archive.
 | 07-6d | Dev: the matter account's lock back on | Dev storage |
 | 07-7a | Prod and prod-dr: subnet delegation and `Microsoft.Storage.Global` endpoint, the storage NSG rules, the matter-key provider settings; prod: the SQL private endpoint, zone and link. Split from 07-7b (owner, 2026-10-19): Azure Storage refuses a firewall rule for a subnet without its storage endpoint, and prod-dr's endpoint comes from another root | Prod network |
 | 07-7b | Prod: `stiaclabmatterprodwus` with the six matters, all under legal hold (owner, 2026-10-19: option A - every matter is active litigation), `prod-matters.json`, the Matter Documents (prod) stage | Prod storage |
-| 07-8 | The app, `modules/web`, test and prod apps, ledger tables, build/deploy/seed/smoke steps, database users | Apps |
+| 07-8a | Tier 0: the review apps' storage role `role-iaclab-review-app` (read; create only under `productions/`) | Role assignments (owner's PC) |
+| 07-8b | `modules/web`, the **test** app (F1, bundled data, in-memory store), the app's core (personas, the ethical wall and its test, read-only review, card masking, audit events), the build/deploy/smoke steps. Owner 2026-10-19: minimal dependencies (no runtime package; `typescript`, `@types/node` for the type check), Node 24 running the TypeScript directly | Test app |
+| 07-8c | The **prod** app (B1, VNet integration, its identity), database users by SID, ledger tables, sessions and coding in SQL, documents from the matter account; dev test matter `dw-2026-9002` for the integration tests | Prod app, database |
+| 07-8d | Productions, Bates numbers, privilege log, expiring links | App |
+| 07-8e | The auditor workspace (the compliance site inside the app) | App |
 | 07-9 | Prod-dr cold web tier, drill safety; then a drill by PR | DR |
 | 07-10 | App Service deny guardrails, exemptions, the dev canary's destruction certificate, control statuses with evidence | Policy |
 

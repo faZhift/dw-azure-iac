@@ -1133,8 +1133,9 @@ DETECT = r'''
                       if ($f -eq 'terraform/environments/prod-secrets.json') { $flags.wus = $true; $flags.cnc = $true }  # R2: both prod vaults
                       # Stage 07: the matter registers (dev's and prod's roots read
                       # them - a hold placed or released is a change to one alone),
-                      # the matter documents and their loader (Matter Documents stage).
-                      if ($f -like 'terraform/environments/*-matters.json' -or $f -like 'app/review/data/*' -or $f -eq 'scripts/Sync-MatterDocuments.ps1') { $flags.wus = $true }
+                      # the matter documents and their loader (Matter Documents stage),
+                      # and the review app (built, tested and deployed with that chain).
+                      if ($f -like 'terraform/environments/*-matters.json' -or $f -like 'app/*' -or $f -eq 'scripts/Sync-MatterDocuments.ps1') { $flags.wus = $true }
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
@@ -1362,6 +1363,118 @@ def matter_documents_stage(sid, env, ind):
 out += matter_documents_stage('Dev', 'dev', ind).rstrip(chr(10)) + chr(10)
 out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+
+
+# ---- The review app (stage 07, PR 07-8b; design section 9). Built and
+# ---- tested on every run that touches the West US chain (PR dry runs
+# ---- too: the ethical-wall test gates the merge); deployed after each
+# ---- environment's apply, then smoke-tested from an agent - the only
+# ---- place besides the owner's PC the app admits (decision D2).
+REVIEW_APPS = {  # environment -> (resource group, app); prod joins in PR 07-8c
+    'Test': ('rg-iaclab-test-wus', 'app-iaclab-review-test-wus'),
+}
+
+
+def build_review_app_stage(ind):
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Build and test the review app (app/review): npm ci from the lockfile
+{ind}# (every package pinned by hash; install scripts off), npm audit of
+{ind}# the runtime packages, the type check, the tests - the ethical-wall
+{ind}# test among them: every persona against every document of every
+{ind}# matter - then the package, with its build ID inside. No Azure
+{ind}# access needed.
+{ind}# -------------------------------------------------------------------
+{ind}- stage: BuildReviewApp
+{ind}  displayName: "Build and test the review app"
+{ind}  dependsOn:
+{ind}    - Validate
+{ind}    - DetectChanges
+{ind}  condition: and(succeeded(), eq({flag('wus')}, 'true'))
+{pool_block(ind + '  ', 'wus')}
+{ind}  jobs:
+{ind}    - job: Build
+{ind}      steps:
+{ind}        - checkout: self
+{ind}          fetchDepth: 1
+{agent_setup(ind + '        ', 'wus', login=False)}{ind}        - pwsh: |
+{ind}            {FAIL_FAST}
+{ind}            Set-Location app/review
+{ind}            npm ci --ignore-scripts --no-audit --no-fund
+{ind}            npm audit --omit=dev --audit-level=high
+{ind}            npm run typecheck
+{ind}            npm test
+{ind}          displayName: "Build and test the review app (type check, tests, ethical-wall test)"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}        - pwsh: |
+{ind}            {FAIL_FAST}
+{ind}            # What runs on App Service: the server, its stylesheet, the
+{ind}            # bundled synthetic matters (test's STORE=memory), the build ID.
+{ind}            $stage = "$(Agent.TempDirectory)/review-app"
+{ind}            New-Item -ItemType Directory -Force "$stage/data" | Out-Null
+{ind}            Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json $stage
+{ind}            Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
+{ind}            $build = '$(Build.BuildNumber)-' + '$(Build.SourceVersion)'.Substring(0, 7)
+{ind}            Set-Content -NoNewline "$stage/build-id.txt" $build
+{ind}            $out = "$(Build.ArtifactStagingDirectory)/review-app"
+{ind}            New-Item -ItemType Directory -Force $out | Out-Null
+{ind}            Compress-Archive -Path "$stage/*" -DestinationPath "$out/review-app.zip"
+{ind}            Set-Content -NoNewline "$out/build-id.txt" $build
+{ind}            Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"
+{ind}          displayName: "Package the review app"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}        - publish: "$(Build.ArtifactStagingDirectory)/review-app"
+{ind}          artifact: review-app
+{ind}          displayName: "Publish the package as a pipeline artifact"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+'''
+
+
+def deploy_review_app_stage(sid, ind):
+    rg, app = REVIEW_APPS[sid]
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Deploy the review app ({sid.lower()}): after this environment's apply
+{ind}# (or its plan finding nothing to change), deploys only. OneDeploy with
+{ind}# the pipeline identity's own token (publishing basic authentication is
+{ind}# off), to the SCM site, which admits only the agent subnet; the app
+{ind}# runs the package read-only (WEBSITE_RUN_FROM_PACKAGE=1). Then the
+{ind}# smoke test: the new build answers, every reviewer opens a document,
+{ind}# a cross-matter request is refused.
+{ind}# -------------------------------------------------------------------
+{ind}- stage: DeployReviewApp{sid}
+{ind}  displayName: "Deploy the review app ({sid.lower()})"
+{ind}  dependsOn:
+{ind}    - Plan{sid}
+{ind}    - Apply{sid}
+{ind}    - BuildReviewApp
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq(dependencies.Plan{sid}.result, 'Succeeded'), in(dependencies.Apply{sid}.result, 'Succeeded', 'Skipped'), eq(dependencies.BuildReviewApp.result, 'Succeeded'))
+{pool_block(ind + '  ', 'wus')}
+{ind}  jobs:
+{ind}    - job: Deploy
+{ind}      steps:
+{ind}        - checkout: self
+{ind}          fetchDepth: 1
+{agent_setup(ind + '        ', 'wus')}{ind}        - download: current
+{ind}          artifact: review-app
+{ind}        - pwsh: |
+{ind}            {FAIL_FAST}
+{ind}            $zip = "$(Pipeline.Workspace)/review-app/review-app.zip"
+{ind}            $token = az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv
+{ind}            Invoke-RestMethod -Method Post -Uri "https://{app}.scm.azurewebsites.net/api/publish?type=zip" -Headers @{{ Authorization = "Bearer $token" }} -InFile $zip -ContentType 'application/zip' -TimeoutSec 600 | Out-Null
+{ind}            Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to {app} ({rg})."
+{ind}          displayName: "Deploy the review app"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}        - pwsh: |
+{ind}            node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt")
+{ind}            exit $LASTEXITCODE
+{ind}          displayName: "Smoke test the review app"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+'''
+
+
+out += build_review_app_stage(ind).rstrip(chr(10)) + chr(10)
+out += deploy_review_app_stage('Test', ind).rstrip(chr(10)) + chr(10)
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 # Prod's six matters (PR 07-7b): loaded after the approved apply, every
