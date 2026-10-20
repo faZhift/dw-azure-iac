@@ -46,7 +46,8 @@ Then open http://localhost:8080 and pick a persona.
 `STORE=memory` (test, and local runs): the bundled synthetic matters,
 in-memory sessions and coding.
 
-`STORE=azure` (production, from PR 07-8c2): `SQL_SERVER`, `SQL_DATABASE`,
+`STORE=azure` (production, PR 07-8c2; database users by SID with per-table
+grants, created by `scripts/Update-ReviewDatabase.ps1 -AppUsers`): `SQL_SERVER`, `SQL_DATABASE`,
 `STORAGE_ACCOUNT` and `TOKEN_SOURCE` (`app-service`, with `AZURE_CLIENT_ID`
 naming the user-assigned identity; or `azure-cli`). Coding and audit events
 go to **append-only ledger tables**: SQL refuses any update or delete, for

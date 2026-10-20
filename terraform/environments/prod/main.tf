@@ -277,6 +277,46 @@ module "matter_storage" {
   admin_ip_address = var.admin_ip_address
 }
 
+# The review app (stage 07, PR 07-8c2; design sections 3, 4 and 8): B1,
+# its own user-assigned identity (tier 0; its storage role
+# role-iaclab-review-app, #158; its database user by SID, created by the
+# pipeline's "Database users for the app (prod)" step), VNet-integrated
+# into subnet-app so its only outbound paths are SQL (the private
+# endpoint) and the matter account. Inbound: the owner's address and the
+# West US agent subnet only (decision D2). No secret in its settings:
+# names, and the identity's client ID. Strings, not module outputs
+# (Checkov). Prod only until PR 07-9 declares the cold DR app.
+module "web" {
+  source = "../../modules/web"
+
+  workload_name       = "iaclab"
+  environment         = "prod"
+  location            = local.location
+  location_short      = local.location_short
+  resource_group_name = module.workload.resource_group_name
+  sku_name            = "B1"
+  data_classification = "restricted" # client matter documents (POL-DATA)
+
+  user_assigned_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-review-prod-wus" # tier 0 (shared/cicd-wus)
+  integration_subnet_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-internal-prod-wus/subnets/subnet-app"
+
+  app_settings = {
+    STORE           = "azure"
+    TOKEN_SOURCE    = "app-service"
+    AZURE_CLIENT_ID = "00000000-0000-0000-0000-000000000006" # id-iaclab-review-prod-wus: not a secret
+    # The SQL alias (owner, 2026-10-20): a failover moves the alias, not
+    # this setting. Inside the VNet it resolves to the private endpoint.
+    SQL_SERVER      = "sqlalias-iaclab-prod.database.windows.net"
+    SQL_DATABASE    = "sqldb-iaclab-prod"
+    STORAGE_ACCOUNT = "stiaclabmatterprodwus"
+  }
+
+  agent_subnet_id            = local.agent_subnet_by_region[local.location_short]
+  admin_ip_address           = var.admin_ip_address
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+  archive_storage_account_id = local.archive_storage_account_id
+}
+
 module "database" {
   source = "../../modules/database"
 
