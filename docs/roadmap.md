@@ -392,7 +392,11 @@ stage 07 gives prod something that serves requests.
 > steps (#159, #160) ✅ · 07-8c1 the app's Azure store: SQL sessions,
 > coding and audit events in append-only ledger tables, documents from
 > the matter account checked against their SHA-256; migrations, dev test
-> matter `dw-2026-9002` and integration tests (this change)
+> matter `dw-2026-9002` and integration tests (#161) ✅ · 07-8c2 the
+> production app `app-iaclab-review-prod-wus` (B1, VNet-integrated, its
+> own identity, SQL through the alias and private endpoint), the apps'
+> database users by SID with per-table grants, and prod deploys always
+> behind the owner's approval, only when the app changed (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

@@ -2,8 +2,9 @@
 
 One environment's **App Service plan and review app** (stage 07,
 [design](../../../docs/design-stage-07-review-platform.md) sections 3, 4, 8
-and 9). Called by `environments/test` (PR 07-8b) and, from PR 07-8c,
-`environments/prod`. The app's code is `app/review/`.
+and 9). Called by `environments/test` (PR 07-8b) and `environments/prod`
+(PR 07-8c2: B1, VNet-integrated, `STORE=azure`). The app's code is
+`app/review/`; prod deploys it only with the owner's approval.
 
 | Resource | Name (test) | Notes |
 |---|---|---|

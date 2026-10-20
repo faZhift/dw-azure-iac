@@ -35,7 +35,9 @@ ALLOWED = {
         # Central keys vault would hold no key anyone uses.
         # The matter account too (PR 07-7b): one account, read-access
         # geo-redundant - prod-dr's app reads its secondary in East US.
-        'prod': {'matter_keys', 'matter_storage'},
+        # The review app (PR 07-8c2): prod only until PR 07-9 declares the
+        # cold DR app in prod-dr (created by dr_mode, like its database).
+        'prod': {'matter_keys', 'matter_storage', 'web'},
         'prod-dr': set(),
     },
     'module_args': {

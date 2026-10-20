@@ -15,8 +15,14 @@
     migrations are append-only, like the ledger tables they create. "GO"
     lines split a file into batches.
 
-    The app's database users (by SID, both regions' identities) join this
-    step with production's app (PR 07-8c2).
+    -AppUsers (production, PR 07-8c2): the review apps' identities as
+    "<identity name>=<client ID>". Each becomes a database user created BY
+    SID - the client ID, as Azure SQL derives it - so no Microsoft Graph
+    lookup is needed (the server can't read the directory). Both regions'
+    identities, so a geo-restored copy already holds the DR app's user.
+    Rights are per table and nothing more (owner, 2026-10-20): SELECT,
+    INSERT, DELETE on dbo.sessions; SELECT, INSERT on dbo.coding and
+    dbo.audit_events (append-only ledger tables refuse the rest anyway).
 
 .EXAMPLE
     ./scripts/Update-ReviewDatabase.ps1 -Server sql-iaclab-dev-wus.database.windows.net -Database sqldb-iaclab-dev
@@ -26,7 +32,8 @@ param(
     [Parameter(Mandatory)][string]$Database,
     [string]$MigrationsPath = (Join-Path (Split-Path $PSScriptRoot -Parent) 'app/review/db/migrations'),
     # A serverless database (dev) pauses when idle: keep trying this long.
-    [int]$ConnectTimeoutMinutes = 10
+    [int]$ConnectTimeoutMinutes = 10,
+    [string[]]$AppUsers = @()
 )
 $ErrorActionPreference = 'Stop'
 
@@ -114,6 +121,36 @@ IF OBJECT_ID(N'dbo.schema_migrations', N'U') IS NULL
         throw 'dbo.coding and dbo.audit_events must both be append-only ledger tables.'
     }
     Write-Host "$Database`: $ran migration(s) applied, $($files.Count - $ran) already there."
+
+    # ---- The apps' database users, by SID, with per-table grants.
+    $grants = [ordered]@{ 'dbo.sessions' = 'SELECT, INSERT, DELETE'; 'dbo.coding' = 'SELECT, INSERT'; 'dbo.audit_events' = 'SELECT, INSERT' }
+    foreach ($entry in $AppUsers) {
+        $name, $clientId = $entry -split '=', 2
+        # Both values go into SQL text (CREATE USER takes no parameters):
+        # only the expected shapes are accepted.
+        if ($name -notmatch '^id-iaclab-review-[a-z]+-[a-z]+$' -or $clientId -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') {
+            throw "AppUsers entry '$entry' is not '<id-iaclab-review-...>=<client ID>'"
+        }
+        $sid = (Invoke-Sql $connection "SELECT CONVERT(VARCHAR(100), CAST(CAST(@clientId AS UNIQUEIDENTIFIER) AS VARBINARY(16)), 1) AS sid" @{ clientId = $clientId })[0].sid
+        $existing = Invoke-Sql $connection "SELECT CONVERT(VARCHAR(100), sid, 1) AS sid FROM sys.database_principals WHERE name = @name" @{ name = $name }
+        if ($existing.Count -eq 0) {
+            [void](Invoke-Sql $connection "CREATE USER [$name] WITH SID = $sid, TYPE = E;")
+            Write-Host "created user     $name (by SID, client ID $clientId)"
+        } elseif ($existing[0].sid -ne $sid) {
+            throw "User $name exists with SID $($existing[0].sid), expected $sid (client ID $clientId)"
+        } else {
+            Write-Host "user exists      $name"
+        }
+        foreach ($table in $grants.Keys) {
+            [void](Invoke-Sql $connection "GRANT $($grants[$table]) ON $table TO [$name];")
+        }
+        $rights = Invoke-Sql $connection @"
+SELECT OBJECT_SCHEMA_NAME(p.major_id) + '.' + OBJECT_NAME(p.major_id) AS obj, p.permission_name AS perm
+FROM sys.database_permissions AS p JOIN sys.database_principals AS u ON u.principal_id = p.grantee_principal_id
+WHERE u.name = @name AND p.state = 'G' AND p.class = 1 ORDER BY obj, perm
+"@ @{ name = $name }
+        Write-Host "rights           $name`: $(($rights | ForEach-Object { "$($_.obj) $($_.perm)" }) -join '; ')"
+    }
 } finally {
     $connection.Close()
 }

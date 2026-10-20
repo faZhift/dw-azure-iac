@@ -1096,7 +1096,7 @@ DETECT = r'''
               $drOnly = '${{ parameters.drOnly }}' -eq 'True'
               $runAll = '${{ parameters.runAll }}' -eq 'True'
               $drift = '$(Build.Reason)' -eq 'Schedule'
-              $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; cicdwus = $false; cicdcnc = $false; image = $false; wus = $false; cnc = $false; sqlalias = $false }
+              $flags = [ordered]@{ state = $false; subscription = $false; identity = $false; cicdwus = $false; cicdcnc = $false; image = $false; wus = $false; cnc = $false; sqlalias = $false; reviewapp = $false }
               $tier0Code = @{ identity = $false; cicdwus = $false; cicdcnc = $false; image = $false }
 
               if ($drOnly) {
@@ -1135,6 +1135,9 @@ DETECT = r'''
                       # them - a hold placed or released is a change to one alone),
                       # the matter documents and their loader (Matter Documents stage),
                       # and the review app (built, tested and deployed with that chain).
+                      # The review app itself: its production deploy (which always asks
+                      # for the owner's approval) runs only when this is set.
+                      if ($f -like 'app/review/*' -or $f -eq 'scripts/Update-ReviewDatabase.ps1') { $flags.reviewapp = $true }
                       if ($f -like 'terraform/environments/*-matters.json' -or $f -like 'app/*' -or $f -eq 'scripts/Sync-MatterDocuments.ps1' -or $f -eq 'scripts/Update-ReviewDatabase.ps1') { $flags.wus = $true }
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
@@ -1162,7 +1165,7 @@ DETECT = r'''
               }
               foreach ($r in $down) {
                   switch ($r) {
-                      'wus'   { $flags.wus = $false; $flags.cicdwus = $false }
+                      'wus'   { $flags.wus = $false; $flags.cicdwus = $false; $flags.reviewapp = $false }
                       'cnc'   { $flags.cnc = $false; $flags.cicdcnc = $false; $flags.image = $false }  # the image builds in Canada Central
                       'ncus'  { $flags.state = $false; $flags.subscription = $false; $flags.identity = $false; $flags.sqlalias = $false }
                       default { Write-Host "##vso[task.logissue type=error]regions-down.txt: unknown region '$r' - use wus, cnc or ncus."; exit 1 }
@@ -1562,10 +1565,78 @@ def integration_test_stage(ind):
 '''
 
 
+# The review apps' identities (tier 0, shared/cicd-wus and cicd-cnc): their
+# database users are created by SID in prod's database - both, so a
+# geo-restored copy in Canada Central already holds the DR app's user.
+REVIEW_APP_IDENTITIES = {
+    'id-iaclab-review-prod-wus': '00000000-0000-0000-0000-000000000006',
+    'id-iaclab-review-prod-cnc': '00000000-0000-0000-0000-000000000005',
+}
+
+
+def deploy_review_app_prod_stage(ind):
+    rg, app = 'rg-iaclab-prod-wus', 'app-iaclab-review-prod-wus'
+    users = ', '.join(f"'{n}={c}'" for n, c in REVIEW_APP_IDENTITIES.items())
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Deploy the review app (prod): ALWAYS behind the owner's approval (a
+{ind}# deployment job in the production environment, owner 2026-10-20) -
+{ind}# even when Apply Prod had nothing to change - and only when the app
+{ind}# itself changed (Detect Changes' reviewapp flag), after dev's
+{ind}# integration tests and test's smoke test passed with the same package.
+{ind}# In order: prod's migrations and the apps' database users (by SID,
+{ind}# per-table grants), the package (OneDeploy, the pipeline identity's
+{ind}# token), the smoke test from the agent subnet.
+{ind}# -------------------------------------------------------------------
+{ind}- stage: DeployReviewAppProd
+{ind}  displayName: "Deploy the review app (prod)"
+{ind}  dependsOn:
+{ind}    - DetectChanges
+{ind}    - PlanProd
+{ind}    - ApplyProd
+{ind}    - IntegrationTestReviewApp
+{ind}    - DeployReviewAppTest
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq({flag('reviewapp')}, 'true'), eq(dependencies.PlanProd.result, 'Succeeded'), in(dependencies.ApplyProd.result, 'Succeeded', 'Skipped'), eq(dependencies.IntegrationTestReviewApp.result, 'Succeeded'), eq(dependencies.DeployReviewAppTest.result, 'Succeeded'))
+{pool_block(ind + '  ', 'wus')}
+{ind}  jobs:
+{ind}    - deployment: Deploy
+{ind}      environment: production
+{ind}      strategy:
+{ind}        runOnce:
+{ind}          deploy:
+{ind}            steps:
+{ind}              - checkout: self
+{ind}                fetchDepth: 1
+{agent_setup(ind + '              ', 'wus')}{ind}              - download: current
+{ind}                artifact: review-app
+{ind}              - pwsh: |
+{ind}                  & "$(System.DefaultWorkingDirectory)/scripts/Update-ReviewDatabase.ps1" -Server sql-iaclab-prod-wus.database.windows.net -Database sqldb-iaclab-prod -AppUsers @({users})
+{ind}                  exit $LASTEXITCODE
+{ind}                displayName: "Database users for the app (prod): migrations and the apps' users"
+{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}              - pwsh: |
+{ind}                  {FAIL_FAST}
+{ind}                  $zip = "$(Pipeline.Workspace)/review-app/review-app.zip"
+{ind}                  $token = az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv
+{ind}                  Invoke-RestMethod -Method Post -Uri "https://{app}.scm.azurewebsites.net/api/publish?type=zip" -Headers @{{ Authorization = "Bearer $token" }} -InFile $zip -ContentType 'application/zip' -TimeoutSec 600 | Out-Null
+{ind}                  Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to {app} ({rg})."
+{ind}                displayName: "Deploy the review app"
+{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}              # Signs in as each reviewer and opens a document: its sessions
+{ind}              # and views are in prod's audit ledger, from the agent subnet.
+{ind}              - pwsh: |
+{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt")
+{ind}                  exit $LASTEXITCODE
+{ind}                displayName: "Smoke test the review app"
+{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+'''
+
+
 out += build_review_app_stage(ind).rstrip(chr(10)) + chr(10)
 out += deploy_review_app_stage('Test', ind).rstrip(chr(10)) + chr(10)
 out += review_database_stage('Dev', ind).rstrip(chr(10)) + chr(10)
 out += integration_test_stage(ind).rstrip(chr(10)) + chr(10)
+out += deploy_review_app_prod_stage(ind).rstrip(chr(10)) + chr(10)
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 # Prod's six matters (PR 07-7b): loaded after the approved apply, every
