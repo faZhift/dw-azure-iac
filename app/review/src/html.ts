@@ -5,6 +5,7 @@
 import type { DocumentRecord, Matter } from './data.ts';
 import { maskCardNumbers } from './mask.ts';
 import type { Persona } from './personas.ts';
+import type { CodingRecord } from './store.ts';
 import type { MatterAccess } from './wall.ts';
 
 export function esc(value: string | number): string {
@@ -90,14 +91,28 @@ ${rows}
 </tbody></table>`;
 }
 
-export function matterPage(matter: Matter, access: MatterAccess, docs: DocumentRecord[]): string {
+// A document's current coding in a few words (matter list).
+function codingSummary(c: CodingRecord | undefined): string {
+  if (!c) return '<span class="note">not coded</span>';
+  const flags = [c.responsive ?? 'no call', c.privileged ? 'privileged' : '', c.confidential ? 'confidential' : '', c.hot ? 'hot' : '']
+    .filter(Boolean)
+    .join(', ');
+  return esc(flags);
+}
+
+export function matterPage(
+  matter: Matter,
+  access: MatterAccess,
+  docs: DocumentRecord[],
+  latest: Map<string, CodingRecord> = new Map(),
+): string {
   const full = access === 'full';
   const rows = docs
     .map((d) => {
       const id = full ? `<a href="/matters/${esc(matter.id)}/documents/${esc(d.id)}">${esc(d.id)}</a>` : esc(d.id);
       const title = full ? `<td>${esc(d.title)}</td>` : '';
       return `<tr><td>${id}</td>${title}<td>${esc(d.type)}</td><td>${esc(d.date)}</td><td>${esc(d.custodian)}</td>
-<td class="hash">${esc(d.sha256)}</td></tr>`;
+<td>${codingSummary(latest.get(d.id))}</td><td class="hash">${esc(d.sha256)}</td></tr>`;
     })
     .join('\n');
   const titleHead = full ? '<th>Title</th>' : '';
@@ -106,17 +121,54 @@ export function matterPage(matter: Matter, access: MatterAccess, docs: DocumentR
 <p class="caption">${esc(matter.caption)}</p>
 <p>Client: ${esc(matter.client)}. ${esc(matter.caseType)}. Opened ${esc(matter.opened)}.</p>
 ${note}
-<table><thead><tr><th>Document</th>${titleHead}<th>Type</th><th>Date</th><th>Custodian</th><th>SHA-256</th></tr></thead>
+<table><thead><tr><th>Document</th>${titleHead}<th>Type</th><th>Date</th><th>Custodian</th><th>Coding</th><th>SHA-256</th></tr></thead>
 <tbody>
 ${rows}
 </tbody></table>`;
 }
 
-export function documentPage(matter: Matter, doc: DocumentRecord): string {
+function checkbox(name: string, label: string, checked: boolean): string {
+  return `<label><input type="checkbox" name="${name}" value="1"${checked ? ' checked' : ''}> ${esc(label)}</label>`;
+}
+
+function codingForm(matter: Matter, doc: DocumentRecord, current: CodingRecord | undefined): string {
+  const r = current?.responsive ?? '';
+  const option = (value: string, label: string) =>
+    `<option value="${value}"${r === value ? ' selected' : ''}>${esc(label)}</option>`;
+  return `<form class="coding" method="post" action="/matters/${esc(matter.id)}/documents/${esc(doc.id)}/coding">
+  <h2>Code this document</h2>
+  <label>Responsiveness <select name="responsive">${option('', 'No call yet')}${option('responsive', 'Responsive')}${option('not-responsive', 'Not responsive')}</select></label>
+  ${checkbox('privileged', 'Privileged (withheld from production; hidden from other reviewers)', current?.privileged ?? false)}
+  ${checkbox('confidential', 'Confidential', current?.confidential ?? false)}
+  ${checkbox('hot', 'Hot', current?.hot ?? false)}
+  <label>Note <input type="text" name="note" maxlength="500" value="${esc(current?.note ?? '')}"></label>
+  <button type="submit">Save coding</button>
+  <p class="note">Every save is a new entry: the history below is never rewritten (an append-only ledger in production).</p>
+</form>`;
+}
+
+function codingHistory(history: CodingRecord[]): string {
+  if (history.length === 0) return '<p class="note">No coding yet.</p>';
+  const rows = history
+    .map(
+      (c) => `<tr><td>${esc(c.at.replace('T', ' ').slice(0, 19))} UTC</td><td>${esc(c.persona)}</td><td>${codingSummary(c)}</td>
+<td>${esc(c.note)}</td></tr>`,
+    )
+    .join('\n');
+  return `<table><thead><tr><th>When</th><th>Who</th><th>Coding</th><th>Note</th></tr></thead><tbody>
+${rows}
+</tbody></table>`;
+}
+
+export function documentPage(matter: Matter, doc: DocumentRecord, text: string, history: CodingRecord[], canCode: boolean): string {
+  const current = history.at(-1);
   return `<p><a href="/matters/${esc(matter.id)}">${esc(matter.id)}</a></p>
 <h1>${esc(doc.id)}: ${esc(doc.title)}</h1>
 <p>${esc(doc.type)}, ${esc(doc.date)}, custodian ${esc(doc.custodian)}. SHA-256 <span class="hash">${esc(doc.sha256)}</span></p>
-<pre class="document">${esc(maskCardNumbers(doc.text))}</pre>`;
+<pre class="document">${esc(maskCardNumbers(text))}</pre>
+${canCode ? codingForm(matter, doc, current) : ''}
+<h2>Coding history</h2>
+${codingHistory(history)}`;
 }
 
 export function notFoundPage(): string {

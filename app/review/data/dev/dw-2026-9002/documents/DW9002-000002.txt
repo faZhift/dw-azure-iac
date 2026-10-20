@@ -1,0 +1,9 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+DW SECURITY SERVICES - DEV INTEGRATION-TEST MATTER
+Document 2 of 2
+
+A second document, so the matter's list and the per-document coding are
+exercised with more than one entry. It is never under legal hold: the
+hold path was proven on the dev canary matter (dw-2026-9001) before it
+was disposed of and crypto-shredded.

@@ -1,8 +1,27 @@
 // Settings from the environment (App Service application settings).
-// Nothing here is secret: the app holds no secret at all (design section 2).
+// Nothing here is secret: the app holds no secret at all (design section 2)
+// - server and account names, and the identity's client ID, are not.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+import type { TokenSource } from './tokens.ts';
+
+export interface AzureConfig {
+  sqlServer: string;
+  sqlDatabase: string;
+  storageAccount: string;
+  tokenSource: TokenSource;
+}
+
+export interface Config {
+  port: number;
+  buildId: string;
+  dataDir: string;
+  store: 'memory' | 'azure';
+  azure?: AzureConfig | undefined;
+  drillMode: boolean;
+}
 
 // The pipeline writes build-id.txt into the package (not an app setting:
 // that would be a change outside Terraform, i.e. drift).
@@ -14,25 +33,33 @@ function packagedBuildId(): string | undefined {
   }
 }
 
-export interface Config {
-  port: number;
-  buildId: string;
-  dataDir: string;
-  store: 'memory';
-  drillMode: boolean;
+function required(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name];
+  if (!value) throw new Error(`STORE=azure needs ${name}`);
+  return value;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const store = env.STORE ?? 'memory';
-  if (store !== 'memory') {
-    // The SQL and storage store arrives with production (PR 07-8c).
-    throw new Error(`STORE=${store} is not supported yet; use STORE=memory`);
+  if (store !== 'memory' && store !== 'azure') throw new Error(`STORE must be memory or azure, not ${store}`);
+  const tokenSource = env.TOKEN_SOURCE ?? 'app-service';
+  if (tokenSource !== 'app-service' && tokenSource !== 'azure-cli') {
+    throw new Error(`TOKEN_SOURCE must be app-service or azure-cli, not ${tokenSource}`);
   }
   return {
     port: Number(env.PORT ?? 8080),
     buildId: env.BUILD_ID ?? packagedBuildId() ?? 'local',
     dataDir: env.DATA_DIR ?? fileURLToPath(new URL('../data/matters', import.meta.url)),
     store,
+    azure:
+      store === 'azure'
+        ? {
+            sqlServer: required(env, 'SQL_SERVER'),
+            sqlDatabase: required(env, 'SQL_DATABASE'),
+            storageAccount: required(env, 'STORAGE_ACCOUNT'),
+            tokenSource,
+          }
+        : undefined,
     drillMode: env.DRILL_MODE === 'true',
   };
 }

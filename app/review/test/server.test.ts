@@ -152,3 +152,59 @@ test('the audit log names personas and matters, never a session ID', async () =>
     assert.ok(!auditLines.some((l) => l.includes(id)), 'a session ID reached the audit log');
   }
 });
+
+// ---- Coding (PR 07-8c1). These run last: they change what reviewers see.
+
+async function code(cookie: string, matterId: string, docId: string, fields: Record<string, string>, origin = true) {
+  const res = await fetch(`${base}/matters/${matterId}/documents/${docId}/coding`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie, ...(origin ? { Origin: base } : {}) },
+    body: new URLSearchParams(fields),
+  });
+  await res.arrayBuffer();
+  return res.status;
+}
+
+test('a reviewer codes a document: a new history entry, shown in the matter list', async () => {
+  const m = matters[0]!;
+  const d = m.documents[0]!;
+  const cookie = await signIn(`reviewer-${m.id}`);
+  assert.equal(await code(cookie, m.id, d.id, { responsive: 'responsive', hot: '1', note: 'key email' }), 303);
+  assert.equal(await code(cookie, m.id, d.id, { responsive: 'not-responsive', note: 'on second look' }), 303);
+  const page = await (await fetch(`${base}/matters/${m.id}/documents/${d.id}`, { headers: { Cookie: cookie } })).text();
+  assert.match(page, /key email/, 'the first coding stays in the history');
+  assert.match(page, /on second look/);
+  const list = await (await fetch(`${base}/matters/${m.id}`, { headers: { Cookie: cookie } })).text();
+  assert.match(list, /not-responsive/, 'the list shows the latest coding');
+  assert.ok(auditLines.some((l) => l.includes('"document.coded"') && l.includes(d.id)));
+});
+
+test('coding needs the same access as viewing, and a same-origin form', async () => {
+  const m = matters[0]!;
+  const d = m.documents[0]!;
+  const other = await signIn(`reviewer-${matters[1]!.id}`);
+  assert.equal(await code(other, m.id, d.id, { responsive: 'responsive' }), 404, "another matter's reviewer");
+  const manager = await signIn('case-manager');
+  assert.equal(await code(manager, m.id, d.id, { responsive: 'responsive' }), 404, 'the case manager (no content)');
+  const reviewer = await signIn(`reviewer-${m.id}`);
+  assert.equal(await code(reviewer, m.id, d.id, { responsive: 'responsive' }, false), 403, 'no origin');
+  assert.equal(await code(reviewer, m.id, d.id, { responsive: 'maybe' }), 400, 'not a responsiveness value');
+});
+
+test("the client attorney codes a document privileged: the matter's reviewer no longer sees it", async () => {
+  const m = matters[0]!;
+  const d = m.documents[1]!;
+  const attorney = personas.find((p) => p.role === 'client-attorney' && p.matterIds.includes(m.id))!;
+  const attorneyCookie = await signIn(attorney.id);
+  assert.equal(await code(attorneyCookie, m.id, d.id, { responsive: 'responsive', privileged: '1' }), 303);
+  const reviewerCookie = await signIn(`reviewer-${m.id}`);
+  const res = await fetch(`${base}/matters/${m.id}/documents/${d.id}`, { headers: { Cookie: reviewerCookie } });
+  assert.equal(res.status, 404, 'hidden from the reviewer');
+  await res.arrayBuffer();
+  const list = await (await fetch(`${base}/matters/${m.id}`, { headers: { Cookie: reviewerCookie } })).text();
+  assert.ok(!list.includes(d.id), "left out of the reviewer's list");
+  const again = await fetch(`${base}/matters/${m.id}/documents/${d.id}`, { headers: { Cookie: attorneyCookie } });
+  assert.equal(again.status, 200, 'the client attorney still sees it');
+  await again.arrayBuffer();
+});

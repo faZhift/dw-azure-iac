@@ -1,5 +1,7 @@
 // The review app's HTTP server (stage 07, design section 5). Node's own
-// http module: no framework, no runtime dependency in this PR.
+// http module, no framework. What changes (sessions, coding, the audit
+// ledger) and document content come from a Store (src/store.ts): memory in
+// test, SQL and the matter account in production (src/azure.ts).
 
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -7,19 +9,15 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type Audit, makeAudit } from './audit.ts';
+import { AzureStore } from './azure.ts';
 import { type Config, loadConfig } from './config.ts';
-import { type Matter, loadMatters } from './data.ts';
+import { type DocumentRecord, type Matter, loadMatters } from './data.ts';
 import { documentPage, homePage, layout, matterPage, notFoundPage, signInPage } from './html.ts';
 import { type Persona, buildPersonas } from './personas.ts';
-import {
-  MemorySessions,
-  type Session,
-  clearedCookieHeader,
-  cookieHeader,
-  readSessionCookie,
-  sessionRef,
-} from './sessions.ts';
-import { canViewDocument, matterAccess } from './wall.ts';
+import { clearedCookieHeader, cookieHeader, readSessionCookie, sessionRef } from './sessions.ts';
+import { type CodingInput, type CodingRecord, MemoryStore, type Store } from './store.ts';
+import { makeTokenProvider } from './tokens.ts';
+import { type Coding, canViewDocument, matterAccess } from './wall.ts';
 
 const CSS = readFileSync(fileURLToPath(new URL('../static/app.css', import.meta.url)), 'utf8');
 
@@ -70,17 +68,37 @@ function sameOrigin(req: IncomingMessage): boolean {
   }
 }
 
+function parseCoding(form: URLSearchParams): CodingInput | undefined {
+  const responsive = form.get('responsive') ?? '';
+  if (!['', 'responsive', 'not-responsive'].includes(responsive)) return undefined;
+  const note = (form.get('note') ?? '').trim();
+  if (note.length > 500) return undefined;
+  return {
+    responsive: responsive === '' ? null : (responsive as CodingInput['responsive']),
+    privileged: form.get('privileged') === '1',
+    confidential: form.get('confidential') === '1',
+    hot: form.get('hot') === '1',
+    note,
+  };
+}
+
+// What the wall needs to know about a document's current coding.
+function wallCoding(latest: CodingRecord | undefined): Coding | undefined {
+  return latest ? { privileged: latest.privileged, by: latest.persona } : undefined;
+}
+
 export interface AppOptions {
   config: Config;
   matters: Matter[];
+  store?: Store;
   audit?: Audit;
 }
 
-export function createReviewServer({ config, matters, audit = makeAudit(config.buildId) }: AppOptions): Server {
+export function createReviewServer({ config, matters, store = new MemoryStore(), audit }: AppOptions): Server {
+  const log = audit ?? makeAudit(config.buildId, store.kind === 'azure' ? store : undefined);
   const personas = buildPersonas(matters);
   const personaById = new Map(personas.map((p) => [p.id, p]));
   const matterById = new Map(matters.map((m) => [m.id, m]));
-  const sessions = new MemorySessions();
   const headers = baseHeaders(config.buildId);
 
   function send(res: ServerResponse, status: number, type: string, body: string, extra: Record<string, string> = {}) {
@@ -118,7 +136,7 @@ export function createReviewServer({ config, matters, audit = makeAudit(config.b
     }
 
     const sid = readSessionCookie(req.headers.cookie);
-    const session: Session | undefined = sessions.get(sid);
+    const session = await store.getSession(sid);
     const persona = session ? personaById.get(session.personaId) : undefined;
     const ref = session ? sessionRef(session.id) : undefined;
 
@@ -128,50 +146,80 @@ export function createReviewServer({ config, matters, audit = makeAudit(config.b
       const chosen = form ? personaById.get(form.get('persona') ?? '') : undefined;
       if (!chosen) return send(res, 400, 'text/plain', 'Unknown persona');
       // A new persona is always a new session.
-      sessions.end(sid);
-      const fresh = sessions.create(chosen.id);
-      audit('persona.selected', { persona: chosen.id, session: sessionRef(fresh.id) });
+      await store.endSession(sid);
+      const fresh = await store.createSession(chosen.id);
+      log('persona.selected', { persona: chosen.id, session: sessionRef(fresh.id) });
       return redirect(res, '/', { 'Set-Cookie': cookieHeader(fresh.id) });
     }
     if (method === 'POST' && path === '/session/end') {
       if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
-      if (session) audit('session.ended', { persona: session.personaId, session: ref });
-      sessions.end(sid);
+      if (session) log('session.ended', { persona: session.personaId, session: ref });
+      await store.endSession(sid);
       return redirect(res, '/', { 'Set-Cookie': clearedCookieHeader() });
     }
-    if (method !== 'GET') return send(res, 405, 'text/plain', 'Method not allowed', { Allow: 'GET, POST' });
 
-    if (path === '/') {
+    const parts = path.split('/').filter(Boolean);
+    const isCoding = method === 'POST' && parts.length === 5 && parts[0] === 'matters' && parts[2] === 'documents' && parts[4] === 'coding';
+    if (method !== 'GET' && !isCoding) return send(res, 405, 'text/plain', 'Method not allowed', { Allow: 'GET, POST' });
+
+    if (path === '/' && method === 'GET') {
       if (!persona) return page(res, 200, 'Sign in', signInPage(personas));
       const visible = matters.filter((m) => matterAccess(persona, m.id) !== 'none');
       return page(res, 200, 'Matters', homePage(persona, visible), persona);
     }
 
-    const parts = path.split('/').filter(Boolean);
-    if (parts[0] !== 'matters' || (parts.length !== 2 && !(parts.length === 4 && parts[2] === 'documents'))) {
-      return notFound(res, persona);
-    }
+    const isMatter = parts.length === 2;
+    const isDocument = parts.length === 4 && parts[2] === 'documents';
+    if (parts[0] !== 'matters' || !(isMatter || isDocument || isCoding)) return notFound(res, persona);
     if (!persona) return redirect(res, '/');
-    const matterId = parts[1] ?? '';
-    const matter = matterById.get(matterId);
+
+    const matter = matterById.get(parts[1] ?? '');
     const access = matter ? matterAccess(persona, matter.id) : 'none';
     if (!matter || access === 'none') {
-      if (matter) audit('wall.denied', { persona: persona.id, session: ref, matter: matter.id });
+      if (matter) log('wall.denied', { persona: persona.id, session: ref, matter: matter.id });
       return notFound(res, persona);
     }
 
-    if (parts.length === 2) {
-      audit('matter.viewed', { persona: persona.id, session: ref, matter: matter.id });
-      return page(res, 200, matter.id, matterPage(matter, access, matter.documents), persona);
+    if (isMatter) {
+      const latest = await store.latestCodings(matter.id);
+      // A reviewer's list leaves out what the wall hides from them
+      // (a document coded privileged by someone else).
+      const docs =
+        access === 'full' ? matter.documents.filter((d) => canViewDocument(persona, d, wallCoding(latest.get(d.id)))) : matter.documents;
+      log('matter.viewed', { persona: persona.id, session: ref, matter: matter.id });
+      return page(res, 200, matter.id, matterPage(matter, access, docs, access === 'full' ? latest : new Map()), persona);
     }
 
-    const doc = matter.documents.find((d) => d.id === parts[3]);
-    if (!doc || !canViewDocument(persona, doc)) {
-      if (doc) audit('wall.denied', { persona: persona.id, session: ref, matter: matter.id, document: doc.id });
+    const doc: DocumentRecord | undefined = matter.documents.find((d) => d.id === parts[3]);
+    const history = doc ? await store.codingHistory(matter.id, doc.id) : [];
+    if (!doc || !canViewDocument(persona, doc, wallCoding(history.at(-1)))) {
+      if (doc) log('wall.denied', { persona: persona.id, session: ref, matter: matter.id, document: doc.id });
       return notFound(res, persona);
     }
-    audit('document.viewed', { persona: persona.id, session: ref, matter: matter.id, document: doc.id });
-    return page(res, 200, doc.id, documentPage(matter, doc), persona);
+
+    if (isCoding) {
+      if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
+      const form = await readForm(req);
+      const input = form ? parseCoding(form) : undefined;
+      if (!input) return send(res, 400, 'text/plain', 'Invalid coding');
+      await store.recordCoding({
+        ...input,
+        matterId: matter.id,
+        documentId: doc.id,
+        persona: persona.id,
+        sessionRef: ref ?? '',
+        at: new Date().toISOString(),
+      });
+      const flags = [input.responsive ?? 'no-call', input.privileged ? 'privileged' : '', input.confidential ? 'confidential' : '', input.hot ? 'hot' : '']
+        .filter(Boolean)
+        .join(',');
+      log('document.coded', { persona: persona.id, session: ref, matter: matter.id, document: doc.id, detail: flags });
+      return redirect(res, `/matters/${matter.id}/documents/${doc.id}`);
+    }
+
+    const text = await store.documentText(doc);
+    log('document.viewed', { persona: persona.id, session: ref, matter: matter.id, document: doc.id });
+    return page(res, 200, doc.id, documentPage(matter, doc, text, history, true), persona);
   }
 
   return createServer((req, res) => {
@@ -184,13 +232,23 @@ export function createReviewServer({ config, matters, audit = makeAudit(config.b
   });
 }
 
+export function storeFor(config: Config): Store {
+  if (config.store === 'memory' || !config.azure) return new MemoryStore();
+  return new AzureStore({
+    sqlServer: config.azure.sqlServer,
+    sqlDatabase: config.azure.sqlDatabase,
+    storageAccount: config.azure.storageAccount,
+    getToken: makeTokenProvider(config.azure.tokenSource),
+  });
+}
+
 // Started directly (npm start, or App Service's startup command).
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const config = loadConfig();
   const matters = loadMatters(config.dataDir);
-  createReviewServer({ config, matters }).listen(config.port, () => {
+  createReviewServer({ config, matters, store: storeFor(config) }).listen(config.port, () => {
     process.stdout.write(
-      JSON.stringify({ time: new Date().toISOString(), event: 'started', build: config.buildId, matters: matters.length }) + '\n',
+      JSON.stringify({ time: new Date().toISOString(), event: 'started', build: config.buildId, store: config.store, matters: matters.length }) + '\n',
     );
   });
 }

@@ -8,6 +8,14 @@
         "tag": "DW20269001",
         "instruction": "Dev canary: placed in PR 07-5 to prove Azure enforces a hold placed by PR (proven on every deploy from PR 07-6a); released in PR 07-6b so the canary can be disposed in PR 07-6c. Synthetic matter - there is no client and no general counsel approval; the PR stands in for that step of SOD-07"
       }
+    },
+    "dw-2026-9002": {
+      "status": "open",
+      "legal_hold": {
+        "on": false,
+        "tag": "DW20269002",
+        "instruction": "Dev integration-test matter (PR 07-8c1): the review app's integration tests read and code its documents; never held (the hold path was proven on dw-2026-9001)"
+      }
     }
   }
 }
