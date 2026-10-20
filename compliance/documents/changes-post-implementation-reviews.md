@@ -53,6 +53,20 @@ pull request, named in its review.
 | Fix | Pull request 137: the description is shortened to 497 characters and moved to a local value. A Terraform **precondition** now fails the **plan**, and so the dry run, if it ever exceeds 512 |
 | Prevent recurrence | A known API limit is enforced in code, as a precondition or a variable validation, where the dry run can see it, not only in a comment. The pre-flight now checks text lengths on policy objects |
 
+### PIR-2026-004: Deploy the review app (test) failed on the build ID (#20261020.3)
+
+| | |
+|---|---|
+| Change | Pull request 159, "Stage 07 PR 07-8b: the review app's core and its test environment" (normal) |
+| Run | #20261020.3, merge of PR 159, 2026-10-20 |
+| What failed | **Deploy the review app (test)**. Its upload **succeeded**: OneDeploy with the pipeline identity's token, publishing basic authentication off, the first use of that path. The step then failed on its last line, which reads `build-id.txt` from the package's artifact: the file wasn't there. The smoke test, next, did not run. Every other stage succeeded |
+| What else happened | The test app ran the new package, but reported its build as `local`, because `build-id.txt` was missing from the package too. Nothing else in Azure was affected |
+| Impact | None outside the lab: the test environment holds synthetic data only and admits only the owner's address and the agent subnet. The smoke test's checks waited for the fix |
+| Detection | The failed stage, seen by the assistant watching the run; then the test app's health answer (`build: local`), read from the owner's address |
+| Root cause | `Set-Content -NoNewline "<path>" $value` in the packaging step: with the switch before the positional arguments, PowerShell 7 bound them differently than they read and **wrote a different file, without an error**. Reproduced on the owner's PC with PowerShell 7.6.6: the same command with named parameters writes the right file. The packaging step had no check of its own output, so the mistake surfaced one stage later |
+| Fix | Pull request 160: `Set-Content -LiteralPath ... -Value ... -NoNewline`, and the packaging step now **fails** if `build-id.txt` is missing from the zip or the artifact. Deploy **#20261020.5** succeeded: the test app serves the build it was given, and the first smoke test passed (13 personas, 6 reviewers each open a document, a cross-matter request refused with 404) |
+| Prevent recurrence | A step that produces something checks what it produced, so a silent mistake fails where it happens. PowerShell cmdlets in pipeline steps take named parameters |
+
 ## Change failure rate
 
 Failed deploy runs on `main` (merges; scheduled drift runs excluded),

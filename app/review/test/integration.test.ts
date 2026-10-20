@@ -1,0 +1,56 @@
+// Integration tests against Azure (design section 9, step 1): the Azure
+// store against dev's database and dev's test matter dw-2026-9002, as the
+// pipeline identity (TOKEN_SOURCE=azure-cli). Skipped unless INTEGRATION=1
+// - the pipeline runs them after dev's database migrations and document
+// load, on deploys only.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { AzureStore } from '../src/azure.ts';
+import { loadMatters } from '../src/data.ts';
+import { sessionRef } from '../src/sessions.ts';
+import { makeTokenProvider } from '../src/tokens.ts';
+
+const enabled = process.env.INTEGRATION === '1';
+const store = enabled
+  ? new AzureStore({
+      sqlServer: process.env.SQL_SERVER ?? '',
+      sqlDatabase: process.env.SQL_DATABASE ?? '',
+      storageAccount: process.env.STORAGE_ACCOUNT ?? '',
+      getToken: makeTokenProvider('azure-cli'),
+      connectRetrySeconds: 180, // dev's serverless database may be waking
+    })
+  : undefined;
+const DEV = fileURLToPath(new URL('../data/dev', import.meta.url));
+
+test('documents come from the matter account and match their recorded SHA-256', { skip: !enabled }, async () => {
+  const matter = loadMatters(DEV).find((m) => m.id === 'dw-2026-9002');
+  assert.ok(matter, 'dev test matter dw-2026-9002 is in app/review/data/dev');
+  for (const doc of matter.documents) {
+    const text = await store!.documentText(doc);
+    assert.equal(text, doc.text, `${doc.id} read from storage equals the repository's copy`);
+  }
+});
+
+test('sessions: created, found, ended', { skip: !enabled }, async () => {
+  const s = await store!.createSession('reviewer-dw-2026-9002');
+  assert.equal((await store!.getSession(s.id))?.personaId, 'reviewer-dw-2026-9002');
+  await store!.endSession(s.id);
+  assert.equal(await store!.getSession(s.id), undefined);
+});
+
+test('coding is appended to the ledger and read back in order', { skip: !enabled }, async () => {
+  const documentId = 'DW9002-000001';
+  const before = (await store!.codingHistory('dw-2026-9002', documentId)).length;
+  const at = new Date().toISOString();
+  const base = { matterId: 'dw-2026-9002', documentId, confidential: false, hot: false, persona: 'integration-test', sessionRef: sessionRef('integration'), at };
+  await store!.recordCoding({ ...base, responsive: 'responsive', privileged: false, note: `integration run ${at}` });
+  await store!.recordCoding({ ...base, responsive: null, privileged: true, note: `integration run ${at}, second` });
+  const history = await store!.codingHistory('dw-2026-9002', documentId);
+  assert.equal(history.length, before + 2);
+  assert.equal(history.at(-1)?.privileged, true, 'the latest row is the current coding');
+  assert.equal((await store!.latestCodings('dw-2026-9002')).get(documentId)?.note, `integration run ${at}, second`);
+  await store!.recordAudit({ at, event: 'integration.test', persona: 'integration-test', detail: 'ledger write check' });
+});

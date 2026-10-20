@@ -1,0 +1,21 @@
+[SYNTHETIC - DW Security Services lab - fictional people, organizations, numbers and events]
+
+DW SECURITY SERVICES - DEV INTEGRATION-TEST MATTER
+Document 1 of 2
+
+This matter exists only in the dev environment, for the review app's
+integration tests (stage 07, PR 07-8c1). It holds no personal, health,
+payment, student or controlled information - only these two short
+documents.
+
+On every deploy the pipeline signs in as its own identity and checks:
+
+1. that this document, read from the matter's container in the dev
+   matter account, is byte for byte the copy in the repository - its
+   SHA-256 must match the one recorded for it;
+2. that a session can be created, found and ended in dev's database;
+3. that coding is appended to the append-only ledger table and read
+   back in order, the latest row being the current coding.
+
+The coding rows those tests leave behind stay: an append-only ledger
+table refuses deletes, by design.

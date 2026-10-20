@@ -1,0 +1,20 @@
+{
+  "synthetic": true,
+  "id": "dw-2026-9002",
+  "client": "DW Security Services (internal test matter)",
+  "caption": "Dev integration-test matter",
+  "case_type": "None: the review app's integration tests read and code these documents in dev",
+  "our_role": "Platform test",
+  "opened": "2026-10-20",
+  "data_classes": [
+    "public"
+  ],
+  "frameworks": {},
+  "custodians": [
+    "Platform engineering"
+  ],
+  "documents": [
+    { "id": "DW9002-000001", "file": "documents/DW9002-000001.txt", "type": "test document", "date": "2026-10-20", "custodian": "Platform engineering", "title": "Integration test document 1", "data_elements": []},
+    { "id": "DW9002-000002", "file": "documents/DW9002-000002.txt", "type": "test document", "date": "2026-10-20", "custodian": "Platform engineering", "title": "Integration test document 2", "data_elements": []}
+  ]
+}

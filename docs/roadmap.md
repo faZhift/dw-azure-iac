@@ -389,7 +389,10 @@ stage 07 gives prod something that serves requests.
 > review app's core and its test environment: `terraform/modules/web`,
 > `app-iaclab-review-test-wus` (F1), personas, the ethical wall and its
 > test, read-only review, audit events, and the build, deploy and smoke
-> steps (this change)
+> steps (#159, #160) ✅ · 07-8c1 the app's Azure store: SQL sessions,
+> coding and audit events in append-only ledger tables, documents from
+> the matter account checked against their SHA-256; migrations, dev test
+> matter `dw-2026-9002` and integration tests (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

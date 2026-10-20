@@ -1135,7 +1135,7 @@ DETECT = r'''
                       # them - a hold placed or released is a change to one alone),
                       # the matter documents and their loader (Matter Documents stage),
                       # and the review app (built, tested and deployed with that chain).
-                      if ($f -like 'terraform/environments/*-matters.json' -or $f -like 'app/*' -or $f -eq 'scripts/Sync-MatterDocuments.ps1') { $flags.wus = $true }
+                      if ($f -like 'terraform/environments/*-matters.json' -or $f -like 'app/*' -or $f -eq 'scripts/Sync-MatterDocuments.ps1' -or $f -eq 'scripts/Update-ReviewDatabase.ps1') { $flags.wus = $true }
                       if ($f -like 'terraform/shared/wus/*')             { $flags.wus = $true }
                       if ($f -like 'terraform/shared/cnc/*')             { $flags.cnc = $true }
                       if ($f -like 'terraform/shared/subscription/*')    { $flags.subscription = $true }
@@ -1409,11 +1409,17 @@ def build_review_app_stage(ind):
 {ind}        - pwsh: |
 {ind}            {FAIL_FAST}
 {ind}            # What runs on App Service: the server, its stylesheet, the
-{ind}            # bundled synthetic matters (test's STORE=memory), the build ID.
+{ind}            # bundled synthetic matters (their metadata and SHA-256s; test's
+{ind}            # STORE=memory also serves their text), the runtime packages
+{ind}            # (installed from the lockfile, no development tools, no install
+{ind}            # scripts) and the build ID.
 {ind}            $stage = "$(Agent.TempDirectory)/review-app"
 {ind}            New-Item -ItemType Directory -Force "$stage/data" | Out-Null
-{ind}            Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json $stage
+{ind}            Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json, app/review/package-lock.json $stage
 {ind}            Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
+{ind}            Push-Location $stage
+{ind}            npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+{ind}            Pop-Location
 {ind}            $build = '$(Build.BuildNumber)-' + '$(Build.SourceVersion)'.Substring(0, 7)
 {ind}            # Named parameters: "Set-Content -NoNewline <path> <value>" binds them
 {ind}            # differently and silently writes another file (deploy #20261020.3).
@@ -1480,8 +1486,86 @@ def deploy_review_app_stage(sid, ind):
 '''
 
 
+REVIEW_DATABASES = {  # environment -> (server, database); prod joins in PR 07-8c2
+    'Dev': ('sql-iaclab-dev-wus.database.windows.net', 'sqldb-iaclab-dev'),
+}
+
+
+def review_database_stage(sid, ind):
+    server, database = REVIEW_DATABASES[sid]
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Database users for the app ({sid.lower()}): the review app's pending
+{ind}# SQL migrations (app/review/db/migrations: sessions, and the append-
+{ind}# only ledger tables for coding and audit events), applied by
+{ind}# scripts/Update-ReviewDatabase.ps1 as the pipeline identity (a member
+{ind}# of the servers' Entra admin group). After this environment's apply
+{ind}# or a plan with nothing to change; deploys only, so unmerged code
+{ind}# never changes a database. The app's own users (by SID) join with
+{ind}# production's app (PR 07-8c2).
+{ind}# -------------------------------------------------------------------
+{ind}- stage: ReviewDatabase{sid}
+{ind}  displayName: "Database users for the app ({sid.lower()})"
+{ind}  dependsOn:
+{ind}    - Plan{sid}
+{ind}    - Apply{sid}
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq(dependencies.Plan{sid}.result, 'Succeeded'), in(dependencies.Apply{sid}.result, 'Succeeded', 'Skipped'))
+{pool_block(ind + '  ', 'wus')}
+{ind}  jobs:
+{ind}    - job: Migrate
+{ind}      steps:
+{ind}        - checkout: self
+{ind}          fetchDepth: 1
+{agent_setup(ind + '        ', 'wus')}{ind}        - pwsh: |
+{ind}            & "$(System.DefaultWorkingDirectory)/scripts/Update-ReviewDatabase.ps1" -Server {server} -Database {database}
+{ind}            exit $LASTEXITCODE
+{ind}          displayName: "Apply the review app's database migrations"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+'''
+
+
+def integration_test_stage(ind):
+    server, database = REVIEW_DATABASES['Dev']
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Integration test the review app: its Azure store against dev - the
+{ind}# test matter dw-2026-9002's documents read from dev's matter account
+{ind}# and checked against their SHA-256, sessions and ledger coding in
+{ind}# dev's database - as the pipeline identity (TOKEN_SOURCE=azure-cli).
+{ind}# After dev's migrations and document load; deploys only.
+{ind}# -------------------------------------------------------------------
+{ind}- stage: IntegrationTestReviewApp
+{ind}  displayName: "Integration test the review app"
+{ind}  dependsOn:
+{ind}    - BuildReviewApp
+{ind}    - ReviewDatabaseDev
+{ind}    - MatterDocumentsDev
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq(dependencies.BuildReviewApp.result, 'Succeeded'), eq(dependencies.ReviewDatabaseDev.result, 'Succeeded'), eq(dependencies.MatterDocumentsDev.result, 'Succeeded'))
+{pool_block(ind + '  ', 'wus')}
+{ind}  jobs:
+{ind}    - job: Integration
+{ind}      steps:
+{ind}        - checkout: self
+{ind}          fetchDepth: 1
+{agent_setup(ind + '        ', 'wus')}{ind}        - pwsh: |
+{ind}            {FAIL_FAST}
+{ind}            Set-Location app/review
+{ind}            npm ci --ignore-scripts --no-audit --no-fund
+{ind}            node --test --test-reporter=spec test/integration.test.ts
+{ind}          displayName: "Integration test the review app (dev database and matter storage)"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}          env:
+{ind}            INTEGRATION: "1"
+{ind}            SQL_SERVER: "{server}"
+{ind}            SQL_DATABASE: "{database}"
+{ind}            STORAGE_ACCOUNT: "stiaclabmatterdevwus"
+'''
+
+
 out += build_review_app_stage(ind).rstrip(chr(10)) + chr(10)
 out += deploy_review_app_stage('Test', ind).rstrip(chr(10)) + chr(10)
+out += review_database_stage('Dev', ind).rstrip(chr(10)) + chr(10)
+out += integration_test_stage(ind).rstrip(chr(10)) + chr(10)
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 # Prod's six matters (PR 07-7b): loaded after the approved apply, every
