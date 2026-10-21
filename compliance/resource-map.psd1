@@ -45,6 +45,7 @@
         @{ Type = 'azurerm_policy_set_definition';                Controls = @('CM-6', 'CM-7', 'SC-8');   Note = 'Deny guardrails initiative (G1-G9): storage, SQL, Key Vault and Log Analytics settings that may never be weakened, and resources kept in their resource group''s region; no log categories' }
         @{ Type = 'azurerm_subscription_policy_exemption';        Controls = @('CA-7', 'PM-9');           Note = 'Accepted policy findings (Waiver/Mitigated) with reasons, expiring yearly; no log categories - changes reach the Activity Log' }
         @{ Type = 'azurerm_resource_group_policy_exemption';      Controls = @('CA-7', 'PM-9');           Note = 'Accepted policy findings scoped to dev/test resource groups only; no log categories' }
+        @{ Type = 'azurerm_resource_policy_exemption';            Controls = @('CA-7', 'PM-9');           Note = 'An accepted policy finding on one resource only (Mitigated): the private endpoint NIC has no log categories' }
         @{ Type = 'azurerm_monitor_action_group';                 Controls = @('AU-5', 'AU-6', 'IR-6');   Note = 'Emails the owner when an alert fires; no log categories (changes reach the Activity Log)' }
         @{ Type = 'azurerm_monitor_scheduled_query_rules_alert_v2'; Controls = @('AU-5');                 Note = 'Daily-cap alert across all five workspaces; no log categories' }
         @{ Type = 'azurerm_security_center_contact';              Controls = @('IR-6', 'SI-4');           Note = 'Defender for Cloud emails the owner on high-severity alerts; no log categories' }

@@ -2173,6 +2173,33 @@ out += """
               if ($failed) { Write-Host "##vso[task.logissue type=error]A disposed matter is not fully gone: see terraform/modules/matter-storage/README.md (Disposition)."; exit 1 }
             displayName: "Are the disposed matters' container, scope and key gone?"
             condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+
+      # Azure Policy (owner, 2026-10-21): every finding of our report-only
+      # assignments (pa-iaclab-*, exactly what GEN-POLICY counts) must be
+      # fixed or exempted by PR - an exempted one reports "Exempt", not
+      # "NonCompliant". Catches a new resource whose policy consequences a
+      # PR missed (stages 07-7a/07-8, 21 findings on 2026-10-21). Policies
+      # assigned by the organization above this subscription are not ours
+      # and are left out. Azure evaluates a new resource within about 30
+      # minutes, and re-scans everything once a day.
+      - job: Policy
+        displayName: "Our policy findings are fixed or exempted"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+""" + agent_setup('          ', 'any') + """          - pwsh: |
+              $json = az policy state list --filter "complianceState eq 'NonCompliant'" --top 5000 --query "[?starts_with(policyAssignmentName, 'pa-iaclab-')].{resource:resourceId, policy:policyDefinitionName, reference:policyDefinitionReferenceId, assignment:policyAssignmentName, evaluated:timestamp}" -o json --only-show-errors
+              if ($LASTEXITCODE) { Write-Host "##vso[task.logissue type=error]Azure Policy's results could not be read."; exit 1 }
+              $states = @($json | ConvertFrom-Json)
+              if (-not $states) { Write-Host "No open findings: every pa-iaclab-* result is compliant or exempted by PR."; exit 0 }
+              foreach ($g in ($states | Group-Object { $_.resource.Split('/')[-1] + ' | ' + ($_.reference ?? $_.policy) })) {
+                  $assignments = ($g.Group | ForEach-Object { $_.assignment -replace '^pa-iaclab-(audit-)?' } | Sort-Object -Unique) -join ', '
+                  Write-Host "##vso[task.logissue type=error]Policy finding: $($g.Name) ($assignments; evaluated $(($g.Group | Select-Object -First 1).evaluated))."
+              }
+              Write-Host "##vso[task.logissue type=error]$($states.Count) open finding(s) in our audit assignments: fix the resource, or exempt it with a stated reason by PR (terraform/shared/subscription/exemptions.tf)."
+              exit 1
+            displayName: "Are all our policy findings fixed or exempted?"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 """
 
 

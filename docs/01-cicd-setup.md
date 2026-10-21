@@ -690,7 +690,11 @@ standard time) the pipeline runs on its own schedule (`schedules:` in
   `<env>-matters.json` says - a hold is an action, which no plan reads
   back; `scripts/Sync-MatterDocuments.ps1 -Mode CheckHolds`), and
   *"Closed matters are gone"* (every disposed matter's container deleted,
-  encryption scope disabled and key deleted; `-Mode CheckDisposed`).
+  encryption scope disabled and key deleted; `-Mode CheckDisposed`), and
+  *"Our policy findings are fixed or exempted"* (owner, 2026-10-21): any
+  non-compliant result of our `pa-iaclab-*` audit assignments - what the
+  compliance site counts - fails the run. Fix the resource, or exempt it
+  with a stated reason by PR (`terraform/shared/subscription/exemptions.tf`).
 - **This PC is the agent.** If it's off at 07:00 UTC, the run waits in the
   queue and starts when the agent is back.
 
