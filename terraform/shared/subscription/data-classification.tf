@@ -17,6 +17,9 @@
 # exemptions, because their names are generated:
 #   - traffic analytics' data collection rules and endpoints, NWTA-<guid>
 #   - each SQL server's system database "master"
+#   - network interfaces a private endpoint creates and owns (owner,
+#     2026-10-21): Terraform can't tag them; the private endpoint itself
+#     carries the tag
 #
 # No diagnostic settings: policy definitions and assignments have no log
 # categories; their changes and decisions reach the Activity Log.
@@ -50,6 +53,14 @@ resource "azurerm_policy_definition" "data_classification" {
             allOf = [
               { field = "type", equals = "Microsoft.Sql/servers/databases" },
               { field = "name", equals = "master" },
+            ]
+          }
+        },
+        {
+          not = {
+            allOf = [
+              { field = "type", equals = "Microsoft.Network/networkInterfaces" },
+              { field = "Microsoft.Network/networkInterfaces/privateEndpoint", exists = "true" },
             ]
           }
         },

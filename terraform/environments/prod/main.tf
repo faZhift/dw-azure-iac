@@ -137,6 +137,13 @@ module "networking" {
 resource "azurerm_private_dns_zone" "sql" {
   name                = "privatelink.database.windows.net"
   resource_group_name = module.workload.resource_group_name
+  tags = {
+    workload            = "iaclab"
+    environment         = "prod"
+    managedBy           = "terraform"
+    repo                = "azure-iac-lab"
+    data_classification = "internal" # POL-DATA: network plumbing, holds no data itself
+  }
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "sql" {
@@ -145,6 +152,13 @@ resource "azurerm_private_dns_zone_virtual_network_link" "sql" {
   private_dns_zone_name = azurerm_private_dns_zone.sql.name
   virtual_network_id    = module.networking.internal_vnet_id
   registration_enabled  = false
+  tags = {
+    workload            = "iaclab"
+    environment         = "prod"
+    managedBy           = "terraform"
+    repo                = "azure-iac-lab"
+    data_classification = "internal" # POL-DATA: network plumbing, holds no data itself
+  }
 }
 
 resource "azurerm_private_endpoint" "sql" {
@@ -165,6 +179,14 @@ resource "azurerm_private_endpoint" "sql" {
   private_dns_zone_group {
     name                 = "default"
     private_dns_zone_ids = [azurerm_private_dns_zone.sql.id]
+  }
+
+  tags = {
+    workload            = "iaclab"
+    environment         = "prod"
+    managedBy           = "terraform"
+    repo                = "azure-iac-lab"
+    data_classification = "internal" # POL-DATA: network plumbing, holds no data itself
   }
 }
 

@@ -396,7 +396,10 @@ stage 07 gives prod something that serves requests.
 > production app `app-iaclab-review-prod-wus` (B1, VNet-integrated, its
 > own identity, SQL through the alias and private endpoint), the apps'
 > database users by SID with per-table grants, and prod deploys always
-> behind the owner's approval, only when the app changed (this change)
+> behind the owner's approval, only when the app changed (#162) ✅ ·
+> policy compliance back to 100%: the stage's new resources tagged or
+> exempted with stated reasons, and a nightly check that every finding
+> of our audit assignments is fixed or exempted (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

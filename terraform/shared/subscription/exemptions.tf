@@ -161,6 +161,32 @@ locals {
       ]
     }
 
+    "org-app-registrations" = {
+      category        = "Waiver"
+      reason          = "Best practice: App Service authentication (Easy Auth) with an Entra app registration. Cost: $0. Blocker: organization - ETSU's tenant forbids app registrations. Meanwhile the review apps admit only the owner's address and the agent subnet, decide every access on the server (the ethical wall, tested each build), log every event, and administration uses Entra MFA and just-in-time roles. Revisit: annual review or if ETSU allows a registration."
+      resource_groups = ["rg-iaclab-test-wus", "rg-iaclab-prod-wus"]
+      policies = [
+        "95bccee9-a7f8-4bec-9ee9-62c3473701fc", # App Service apps should have authentication enabled
+      ]
+    }
+
+    "scope-test-app-network" = {
+      category        = "Waiver"
+      reason          = "Best practice: App Service apps send their traffic through a virtual network. Prod's review app does (VNet integration, subnet-app) and stays measured. Cost avoided: B1 instead of F1 for test, about $13/month. Blocker: none needed - test's app runs on the free F1 tier, which has no VNet integration, and holds synthetic data only (design decision D5). Revisit: annual review."
+      resource_groups = ["rg-iaclab-test-wus"]
+      policies = [
+        "2d21331d-a4c2-4def-a9ad-ee4e1e023beb", # App Service apps should use a virtual network service endpoint
+      ]
+    }
+
+    # Not exempted here: "Configure Azure Activity logs to stream to
+    # specified Log Analytics workspace" (2465583e), DeployIfNotExists,
+    # assigned by ETSU on a management group above this subscription. It
+    # isn't one of our pa-iaclab-* assignments (GEN-POLICY doesn't count
+    # it, nor does the nightly policy check), and exempting the
+    # organization's assignment isn't ours to do. Our own diagnostic
+    # setting already streams every Activity Log category to
+    # log-iaclab-platform-wus for 365 days (legacy-activity-log, below).
     "legacy-activity-log" = {
       category = "Mitigated"
       reason   = "Intent met another way (Mitigated). These checks look for retired log profiles and one alert per operation. Here a diagnostic setting streams every Activity Log category to log-iaclab-platform-wus (365 days), and alert-iaclab-security-changes covers the administrative, security and policy operations in one rule; the Security and Audit solution is deprecated. Cost: $0. Revisit: annual review."
@@ -259,5 +285,25 @@ resource "azurerm_resource_group_policy_exemption" "accepted" {
   exemption_category              = local.exemption_groups[each.value.group].category
   display_name                    = "${local.exemption_groups[each.value.group].category}: ${each.value.group}"
   description                     = local.exemption_groups[each.value.group].reason
+  expires_on                      = local.exemption_expiry
+}
+
+# ---------------------------------------------------------------------
+# One resource, one check (owner, 2026-10-21): HITRUST/HIPAA's "Audit
+# diagnostic setting for selected resource types" wants a diagnostic
+# setting with logs on every resource of its listed types. A network
+# interface has no log categories at all (metrics only), so prod's SQL
+# private endpoint's interface can never pass. Exempted on that interface
+# alone - the check still covers everything else. Its traffic is logged
+# by the VNet flow logs and SQL auditing.
+# ---------------------------------------------------------------------
+resource "azurerm_resource_policy_exemption" "pe_nic_no_log_categories" {
+  name                            = "ex-iaclab-nic-no-log-categories-hipaa-hitrust"
+  resource_id                     = "${data.azurerm_subscription.current.id}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Network/networkInterfaces/nic-pe-sql-iaclab-prod-wus"
+  policy_assignment_id            = azurerm_subscription_policy_assignment.audit["hipaa-hitrust"].id
+  policy_definition_reference_ids = ["auditDiagnosticSetting"]
+  exemption_category              = "Mitigated"
+  display_name                    = "Mitigated: nic-no-log-categories"
+  description                     = "Intent met another way (Mitigated). The check wants a diagnostic setting with logs; a network interface has no log categories (metrics only, kept free 93 days by Azure Monitor). The private endpoint's traffic is recorded by the VNet flow logs and SQL auditing, both 365 days. Cost: $0. Revisit: annual review."
   expires_on                      = local.exemption_expiry
 }
