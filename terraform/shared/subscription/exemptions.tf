@@ -135,7 +135,7 @@ locals {
 
     "mitigated-custom-roles" = {
       category = "Mitigated"
-      reason   = "Intent met another way (Mitigated). The check asks that custom roles be rare, reviewed exceptions. These four exist because every built-in role was broader than needed (least privilege): role-iaclab-pipeline-deployer, -pipeline-locks, -tier0-state and -mdp-subnet-join. Each is defined in Terraform (tier 0, shared/identity), changes only by reviewed PR, and is re-approved in the quarterly access review (signed off 2026-10-14). Cost: $0. Revisit: each access review."
+      reason   = "Intent met another way (Mitigated). Custom roles must be rare, reviewed exceptions. These six exist because every built-in role was broader than needed: role-iaclab-pipeline-deployer, -pipeline-locks, -tier0-state, -mdp-subnet-join (re-approved in the access review of 2026-10-14) and, since stage 07, -matter-loader and -review-app (due at the next review). Each is defined in Terraform (tier 0, shared/identity) and changes only by reviewed PR. Cost: $0. Revisit: each access review."
       policies = [
         "a451c1ef-c6ca-483d-87ed-f49761e3ffb5", # Audit usage of custom RBAC roles
       ]

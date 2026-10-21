@@ -472,6 +472,7 @@ production and prod-dr also to the region's write-once archive.
 | Matter storage account (account level) | None | It emits metrics only |
 | Each keys vault (dev, prod) | AuditEvent, AzurePolicyEvaluationDetails | As every vault (all categories, owner 2026-10-14): every key operation - create, rotate, wrap and unwrap by Azure Storage, delete - with who and from where. The key-deletion records go into the destruction certificate |
 | App Service plans | None | Metrics only |
+| Each workspace's transformation rule (`dcr-iaclab-workspace-<env>-<region>`, PR 07-8d1) | LogErrors | Owner 2026-10-21: a failed transformation drops the row, so its errors must be visible. The rule stores App Service request logs without cookie values (session IDs are secrets, risk R-36) |
 | Identities, encryption scopes, keys, private endpoint, its network interface, private DNS zone and link | None | None of them has a log category (key operations are in the vault's AuditEvent) |
 
 ## 13. Expected policy and Checkov findings
@@ -539,7 +540,8 @@ production and prod-dr also to the region's write-once archive.
 | 07-8b | `modules/web`, the **test** app (F1, bundled data, in-memory store), the app's core (personas, the ethical wall and its test, read-only review, card masking, audit events), the build/deploy/smoke steps. Owner 2026-10-19: minimal dependencies (no runtime package; `typescript`, `@types/node` for the type check), Node 24 running the TypeScript directly | Test app |
 | 07-8c1 | The app's Azure store (sessions in SQL; coding and audit events in append-only ledger tables; documents from the matter account, checked against their SHA-256), coding and the privileged rule, the SQL migrations and "Database users for the app" step (dev), dev test matter `dw-2026-9002`, integration tests against dev on deploys. Owner 2026-10-20: `tedious` 20.3.8 (removes an advisory in 20.3.5), the split, prod deploys always behind approval | Dev database and storage |
 | 07-8c2 | The **prod** app (B1, VNet integration, its identity), the app's database users by SID (both regions' identities), prod migrations, the prod deploy behind the `production` approval, prod smoke test | Prod app, database |
-| 07-8d | Productions, Bates numbers, privilege log, expiring links | App |
+| 07-8d1 | Prerequisites (owner 2026-10-21, after the pre-flight found session IDs in App Service's request logs): each workspace's transformation rule (cookie names only, risk R-36), the pipeline identities' `role-iaclab-review-app` on dev's resource group (an added assignment, so the integration tests write a real production with the app's exact rights), the custom-role exemption's text (six roles) | Workspaces, role assignments |
+| 07-8d2 | Productions, Bates numbers (one per document, native files), privilege log, expiring links with a separate access code (the link carries only its ID: App Service logs every URL) | App |
 | 07-8e | The auditor workspace (the compliance site inside the app) | App |
 | 07-9 | Prod-dr cold web tier, drill safety; then a drill by PR | DR |
 | 07-10 | App Service deny guardrails, exemptions, the dev canary's destruction certificate, control statuses with evidence | Policy |

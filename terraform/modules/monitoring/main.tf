@@ -4,6 +4,20 @@
 # network from the networking module is actually observable. See
 # terraform/modules/monitoring/README.md for the reasoning.
 
+terraform {
+  required_providers {
+    azurerm = {
+      source = "hashicorp/azurerm"
+    }
+    # Microsoft's provider for calling any Azure API directly. Needed only
+    # to attach the workspace transformation below: azurerm's own argument
+    # for it would make the workspace and the rule depend on each other.
+    azapi = {
+      source = "Azure/azapi"
+    }
+  }
+}
+
 resource "azurerm_log_analytics_workspace" "this" {
   name                = "log-${var.workload_name}-${var.environment}-${var.location_short}"
   resource_group_name = var.resource_group_name
@@ -16,6 +30,79 @@ resource "azurerm_log_analytics_workspace" "this" {
   # Policy: "block non-Azure Active Directory based ingestion", 2026-10-08).
   local_authentication_enabled = false
   tags                         = local.common_tags
+
+  lifecycle {
+    # Set by azapi_update_resource.workspace_transformation below, which
+    # attaches the rule after both exist.
+    ignore_changes = [data_collection_rule_id]
+  }
+}
+
+# ---------------------------------------------------------------------
+# Workspace transformation (stage 07, PR 07-8d1): App Service's request
+# log (AppServiceHTTPLogs) records each request's Cookie header, so the
+# review app's session IDs - bearer secrets for up to 8 hours - were
+# being stored for 365 days (found 2026-10-21: 28 full IDs). The rule
+# keeps the cookies' NAMES (which cookies a request carried is still
+# evidence) and drops their values before the workspace stores the row.
+# Transformations act on the workspace only: the write-once archive
+# still receives the raw lines (accepted, risk register R-36 - the
+# sessions they carry expire, and SQL keeps only their hashes).
+# Free: the charge applies only when a rule drops over half the data.
+# ---------------------------------------------------------------------
+
+resource "azurerm_monitor_data_collection_rule" "workspace" {
+  name                = "dcr-${var.workload_name}-workspace-${var.environment}-${var.location_short}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  kind                = "WorkspaceTransforms"
+  description         = "Drops cookie values from AppServiceHTTPLogs before they are stored (session IDs are secrets). Managed in terraform/modules/monitoring."
+
+  destinations {
+    log_analytics {
+      name                  = "workspace"
+      workspace_resource_id = azurerm_log_analytics_workspace.this.id
+    }
+  }
+
+  # "dw_session: 3f9c...; ARRAffinity: ..." becomes
+  # 'names only: ["dw_session","ARRAffinity"]'. Transformations allow
+  # only some KQL functions (no replace_regex), hence extract_all;
+  # tested against the prod workspace's real rows on 2026-10-21.
+  data_flow {
+    streams       = ["Microsoft-Table-AppServiceHTTPLogs"]
+    destinations  = ["workspace"]
+    transform_kql = "source | extend Cookie = iif(isempty(Cookie), Cookie, strcat(\"names only: \", tostring(extract_all(@\"(?:^|;)\\s*([^:=;\\s]+)\\s*[:=]\", Cookie))))"
+  }
+
+  tags = local.common_tags
+}
+
+# The workspace's "default data collection rule": the one Azure runs on
+# everything that arrives without a rule of its own (diagnostic settings).
+resource "azapi_update_resource" "workspace_transformation" {
+  type        = "Microsoft.OperationalInsights/workspaces@2023-09-01"
+  resource_id = azurerm_log_analytics_workspace.this.id
+
+  body = {
+    properties = {
+      defaultDataCollectionRuleResourceId = azurerm_monitor_data_collection_rule.workspace.id
+    }
+  }
+}
+
+# The rule's own errors (a transformation that fails drops the row):
+# category LogErrors, owner-approved 2026-10-21. Its metrics (rows in,
+# rows dropped, transformation errors) are collected automatically.
+resource "azurerm_monitor_diagnostic_setting" "data_collection_rule" {
+  name                       = "diag-to-log-dcr-${var.workload_name}-${var.environment}-${var.location_short}"
+  target_resource_id         = azurerm_monitor_data_collection_rule.workspace.id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+  storage_account_id         = var.archive_storage_account_id
+
+  enabled_log {
+    category = "LogErrors"
+  }
 }
 
 # Who queried this workspace. Reading the audit trail is itself worth

@@ -38,6 +38,36 @@ information, not duplicates or noise. Current exceptions, on purpose:
 | `NWTA-...` data collection endpoint and rule | Created and managed by Azure for Traffic Analytics, not by Terraform |
 | Flow-log storage account (the account itself) | Covered on its blob service, where the logs are; the account level offers only metrics |
 
+## Secrets never stored: the workspace transformation (stage 07)
+
+App Service's request log (`AppServiceHTTPLogs`) records each request's
+`Cookie` header - and a cookie can be a secret: the review app's session
+ID lets whoever holds it act as that session for up to 8 hours. The
+stage 07-8d pre-flight (2026-10-21) found 28 full session IDs in prod's
+workspace. Each workspace therefore has a **workspace transformation**
+(`dcr-iaclab-workspace-<env>-<region>`): a data collection rule that
+Azure Monitor runs on every row arriving without a rule of its own
+(diagnostic settings), before it is stored. Its one data flow rewrites
+`AppServiceHTTPLogs.Cookie` to the cookies' names only (`names only:
+["dw_session","ARRAffinity"]`) - which cookies a request carried is still
+evidence, their values are not kept.
+
+- Transformation KQL (Kusto Query Language) allows only some functions -
+  no `replace_regex` - so the rule uses `extract_all`; tested against
+  prod's real rows before it was written.
+- It is attached with `azapi_update_resource` (the workspace's
+  `defaultDataCollectionRuleResourceId`): azurerm's own argument would
+  make the workspace and the rule depend on each other.
+- Only the workspace is transformed. The write-once archive still gets
+  the raw lines - accepted as risk R-36: sessions expire (8 hours, a
+  receiving party's 1), SQL stores only their hashes, and the app admits
+  only the owner's PC and the agents.
+- The rule's own diagnostic setting sends `LogErrors` (a failed
+  transformation drops the row, so failures must be visible); its metrics
+  - rows in, rows dropped, errors - are collected automatically.
+- Free: transformations are charged only when they drop more than half
+  of the incoming data.
+
 ## NSG logs vs flow logs - why both
 
 NSG logs tell you *a rule is working* ("DenyAllInbound matched 40 times").

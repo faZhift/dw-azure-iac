@@ -399,7 +399,11 @@ stage 07 gives prod something that serves requests.
 > behind the owner's approval, only when the app changed (#162) ✅ ·
 > policy compliance back to 100%: the stage's new resources tagged or
 > exempted with stated reasons, and a nightly check that every finding
-> of our audit assignments is fixed or exempted (this change)
+> of our audit assignments is fixed or exempted (#163) ✅ · 07-8d1
+> productions' prerequisites: request logs stored without cookie values
+> (session IDs are secrets; risk R-36) and the app's storage role for the
+> pipeline in dev, so integration tests prove production writes (this
+> change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

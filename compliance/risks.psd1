@@ -311,5 +311,14 @@
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('SC-12', 'CP-9'); Gaps = @()
         }
+        @{
+            Id = 'R-36'; Source = 'Error'; Title = 'Session secrets copied into request logs'
+            Asset = 'Review app sessions (stage 07)'
+            Threat = 'App Service''s request log records each request''s Cookie header, so a session ID - a bearer secret - is stored with the logs; anyone who can read them could take over a live session. Found 2026-10-21 in the stage 07-8d pre-flight: 28 IDs in prod''s workspace and write-once archive.'
+            Likelihood = 2; Impact = 3; Treatment = 'Retain'
+            Measures = 'From PR 07-8d1, each workspace''s transformation stores cookie names only. Retained: the write-once archive keeps raw lines (transformations do not reach it), but a session dies within 8 hours (a receiving party''s within 1), SQL keeps only its hash, the app admits only the owner''s PC and the agents, and the logs are readable only by the owner and the pipeline.'
+            ResidualLikelihood = 1; ResidualImpact = 2
+            Controls = @('AU-9', 'IA-5'); Gaps = @()
+        }
     )
 }
