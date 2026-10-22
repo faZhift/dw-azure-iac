@@ -88,3 +88,11 @@ pre.document {
   font-size: 13px;
 }
 a { color: var(--blue-deep); }
+/* Productions (PR 07-8d2): warnings, and the link's one-time access code. */
+.warn { background: var(--warn); padding: 8px 12px; border-radius: 4px; }
+dl.secret { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; }
+dl.secret dt { font-weight: 600; }
+dl.secret dd { margin: 0; }
+dl.secret code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; user-select: all; }
+form label { margin-right: 10px; }
+td form { margin: 0; }

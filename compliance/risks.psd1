@@ -298,7 +298,7 @@
             Asset = 'Productions (review platform, stage 07)'
             Threat = 'The expiring link sent to the receiving party is forwarded, posted or intercepted, and someone outside the case downloads the production.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design: a link reaches one production only; a random 256-bit token stored as its hash, never logged; 7 days by default, 14 at most; revocable; every download logged with address and file hashes; HTTPS only.'
+            Measures = 'No client data is loaded yet. Built in PR 07-8d2: a link reaches one production only, after the client''s approval; the link carries only its ID, and a separate 256-bit access code (shown once, stored as its hash, never in a URL or log) must be typed in, so a forwarded link alone opens nothing; 7 days by default, 14 at most; revocable (410 Gone); a receiving session lasts an hour at most; every download recorded with file hash and address in an append-only ledger table; HTTPS only.'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('AC-3', 'AU-12', 'SC-8'); Gaps = @()
         }

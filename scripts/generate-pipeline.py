@@ -1481,8 +1481,10 @@ def deploy_review_app_stage(sid, ind):
 {ind}            Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to {app} ({rg})."
 {ind}          displayName: "Deploy the review app"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}        # --productions: a whole production as well (PR 07-8d2) - test only,
+{ind}        # where the store is in memory; in prod a production is permanent.
 {ind}        - pwsh: |
-{ind}            node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt")
+{ind}            node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --productions
 {ind}            exit $LASTEXITCODE
 {ind}          displayName: "Smoke test the review app"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

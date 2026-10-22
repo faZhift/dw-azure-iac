@@ -175,15 +175,26 @@ enforcement and the logging are real, the people are not.
    (`DW000001` onwards per matter), writes the produced files and a
    **privilege log** (CSV) to `productions/<production id>/` in the
    matter's container, and records the SHA-256 of each file.
-2. The case manager issues a **link**: a random 256-bit token. Only its
-   SHA-256 hash is stored, with the production, an expiry (decision D7:
-   7 days by default, 14 at most) and a download count. The token itself
-   is shown once and **never logged**; audit events carry the link's ID.
-3. Anyone with the link (the receiving party) downloads the production
-   through the app, which streams it with its own identity. The storage
+2. The client's attorney approves that exact production (the SHA-256 of
+   its manifest; SOD-06); then the case manager issues a **link** with an
+   expiry (decision D7: 7 days by default, 14 at most). **The link carries
+   only its ID; the secret is a separate access code** (owner, 2026-10-21):
+   a random 256-bit value shown once, stored only as its SHA-256 and
+   **never logged** - App Service's request log records every URL, so a
+   token in the link would have been. The code is typed into a form; audit
+   events carry the link's ID.
+3. The receiving party opens the link, enters the code and gets a session
+   of at most an hour, in its own cookie; the app streams each file with
+   its own identity, checked against its recorded SHA-256. The storage
    firewall stays closed.
-4. Expired or revoked links return 410 Gone. Every download is an audit
-   event (`production.downloaded`: link ID, address, files, hashes).
+4. Expired or revoked links return 410 Gone. Every download is recorded
+   (link ID, file, hash, address) in an append-only ledger table and is an
+   audit event (`production.downloaded`: link ID, file, hash; the address
+   stays in the table).
+
+Built in PR 07-8d2: one Bates number per document (a native production),
+card numbers redacted to the last four, privilege log as CSV (owner,
+2026-10-21). A later production carries only documents not yet produced.
 
 During a disaster-recovery drill or failover, productions are **off**: the
 matter account's secondary copy is read-only (section 10).
@@ -192,8 +203,10 @@ matter account's secondary copy is read-only (section 10).
 
 Written as one JSON line per event to the app's log (category
 `AppServiceAppLogs`, section 12): `persona.selected`, `document.viewed`,
-`document.coded`, `wall.denied`, `production.built`, `link.issued`,
-`link.revoked`, `production.downloaded`, `link.expired`. With the matter
+`document.coded`, `wall.denied`, `production.built`, `production.viewed`,
+`production.approved`, `link.issued`, `link.revoked`, `link.denied` (a
+wrong access code), `link.opened`, `production.downloaded`, `link.expired`
+(an attempt on an expired or revoked link). With the matter
 account's `StorageRead` logs they answer "who saw what" for any matter.
 
 ### 5.6 The audit workspace (auditor persona)
@@ -541,7 +554,7 @@ production and prod-dr also to the region's write-once archive.
 | 07-8c1 | The app's Azure store (sessions in SQL; coding and audit events in append-only ledger tables; documents from the matter account, checked against their SHA-256), coding and the privileged rule, the SQL migrations and "Database users for the app" step (dev), dev test matter `dw-2026-9002`, integration tests against dev on deploys. Owner 2026-10-20: `tedious` 20.3.8 (removes an advisory in 20.3.5), the split, prod deploys always behind approval | Dev database and storage |
 | 07-8c2 | The **prod** app (B1, VNet integration, its identity), the app's database users by SID (both regions' identities), prod migrations, the prod deploy behind the `production` approval, prod smoke test | Prod app, database |
 | 07-8d1 | Prerequisites (owner 2026-10-21, after the pre-flight found session IDs in App Service's request logs): each workspace's transformation rule (cookie names only, risk R-36), the pipeline identities' `role-iaclab-review-app` on dev's resource group (an added assignment, so the integration tests write a real production with the app's exact rights), the custom-role exemption's text (six roles) | Workspaces, role assignments |
-| 07-8d2 | Productions, Bates numbers (one per document, native files), privilege log, expiring links with a separate access code (the link carries only its ID: App Service logs every URL) | App |
+| 07-8d2 | Productions, Bates numbers (one per document, native files), privilege log, expiring links with a separate access code (the link carries only its ID: App Service logs every URL); migration 002 (six append-only ledger tables); the smoke test ends its sessions, and on test runs a whole production | App, dev and prod databases |
 | 07-8e | The auditor workspace (the compliance site inside the app) | App |
 | 07-9 | Prod-dr cold web tier, drill safety; then a drill by PR | DR |
 | 07-10 | App Service deny guardrails, exemptions, the dev canary's destruction certificate, control statuses with evidence | Policy |

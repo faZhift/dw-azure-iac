@@ -23,10 +23,19 @@ export function clearedCookieHeader(): string {
   return `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 }
 
-export function readSessionCookie(header: string | undefined): string | undefined {
+export function readSessionCookie(header: string | undefined, cookie = COOKIE): string | undefined {
   for (const part of (header ?? '').split(';')) {
     const [name, ...value] = part.trim().split('=');
-    if (name === COOKIE) return value.join('=') || undefined;
+    if (name === cookie) return value.join('=') || undefined;
   }
   return undefined;
+}
+
+// A receiving party's session (PR 07-8d2): its own cookie, sent only to
+// /receive/ pages, so it never replaces a persona's session in the same
+// browser - and a persona's cookie never opens a production.
+export const RECEIVE_COOKIE = 'dw_receive';
+
+export function receiveCookieHeader(id: string, lifetimeMs: number): string {
+  return `${RECEIVE_COOKIE}=${id}; Path=/receive/; HttpOnly; Secure; SameSite=Strict; Max-Age=${Math.floor(lifetimeMs / 1000)}`;
 }

@@ -12,8 +12,9 @@ import { type Audit, makeAudit } from './audit.ts';
 import { AzureStore } from './azure.ts';
 import { type Config, loadConfig } from './config.ts';
 import { type DocumentRecord, type Matter, loadMatters } from './data.ts';
-import { documentPage, homePage, layout, matterPage, notFoundPage, signInPage } from './html.ts';
+import { documentPage, esc, homePage, layout, matterPage, notFoundPage, signInPage } from './html.ts';
 import { type Persona, buildPersonas } from './personas.ts';
+import { handleProductionRoutes, productionAccess } from './production-routes.ts';
 import { clearedCookieHeader, cookieHeader, readSessionCookie, sessionRef } from './sessions.ts';
 import { type CodingInput, type CodingRecord, MemoryStore, type Store } from './store.ts';
 import { makeTokenProvider } from './tokens.ts';
@@ -101,7 +102,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
   const matterById = new Map(matters.map((m) => [m.id, m]));
   const headers = baseHeaders(config.buildId);
 
-  function send(res: ServerResponse, status: number, type: string, body: string, extra: Record<string, string> = {}) {
+  function send(res: ServerResponse, status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}) {
     res.writeHead(status, { ...headers, 'Content-Type': type, ...extra });
     res.end(body);
   }
@@ -159,6 +160,26 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     }
 
     const parts = path.split('/').filter(Boolean);
+
+    // Productions and the receiving party's link (src/production-routes.ts).
+    const handled = await handleProductionRoutes({
+      req,
+      res,
+      method,
+      parts,
+      persona,
+      ref,
+      store,
+      log,
+      matterById,
+      drillMode: config.drillMode,
+      page: (status, title, body, p) => page(res, status, title, body, p),
+      send: (status, type, body, extra) => send(res, status, type, body, extra),
+      redirect: (to, extra) => redirect(res, to, extra),
+      sameOrigin: () => sameOrigin(req),
+      readForm: () => readForm(req),
+    });
+    if (handled) return;
     const isCoding = method === 'POST' && parts.length === 5 && parts[0] === 'matters' && parts[2] === 'documents' && parts[4] === 'coding';
     if (method !== 'GET' && !isCoding) return send(res, 405, 'text/plain', 'Method not allowed', { Allow: 'GET, POST' });
 
@@ -187,7 +208,11 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       const docs =
         access === 'full' ? matter.documents.filter((d) => canViewDocument(persona, d, wallCoding(latest.get(d.id)))) : matter.documents;
       log('matter.viewed', { persona: persona.id, session: ref, matter: matter.id });
-      return page(res, 200, matter.id, matterPage(matter, access, docs, access === 'full' ? latest : new Map()), persona);
+      const productions = productionAccess(persona, matter.id)
+        ? `<p><a href="/matters/${esc(matter.id)}/productions">Productions</a></p>`
+        : '';
+      const latestShown = access === 'full' || persona.role === 'case-manager' ? latest : new Map();
+      return page(res, 200, matter.id, matterPage(matter, access, docs, latestShown) + productions, persona);
     }
 
     const doc: DocumentRecord | undefined = matter.documents.find((d) => d.id === parts[3]);
