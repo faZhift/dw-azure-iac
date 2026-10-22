@@ -405,7 +405,10 @@ stage 07 gives prod something that serves requests.
 > pipeline in dev, so integration tests prove production writes (#164) ✅ ·
 > incident IR-2026-001: an ETSU administrator's portal changes to the prod
 > SQL server reverted, its firewall rule removed, the security alert
-> widened and a nightly SQL firewall check added (this change)
+> widened and a nightly SQL firewall check added (#165) ✅ · 07-8d2
+> productions: Bates numbers, privilege log, the client's approval,
+> expiring links with a separate access code, every download recorded in
+> an append-only ledger (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

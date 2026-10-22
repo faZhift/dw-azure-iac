@@ -11,7 +11,18 @@ export type AuditEvent =
   | 'matter.viewed'
   | 'document.viewed'
   | 'document.coded'
-  | 'wall.denied';
+  | 'wall.denied'
+  // Productions (PR 07-8d2, design section 5.4). Link events carry the
+  // link's ID, never its access code.
+  | 'production.built'
+  | 'production.viewed'
+  | 'production.approved'
+  | 'link.issued'
+  | 'link.revoked'
+  | 'link.expired' // a refused attempt on an expired or revoked link (detail says which)
+  | 'link.denied' // a wrong access code
+  | 'link.opened' // the right code: a receiving session starts
+  | 'production.downloaded';
 
 export interface AuditFields {
   persona?: string | undefined;

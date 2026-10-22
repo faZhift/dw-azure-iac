@@ -2148,8 +2148,10 @@ stages:
                 Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to app-iaclab-review-test-wus (rg-iaclab-test-wus)."
               displayName: "Deploy the review app"
               condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+            # --productions: a whole production as well (PR 07-8d2) - test only,
+            # where the store is in memory; in prod a production is permanent.
             - pwsh: |
-                node app/review/scripts/smoke.ts "https://app-iaclab-review-test-wus.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt")
+                node app/review/scripts/smoke.ts "https://app-iaclab-review-test-wus.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --productions
                 exit $LASTEXITCODE
               displayName: "Smoke test the review app"
               condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

@@ -21,8 +21,9 @@
     lookup is needed (the server can't read the directory). Both regions'
     identities, so a geo-restored copy already holds the DR app's user.
     Rights are per table and nothing more (owner, 2026-10-20): SELECT,
-    INSERT, DELETE on dbo.sessions; SELECT, INSERT on dbo.coding and
-    dbo.audit_events (append-only ledger tables refuse the rest anyway).
+    INSERT, DELETE on dbo.sessions; SELECT, INSERT on every append-only
+    ledger table - coding and audit_events, and from PR 07-8d2 the six
+    production tables (ledger tables refuse the rest anyway).
 
 .EXAMPLE
     ./scripts/Update-ReviewDatabase.ps1 -Server sql-iaclab-dev-wus.database.windows.net -Database sqldb-iaclab-dev
@@ -113,17 +114,22 @@ IF OBJECT_ID(N'dbo.schema_migrations', N'U') IS NULL
         $ran++
     }
 
-    # Proof the ledger is what the code says: both append-only tables exist
-    # as ledger tables.
-    $ledger = Invoke-Sql $connection "SELECT name, ledger_type_desc FROM sys.tables WHERE name IN ('coding', 'audit_events') ORDER BY name"
+    # Proof the ledger is what the code says: every append-only table
+    # exists as a ledger table (001: coding, audit events; 002, PR 07-8d2:
+    # productions, their files, approvals, links, revocations, downloads).
+    $ledgerTables = @('coding', 'audit_events', 'productions', 'production_files', 'production_approvals', 'production_links', 'link_revocations', 'link_downloads')
+    $ledger = @(Invoke-Sql $connection "SELECT name, ledger_type_desc FROM sys.tables WHERE name IN ('$($ledgerTables -join "', '")') ORDER BY name")
     foreach ($t in $ledger) { Write-Host "ledger table     dbo.$($t.name): $($t.ledger_type_desc)" }
-    if (@($ledger | Where-Object { $_.ledger_type_desc -ne 'APPEND_ONLY_LEDGER_TABLE' }).Count -or $ledger.Count -ne 2) {
-        throw 'dbo.coding and dbo.audit_events must both be append-only ledger tables.'
+    if (@($ledger | Where-Object { $_.ledger_type_desc -ne 'APPEND_ONLY_LEDGER_TABLE' }).Count -or $ledger.Count -ne $ledgerTables.Count) {
+        throw "These must all be append-only ledger tables: $($ledgerTables -join ', ')."
     }
     Write-Host "$Database`: $ran migration(s) applied, $($files.Count - $ran) already there."
 
     # ---- The apps' database users, by SID, with per-table grants.
-    $grants = [ordered]@{ 'dbo.sessions' = 'SELECT, INSERT, DELETE'; 'dbo.coding' = 'SELECT, INSERT'; 'dbo.audit_events' = 'SELECT, INSERT' }
+    # Ledger tables refuse UPDATE and DELETE anyway; only sessions (an
+    # ordinary table: sign-out and expiry) may be deleted from.
+    $grants = [ordered]@{ 'dbo.sessions' = 'SELECT, INSERT, DELETE' }
+    foreach ($t in $ledgerTables) { $grants["dbo.$t"] = 'SELECT, INSERT' }
     foreach ($entry in $AppUsers) {
         $name, $clientId = $entry -split '=', 2
         # Both values go into SQL text (CREATE USER takes no parameters):

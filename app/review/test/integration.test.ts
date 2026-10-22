@@ -54,3 +54,64 @@ test('coding is appended to the ledger and read back in order', { skip: !enabled
   assert.equal((await store!.latestCodings('dw-2026-9002')).get(documentId)?.note, `integration run ${at}, second`);
   await store!.recordAudit({ at, event: 'integration.test', persona: 'integration-test', detail: 'ledger write check' });
 });
+
+// Productions against Azure (PR 07-8d2), with the app's own rights: the
+// pipeline identity holds role-iaclab-review-app on dev's resource group
+// (PR 07-8d1), so these writes prove exactly the path production uses.
+// Store-level, with a production ID and Bates number unique to this run
+// (the build logic itself is tested in productions.test.ts): every run
+// adds a few hundred bytes to dev's test matter, which can't be deleted -
+// they go when dw-2026-9002 is disposed.
+test('productions: create-only files, ledger rows, and duplicates refused', { skip: !enabled }, async () => {
+  const { ConflictError } = await import('../src/store.ts');
+  const { sha256 } = await import('../src/productions.ts');
+  const stamp = String(Date.now()).slice(-9);
+  const pid = `dw-2026-9002-I${stamp}`;
+  const content = Buffer.from(`[SYNTHETIC - DW Security Services lab] integration test file for ${pid}\n`, 'utf8');
+  await store!.writeProductionFile('dw-2026-9002', pid, 'DW000001.txt', content, 'text/plain; charset=utf-8');
+  await assert.rejects(
+    store!.writeProductionFile('dw-2026-9002', pid, 'DW000001.txt', Buffer.from('replaced'), 'text/plain'),
+    ConflictError,
+    'an existing production file is never replaced',
+  );
+  assert.equal(sha256(await store!.readProductionFile('dw-2026-9002', pid, 'DW000001.txt')), sha256(content));
+
+  const record = {
+    productionId: pid,
+    matterId: 'dw-2026-9002',
+    batesFirst: Number(stamp),
+    batesLast: Number(stamp),
+    documents: 1,
+    withheld: 0,
+    manifestSha256: sha256(`${sha256(content)}  DW000001.txt\n`),
+    builtBy: 'integration-test',
+    sessionRef: sessionRef('integration'),
+    at: new Date().toISOString(),
+    files: [{ fileName: 'DW000001.txt', documentId: 'DW9002-000002', bates: 'DW000001', sha256: sha256(content), bytes: content.length }],
+  };
+  await store!.recordProduction(record);
+  await assert.rejects(store!.recordProduction(record), ConflictError, 'the same production twice is refused (unique keys)');
+  const back = await store!.production(pid);
+  assert.equal(back?.files[0]?.sha256, sha256(content));
+  assert.ok((await store!.productions('dw-2026-9002')).some((p) => p.productionId === pid));
+
+  await store!.recordApproval({ productionId: pid, manifestSha256: record.manifestSha256, approvedBy: 'integration-test', sessionRef: record.sessionRef });
+  assert.equal((await store!.approvals(pid))[0]?.manifestSha256, record.manifestSha256);
+  const linkId = stamp.padStart(16, '0').replace(/[^0-9a-f]/g, '0');
+  await store!.recordLink({
+    linkId,
+    productionId: pid,
+    codeSha256: sha256('integration'),
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    issuedBy: 'integration-test',
+    sessionRef: record.sessionRef,
+  });
+  await store!.recordDownload({ linkId, fileName: 'DW000001.txt', sha256: sha256(content), clientAddress: null });
+  await store!.recordRevocation(linkId, 'integration-test', record.sessionRef);
+  const link = await store!.link(linkId);
+  assert.equal(link?.downloads, 1);
+  assert.ok(link?.revokedAt, 'the revocation is read back with the link');
+  const short = await store!.createSession('receiving:integration', 60_000);
+  assert.equal((await store!.getSession(short.id))?.personaId, 'receiving:integration');
+  await store!.endSession(short.id);
+});
