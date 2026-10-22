@@ -43,6 +43,7 @@ The review apps' identities (stage 07, PR 07-8a; `workload-roles.tf`):
 | Role | To | Scope | Why |
 |---|---|---|---|
 | `role-iaclab-review-app` (custom: read and create blobs - **no delete, no move**), **with a condition** | `id-iaclab-review-prod-wus` (production's app) and `id-iaclab-review-prod-cnc` (the DR app: a failover needs no new grant) | `rg-iaclab-prod-wus` (prod's matter account) | Read documents and productions; **create only under `productions/`** - the client's originals in `documents/` can't be written; `matter-*` containers only. Which persona reads what is the app's ethical wall, on top |
+| `role-iaclab-review-app`, the same condition (PR 07-8d1, owner 2026-10-21) | Both pipeline identities | `rg-iaclab-dev-wus` (dev's matter account) only | The integration tests build a real production in dev's test matter `dw-2026-9002` with exactly the app's rights, so the production write path is proven before prod. An added assignment: the loader's (`documents/` only) is unchanged. Not in prod: there only the app writes productions |
 
 No role-granting right: the conditional Role Based Access Control
 Administrator assignment of stage 08b was removed in stage 08d. Since 08c

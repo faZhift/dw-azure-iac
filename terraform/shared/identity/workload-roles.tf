@@ -225,7 +225,7 @@ locals {
 resource "azurerm_role_definition" "review_app" {
   name        = "role-iaclab-review-app"
   scope       = local.subscription_id
-  description = "Read and create blobs - no delete, no move. Assigned to the review apps' identities on prod's resource group with a condition: matter-* containers only, creating only under productions/. Managed in terraform/shared/identity (tier 0)."
+  description = "Read and create blobs - no delete, no move. Assigned to the review apps' identities on prod's resource group, and to the pipeline identities on dev's for the integration tests, with a condition: matter-* containers only, creating only under productions/. Managed in terraform/shared/identity (tier 0)."
 
   permissions {
     data_actions = concat([local.blob_read], local.blob_create)
@@ -238,6 +238,24 @@ resource "azurerm_role_assignment" "review_app" {
   for_each = local.review_apps
 
   scope              = local.matter_resource_groups.prod
+  role_definition_id = azurerm_role_definition.review_app.role_definition_resource_id
+  principal_id       = each.value
+  principal_type     = "ServicePrincipal"
+  condition_version  = "2.0"
+  condition          = local.only_matter_productions
+}
+
+# The same role, with the same condition, for the pipeline identities on
+# dev's resource group (PR 07-8d1, owner 2026-10-21): the integration
+# tests build a real production in dev's test matter dw-2026-9002 with
+# exactly the rights the app has in prod, so the production write path is
+# proven against Azure before prod uses it. A separate, added assignment
+# - the loader's (documents/ only) is left as it is, and nothing is
+# replaced. Not in prod: there, only the app writes productions.
+resource "azurerm_role_assignment" "pipeline_review_app_dev" {
+  for_each = local.pipeline_identities
+
+  scope              = local.matter_resource_groups.dev
   role_definition_id = azurerm_role_definition.review_app.role_definition_resource_id
   principal_id       = each.value
   principal_type     = "ServicePrincipal"
