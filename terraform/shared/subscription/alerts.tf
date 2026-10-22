@@ -67,6 +67,14 @@ locals {
     "Microsoft.Network/networkSecurityGroups/securityRules/write"  = "a network security rule created or changed"
     "Microsoft.Network/networkSecurityGroups/securityRules/delete" = "a network security rule removed"
     "Microsoft.Insights/diagnosticSettings/delete"                 = "a diagnostic setting (log export) removed"
+    # IR-2026-001 (2026-10-21): an ETSU tenant administrator granted itself
+    # PIM eligibility, activated Owner and changed a SQL server's Entra
+    # admin and firewall, and only the activation's role assignment
+    # alerted. These four make each of those steps alert on its own.
+    "Microsoft.Authorization/roleEligibilityScheduleRequests/write" = "a PIM eligibility granted or changed"
+    "Microsoft.Authorization/roleAssignmentScheduleRequests/write"  = "a PIM role activated or assigned"
+    "Microsoft.Sql/servers/administrators/write"                    = "a SQL server's Entra admin changed"
+    "Microsoft.Sql/servers/firewallRules/write"                     = "a SQL server firewall rule created or changed"
   }
 }
 

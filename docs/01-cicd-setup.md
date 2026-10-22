@@ -694,7 +694,11 @@ standard time) the pipeline runs on its own schedule (`schedules:` in
   *"Our policy findings are fixed or exempted"* (owner, 2026-10-21): any
   non-compliant result of our `pa-iaclab-*` audit assignments - what the
   compliance site counts - fails the run. Fix the resource, or exempt it
-  with a stated reason by PR (`terraform/shared/subscription/exemptions.tf`).
+  with a stated reason by PR (`terraform/shared/subscription/exemptions.tf`),
+  and *"SQL firewall rules are only Terraform's"* (IR-2026-001, owner
+  2026-10-22): every firewall rule on every SQL server must be one Terraform
+  makes (`allow-admin-pc`) - a plan can't see a rule someone added in the
+  portal. Names only, never an address.
 - **This PC is the agent.** If it's off at 07:00 UTC, the run waits in the
   queue and starts when the agent is back.
 

@@ -402,8 +402,10 @@ stage 07 gives prod something that serves requests.
 > of our audit assignments is fixed or exempted (#163) ✅ · 07-8d1
 > productions' prerequisites: request logs stored without cookie values
 > (session IDs are secrets; risk R-36) and the app's storage role for the
-> pipeline in dev, so integration tests prove production writes (this
-> change)
+> pipeline in dev, so integration tests prove production writes (#164) ✅ ·
+> incident IR-2026-001: an ETSU administrator's portal changes to the prod
+> SQL server reverted, its firewall rule removed, the security alert
+> widened and a nightly SQL firewall check added (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

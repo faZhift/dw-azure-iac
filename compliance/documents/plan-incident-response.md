@@ -47,7 +47,8 @@ evidence must be preserved defensibly, and privilege must be protected.
 
 | Source | What it catches |
 |---|---|
-| `alert-iaclab-security-changes` | Role assignments, policy and lock changes, deletions of key resources |
+| `alert-iaclab-security-changes` | Role assignments, PIM eligibility and activation requests, SQL Entra admin and firewall changes, policy and lock changes, deletions of key resources |
+| Nightly "SQL firewall rules are only Terraform's" | A SQL firewall rule added outside Terraform (the drift plan can't see unmanaged children; IR-2026-001) |
 | `alert-iaclab-security-denials` | Failed SQL logins, denied secret access, refused state or evidence requests, Azure Policy denials |
 | `alert-iaclab-policy-noncompliant` | Any resource falling out of compliance (hourly) |
 | Failed-run email (nightly drift) | Any change made outside the pipeline |
@@ -158,4 +159,9 @@ a pull request under `compliance/incidents/` (marked as an exercise), with
 the gaps it finds turned into PRs or catalog gaps. First exercise:
 2026-10-15, "Wrong matter" (`compliance/incidents/2026-10-15-tabletop-wrong-matter.md`):
 eight findings, four fixed in this plan and four made stage 07 requirements.
+
+**Incidents:** IR-2026-001 (2026-10-21, SEV3, not a breach): an ETSU tenant
+administrator granted itself Owner through PIM and changed the prod SQL
+server's admin and firewall outside change control
+(`compliance/incidents/2026-10-21-unrecorded-privileged-access.md`).
 Next: by 2027-10-15 (suggested scenario: ransomware, risk R-26).
