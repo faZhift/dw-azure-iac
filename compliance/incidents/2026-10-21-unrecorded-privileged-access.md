@@ -7,7 +7,7 @@
 | Discovered | 2026-10-22 04:20 UTC, by the assistant: Apply Prod's plan in deploy #20261022.2 (PR 164) wanted to change the prod SQL server's Entra admin back to the group, a change no PR had made |
 | Happened | 2026-10-21 22:24-23:05 UTC (one session, about 40 minutes) |
 | Severity | Opened as **SEV2** (suspected unauthorized access). Lowered to **SEV3** (contained, no client-data impact) once the database audit showed only reads of synthetic lab data |
-| Status | Contained 2026-10-22 ~04:35 UTC. Closes when this change is deployed and the nightly job "SQL firewall rules are only Terraform's" passes |
+| Status | **Closed 2026-10-22.** Contained ~04:35 UTC. PR 165 deployed (#20261022.4: only `allow-admin-pc` left on the prod SQL server), and the nightly job "SQL firewall rules are only Terraform's" passed in #20261022.7 |
 | Risk | R-20 "Privileged access held outside the company": it happened. Re-scored in this PR |
 | Handled by | System owner (decisions), assistant (investigation, changes by PR) |
 

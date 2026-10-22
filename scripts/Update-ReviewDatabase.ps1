@@ -118,7 +118,9 @@ IF OBJECT_ID(N'dbo.schema_migrations', N'U') IS NULL
     # exists as a ledger table (001: coding, audit events; 002, PR 07-8d2:
     # productions, their files, approvals, links, revocations, downloads).
     $ledgerTables = @('coding', 'audit_events', 'productions', 'production_files', 'production_approvals', 'production_links', 'link_revocations', 'link_downloads')
-    $ledger = @(Invoke-Sql $connection "SELECT name, ledger_type_desc FROM sys.tables WHERE name IN ('$($ledgerTables -join "', '")') ORDER BY name")
+    # Invoke-Sql already returns an array (`return , $rows`): wrapping it in
+    # @() would nest it, a count of 1 (deploy #20261022.6, PIR-2026-005).
+    $ledger = Invoke-Sql $connection "SELECT name, ledger_type_desc FROM sys.tables WHERE name IN ('$($ledgerTables -join "', '")') ORDER BY name"
     foreach ($t in $ledger) { Write-Host "ledger table     dbo.$($t.name): $($t.ledger_type_desc)" }
     if (@($ledger | Where-Object { $_.ledger_type_desc -ne 'APPEND_ONLY_LEDGER_TABLE' }).Count -or $ledger.Count -ne $ledgerTables.Count) {
         throw "These must all be append-only ledger tables: $($ledgerTables -join ', ')."
