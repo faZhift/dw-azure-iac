@@ -190,6 +190,19 @@ resource "azurerm_private_endpoint" "sql" {
   }
 }
 
+# IR-2026-001 (compliance/incidents/2026-10-21-unrecorded-privileged-access.md):
+# on 2026-10-21 an ETSU tenant administrator opened this database in the
+# Azure portal's Query editor, which added a firewall rule for its own
+# address. Terraform doesn't manage that rule, so no plan would ever
+# remove it: this deletes it, once. A DELETE of a rule that is already
+# gone succeeds, so a rebuilt server is unaffected. The nightly job "SQL
+# firewall rules are only Terraform's" now fails on any rule like it.
+resource "azapi_resource_action" "remove_query_editor_firewall_rule" {
+  type        = "Microsoft.Sql/servers/firewallRules@2021-11-01"
+  resource_id = "${module.database.sql_server_id}/firewallRules/QueryEditorClientIPAddress_1792622631325"
+  method      = "DELETE"
+}
+
 module "monitoring" {
   source = "../../modules/monitoring"
 

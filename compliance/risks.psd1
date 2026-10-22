@@ -204,9 +204,9 @@
             Id = 'R-20'; Source = 'Supplier'; Title = 'Privileged access held outside the company'
             Asset = 'Subscription'
             Threat = 'Tenant administrators with root User Access Administrator (ETSU) could grant themselves access to client data.'
-            Likelihood = 2; Impact = 5; Treatment = 'Retain'
-            Measures = 'Every role-assignment change emails the owner; quarterly access review re-checks the root assignments; exception accepted 2026-10-07.'
-            ResidualLikelihood = 2; ResidualImpact = 4
+            Likelihood = 3; Impact = 5; Treatment = 'Retain'
+            Measures = 'Happened 2026-10-21 (IR-2026-001): an ETSU administrator granted itself Owner by PIM and changed the prod SQL server''s admin and firewall; only synthetic data was read. The owner did not report it, assuming routine audits. Since then the security alert also covers PIM eligibility and activation requests and SQL admin and firewall writes, and a nightly job fails on any SQL firewall rule Terraform does not make. Root assignments re-checked quarterly; exception accepted 2026-10-07.'
+            ResidualLikelihood = 3; ResidualImpact = 4
             Controls = @('AC-2', 'AC-6'); Gaps = @('GAP-AC-ROOT-ACCESS')
         }
         @{

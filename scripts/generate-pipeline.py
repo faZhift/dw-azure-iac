@@ -2200,6 +2200,42 @@ out += """
               exit 1
             displayName: "Are all our policy findings fixed or exempted?"
             condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+
+      # SQL firewalls (IR-2026-001, owner 2026-10-22): a server's firewall
+      # rules are its children, and a plan sees only the ones Terraform
+      # manages - the rule the Azure portal's Query editor added for an
+      # ETSU administrator on 2026-10-21 was invisible to the drift run.
+      # Every rule on every SQL server in the subscription must be one
+      # Terraform makes: allow-admin-pc (modules/database). The subnets'
+      # access is virtual network rules, which Azure lists separately.
+      # Names only - never an address. Read-only; a server in a region
+      # declared down in regions-down.txt is skipped with a warning.
+      - job: SqlFirewall
+        displayName: "SQL firewall rules are only Terraform's"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+""" + agent_setup('          ', 'any') + """          - pwsh: |
+              $allowed = @('allow-admin-pc')
+              $regions = @{ westus = 'wus'; canadacentral = 'cnc' }
+              $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              $servers = @(az sql server list --query "[].{name:name, rg:resourceGroup, location:location}" -o json --only-show-errors | ConvertFrom-Json)
+              if ($LASTEXITCODE) { Write-Host "##vso[task.logissue type=error]The SQL servers could not be listed."; exit 1 }
+              $found = 0
+              foreach ($server in $servers) {
+                  if ($regions[$server.location] -in $down) { Write-Host "##vso[task.logissue type=warning]$($server.name) not checked: its region is declared down."; continue }
+                  $names = @(az sql server firewall-rule list --resource-group $server.rg --server $server.name --query "[].name" -o json --only-show-errors | ConvertFrom-Json)
+                  if ($LASTEXITCODE) { Write-Host "##vso[task.logissue type=error]$($server.name): firewall rules could not be read."; $found++; continue }
+                  foreach ($name in ($names | Where-Object { $_ -notin $allowed })) {
+                      Write-Host "##vso[task.logissue type=error]$($server.name): firewall rule '$name' was not made by Terraform."
+                      $found++
+                  }
+                  Write-Host "$($server.name): $($names.Count) rule(s) checked."
+              }
+              if ($found) { Write-Host "##vso[task.logissue type=error]Remove it by PR (see IR-2026-001: terraform/environments/prod/main.tf) and find out who added it (Activity Log: Microsoft.Sql/servers/firewallRules/write)."; exit 1 }
+              Write-Host "Every SQL firewall rule is one Terraform makes."
+            displayName: "Are all SQL firewall rules Terraform's?"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 """
 
 
