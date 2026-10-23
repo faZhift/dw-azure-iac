@@ -162,6 +162,6 @@ eight findings, four fixed in this plan and four made stage 07 requirements.
 
 **Incidents:** IR-2026-001 (2026-10-21, SEV3, not a breach): an ETSU tenant
 administrator granted itself Owner through PIM and changed the prod SQL
-server's admin and firewall outside change control
+server's admin and firewall outside change control; closed 2026-10-22
 (`compliance/incidents/2026-10-21-unrecorded-privileged-access.md`).
 Next: by 2027-10-15 (suggested scenario: ransomware, risk R-26).

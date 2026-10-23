@@ -11,6 +11,20 @@ pull request, named in its review.
 
 ## Reviews
 
+### PIR-2026-005: Database users for the app (dev) failed on its own ledger check (#20261022.6)
+
+| | |
+|---|---|
+| Change | Pull request 166, "Stage 07 PR 07-8d2: productions - Bates numbers, privilege log, the client's approval, expiring links with an access code" (normal) |
+| Run | #20261022.6, merge of PR 166, 2026-10-22 |
+| What failed | **Database users for the app (dev)**, step "Apply the review app's database migrations". Migration `002-productions.sql` **applied** (10 batches) and was recorded with its SHA-256, and the step listed all eight tables as `APPEND_ONLY_LEDGER_TABLE`. Then the script's own check threw: "These must all be append-only ledger tables" |
+| What else happened | By their conditions, the dev integration test and **Deploy the review app (prod)** were skipped: prod's database and app were not touched. The test app deployed, and its smoke test **passed a whole production** (build, the client's approval, a link, the access code, 2 of 2 files matching the manifest, revocation, 410). No Terraform plan had changes |
+| Impact | None outside the lab. Dev holds synthetic data only. Productions reach prod only with the fix |
+| Detection | The failed stage, seen by the assistant watching the run. The log printed all eight table names on one line, the sign of a nested array |
+| Root cause | `$ledger = @(Invoke-Sql ...)`, new in PR 166. `Invoke-Sql` already returns an array (`return , $rows`, so that 0 or 1 rows are still an array). The `@()` nested it: one item holding every row, a count of 1 against 8 expected. The check failed safe: it could only throw, never pass a wrong table. Reproduced on the owner's PC with PowerShell 7 and no database: with `@()` the count is 1 whatever the rows. Nothing ran the script before the merge: it runs only in deploys, against a database |
+| Fix | The pull request that adds this review: `$ledger = Invoke-Sql ...`, with a comment on why. Tested against the same reproduction: it passes only on eight append-only tables, and throws on seven, a non-ledger table, one row or none. Re-running is safe: in dev, migration 002 is already recorded, so the next deploy skips it, runs the check, and applies 002 in prod |
+| Prevent recurrence | A script that runs only in deploys has its checks tested locally against right and wrong inputs before the pull request, as the fix was |
+
 ### PIR-2026-001: Apply Prod failed on the long-term backup policy (#20261016.6)
 
 | | |

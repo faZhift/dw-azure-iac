@@ -408,7 +408,8 @@ stage 07 gives prod something that serves requests.
 > widened and a nightly SQL firewall check added (#165) ✅ · 07-8d2
 > productions: Bates numbers, privilege log, the client's approval,
 > expiring links with a separate access code, every download recorded in
-> an append-only ledger (this change)
+> an append-only ledger (#166) ✅ · its dev database step's ledger check
+> fixed (PIR-2026-005) (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
