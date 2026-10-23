@@ -2027,7 +2027,9 @@ stages:
     # the runtime packages, the type check, the tests - the ethical-wall
     # test among them: every persona against every document of every
     # matter - then the package, with its build ID inside. No Azure
-    # access needed.
+    # access needed. With it, for the audit workspace (PR 07-8e): the
+    # compliance site Validate built from this commit, prod's matter
+    # register, and the tests' results (evidence/tests.json).
     # -------------------------------------------------------------------
     - stage: BuildReviewApp
       displayName: "Build and test the review app"
@@ -2054,8 +2056,13 @@ stages:
                 npm ci --ignore-scripts --no-audit --no-fund
                 npm audit --omit=dev --audit-level=high
                 npm run typecheck
-                npm test
+                New-Item -ItemType Directory -Force test-results | Out-Null
+                npm run test:evidence
               displayName: "Build and test the review app (type check, tests, ethical-wall test)"
+              condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+            - download: current
+              artifact: compliance-site
+              displayName: "Download the compliance site (Validate, this commit)"
               condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
             - pwsh: |
                 $PSNativeCommandUseErrorActionPreference = $true
@@ -2063,11 +2070,15 @@ stages:
                 # bundled synthetic matters (their metadata and SHA-256s; test's
                 # STORE=memory also serves their text), the runtime packages
                 # (installed from the lockfile, no development tools, no install
-                # scripts) and the build ID.
+                # scripts) and the build ID. For the audit workspace: the compliance
+                # site, the matter register and the tests' results.
                 $stage = "$(Agent.TempDirectory)/review-app"
-                New-Item -ItemType Directory -Force "$stage/data" | Out-Null
+                New-Item -ItemType Directory -Force "$stage/data", "$stage/evidence" | Out-Null
                 Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json, app/review/package-lock.json $stage
                 Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
+                Copy-Item -Recurse "$(Pipeline.Workspace)/compliance-site" "$stage/site"
+                Copy-Item -LiteralPath terraform/environments/prod-matters.json -Destination "$stage/register.json"
+                Copy-Item -LiteralPath app/review/test-results/tests.json -Destination "$stage/evidence/tests.json"
                 Push-Location $stage
                 npm ci --omit=dev --ignore-scripts --no-audit --no-fund
                 Pop-Location
@@ -2081,9 +2092,12 @@ stages:
                 Set-Content -LiteralPath "$out/build-id.txt" -Value $build -NoNewline
                 Add-Type -AssemblyName System.IO.Compression.FileSystem
                 $zip = [IO.Compression.ZipFile]::OpenRead("$out/review-app.zip")
-                $inside = @($zip.Entries.FullName) -contains 'build-id.txt'
+                $entries = @($zip.Entries.FullName)
                 $zip.Dispose()
-                if (-not $inside -or -not (Test-Path "$out/build-id.txt")) { Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }
+                if (-not ($entries -contains 'build-id.txt') -or -not (Test-Path "$out/build-id.txt")) { Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }
+                foreach ($need in 'site/index.html', 'register.json', 'evidence/tests.json') {
+                    if ($entries -notcontains $need) { Write-Host "##vso[task.logissue type=error]$need missing from the package (the audit workspace needs it)."; exit 1 }
+                }
                 Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"
               displayName: "Package the review app"
               condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
@@ -2336,7 +2350,7 @@ stages:
                   # Signs in as each reviewer and opens a document: its sessions
                   # and views are in prod's audit ledger, from the agent subnet.
                   - pwsh: |
-                      node app/review/scripts/smoke.ts "https://app-iaclab-review-prod-wus.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt")
+                      node app/review/scripts/smoke.ts "https://app-iaclab-review-prod-wus.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds
                       exit $LASTEXITCODE
                     displayName: "Smoke test the review app"
                     condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

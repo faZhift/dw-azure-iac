@@ -1,2 +1,6 @@
 # Installed by npm ci; never committed (package-lock.json pins every package by hash).
 node_modules/
+# The build's test results (npm run test:evidence), packaged by the pipeline
+# as evidence/tests.json. Not written to evidence/ itself: the app reads
+# that path, and tests that start it would read a half-written file.
+test-results/

@@ -1386,7 +1386,9 @@ def build_review_app_stage(ind):
 {ind}# the runtime packages, the type check, the tests - the ethical-wall
 {ind}# test among them: every persona against every document of every
 {ind}# matter - then the package, with its build ID inside. No Azure
-{ind}# access needed.
+{ind}# access needed. With it, for the audit workspace (PR 07-8e): the
+{ind}# compliance site Validate built from this commit, prod's matter
+{ind}# register, and the tests' results (evidence/tests.json).
 {ind}# -------------------------------------------------------------------
 {ind}- stage: BuildReviewApp
 {ind}  displayName: "Build and test the review app"
@@ -1406,8 +1408,13 @@ def build_review_app_stage(ind):
 {ind}            npm ci --ignore-scripts --no-audit --no-fund
 {ind}            npm audit --omit=dev --audit-level=high
 {ind}            npm run typecheck
-{ind}            npm test
+{ind}            New-Item -ItemType Directory -Force test-results | Out-Null
+{ind}            npm run test:evidence
 {ind}          displayName: "Build and test the review app (type check, tests, ethical-wall test)"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}        - download: current
+{ind}          artifact: compliance-site
+{ind}          displayName: "Download the compliance site (Validate, this commit)"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - pwsh: |
 {ind}            {FAIL_FAST}
@@ -1415,11 +1422,15 @@ def build_review_app_stage(ind):
 {ind}            # bundled synthetic matters (their metadata and SHA-256s; test's
 {ind}            # STORE=memory also serves their text), the runtime packages
 {ind}            # (installed from the lockfile, no development tools, no install
-{ind}            # scripts) and the build ID.
+{ind}            # scripts) and the build ID. For the audit workspace: the compliance
+{ind}            # site, the matter register and the tests' results.
 {ind}            $stage = "$(Agent.TempDirectory)/review-app"
-{ind}            New-Item -ItemType Directory -Force "$stage/data" | Out-Null
+{ind}            New-Item -ItemType Directory -Force "$stage/data", "$stage/evidence" | Out-Null
 {ind}            Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json, app/review/package-lock.json $stage
 {ind}            Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
+{ind}            Copy-Item -Recurse "$(Pipeline.Workspace)/compliance-site" "$stage/site"
+{ind}            Copy-Item -LiteralPath terraform/environments/prod-matters.json -Destination "$stage/register.json"
+{ind}            Copy-Item -LiteralPath app/review/test-results/tests.json -Destination "$stage/evidence/tests.json"
 {ind}            Push-Location $stage
 {ind}            npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 {ind}            Pop-Location
@@ -1433,9 +1444,12 @@ def build_review_app_stage(ind):
 {ind}            Set-Content -LiteralPath "$out/build-id.txt" -Value $build -NoNewline
 {ind}            Add-Type -AssemblyName System.IO.Compression.FileSystem
 {ind}            $zip = [IO.Compression.ZipFile]::OpenRead("$out/review-app.zip")
-{ind}            $inside = @($zip.Entries.FullName) -contains 'build-id.txt'
+{ind}            $entries = @($zip.Entries.FullName)
 {ind}            $zip.Dispose()
-{ind}            if (-not $inside -or -not (Test-Path "$out/build-id.txt")) {{ Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }}
+{ind}            if (-not ($entries -contains 'build-id.txt') -or -not (Test-Path "$out/build-id.txt")) {{ Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }}
+{ind}            foreach ($need in 'site/index.html', 'register.json', 'evidence/tests.json') {{
+{ind}                if ($entries -notcontains $need) {{ Write-Host "##vso[task.logissue type=error]$need missing from the package (the audit workspace needs it)."; exit 1 }}
+{ind}            }}
 {ind}            Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"
 {ind}          displayName: "Package the review app"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
@@ -1627,7 +1641,7 @@ def deploy_review_app_prod_stage(ind):
 {ind}              # Signs in as each reviewer and opens a document: its sessions
 {ind}              # and views are in prod's audit ledger, from the agent subnet.
 {ind}              - pwsh: |
-{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt")
+{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds
 {ind}                  exit $LASTEXITCODE
 {ind}                displayName: "Smoke test the review app"
 {ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

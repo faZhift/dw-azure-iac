@@ -266,7 +266,7 @@ blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid var(--brand);back
 .fw{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer;font:inherit}
 .fw[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset}.fw small{display:block;color:var(--muted)}
 .pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--brand-tint);margin-right:4px}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.doclist li{margin:.25em 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.panel h2{margin-top:0}.doclist li{margin:.25em 0}figure.diagram{margin:1em 0}
 footer{border-top:1px solid var(--line);margin-top:24px}footer .wrap{padding-top:12px;padding-bottom:20px;color:var(--muted);font-size:.85rem}
 '@
 $passthrough = @'
@@ -340,7 +340,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function show(id){var f=D.frameworks.filter(function(x){return x.id===id})[0]||D.frameworks[0];
  Array.prototype.forEach.call(nav.children,function(b){b.setAttribute('aria-pressed',b.dataset.id===f.id)});
  var byType={};f.docs.forEach(function(d){(byType[d.type]=byType[d.type]||[]).push(d)});
- var h='<h2 style="margin-top:0">'+esc(f.name)+'</h2><p class="meta">'+esc(f.kind)+' - '+esc(f.publisher)+' - '+esc(f.license)+(f.policy?' - measured by Azure Policy: '+esc(f.policy):'')+'</p>'+
+ var h='<h2>'+esc(f.name)+'</h2><p class="meta">'+esc(f.kind)+' - '+esc(f.publisher)+' - '+esc(f.license)+(f.policy?' - measured by Azure Policy: '+esc(f.policy):'')+'</p>'+
   '<p>'+(f.full?'<span class="pill">'+f.mapped+' controls (full list)</span><span class="pill">'+f.assessed+' assessed</span>':'<span class="pill">'+f.mapped+' controls mapped so far</span>')+'<span class="pill">'+f.implemented+' implemented or inherited</span><span class="pill">'+f.gaps+' open gaps</span>'+
   (f.edition?(f.edition.current?'<span class="pill">current edition</span>':'<span class="pill" title="'+esc(f.edition.latest)+'">superseded edition</span>'):'')+'</p>';
  Object.keys(byType).forEach(function(t){h+='<h3>'+esc(t)+'</h3><ul class="doclist">'+byType[t].map(function(d){return '<li><a href="docs/'+esc(d.id)+'.html">'+esc(d.title)+'</a> <span class="meta">'+esc(d.id)+'</span></li>'}).join('')+'</ul>'});

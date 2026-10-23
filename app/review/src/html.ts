@@ -84,7 +84,8 @@ export function homePage(persona: Persona, matters: Matter[]): string {
     )
     .join('\n');
   const heading = persona.role === 'auditor' ? 'Matters (document IDs and hashes only)' : 'Your matters';
-  return `<h1>${esc(heading)}</h1>
+  const workspace = persona.role === 'auditor' ? '<p><a href="/audit">Audit workspace</a>: the compliance site, and live evidence from this platform.</p>\n' : '';
+  return `${workspace}<h1>${esc(heading)}</h1>
 <table><thead><tr><th>Matter</th><th>Client</th><th>Case</th><th>Documents</th></tr></thead>
 <tbody>
 ${rows}

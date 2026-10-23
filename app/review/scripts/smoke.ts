@@ -5,19 +5,25 @@
 // reviewer can't reach productions. Every session it opens, it ends
 // (PR 07-8d2: a session ID is a secret for 8 hours; none is left live).
 //
+// The audit workspace (PR 07-8e): the auditor opens it, the compliance
+// site (with its own hash-based policy) and the events; a reviewer is
+// refused. --live-holds (prod): every matter's hold, read from Azure with
+// the app's own identity, matches the register.
+//
 // --productions (test only, PR 07-8d2): also a whole production - code a
 // document, build, the client's approval, a link, the access code, every
 // download checked against the manifest, revocation, 410. Never in prod:
 // a production there is written for good (held matters refuse deletes).
 //
-//   node scripts/smoke.ts <base URL> <expected build ID> [--productions]
+//   node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds]
 
 import { createHash } from 'node:crypto';
 
 const [base, expectedBuild] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const fullProductions = process.argv.includes('--productions');
+const liveHolds = process.argv.includes('--live-holds');
 if (!base || !expectedBuild) {
-  process.stderr.write('usage: node scripts/smoke.ts <base URL> <expected build ID> [--productions]\n');
+  process.stderr.write('usage: node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds]\n');
   process.exit(2);
 }
 
@@ -128,6 +134,27 @@ async function productionFlow(reviewers: string[], attorneys: string[]): Promise
   check((await status(`/receive/${linkId}`, receiving)) === 410, 'a revoked link answers 410');
 }
 
+async function auditWorkspace(reviewer: string | undefined): Promise<void> {
+  if (reviewer) check((await status('/audit', await signIn(reviewer))) === 404, `${reviewer} is refused the audit workspace (404)`);
+  const auditor = await signIn('auditor');
+  const workspace = await text('/audit', auditor);
+  check(workspace.includes('<h1>Audit workspace</h1>'), 'the auditor opens the audit workspace');
+  check(workspace.includes('the same commit as this build'), 'its compliance site was built from the same commit');
+  check(/ethical-wall test[^<]*: <strong>\d+ passed, 0 failed<\/strong>/.test(workspace), "this build's ethical-wall test result is shown");
+  const site = await fetch(`${base}/audit/site/index.html`, { headers: { Cookie: auditor } });
+  const policy = site.headers.get('content-security-policy') ?? '';
+  await site.arrayBuffer();
+  check(site.status === 200 && /script-src 'sha256-/.test(policy) && !policy.includes('unsafe-inline'), 'the compliance site answers, under its own hash-based policy');
+  check((await status('/audit/events', auditor)) === 200, 'the audit events answer');
+  if (liveHolds) {
+    // The holds table: one row per matter, each with Azure's answer and a match.
+    const holds = workspace.split('<h2>Legal holds</h2>')[1]?.split('<h2>')[0] ?? '';
+    const rows = holds.match(/<tr><td>dw-[^<]+<\/td>.*<\/tr>/g) ?? [];
+    const matching = rows.filter((r) => r.endsWith('<td>yes</td></tr>')).length;
+    check(rows.length > 0 && matching === rows.length, `${matching} of ${rows.length} legal holds in Azure match the register (read with the app's identity)`);
+  }
+}
+
 await waitForBuild();
 if (failures.length === 0) {
   // The matters and personas come from the page itself, so the smoke test
@@ -162,6 +189,7 @@ if (failures.length === 0) {
     check((await status(`/matters/${first.slice('reviewer-'.length)}/productions`, cookie)) === 404, `${first} is refused productions (404)`);
   }
   check((await status('/receive/0000000000000000', '')) === 404, 'an unknown link is not found (404)');
+  await auditWorkspace(reviewers[0]);
   if (fullProductions) await productionFlow(reviewers, personas.filter((p) => p.startsWith('client-attorney-')));
 }
 

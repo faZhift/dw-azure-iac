@@ -96,3 +96,9 @@ dl.secret dd { margin: 0; }
 dl.secret code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; user-select: all; }
 form label { margin-right: 10px; }
 td form { margin: 0; }
+
+/* The audit workspace (PR 07-8e) */
+span.warn, strong.warn { padding: 1px 6px; }
+form.filter { margin: 12px 0; }
+details summary { cursor: pointer; }
+details ul { margin: 4px 0; padding-left: 18px; }

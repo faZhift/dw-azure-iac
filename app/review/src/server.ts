@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type Audit, makeAudit } from './audit.ts';
+import { type WorkspaceData, handleWorkspaceRoutes, loadRegister, loadTestEvidence } from './audit-workspace.ts';
 import { AzureStore } from './azure.ts';
 import { type Config, loadConfig } from './config.ts';
 import { type DocumentRecord, type Matter, loadMatters } from './data.ts';
@@ -16,6 +17,7 @@ import { documentPage, esc, homePage, layout, matterPage, notFoundPage, signInPa
 import { type Persona, buildPersonas } from './personas.ts';
 import { handleProductionRoutes, productionAccess } from './production-routes.ts';
 import { clearedCookieHeader, cookieHeader, readSessionCookie, sessionRef } from './sessions.ts';
+import { loadSite } from './site.ts';
 import { type CodingInput, type CodingRecord, MemoryStore, type Store } from './store.ts';
 import { makeTokenProvider } from './tokens.ts';
 import { type Coding, canViewDocument, matterAccess } from './wall.ts';
@@ -93,10 +95,17 @@ export interface AppOptions {
   matters: Matter[];
   store?: Store;
   audit?: Audit;
+  workspace?: WorkspaceData; // default: read from the package (config's paths)
 }
 
-export function createReviewServer({ config, matters, store = new MemoryStore(), audit }: AppOptions): Server {
-  const log = audit ?? makeAudit(config.buildId, store.kind === 'azure' ? store : undefined);
+export function createReviewServer({ config, matters, store = new MemoryStore(), audit, workspace }: AppOptions): Server {
+  // Every store keeps the audit trail: the auditor reads it back (PR 07-8e).
+  const log = audit ?? makeAudit(config.buildId, store);
+  const workspaceData = workspace ?? {
+    site: loadSite(config.siteDir),
+    register: loadRegister(config.registerFile),
+    tests: loadTestEvidence(config.testEvidenceFile),
+  };
   const personas = buildPersonas(matters);
   const personaById = new Map(personas.map((p) => [p.id, p]));
   const matterById = new Map(matters.map((m) => [m.id, m]));
@@ -180,6 +189,25 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       readForm: () => readForm(req),
     });
     if (handled) return;
+
+    // The audit workspace (src/audit-workspace.ts): the auditor only.
+    const audited = await handleWorkspaceRoutes({
+      method,
+      parts,
+      query: url.searchParams,
+      persona,
+      ref,
+      store,
+      log,
+      matters,
+      buildId: config.buildId,
+      data: workspaceData,
+      page: (status, title, body, p) => page(res, status, title, body, p),
+      send: (status, type, body, extra) => send(res, status, type, body, extra),
+      redirect: (to) => redirect(res, to),
+      notFound: () => notFound(res, persona),
+    });
+    if (audited) return;
     const isCoding = method === 'POST' && parts.length === 5 && parts[0] === 'matters' && parts[2] === 'documents' && parts[4] === 'coding';
     if (method !== 'GET' && !isCoding) return send(res, 405, 'text/plain', 'Method not allowed', { Allow: 'GET, POST' });
 

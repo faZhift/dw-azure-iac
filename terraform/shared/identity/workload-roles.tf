@@ -191,6 +191,13 @@ resource "azurerm_role_assignment" "pipeline_matter_loader" {
 # Reads are not limited by path: a reviewer reads documents/, the
 # receiving party's download reads productions/. Which persona may read
 # what is the app's ethical wall (section 5.2), on top of this.
+#
+# One action besides (PR 07-8e, owner 2026-10-23): containers/read, so
+# the audit workspace reads each matter container's legal hold live
+# (Get Container Properties, over the blob endpoint the app already
+# reaches). Metadata only - no blob content, no write. A condition
+# applies only to data actions, so this one is not narrowed to matter-*;
+# the scope is still prod's resource group.
 # ---------------------------------------------------------------------
 locals {
   review_apps = {
@@ -225,9 +232,10 @@ locals {
 resource "azurerm_role_definition" "review_app" {
   name        = "role-iaclab-review-app"
   scope       = local.subscription_id
-  description = "Read and create blobs - no delete, no move. Assigned to the review apps' identities on prod's resource group, and to the pipeline identities on dev's for the integration tests, with a condition: matter-* containers only, creating only under productions/. Managed in terraform/shared/identity (tier 0)."
+  description = "Read and create blobs - no delete, no move - and read container properties (legal holds). Assigned to the review apps' identities on prod's resource group, and to the pipeline identities on dev's for the integration tests, with a condition: matter-* containers only, creating only under productions/. Managed in terraform/shared/identity (tier 0)."
 
   permissions {
+    actions      = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
     data_actions = concat([local.blob_read], local.blob_create)
   }
 

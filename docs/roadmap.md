@@ -409,7 +409,11 @@ stage 07 gives prod something that serves requests.
 > productions: Bates numbers, privilege log, the client's approval,
 > expiring links with a separate access code, every download recorded in
 > an append-only ledger (#166) ✅ · its dev database step's ledger check
-> fixed (PIR-2026-005) (this change)
+> fixed (PIR-2026-005) (#167) ✅ · 07-8e the audit workspace: the
+> compliance site of the same commit inside the app, and live evidence -
+> the build's ethical-wall test, audit events, legal holds read from
+> Azure next to the register, productions and their approvals (this
+> change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

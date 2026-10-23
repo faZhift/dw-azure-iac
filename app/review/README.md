@@ -25,12 +25,15 @@ with its integrity hash in `package-lock.json` and installed with
 | `src/azure.ts` | Production's store: SQL (sessions; coding and audit events in append-only ledger tables), document text from the matter account, checked against its SHA-256 |
 | `src/productions.ts` | **Productions** (PR 07-8d2): what is produced, withheld and left out; Bates numbers; the stamped files, privilege log and manifest; link access codes |
 | `src/production-routes.ts`, `src/production-pages.ts` | Their routes and pages: build (case manager), approve (the client's attorney, SOD-06), issue and revoke links, and the receiving party's access code and downloads |
+| `src/audit-workspace.ts`, `src/site.ts` | **The audit workspace** (PR 07-8e): the auditor's view - the compliance site of the same commit, served under a hash-based Content-Security-Policy, and live evidence |
 | `src/tokens.ts` | Microsoft Entra tokens: App Service's managed identity, or `az` on a pipeline agent - never a password or key |
 | `db/migrations/*.sql` | The database's tables, applied by `scripts/Update-ReviewDatabase.ps1` (each recorded with its SHA-256; applied ones are never changed) |
 | `test/integration.test.ts` | The Azure store against dev (test matter `dw-2026-9002`), run by the pipeline after each deploy; skipped elsewhere |
 | `test/wall.test.ts` | **The ethical-wall test**: every persona against every document of every matter, with expectations built independently from the raw data |
 | `test/server.test.ts` | The same over real HTTP, plus sign-in, headers, masking and the audit log |
 | `test/productions.test.ts`, `test/production-flow.test.ts` | Productions without HTTP, then end to end over HTTP: who may do each step, 410 for revoked and expired links, no secret in the audit log |
+| `test/audit-workspace.test.ts` | Only the auditor gets in; each site page's policy lists exactly its own scripts; holds against the register; no content, no access code, no address |
+| `scripts/test-evidence.ts` | A test reporter: the build's results by file, packaged as `evidence/tests.json` for the auditor |
 | `scripts/smoke.ts` | The pipeline's smoke test of a deployed app; on test (`--productions`) a whole production too. It ends every session it opens |
 
 ## Run it locally
@@ -83,3 +86,20 @@ is a revocation row; a download count is a count of rows).
 
 During a disaster-recovery drill (`DRILL_MODE=true`) productions are off
 (503).
+
+## The audit workspace (PR 07-8e)
+
+The auditor persona's `/audit` (design section 5.6). The package brings
+three inputs, put there by the pipeline's build stage:
+
+| In the package | From |
+|---|---|
+| `site/` | The compliance site Validate built from this commit (`compliance/tools/Build-ComplianceSite.ps1`) |
+| `register.json` | Prod's matter register (`terraform/environments/prod-matters.json`) |
+| `evidence/tests.json` | This build's test results (`npm run test:evidence`) |
+
+The rest is live: audit events, productions, approvals and links from the
+store, and each matter container's legal hold from Azure (Get Container
+Properties; `role-iaclab-review-app` reads container properties, nothing
+more). A local run has none of the three files; the workspace says so.
+Every view is an `audit.viewed` event.

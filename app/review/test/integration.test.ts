@@ -115,3 +115,21 @@ test('productions: create-only files, ledger rows, and duplicates refused', { sk
   assert.equal((await store!.getSession(short.id))?.personaId, 'receiving:integration');
   await store!.endSession(short.id);
 });
+
+// The audit workspace's reads (PR 07-8e). Holds come live from the matter
+// account through Get Container Properties: dev's test matter is open with
+// no hold; the canary dw-2026-9001 was disposed (PR 154), its container
+// gone. In dev the pipeline identity could also read container properties
+// through its deployer role; prod's smoke test proves the app's own role.
+test('the audit workspace: holds live from Azure, and the ledgers read back', { skip: !enabled }, async () => {
+  const holds = await store!.containerHolds(['dw-2026-9002', 'dw-2026-9001']);
+  assert.deepEqual(holds.get('dw-2026-9002'), { exists: true, legalHold: false, immutabilityPolicy: false });
+  assert.deepEqual(holds.get('dw-2026-9001'), { exists: false, legalHold: false, immutabilityPolicy: false });
+  const events = await store!.auditEvents({ limit: 5, event: 'integration.test' });
+  assert.ok(events.length > 0 && events.every((e) => e.event === 'integration.test'), 'filtered by event, newest first');
+  assert.ok(events.length <= 5);
+  const productions = await store!.allProductions();
+  assert.ok(productions.some((p) => p.matterId === 'dw-2026-9002' && p.files.length > 0), "the productions test's production, with its files");
+  assert.ok((await store!.allLinks()).length > 0);
+  assert.ok((await store!.allApprovals()).length > 0);
+});
