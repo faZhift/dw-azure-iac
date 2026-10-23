@@ -5,7 +5,7 @@
 // test, so a deployed build's evidence shows them all passing.
 //
 //   node --test --test-reporter=spec --test-reporter-destination=stdout \
-//     --test-reporter=./scripts/test-evidence.ts --test-reporter-destination=<file> "test/*.test.ts"
+//     --test-reporter=./scripts/test-evidence.ts --test-reporter-destination=test-results/tests.json "test/*.test.ts"
 
 import { basename } from 'node:path';
 

@@ -2056,7 +2056,7 @@ stages:
                 npm ci --ignore-scripts --no-audit --no-fund
                 npm audit --omit=dev --audit-level=high
                 npm run typecheck
-                New-Item -ItemType Directory -Force evidence | Out-Null
+                New-Item -ItemType Directory -Force test-results | Out-Null
                 npm run test:evidence
               displayName: "Build and test the review app (type check, tests, ethical-wall test)"
               condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
@@ -2078,7 +2078,7 @@ stages:
                 Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
                 Copy-Item -Recurse "$(Pipeline.Workspace)/compliance-site" "$stage/site"
                 Copy-Item -LiteralPath terraform/environments/prod-matters.json -Destination "$stage/register.json"
-                Copy-Item -LiteralPath app/review/evidence/tests.json -Destination "$stage/evidence/tests.json"
+                Copy-Item -LiteralPath app/review/test-results/tests.json -Destination "$stage/evidence/tests.json"
                 Push-Location $stage
                 npm ci --omit=dev --ignore-scripts --no-audit --no-fund
                 Pop-Location
