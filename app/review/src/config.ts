@@ -18,6 +18,11 @@ export interface Config {
   port: number;
   buildId: string;
   dataDir: string;
+  // The audit workspace's packaged inputs (PR 07-8e): the compliance site,
+  // the matter register, the build's test results.
+  siteDir: string;
+  registerFile: string;
+  testEvidenceFile: string;
   store: 'memory' | 'azure';
   azure?: AzureConfig | undefined;
   drillMode: boolean;
@@ -50,6 +55,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT ?? 8080),
     buildId: env.BUILD_ID ?? packagedBuildId() ?? 'local',
     dataDir: env.DATA_DIR ?? fileURLToPath(new URL('../data/matters', import.meta.url)),
+    siteDir: env.SITE_DIR ?? fileURLToPath(new URL('../site', import.meta.url)),
+    registerFile: env.REGISTER_FILE ?? fileURLToPath(new URL('../register.json', import.meta.url)),
+    testEvidenceFile: env.TEST_EVIDENCE_FILE ?? fileURLToPath(new URL('../evidence/tests.json', import.meta.url)),
     store,
     azure:
       store === 'azure'

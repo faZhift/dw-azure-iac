@@ -243,6 +243,28 @@ any other persona outside its scope.
 The auditor's own activity is logged like everyone's
 (`audit.viewed`), so the audit trail of the audit exists too.
 
+Built in PR 07-8e (owner decisions 2026-10-23):
+
+- **The site** is the one Validate builds from the same commit, packaged
+  with each build of the app (`/audit/site/`). Each page carries its own
+  scripts and styles inline, so each is served with a
+  Content-Security-Policy listing the SHA-256 of exactly its own blocks:
+  nothing else can run, and the app's policy still never allows
+  `'unsafe-inline'`. It is the site as of the running build; the evidence
+  accounts' snapshot of every merge stays the audit record.
+- **Holds, live:** Get Container Properties on each matter container,
+  with the app's identity, over the blob endpoint the app already reaches
+  (`subnet-app` sends everything through the VNet and allows only SQL and
+  Storage out - Azure Resource Manager is not an option).
+  `role-iaclab-review-app` gains that one read action,
+  `blobServices/containers/read` (metadata, no content). Prod's smoke test
+  fails unless every hold matches the register.
+- **The build's tests** (`scripts/test-evidence.ts`, a test reporter):
+  every test file's results, packaged as `evidence/tests.json`.
+- **Productions** show who built and who approved each manifest, link and
+  download counts and file hashes - never an access code's hash, never a
+  receiving party's address.
+
 ## 6. Matters as code
 
 ### 6.1 The matter register
@@ -555,7 +577,7 @@ production and prod-dr also to the region's write-once archive.
 | 07-8c2 | The **prod** app (B1, VNet integration, its identity), the app's database users by SID (both regions' identities), prod migrations, the prod deploy behind the `production` approval, prod smoke test | Prod app, database |
 | 07-8d1 | Prerequisites (owner 2026-10-21, after the pre-flight found session IDs in App Service's request logs): each workspace's transformation rule (cookie names only, risk R-36), the pipeline identities' `role-iaclab-review-app` on dev's resource group (an added assignment, so the integration tests write a real production with the app's exact rights), the custom-role exemption's text (six roles) | Workspaces, role assignments |
 | 07-8d2 | Productions, Bates numbers (one per document, native files), privilege log, expiring links with a separate access code (the link carries only its ID: App Service logs every URL); migration 002 (six append-only ledger tables); the smoke test ends its sessions, and on test runs a whole production | App, dev and prod databases |
-| 07-8e | The auditor workspace (the compliance site inside the app) | App |
+| 07-8e | The audit workspace: the compliance site of the same commit inside the app (served under a hash-based Content-Security-Policy), and live evidence - the build's test results (ethical wall), audit events, legal holds read from Azure next to the register, productions with their approvals, destruction certificates; tier 0 adds `containers/read` to `role-iaclab-review-app` (owner, 2026-10-23); prod's smoke test checks every hold | App, tier 0 |
 | 07-9 | Prod-dr cold web tier, drill safety; then a drill by PR | DR |
 | 07-10 | App Service deny guardrails, exemptions, the dev canary's destruction certificate, control statuses with evidence | Policy |
 

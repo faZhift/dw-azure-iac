@@ -44,6 +44,16 @@ export interface AuditRecord {
   detail?: string | undefined;
 }
 
+// The auditor's view of the audit ledger (PR 07-8e): newest first.
+export interface AuditFilter {
+  limit: number;
+  matter?: string | undefined;
+  event?: string | undefined;
+}
+
+// A matter container's hold, read live from Azure (PR 07-8e).
+export type HoldState = { exists: boolean; legalHold: boolean; immutabilityPolicy: boolean } | { error: string };
+
 // A production and its files (src/productions.ts, migration 002).
 export interface ProductionFile {
   fileName: string;
@@ -118,22 +128,30 @@ export interface Store {
   latestCodings(matterId: string): Promise<Map<string, CodingRecord>>;
   recordCoding(record: CodingRecord): Promise<void>;
   recordAudit(record: AuditRecord): Promise<void>;
+  auditEvents(filter: AuditFilter): Promise<AuditRecord[]>;
+  // Each matter container's hold in Azure; undefined where there is no
+  // Azure storage (test's memory store).
+  containerHolds(matterIds: string[]): Promise<Map<string, HoldState> | undefined>;
   // Productions: every record append-only, files create-only.
   productions(matterId: string): Promise<ProductionRecord[]>;
   production(productionId: string): Promise<ProductionRecord | undefined>;
+  allProductions(): Promise<ProductionRecord[]>;
   recordProduction(record: ProductionRecord): Promise<void>;
   writeProductionFile(matterId: string, productionId: string, fileName: string, bytes: Buffer, contentType: string): Promise<void>;
   readProductionFile(matterId: string, productionId: string, fileName: string): Promise<Buffer>;
   approvals(productionId: string): Promise<ApprovalRecord[]>;
+  allApprovals(): Promise<ApprovalRecord[]>;
   recordApproval(record: Omit<ApprovalRecord, 'at'>): Promise<void>;
   links(productionId: string): Promise<LinkRecord[]>;
   link(linkId: string): Promise<LinkRecord | undefined>;
+  allLinks(): Promise<LinkRecord[]>;
   recordLink(record: LinkInput): Promise<void>;
   recordRevocation(linkId: string, revokedBy: string, sessionRef: string): Promise<void>;
   recordDownload(record: DownloadInput): Promise<void>;
 }
 
 export const SESSION_LIFETIME_MS = 8 * 60 * 60 * 1000;
+const MEMORY_AUDIT_LIMIT = 10_000;
 
 export function newSessionId(): string {
   return randomBytes(32).toString('hex');
@@ -196,8 +214,21 @@ export class MemoryStore implements Store {
     this.#coding.push({ ...record });
   }
 
+  // Bounded: the test app runs for days on the memory store.
   async recordAudit(record: AuditRecord): Promise<void> {
     this.audits.push(record);
+    if (this.audits.length > MEMORY_AUDIT_LIMIT) this.audits.splice(0, this.audits.length - MEMORY_AUDIT_LIMIT);
+  }
+
+  async auditEvents(filter: AuditFilter): Promise<AuditRecord[]> {
+    return this.audits
+      .filter((a) => (!filter.matter || a.matter === filter.matter) && (!filter.event || a.event === filter.event))
+      .slice(-filter.limit)
+      .reverse();
+  }
+
+  async containerHolds(_matterIds: string[]): Promise<Map<string, HoldState> | undefined> {
+    return undefined;
   }
 
   async productions(matterId: string): Promise<ProductionRecord[]> {
@@ -206,6 +237,10 @@ export class MemoryStore implements Store {
 
   async production(productionId: string): Promise<ProductionRecord | undefined> {
     return this.#productions.find((p) => p.productionId === productionId);
+  }
+
+  async allProductions(): Promise<ProductionRecord[]> {
+    return [...this.#productions];
   }
 
   async recordProduction(record: ProductionRecord): Promise<void> {
@@ -232,6 +267,10 @@ export class MemoryStore implements Store {
     return this.#approvals.filter((a) => a.productionId === productionId);
   }
 
+  async allApprovals(): Promise<ApprovalRecord[]> {
+    return [...this.#approvals];
+  }
+
   async recordApproval(record: Omit<ApprovalRecord, 'at'>): Promise<void> {
     this.#approvals.push({ ...record, at: new Date().toISOString() });
   }
@@ -253,6 +292,10 @@ export class MemoryStore implements Store {
   async link(linkId: string): Promise<LinkRecord | undefined> {
     const l = this.#links.find((x) => x.linkId === linkId);
     return l ? this.#withState(l) : undefined;
+  }
+
+  async allLinks(): Promise<LinkRecord[]> {
+    return this.#links.map((l) => this.#withState(l));
   }
 
   async recordLink(record: LinkInput): Promise<void> {

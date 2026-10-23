@@ -22,7 +22,10 @@ export type AuditEvent =
   | 'link.expired' // a refused attempt on an expired or revoked link (detail says which)
   | 'link.denied' // a wrong access code
   | 'link.opened' // the right code: a receiving session starts
-  | 'production.downloaded';
+  | 'production.downloaded'
+  // The audit workspace (PR 07-8e): the auditor's own trail. detail names
+  // the page.
+  | 'audit.viewed';
 
 export interface AuditFields {
   persona?: string | undefined;

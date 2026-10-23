@@ -11,10 +11,12 @@ import tedious from 'tedious';
 import type { DocumentRecord } from './data.ts';
 import {
   type ApprovalRecord,
+  type AuditFilter,
   type AuditRecord,
   type CodingRecord,
   ConflictError,
   type DownloadInput,
+  type HoldState,
   type LinkInput,
   type LinkRecord,
   type ProductionRecord,
@@ -196,6 +198,35 @@ export class AzureStore implements Store {
     );
   }
 
+  // The newest audit events first, metadata only (the table holds nothing
+  // else): the auditor's evidence (PR 07-8e).
+  async auditEvents(filter: AuditFilter): Promise<AuditRecord[]> {
+    const where: string[] = [];
+    const params: Param[] = [{ name: 'limit', type: TYPES.Int, value: filter.limit }];
+    if (filter.matter) {
+      where.push('matter_id = @matter');
+      params.push({ name: 'matter', type: TYPES.VarChar, value: filter.matter });
+    }
+    if (filter.event) {
+      where.push('event = @event');
+      params.push({ name: 'event', type: TYPES.VarChar, value: filter.event });
+    }
+    const rows = await this.#query(
+      `SELECT TOP (@limit) at, event, persona, session_ref, matter_id, document_id, detail
+       FROM dbo.audit_events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC;`,
+      params,
+    );
+    return rows.map((r) => ({
+      at: (r.at as Date).toISOString(),
+      event: String(r.event),
+      persona: r.persona === null ? undefined : String(r.persona),
+      session: r.session_ref === null ? undefined : String(r.session_ref),
+      matter: r.matter_id === null ? undefined : String(r.matter_id),
+      document: r.document_id === null ? undefined : String(r.document_id),
+      detail: r.detail === null ? undefined : String(r.detail),
+    }));
+  }
+
   async recordAudit(a: AuditRecord): Promise<void> {
     await this.#query(
       `INSERT INTO dbo.audit_events (event, persona, session_ref, matter_id, document_id, detail)
@@ -215,19 +246,20 @@ export class AzureStore implements Store {
 
   // One query for the productions, one for their files (two result sets
   // of one batch would need a second row handler; this keeps #query simple).
-  async #productionRows(column: 'matter_id' | 'production_id', key: string): Promise<ProductionRecord[]> {
-    const param: Param = { name: 'key', type: TYPES.VarChar, value: key };
+  // column undefined: every production (the auditor's evidence, PR 07-8e).
+  async #productionRows(column: 'matter_id' | 'production_id' | undefined, key = ''): Promise<ProductionRecord[]> {
+    const params: Param[] = column ? [{ name: 'key', type: TYPES.VarChar, value: key }] : [];
     const rows = await this.#query(
       `SELECT production_id, matter_id, bates_first, bates_last, documents, withheld, manifest_sha256, built_by, session_ref, built_at
-       FROM dbo.productions WHERE ${column} = @key ORDER BY id;`,
-      [param],
+       FROM dbo.productions ${column ? `WHERE ${column} = @key` : ''} ORDER BY id;`,
+      params,
     );
     if (rows.length === 0) return [];
     const files = await this.#query(
       `SELECT f.production_id, f.file_name, f.document_id, f.bates, f.sha256, f.bytes
        FROM dbo.production_files AS f JOIN dbo.productions AS p ON p.production_id = f.production_id
-       WHERE p.${column} = @key ORDER BY f.id;`,
-      [param],
+       ${column ? `WHERE p.${column} = @key` : ''} ORDER BY f.id;`,
+      params,
     );
     const productions = new Map<string, ProductionRecord>();
     for (const r of rows) {
@@ -265,6 +297,10 @@ export class AzureStore implements Store {
     return (await this.#productionRows('production_id', productionId))[0];
   }
 
+  async allProductions(): Promise<ProductionRecord[]> {
+    return this.#productionRows(undefined);
+  }
+
   // The production and all its files in one transaction: all or nothing.
   async recordProduction(p: ProductionRecord): Promise<void> {
     const params: Param[] = [
@@ -300,9 +336,18 @@ export class AzureStore implements Store {
   }
 
   async approvals(productionId: string): Promise<ApprovalRecord[]> {
+    return this.#approvalRows(productionId);
+  }
+
+  async allApprovals(): Promise<ApprovalRecord[]> {
+    return this.#approvalRows(undefined);
+  }
+
+  async #approvalRows(productionId: string | undefined): Promise<ApprovalRecord[]> {
     const rows = await this.#query(
-      'SELECT production_id, manifest_sha256, approved_by, session_ref, approved_at FROM dbo.production_approvals WHERE production_id = @pid ORDER BY id;',
-      [{ name: 'pid', type: TYPES.VarChar, value: productionId }],
+      `SELECT production_id, manifest_sha256, approved_by, session_ref, approved_at FROM dbo.production_approvals
+       ${productionId === undefined ? '' : 'WHERE production_id = @pid'} ORDER BY id;`,
+      productionId === undefined ? [] : [{ name: 'pid', type: TYPES.VarChar, value: productionId }],
     );
     return rows.map((r) => ({
       productionId: String(r.production_id),
@@ -326,15 +371,15 @@ export class AzureStore implements Store {
     );
   }
 
-  async #linkRows(column: 'production_id' | 'link_id', key: string): Promise<LinkRecord[]> {
+  async #linkRows(column: 'production_id' | 'link_id' | undefined, key = ''): Promise<LinkRecord[]> {
     const rows = await this.#query(
       `SELECT l.link_id, l.production_id, l.code_sha256, l.expires_at, l.issued_by, l.session_ref, l.issued_at,
               r.revoked_at, r.revoked_by,
               (SELECT COUNT(*) FROM dbo.link_downloads AS d WHERE d.link_id = l.link_id) AS downloads
        FROM dbo.production_links AS l
        OUTER APPLY (SELECT TOP (1) x.revoked_at, x.revoked_by FROM dbo.link_revocations AS x WHERE x.link_id = l.link_id ORDER BY x.id) AS r
-       WHERE l.${column} = @key ORDER BY l.id;`,
-      [{ name: 'key', type: TYPES.VarChar, value: key }],
+       ${column ? `WHERE l.${column} = @key` : ''} ORDER BY l.id;`,
+      column ? [{ name: 'key', type: TYPES.VarChar, value: key }] : [],
     );
     return rows.map((r) => ({
       linkId: String(r.link_id),
@@ -357,6 +402,10 @@ export class AzureStore implements Store {
   async link(linkId: string): Promise<LinkRecord | undefined> {
     if (!/^[0-9a-f]{16}$/.test(linkId)) return undefined;
     return (await this.#linkRows('link_id', linkId))[0];
+  }
+
+  async allLinks(): Promise<LinkRecord[]> {
+    return this.#linkRows(undefined);
   }
 
   async recordLink(l: LinkInput): Promise<void> {
@@ -430,6 +479,35 @@ export class AzureStore implements Store {
     return Buffer.from(await res.arrayBuffer());
   }
 
+  // Each matter container's hold, live from Azure (Get Container
+  // Properties: the role's one read action, PR 07-8e). A container that
+  // is gone answers 404 - a disposed matter.
+  async containerHolds(matterIds: string[]): Promise<Map<string, HoldState>> {
+    const token = await this.#o.getToken(STORAGE_RESOURCE);
+    const states = await Promise.all(
+      matterIds.map(async (id): Promise<[string, HoldState]> => {
+        try {
+          const res = await fetch(`https://${this.#o.storageAccount}.blob.core.windows.net/matter-${encodeURIComponent(id)}?restype=container`, {
+            method: 'HEAD',
+            headers: { Authorization: `Bearer ${token}`, 'x-ms-version': STORAGE_VERSION },
+          });
+          if (res.status === 404) return [id, { exists: false, legalHold: false, immutabilityPolicy: false }];
+          if (res.status !== 200) return [id, { error: `storage answered ${res.status}` }];
+          return [
+            id,
+            {
+              exists: true,
+              legalHold: res.headers.get('x-ms-has-legal-hold') === 'true',
+              immutabilityPolicy: res.headers.get('x-ms-has-immutability-policy') === 'true',
+            },
+          ];
+        } catch (err) {
+          return [id, { error: err instanceof Error ? err.message : String(err) }];
+        }
+      }),
+    );
+    return new Map(states);
+  }
 
   // A document's content, read from its matter's container with the app's
   // identity, and checked against the SHA-256 recorded when the matter was
