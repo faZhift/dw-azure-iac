@@ -53,7 +53,7 @@
             Title          = 'Least functionality'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'NSGs deny all traffic not explicitly needed, including internet-bound outbound; the only allowed flows are SQL (1433) from the app subnet to the data subnet and to the regional Sql service tag. No compute exists yet, so no software runs that needs restricting.'
+            Implementation = 'NSGs deny all traffic not explicitly needed, including internet-bound outbound; the only outbound flows allowed from the app subnet are SQL (1433 to the data subnet; 1433 and 11000-11999 to the regional Sql service tag, the second range for SQL''s Redirect connection policy, 2026-10-25) and, for the stage 07 review app, Azure Storage (443, by regional service tag).'
             Evidence       = @('repo:terraform/modules/networking')
         }
         @{

@@ -82,8 +82,13 @@ for the SQL server in the database module:
   subnet's identity, which the SQL server's `allow-subnet-app` rule
   admits. Free.
 - **`AllowSqlServiceOutbound` on `nsg-app-<env>`** (outbound, priority
-  110): `subnet-app` → the `Sql.WestUS` service tag, port 1433. Without
-  it, App's `DenyAllOutbound` would block the database. A service tag is
+  110): `subnet-app` -> the `Sql.WestUS` service tag, ports 1433 and
+  11000-11999. Without it, App's `DenyAllOutbound` would block the
+  database. The second range is SQL's default **Redirect** policy:
+  inside Azure, after the gateway login on 1433 the client is handed to
+  the database's own node on a port in that range (found in the first
+  app drill, #20261025.16, 2026-10-25). A private endpoint (prod) needs
+  only 1433. A service tag is
   Azure's own, automatically maintained list of a service's addresses in
   a region, so the rule stays correct as those addresses change. Regional
   tags spell the region differently from `location` (`WestUS`, not

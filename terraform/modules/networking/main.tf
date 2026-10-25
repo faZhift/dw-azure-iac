@@ -213,6 +213,12 @@ resource "azurerm_network_security_group" "app" {
   # service endpoint. The destination is a service tag - Azure's own,
   # automatically maintained list of Azure SQL's addresses in this
   # region - so the rule stays correct as those addresses change.
+  # Ports: the gateway (1433) AND 11000-11999. Inside Azure, SQL's default
+  # "Redirect" connection policy hands the client to the database's own
+  # node on a port in that range after the gateway login - without it the
+  # login succeeds and the session then times out (drill #20261025.16:
+  # "Failed to connect to ...:11014 (redirected from ...:1433)"). Prod's
+  # app uses the private endpoint, which needs only 1433 (rule above).
   security_rule {
     name                       = "AllowSqlServiceOutbound"
     priority                   = 110
@@ -220,7 +226,7 @@ resource "azurerm_network_security_group" "app" {
     access                     = "Allow"
     protocol                   = "Tcp"
     source_port_range          = "*"
-    destination_port_range     = tostring(var.db_port)
+    destination_port_ranges    = [tostring(var.db_port), "11000-11999"]
     source_address_prefix      = var.app_subnet_cidr
     destination_address_prefix = "Sql.${local.service_tag_region}"
   }
