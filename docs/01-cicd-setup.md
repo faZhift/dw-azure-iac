@@ -320,12 +320,17 @@ az repos policy build create `
   --manual-queue-only false `
   --queue-on-source-update-only false `
   --valid-duration 0 `
-  --path-filter "/terraform/*;/azure-pipelines.yml;!/terraform/*.md;/compliance/*;/docs/*"
+  --path-filter "/terraform/*;/azure-pipelines.yml;/compliance/*;/docs/*;/app/*;/scripts/*;/brand/*;!/terraform/*.md"
 ```
 
 (Since the compliance program, 2026-09-28: `compliance/` and `docs/`
 are included so a PR that changes only audit documents or runbooks still
-gets its compliance check; Terraform READMEs stay excluded.)
+gets its compliance check; Terraform READMEs stay excluded. Since
+2026-10-25: `app/` (the review app, stage 07), `scripts/` and `brand/` -
+an app-only pull request (PR 169) had got no dry run at all, and its
+merge would have deployed nothing, because neither this filter nor the
+YAML trigger listed `app/`. Both were updated together; the exclusion
+stays last.)
 
 (`az repos show --repository dw-azure-iac --query id` gives the repo
 ID. `--valid-duration` has to be `0` when
