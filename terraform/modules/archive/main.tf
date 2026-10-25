@@ -12,8 +12,8 @@
 # region, hence one archive per region.
 #
 # Owner's decisions (2026-10-16): names as below; Unlocked first, locked
-# by a later PR once a week of arrivals is verified; the archive's own
-# blob logs are StorageRead + StorageDelete.
+# once a week of arrivals was verified (PR 2c, owner 2026-10-25); the
+# archive's own blob logs are StorageRead + StorageDelete.
 
 terraform {
   required_providers {
@@ -87,12 +87,15 @@ resource "azurerm_storage_account" "archive" {
   # new blocks may be added to the end of a protected file, while nothing
   # already written can be changed or deleted.
   #
-  # Unlocked (owner, 2026-10-16): the policy can still be shortened or
-  # removed, by PR, until it's locked. A later PR moves it to Locked, in
-  # place (the provider allows exactly that one change without replacing
-  # the account; prevent_destroy fails any plan that would replace it).
-  # Locking is not retroactive: blobs written while Unlocked keep an
-  # unlocked policy until they expire.
+  # Locked (PR 2c, owner 2026-10-25; Unlocked from 2026-10-16 to prove
+  # the wiring): ONE-WAY. The policy can't be removed or shortened, only
+  # lengthened; nothing written can be deleted for retention_days, by
+  # anyone; and the account, which can be deleted only when empty, outlives
+  # its last write by retention_days. Changed in place (the provider
+  # allows exactly Unlocked -> Locked without replacing the account;
+  # prevent_destroy fails any plan that would replace it). Not
+  # retroactive: blobs written while Unlocked keep an unlocked policy
+  # until they expire.
   immutability_policy {
     state                         = var.immutability_state
     period_since_creation_in_days = var.retention_days

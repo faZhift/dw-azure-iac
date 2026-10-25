@@ -6,8 +6,9 @@
 #
 # What a snapshot is, and why it's kept: compliance/README.md, "Evidence
 # storage". Owner's decisions (2026-10-04): two copies (West US + Canada
-# Central), 365-day version-level immutability in the Unlocked state,
-# names as below, StorageRead + StorageWrite + StorageDelete logged.
+# Central), 365-day version-level immutability (Unlocked from then,
+# Locked by PR 2c, owner 2026-10-25), names as below, StorageRead +
+# StorageWrite + StorageDelete logged.
 
 terraform {
   required_providers {
@@ -92,12 +93,14 @@ resource "azurerm_storage_account" "evidence" {
 
   # Version-level WORM (write once, read many) for every blob in the
   # account: a snapshot can't be changed or deleted for retention_days
-  # after it's written. Unlocked = the owner can still shorten or remove
-  # the policy, by PR. Locking is a one-way decision for a later PR.
-  # Only settable when the account is created (changing it replaces the
-  # account - which prevent_destroy blocks).
+  # after it's written. Locked (PR 2c, owner 2026-10-25): ONE-WAY - the
+  # policy can't be removed or shortened, and the account (deletable only
+  # when empty) outlives its last snapshot by retention_days. Unlocked ->
+  # Locked is the one change the provider makes in place; any change that
+  # would replace the account is blocked by prevent_destroy. Not
+  # retroactive: snapshots taken while Unlocked keep an unlocked policy.
   immutability_policy {
-    state                         = "Unlocked"
+    state                         = "Locked"
     period_since_creation_in_days = var.retention_days
     allow_protected_append_writes = false
   }

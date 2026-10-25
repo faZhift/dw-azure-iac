@@ -530,7 +530,7 @@ output "container_name" {
 # owner 2026-10-16). This root owns the region: Azure Monitor sends the
 # state primary's logs only to an archive in its own region, and the
 # region-less roots' state copies land here too (from PR 2b on).
-# 365-day immutability, Unlocked until a later PR locks it.
+# 365-day immutability, Locked since PR 2c (Unlocked 2026-10-16 to 10-25).
 # ---------------------------------------------------------------------
 
 module "archive" {

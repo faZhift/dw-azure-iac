@@ -97,8 +97,8 @@ output "evidence_url" {
 # ---------------------------------------------------------------------
 # Write-once archive, Canada Central (module terraform/modules/archive; owner
 # 2026-10-16). Receives this region's diagnostic logs and the state
-# copies from PR 2b on; 365-day immutability, Unlocked until a later PR
-# locks it.
+# copies from PR 2b on; 365-day immutability, Locked since PR 2c
+# (Unlocked from 2026-10-16 to 10-25).
 # ---------------------------------------------------------------------
 
 module "archive" {

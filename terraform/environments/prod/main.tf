@@ -375,9 +375,11 @@ module "database" {
   # backup kept 4 weeks, the first of each month kept 12 months - the
   # 12-month audit horizon. Cents a month at this database's size.
   long_term_retention = { weekly = "P4W", monthly = "P12M" }
-  # Write-once long-term backups (owner, 2026-10-16): Unlocked first to
-  # prove the wiring, Locked by a later PR - see the module.
-  ltr_immutability_mode = "Unlocked"
+  # Write-once long-term backups: Locked (PR 2c, owner 2026-10-25; Unlocked
+  # from 2026-10-16 to prove the wiring). ONE-WAY: new backups can't be
+  # deleted until they expire, and the server can't be deleted while any
+  # exists - see the module.
+  ltr_immutability_mode = "Locked"
 
   # A real FAILBACK sets copy_from_database_id (planned, both regions up)
   # or restore_from_recoverable_database_id (Canada Central down) here -

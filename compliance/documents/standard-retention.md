@@ -21,7 +21,7 @@ Client data follows the **matter**, not a fixed calendar:
 |---|---|---|
 | Compliance evidence snapshots (this site, per deploy) | 365 days, immutable (write once, read many), in two regions | Owner, 2026-10-04 (phase C3): PCI DSS's 12 months |
 | Audit logs (Log Analytics: prod, prod DR, platform incl. the Activity Log) | 365 days, all instantly searchable | Owner, 2026-10-06 (phase C4): PCI DSS 10.5.1 - 12 months, 3 immediately available |
-| Write-once copy of those logs, and of Terraform state after every apply (archives `stiaclabarchivewus` / `-cnc` / `-ncus`) | 365 days, unchangeable and undeletable (version-level immutability), deleted the day after | Owner, 2026-10-16: an Owner who can purge a workspace or state can't reach the copy (GAP-AU-IMMUTABLE, GAP-CP-IMMUTABLE-BACKUP) |
+| Write-once copy of those logs, and of Terraform state after every apply (archives `stiaclabarchivewus` / `-cnc` / `-ncus`) | 365 days, unchangeable and undeletable (version-level immutability), deleted the day after | Owner, 2026-10-16; Locked 2026-10-25 (PR 2c): an Owner who can purge a workspace or state can't reach the copy, or shorten its policy |
 | Raw NSG flow-log files, prod and prod DR | 365 days | Owner, 2026-10-06 (phase C4): CIS Azure, more than 90 days |
 | Dev and test logs; their raw flow-log files | 30 days (flow logs 7) | No audit evidence |
 | Database backups | 7 days point-in-time; prod long-term: weekly kept 4 weeks, monthly kept 12 months | Owner, 2026-10-07 |

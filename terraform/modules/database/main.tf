@@ -181,8 +181,8 @@ resource "azurerm_mssql_database" "basic" {
 # policy is locked"):
 #   Unlocked - the policy is in place and visible, but the backups it
 #              marks can still be released. Used first, to prove the
-#              wiring.
-#   Locked   - one-way. New backups are immutable for their whole
+#              wiring (2026-10-16 to 10-25).
+#   Locked   - one-way (prod and prod-dr since PR 2c). New backups are immutable for their whole
 #              retention, and Azure refuses to delete this SQL SERVER
 #              while any of them exists (up to 12 months for prod's
 #              monthly backups). No flow here deletes the server: drills

@@ -156,7 +156,7 @@ limited time, and every activation is logged.
 | SOD-01 | Whoever writes a change does not approve or deploy it alone | One person: accepted risk, compensated by a dry run and a recorded approval on every deploy ({{link:REG-RISK-ACCEPT}}) |
 | SOD-02 | Platform engineers administer infrastructure but hold no standing access to client data | **Built:** the owner's data roles are just-in-time through Privileged Identity Management, at most 4 hours ({{link:POL-ACCESS}}) |
 | SOD-03 | The deploying identities cannot change their own permissions, runners or tier-0 state | **Built and proven on every run** by the pipeline's access checks (stages 08b, 08d, 08g) |
-| SOD-04 | Platform engineers cannot alter or purge the security logs that record their actions | Partly built: role-based access only; an immutable copy is open (GAP-AU-IMMUTABLE) |
+| SOD-04 | Platform engineers cannot alter or purge the security logs that record their actions | Built: role-based access, plus a write-once copy of every production and shared log under a Locked 365-day policy that no Owner can shorten or remove (GAP-AU-IMMUTABLE closed 2026-10-25) |
 | SOD-05 | The examiner who collects evidence does not verify it: intake re-checks every hash against the manifest automatically | Designed (stage 07) |
 | SOD-06 | Reviewers cannot export or produce; productions are built by hosting on a written request and the client's approval | Designed (stage 07) |
 | SOD-07 | A legal hold is placed or released only on the client's written instruction, approved by general counsel, executed by reviewed PR | Designed; the reviewed-PR step is real |

@@ -16,7 +16,7 @@ and approved before any stage is committed.
 | 06 | Disaster Recovery (DR): backup-and-restore copy of prod in another allowed region via geo-restore, a DNS alias so prod's database address survives a failover, and DR drills toggled by PR | ✅ done (06a, 06r, 06b, 06c; first full drill passed 2026-09-28) |
 | 07 | Compute / app: DW Security Services' mock review platform (App Service, a container and a key per matter, legal holds as code); outbound access by service-tag rules, no NAT gateway | designed (2026-10-17): [design](design-stage-07-review-platform.md), [ADR-0014](adr/0014-matters-as-containers-holds-as-code.md), PRs 07-1 to 07-10 |
 | 08 | **Pipeline agents off the owner's PC**: Managed DevOps Pools (Azure VMs that exist only while a job runs), one per region; the pipeline's own managed identity with least privilege; owner access just-in-time through PIM | ✅ done 2026-10-14 (08f last) |
-| C | **Compliance program** (decided 2026-09-28): audit-ready evidence for ISO/IEC 27001 (+27017/27018/27701), CIS Azure, NIST CSF 2.0, 800-53, 800-171, SOC 2, PCI DSS, HIPAA, FERPA, MCSB - see `compliance/README.md` | in progress (C1–C5 ✅; Key Vault recreation with 90-day retention ✅ (this change); remaining gaps: locking the write-once archives, change management) |
+| C | **Compliance program** (decided 2026-09-28): audit-ready evidence for ISO/IEC 27001 (+27017/27018/27701), CIS Azure, NIST CSF 2.0, 800-53, 800-171, SOC 2, PCI DSS, HIPAA, FERPA, MCSB - see `compliance/README.md` | in progress (C1–C5 ✅; Key Vault recreation with 90-day retention (PRs 3c and 3d, done); write-once archives, evidence and long-term backups Locked (PR 2c, done); remaining: change management) |
 
 ---
 
