@@ -11,6 +11,20 @@ pull request, named in its review.
 
 ## Reviews
 
+### PIR-2026-006: the DR review app could not reach SQL in its first drill (#20261025.16)
+
+| | |
+|---|---|
+| Change | Pull request 174, "Stage 07 PR 07-9b: DR drill with the review app (dr_mode = drill)" (normal), on the cold DR web tier of pull request 173 |
+| Run | #20261025.16, merge of PR 174, 2026-10-25 |
+| What failed | **Deploy the review app (prod-dr)**, step "Smoke test the review app (DR mode, holds read from the secondary)": 25 checks failed. The app answered with the right build, the drill banner and productions off (503), but every sign-in failed, and every check after one |
+| What else happened | Apply Prod DR succeeded: prod's database geo-restored into Canada Central in 33m41s, and the pipeline's own login through `sqlalias-iaclab-drill` passed. Prod, its app and its alias were not touched. The drill stays up (owner, 2026-10-25) so the fix's deploy re-runs the smoke test against the same copy |
+| Impact | None outside the lab: a drill, both regions up, synthetic data |
+| Detection | The failed stage, seen by the assistant watching the run; then the DR app's console log in `log-iaclab-prod-cnc`: "Failed to connect to ...:11014 (redirected from sqlalias-iaclab-drill.database.windows.net:1433) in 30000ms" |
+| Root cause | Azure SQL's default **Redirect** connection policy: inside Azure, after the gateway login on 1433 the client is handed to the database's own node on a port in 11000-11999. `AllowSqlServiceOutbound` on `nsg-app-<env>` allowed only 1433, so the session timed out. Prod never met it: its app uses the private endpoint, which needs only 1433. The pipeline's check passed because the agent subnets have no such rule. Pre-flight checked that the rule existed, not which ports Redirect needs |
+| Fix | The pull request that adds this review: the rule also allows 11000-11999, still only to the region's Sql service tag (owner chose this over the Proxy policy, 2026-10-25) |
+| Prevent recurrence | A new network path to a PaaS (platform as a service) endpoint is pre-flighted against the service's documented port list, not only its well-known port, and proved from the workload's own subnet before a drill depends on it |
+
 ### PIR-2026-005: Database users for the app (dev) failed on its own ledger check (#20261022.6)
 
 | | |

@@ -177,8 +177,8 @@ login is attempted:
   `Microsoft.Sql` service endpoint, so its traffic reaches Azure SQL over
   Azure's own network carrying the subnet's identity, which this rule
   checks. `nsg-app-<env>` allows it out with `AllowSqlServiceOutbound`
-  (to the `Sql.WestUS` service tag on port 1433) - see the networking
-  module.
+  (to the `Sql.WestUS` service tag on ports 1433 and 11000-11999, the
+  second range for SQL's Redirect policy) - see the networking module.
 
 Nothing else gets in. **Prod moves to a private endpoint in stage 07**:
 a private IP address for the server inside `subnet-data`, so the app's
