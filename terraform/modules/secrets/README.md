@@ -31,7 +31,7 @@ open.
 ## Soft-delete, and why teardowns won't trip over it
 
 A deleted vault isn't gone: Azure keeps it recoverable for a retention
-period (7 days here, the minimum) and **reserves its name** meanwhile.
+period (90 days here, the maximum) and **reserves its name** meanwhile.
 Deleting `kv-iaclab-dev-wus` in the portal and then re-running
 Terraform would fail with "name already in use".
 
@@ -44,8 +44,8 @@ Terraform, not the portal.**
 
 **prod and prod-dr have purge protection on** (owner, 2026-10-13), so
 there a destroy can't purge: the vault stays soft-deleted, name reserved,
-for the 7-day retention, and Azure removes it after that. A re-create
-within the 7 days recovers it with its secrets, which Terraform would then
+for the 90-day retention, and Azure removes it after that. A re-create
+within the 90 days recovers it with its secrets, which Terraform would then
 have to import - production vaults are never meant to be torn down.
 
 ## Recreating a vault (`vault_enabled`)
@@ -64,6 +64,9 @@ bring the old 7-day vault back. So:
 2. Wait until Azure purges it (`az keyvault list-deleted` no longer lists
    it - 7 days for these vaults).
 3. `vault_enabled = true` with the new retention; recovery back on.
+
+Done: prod and prod-dr removed 2026-10-17 (PR 134), purged 2026-10-24,
+recreated with 90 days in PR 3c; dev and test replaced in the same PR.
 
 The pipeline's Key Vault role is granted on the resource group, not the
 vault (tier 0), so it survives the gap.
@@ -84,7 +87,7 @@ secrets (prod)".
 | Setting | Lab value | Real production value | Why the lab differs |
 |---|---|---|---|
 | Purge protection | On in prod and prod-dr; off in dev and test | On | Once on, it can **never** be turned off, and blocks purging - a dev or test teardown would leave the name locked for the retention period. |
-| Soft-delete retention | 7 days (the minimum) | 90 days | Azure fixes it when the vault is created; 90 days for prod means new vaults, planned for the next prod rebuild. |
+| Soft-delete retention | 90 days (since PR 3c; was 7) | 90 days | Matches production practice. |
 | Public network access | On (RBAC still required for every request) | Off, private endpoint only | A private endpoint is a paid resource (roughly $7-8/month each). Revisit in the data stage. |
 
 ## Network firewall (stage 08f)

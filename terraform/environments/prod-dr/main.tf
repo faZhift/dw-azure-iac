@@ -29,15 +29,12 @@ provider "azurerm" {
     # create that finds a soft-deleted vault of the same name recovers it
     # instead of failing. This vault has purge protection on (owner,
     # 2026-10-13), so a destroy can't purge it: it stays recoverable for
-    # its 7-day retention - see terraform/modules/secrets/README.md.
-    #
-    # recover_soft_deleted_key_vaults = false (PR 3, 2026-10-17) while the
-    # vault is recreated with 90-day retention: a create that met the
-    # deleted 7-day vault would otherwise quietly recover it instead of
-    # making the new one. Back to true once the new vault exists.
+    # its 90-day retention - see terraform/modules/secrets/README.md.
+    # (Recovery was off for PR 3, 2026-10-17 to 10-25, while the vault was
+    # recreated with that retention.)
     key_vault {
       purge_soft_delete_on_destroy    = true
-      recover_soft_deleted_key_vaults = false
+      recover_soft_deleted_key_vaults = true
 
       # Matter keys (stage 07, PR 07-7a; prod's from PR 07-7b): a destroyed
       # key stays soft-deleted - purge protection forbids an early purge,
@@ -91,13 +88,6 @@ provider "azapi" {}
 locals {
   location       = "canadacentral"
   location_short = "cnc"
-
-  # Key Vault recreation (PR 3b, owner 2026-10-17): false removes this
-  # environment's vault (and the connection string written into it) so
-  # it can come back with 90-day soft-delete retention once Azure has
-  # purged it - see terraform/modules/secrets/README.md. Nothing reads
-  # the vault yet (no application; prod-secrets.json declares none).
-  vault_enabled = false
 
   # This region's write-once archive (terraform/modules/archive): every
   # diagnostic setting below also sends its logs there (owner, 2026-10-16).
@@ -197,7 +187,6 @@ module "monitoring" {
 module "secrets" {
   source = "../../modules/secrets"
 
-  vault_enabled              = local.vault_enabled
   archive_storage_account_id = local.archive_storage_account_id
 
   data_classification = "restricted" # POL-DATA class (owner, 2026-10-08)
@@ -226,7 +215,6 @@ module "secrets" {
 module "database" {
   source = "../../modules/database"
 
-  write_connection_string    = local.vault_enabled
   archive_storage_account_id = local.archive_storage_account_id
 
   # Stage 08c (owner, 2026-10-10): the SQL admin is a group, and the owner's

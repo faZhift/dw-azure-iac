@@ -87,7 +87,7 @@ variable "data_classification" {
 # ---- over the network, on top of its Entra ID-only access.
 
 variable "purge_protection_enabled" {
-  description = "Key Vault purge protection: a deleted vault can't be purged before its 7-day retention ends, so it can always be recovered. Once on it can NEVER be turned off. On in prod and prod-dr (owner, 2026-10-13); off in dev and test so a teardown frees the name at once."
+  description = "Key Vault purge protection: a deleted vault can't be purged before its 90-day retention ends, so it can always be recovered. Once on it can NEVER be turned off. On in prod and prod-dr (owner, 2026-10-13); off in dev and test so a teardown frees the name at once."
   type        = bool
   default     = false
 }
@@ -137,12 +137,13 @@ variable "archive_storage_account_id" {
 variable "vault_enabled" {
   description = <<-EOT
     false removes the vault, its secrets and its diagnostic setting. Used
-    once (PR 3, owner 2026-10-17) to recreate prod's and prod-dr's vaults
-    with 90-day soft-delete retention, which Azure sets only at creation:
-    false, wait until Azure purges the deleted vault (purge protection
-    holds the name for its 7-day retention), then true again. With
-    declared secrets still listed it refuses: they would be deleted with
-    the vault.
+    once (PR 3, owner 2026-10-17 to 10-25) to recreate prod's and
+    prod-dr's vaults with 90-day soft-delete retention, which Azure sets
+    only at creation: false, wait until Azure purges the deleted vault
+    (purge protection held the name for its old 7-day retention), then
+    true again - now 90 days of waiting, so plan any repeat a quarter
+    ahead. With declared secrets still listed it refuses: they would be
+    deleted with the vault.
   EOT
   type        = bool
   default     = true

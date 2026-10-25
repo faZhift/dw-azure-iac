@@ -22,7 +22,7 @@ resource "azurerm_key_vault" "this" {
   #checkov:skip=CKV_AZURE_189:Public endpoint stays on, restricted by network_acls (stage 08f) to the agent subnets, the owner's PC and trusted Azure services; access is RBAC (Entra ID) only
   #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month): network_acls admit the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV_AZURE_110:Purge protection is on in prod and prod-dr; off in dev and test (no production data) so they can be torn down and rebuilt at once
-  #checkov:skip=CKV_AZURE_42:Soft delete is always on (7-day retention); purge protection is on in prod and prod-dr, off in dev and test, see CKV_AZURE_110
+  #checkov:skip=CKV_AZURE_42:Soft delete is always on (90-day retention); purge protection is on in prod and prod-dr, off in dev and test, see CKV_AZURE_110
   # Globally unique across ALL of Azure (it becomes
   # https://<name>.vault.azure.net), 3-24 characters.
   name                = "kv-${var.workload_name}-${var.environment}-${var.location_short}"
@@ -34,10 +34,12 @@ resource "azurerm_key_vault" "this" {
   # RBAC (Role-Based Access Control), not the legacy access-policy model.
   rbac_authorization_enabled = true
 
-  # Soft-delete is always on in Azure and can't be disabled. 7 days is the
-  # minimum, keeping the "name is reserved after deletion" window short.
-  # Can't be changed after creation.
-  soft_delete_retention_days = 7
+  # Soft-delete is always on in Azure and can't be disabled. 90 days, the
+  # maximum (PR 3, owner 2026-10-17; was 7): a deleted vault and its
+  # secrets stay recoverable for three months. Can't be changed after
+  # creation - changing it replaces the vault (dev and test, without purge
+  # protection, are purged and recreated in one apply).
+  soft_delete_retention_days = 90
 
   # On in prod and prod-dr (owner, 2026-10-13): a deleted production vault
   # can't be purged early, so it stays recoverable for the full retention.
