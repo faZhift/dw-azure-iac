@@ -31,8 +31,7 @@ open.
 ## Soft-delete, and why teardowns won't trip over it
 
 A deleted vault isn't gone: Azure keeps it recoverable for a retention
-period (90 days here, the maximum; dev and test 7 until the PR after 3c)
-and **reserves its name** meanwhile.
+period (90 days here, the maximum) and **reserves its name** meanwhile.
 Deleting `kv-iaclab-dev-wus` in the portal and then re-running
 Terraform would fail with "name already in use".
 
@@ -67,7 +66,7 @@ bring the old 7-day vault back. So:
 3. `vault_enabled = true` with the new retention; recovery back on.
 
 Done: prod and prod-dr removed 2026-10-17 (PR 134), purged 2026-10-24,
-recreated with 90 days in PR 3c; dev and test replaced by the next PR.
+recreated with 90 days in PR 3c; dev and test replaced in PR 3d.
 
 **Dev and test need no such steps.** Azure fixes the retention at
 creation, but the azurerm provider plans a change to it as an in-place
@@ -76,10 +75,10 @@ update, which Azure refuses (PR 3c's first dry run, #20261025.3). So
 is `replace_triggered_by` it: a new value replaces the vault, purged and
 recreated in one apply. Terraform fires the trigger only when it is
 *updated*, never when it is created (dry run #20261025.5), so PR 3c
-creates it at dev's and test's current 7 days and the next PR moves them
-to 90. Only where purge protection is off - with it on
-the trigger stays null, so a prod retention change fails at Azure
-instead of deleting a vault whose name would then be held for 90 days.
+created it at dev's and test's then 7 days and PR 3d moved them to 90.
+Only where purge protection is off - with it on the trigger stays null,
+so a prod retention change fails at Azure instead of deleting a vault
+whose name would then be held for 90 days.
 
 The pipeline's Key Vault role is granted on the resource group, not the
 vault (tier 0), so it survives the gap.
@@ -100,7 +99,7 @@ secrets (prod)".
 | Setting | Lab value | Real production value | Why the lab differs |
 |---|---|---|---|
 | Purge protection | On in prod and prod-dr; off in dev and test | On | Once on, it can **never** be turned off, and blocks purging - a dev or test teardown would leave the name locked for the retention period. |
-| Soft-delete retention | 90 days in prod and prod-dr (since PR 3c; was 7); dev and test 7 until the next PR | 90 days | Matches production practice once dev and test are replaced. |
+| Soft-delete retention | 90 days (PRs 3c and 3d; was 7) | 90 days | Matches production practice. |
 | Public network access | On (RBAC still required for every request) | Off, private endpoint only | A private endpoint is a paid resource (roughly $7-8/month each). Revisit in the data stage. |
 
 ## Network firewall (stage 08f)

@@ -114,7 +114,7 @@ locals {
 
     "scope-nonprod-keyvault-purge" = {
       category        = "Waiver"
-      reason          = "Best practice: purge protection on every vault - prod and prod-dr have it (2026-10-13) and stay measured. Cost avoided: none in dollars; purge protection can never be turned off, and dev and test are torn down and rebuilt from code, which it would block for the 7-day retention. Blocker: none needed - dev and test hold no real secrets (standard enterprise scoping). Revisit: annual review."
+      reason          = "Best practice: purge protection on every vault - prod and prod-dr have it (2026-10-13) and stay measured. Cost avoided: none in dollars; purge protection can never be turned off, and dev and test are torn down and rebuilt from code, which it would block for the 90-day retention. Blocker: none needed - dev and test hold no real secrets (standard enterprise scoping). Revisit: annual review."
       resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus"]
       policies = [
         "0b60c0b2-2dc2-4e1c-b5c9-abbed971de53", # Key vaults should have deletion protection enabled
