@@ -48,13 +48,13 @@ variable "retention_days" {
 
 variable "immutability_state" {
   description = <<-EOT
-    The account's default immutability policy: "Unlocked" (can still be
-    shortened or removed, by PR) or "Locked" (can only be lengthened -
-    one-way). Unlocked first, Locked once a week of arrivals is verified
-    (owner, 2026-10-16).
+    The account's default immutability policy: "Locked" (can only be
+    lengthened - one-way; PR 2c, owner 2026-10-25, after a week of
+    verified arrivals) or "Unlocked" (can still be shortened or removed;
+    only for a new archive's first days, to prove the wiring).
   EOT
   type        = string
-  default     = "Unlocked"
+  default     = "Locked"
 
   validation {
     condition     = contains(["Unlocked", "Locked"], var.immutability_state)

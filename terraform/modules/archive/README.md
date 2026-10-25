@@ -27,7 +27,7 @@ Dev and test send nothing: their logs aren't audit evidence
 
 | Setting | Value | Why |
 |---|---|---|
-| Version-level immutability | 365 days, **Unlocked**, append writes allowed | Nothing written can be changed or deleted for a year (NIST AU-9, CP-9). Azure Monitor appends to one file per category per hour, so new blocks may be added to the end of a protected file. Unlocked: the policy can still be shortened or removed, by PR, until a later PR locks it. |
+| Version-level immutability | 365 days, **Locked** (PR 2c, 2026-10-25), append writes allowed | Nothing written can be changed or deleted for a year (NIST AU-9, CP-9). Azure Monitor appends to one file per category per hour, so new blocks may be added to the end of a protected file. Locked: the policy can never be removed or shortened, only lengthened (Unlocked 2026-10-16 to 10-25 to prove the wiring). |
 | Lifecycle rule `delete-after-retention` | Delete files and versions 366 days after creation | Matches the 365-day log standard; a file under an active policy can't be deleted, so the rule waits a day past it. |
 | Shared keys | Off | Identity-only. Azure Monitor writes through the trusted-services path, not a key. |
 | Versioning, soft delete (7 days) | On | Versioning is required by the immutability policy; soft delete covers anything outside it. |
@@ -39,8 +39,11 @@ Dev and test send nothing: their logs aren't audit evidence
 
 ## Locking
 
-`immutability_state = "Locked"` is a one-way change: the policy can then
-only be lengthened. The provider makes this one change in place
+Locked since PR 2c (owner, 2026-10-25), after a week of verified
+arrivals; `immutability_state = "Locked"` is the module default.
+`"Locked"` is a one-way change: the policy can then only be lengthened,
+and an account (deletable only when empty) outlives its last write by the
+retention period. The provider makes this one change in place
 (Unlocked to Locked) without replacing the account, and `prevent_destroy`
 fails any plan that would replace it. **Locking is not retroactive:**
 files written while the account was Unlocked keep an unlocked policy

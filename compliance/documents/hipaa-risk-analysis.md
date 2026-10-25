@@ -30,10 +30,10 @@ apply to ePHI, with today's residual levels:
 | R-25 | Outside attacker breaks into the review platform | 1 x 5 = 5 | Avoid until stage 07 MFA, authorization and testing |
 | R-05 | Reviewer misuse | 1 x 4 = 4 | Avoid until conflicts checks, downloads off, training |
 | R-04 | Unredacted health data in a production | 1 x 4 = 4 | Avoid until designations and redaction exist |
-| R-26 | Ransomware destroys data and backups | 2 x 4 = 8 | Exception: GAP-CP-IMMUTABLE-BACKUP |
+| R-26 | Ransomware destroys data and backups | 1 x 4 = 4 | Modify: locked write-once long-term backups, state copies and evidence (2026-10-25) |
 | R-09 | Owner account takeover | 2 x 5 = 10 | Exception: GAP-IA-MFA-SESSION, GAP-AC-STANDING-OWNER |
 | R-17 | An attack on data services goes unnoticed | 3 x 3 = 9 | Exception: GAP-SI-THREAT-DETECTION, GAP-RA-SQL-VA |
-| R-16 | Audit logs altered or purged | 2 x 4 = 8 | Exception: GAP-AU-IMMUTABLE |
+| R-16 | Audit logs altered or purged | 1 x 4 = 4 | Retain: locked write-once log archives in every region (2026-10-25) |
 | R-07 | Recovery copies outside the US | 3 x 3 = 9 | Exception: GAP-CM-RESIDENCY |
 | R-06 | A breach handled without a plan | 1 x 5 = 5 | Plan approved and exercised (2026-10-15) |
 

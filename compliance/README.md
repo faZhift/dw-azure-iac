@@ -63,8 +63,8 @@ project to see it. So each deploy's site is also kept as a dated
 
 - **Immutable for 365 days** (write once, read many; PCI DSS's audit-
   history minimum): nobody, including an Owner, can change or delete a
-  snapshot during that time. The policy is Unlocked, so the owner can
-  still extend or remove it by PR.
+  snapshot during that time. The policy is Locked (PR 2c, 2026-10-25),
+  so it can be extended but never shortened or removed.
 - **Two regions, uploaded separately**, so publishing and auditor access
   survive either region being down.
 - **Every read is logged** (StorageRead to `log-iaclab-platform-wus`), so

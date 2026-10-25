@@ -169,9 +169,9 @@
             Asset = 'Log Analytics workspaces, evidence snapshots'
             Threat = 'An attacker or an Owner deletes or purges logs to hide activity - or the logs that would prove chain of custody.'
             Likelihood = 2; Impact = 4; Treatment = 'Retain'
-            Measures = 'Evidence snapshots immutable for 365 days in two regions; logs kept 365 days; workspace deletions and purges reach the Activity Log and the security-change alert.'
-            ResidualLikelihood = 2; ResidualImpact = 4
-            Controls = @('AU-9', 'AU-11'); Gaps = @('GAP-AU-IMMUTABLE')
+            Measures = 'Evidence snapshots immutable for 365 days in two regions; logs kept 365 days, with a write-once copy of every production and shared log in its region''s archive under a Locked 365-day policy (GAP-AU-IMMUTABLE closed 2026-10-25, PR 2c), which no Owner can shorten or remove; workspace deletions and purges reach the Activity Log and the security-change alert.'
+            ResidualLikelihood = 1; ResidualImpact = 4
+            Controls = @('AU-9', 'AU-11'); Gaps = @()
         }
         @{
             Id = 'R-17'; Source = 'External'; Title = 'An attack on the data services goes unnoticed'
@@ -260,9 +260,9 @@
             Asset = 'Production data, backups, state, evidence'
             Threat = 'An attacker with administrative access encrypts or deletes data and its backups, then demands payment.'
             Likelihood = 3; Impact = 5; Treatment = 'Modify'
-            Measures = 'No servers or file shares to encrypt; everything rebuilds from code; state versioned and copied to three regions under delete locks; evidence snapshots immutable for 365 days; database backups managed by Microsoft (point-in-time and long-term, geo-redundant); deletions alert the owner.'
-            ResidualLikelihood = 2; ResidualImpact = 4
-            Controls = @('CP-9', 'CP-10', 'AU-9'); Gaps = @('GAP-CP-IMMUTABLE-BACKUP')
+            Measures = 'No servers or file shares to encrypt; everything rebuilds from code; state versioned and copied to three regions under delete locks; evidence snapshots immutable for 365 days; database backups managed by Microsoft (point-in-time and long-term, geo-redundant), the long-term ones immutable under a Locked policy, and a write-once state copy after every apply (GAP-CP-IMMUTABLE-BACKUP closed 2026-10-25, PR 2c); deletions alert the owner.'
+            ResidualLikelihood = 1; ResidualImpact = 4
+            Controls = @('CP-9', 'CP-10', 'AU-9'); Gaps = @()
         }
         @{
             Id = 'R-27'; Source = 'External'; Title = 'Malware hidden in collected client data'

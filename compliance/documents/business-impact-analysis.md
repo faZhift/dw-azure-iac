@@ -88,7 +88,7 @@ The minimum level of service, whatever the cause:
 | Terraform state, in three regions | Every change | Identity-only access, versioning, delete locks, copied to all three regions after every apply and checked nightly (ADR-0013) | Any region's replica |
 | Production database (Azure SQL, West US) | Matter records and coding (stage 07) | Geo-redundant backups, 7 days point-in-time, weekly and monthly long-term copies | Geo-restore to Canada Central, measured at 48 minutes; the DNS alias keeps the address ({{link:REF-DR-RUNBOOK}}) |
 | Key vaults, prod and prod DR | Connection settings | Soft delete; every secret written to both vaults | The DR vault is already populated |
-| Matter storage (stage 07) | Originals, holds, productions | Designed: write-once and geo-redundant | Read from the secondary region; GAP-CP-IMMUTABLE-BACKUP closes before client data |
+| Matter storage (stage 07) | Originals, holds, productions | Designed: write-once and geo-redundant | Read from the secondary region; GAP-CP-IMMUTABLE-BACKUP closed 2026-10-25 (PR 2c), before client data |
 | Log Analytics workspaces | Investigations; proof of who saw what | 365-day retention, role-based access | Canada Central has its own workspace; West US history: finding F3 |
 | Compliance evidence storage | Audit evidence | Write-once for 365 days, in two regions | The other region's copy |
 | Review application (stage 07) | Review and production | Designed | Redeployed by the pipeline in Canada Central |
@@ -111,8 +111,8 @@ The real suppliers are reviewed in {{link:REG-SUPPLIERS}}.
 | | Finding | Result |
 |---|---|---|
 | F1 | The approved platform targets - recovery in 2 hours, at most 1 hour of data lost (owner, 2026-09-28) - fit inside every Tier 1 tolerance; the shortest is 12 hours | Targets confirmed; drill measured 48 minutes |
-| F2 | Holds, custody records, originals and completed productions cannot lose any data | Matter storage is built write-once and geo-redundant in stage 07; GAP-CP-IMMUTABLE-BACKUP closes before client data is loaded |
-| F3 | Production's audit-log history is held only in West US; a permanent loss of that region would lose it | Closed by the planned export of security logs to write-once, geo-redundant storage (GAP-AU-IMMUTABLE) |
+| F2 | Holds, custody records, originals and completed productions cannot lose any data | Matter storage is built write-once and geo-redundant in stage 07; GAP-CP-IMMUTABLE-BACKUP closed 2026-10-25 (PR 2c), before client data is loaded |
+| F3 | Production's audit-log history is held only in West US; a permanent loss of that region would lose it | Closed 2026-10-25: every production and shared log is also written to its region's geo-redundant, write-once archive under a Locked policy (GAP-AU-IMMUTABLE, PR 2c) |
 | F4 | One identity provider: an outage of ETSU's tenant stops every sign-in, recovery included | Accepted: outside the company's control; a commercial deployment would add an emergency access path in its own tenant |
 | F5 | Recovery depends on one operator (risk R-23) | Runbooks make every recovery step repeatable by another engineer |
 | F6 | A failover of the built review platform has not been tested yet | Before client data is loaded, a drill must restore review in Canada Central within 2 hours and show productions regenerate with matching hashes ({{link:PLAN-BCDR}}) |

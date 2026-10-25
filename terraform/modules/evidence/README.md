@@ -16,7 +16,7 @@ and why: [compliance/README.md](../../../compliance/README.md),
 
 | Setting | Value | Why |
 |---|---|---|
-| Version-level immutability | 365 days, **Unlocked** | A snapshot can't be changed or deleted for a year after it's written, by anyone, including an Owner (NIST AU-9, protection of audit information). Unlocked: the owner can still shorten or remove the policy by PR. Locking is a separate, one-way decision. |
+| Version-level immutability | 365 days, **Locked** (PR 2c, 2026-10-25) | A snapshot can't be changed or deleted for a year after it's written, by anyone, including an Owner (NIST AU-9, protection of audit information). Locked: the policy can never be removed or shortened, only lengthened (Unlocked 2026-10-04 to 10-25). |
 | Shared keys | Off | Identity-only access. Auditor links are user-delegation SAS (shared access signatures) signed with the owner's Entra ID identity, valid at most 7 days. |
 | Versioning, soft delete (7 days) | On | Versioning is required by the immutability policy; soft delete covers anything outside it (CIS Storage Services benchmark). |
 | Infrastructure encryption | On | A second encryption layer at rest; free; settable only at creation. |
@@ -38,8 +38,8 @@ pipeline uploads every snapshot to both accounts directly.
 Not possible on purpose. `prevent_destroy` stops Terraform, the lock
 stops every other tool, and Azure refuses to delete an account holding
 snapshots still inside their retention period. Retiring a copy means
-removing its lock and its immutability policy by PR first, then waiting
-out (or, while the policy is Unlocked, deleting) the retention.
+removing its lock by PR first, then waiting out the retention of its
+newest snapshot: the policy is Locked, so it can't be removed.
 
 ## Network firewall (stage 08f)
 
