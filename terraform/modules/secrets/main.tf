@@ -10,6 +10,21 @@ data "azurerm_client_config" "current" {}
 locals {
   firewall_admin_ip       = trimspace(var.admin_ip_address)
   firewall_admin_ip_valid = nonsensitive(!contains(["", "none"], lower(local.firewall_admin_ip)))
+
+  # 90 days, the maximum (PR 3, owner 2026-10-17; was 7).
+  soft_delete_retention_days = 90
+}
+
+# Azure sets a vault's soft-delete retention only at creation, but the
+# azurerm provider plans a change to it as an in-place update, which Azure
+# refuses (found in PR 170's dry run, #20261025.3). This value is the
+# vault's replacement trigger instead: a new retention replaces the vault.
+# Only without purge protection (dev and test, purged on destroy, so the
+# name is free at once). With it (prod and prod-dr) the input stays null:
+# a replacement would hold the name for the whole retention, so there a
+# retention change fails at Azure rather than deleting the vault.
+resource "terraform_data" "soft_delete_retention" {
+  input = var.purge_protection_enabled ? null : local.soft_delete_retention_days
 }
 
 resource "azurerm_key_vault" "this" {
@@ -34,12 +49,11 @@ resource "azurerm_key_vault" "this" {
   # RBAC (Role-Based Access Control), not the legacy access-policy model.
   rbac_authorization_enabled = true
 
-  # Soft-delete is always on in Azure and can't be disabled. 90 days, the
-  # maximum (PR 3, owner 2026-10-17; was 7): a deleted vault and its
-  # secrets stay recoverable for three months. Can't be changed after
-  # creation - changing it replaces the vault (dev and test, without purge
-  # protection, are purged and recreated in one apply).
-  soft_delete_retention_days = 90
+  # Soft-delete is always on in Azure and can't be disabled. 90 days: a
+  # deleted vault and its secrets stay recoverable for three months. Can't
+  # be changed after creation - changing it replaces the vault in dev and
+  # test (terraform_data.soft_delete_retention above).
+  soft_delete_retention_days = local.soft_delete_retention_days
 
   # On in prod and prod-dr (owner, 2026-10-13): a deleted production vault
   # can't be purged early, so it stays recoverable for the full retention.
@@ -64,6 +78,8 @@ resource "azurerm_key_vault" "this" {
   tags = local.common_tags
 
   lifecycle {
+    replace_triggered_by = [terraform_data.soft_delete_retention]
+
     # A firewall that admits only the agent subnets would shut tier 0 and
     # every break-glass run out: no Deny without the owner's address.
     precondition {

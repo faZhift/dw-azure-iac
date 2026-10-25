@@ -68,6 +68,15 @@ bring the old 7-day vault back. So:
 Done: prod and prod-dr removed 2026-10-17 (PR 134), purged 2026-10-24,
 recreated with 90 days in PR 3c; dev and test replaced in the same PR.
 
+**Dev and test need no such steps.** Azure fixes the retention at
+creation, but the azurerm provider plans a change to it as an in-place
+update, which Azure refuses (PR 3c's first dry run). So
+`terraform_data.soft_delete_retention` holds the retention and the vault
+is `replace_triggered_by` it: a new value replaces the vault, purged and
+recreated in one apply. Only where purge protection is off - with it on
+the trigger stays null, so a prod retention change fails at Azure
+instead of deleting a vault whose name would then be held for 90 days.
+
 The pipeline's Key Vault role is granted on the resource group, not the
 vault (tier 0), so it survives the gap.
 
