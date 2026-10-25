@@ -63,5 +63,6 @@
         @{ Type = 'azurerm_resource_provider_registration';       Controls = @('CM-7', 'CM-8');           Note = 'Only the Azure services the subscription needs are registered, as code (Managed DevOps Pools); no log categories (registrations appear in the Activity Log)' }
         @{ Type = 'azurerm_resource_provider_feature_registration'; Controls = @('CM-7', 'CM-8');         Note = 'Only the Azure features the subscription needs are switched on, as code (cross-region storage service endpoints for the agent subnets, stage 08f); no log categories (registrations appear in the Activity Log)' }
         @{ Type = 'random_string';                                Controls = @('CM-8');                   Note = 'Unique storage account name suffix' }
+        @{ Type = 'terraform_data';                               Controls = @('SC-12', 'CM-2');          Note = 'Key Vault replacement trigger (PR 3c): a soft-delete retention change replaces the dev and test vaults, which Azure cannot update in place; null where purge protection is on. Exists only in Terraform state: no Azure resource, no log categories' }
     )
 }

@@ -10,6 +10,26 @@ data "azurerm_client_config" "current" {}
 locals {
   firewall_admin_ip       = trimspace(var.admin_ip_address)
   firewall_admin_ip_valid = nonsensitive(!contains(["", "none"], lower(local.firewall_admin_ip)))
+
+  # 90 days, the maximum (PR 3, owner 2026-10-17; was 7). Dev and test
+  # stay at 7 for one PR: their replacement trigger (below) has to exist
+  # before a change can fire it, so PR 3c creates it at 7 and the next PR
+  # moves them to 90.
+  soft_delete_retention_days = var.purge_protection_enabled ? 90 : 7
+}
+
+# Azure sets a vault's soft-delete retention only at creation, but the
+# azurerm provider plans a change to it as an in-place update, which Azure
+# refuses (found in PR 170's dry run, #20261025.3). This value is the
+# vault's replacement trigger instead: a new retention replaces the vault.
+# Terraform replaces only when the trigger is UPDATED - creating it fires
+# nothing (dry run #20261025.5). Only without purge protection (dev and
+# test, purged on destroy, so the name is free at once). With it (prod and
+# prod-dr) the input stays null: a replacement would hold the name for the
+# whole retention, so there a retention change fails at Azure rather than
+# deleting the vault.
+resource "terraform_data" "soft_delete_retention" {
+  input = var.purge_protection_enabled ? null : local.soft_delete_retention_days
 }
 
 resource "azurerm_key_vault" "this" {
@@ -22,7 +42,7 @@ resource "azurerm_key_vault" "this" {
   #checkov:skip=CKV_AZURE_189:Public endpoint stays on, restricted by network_acls (stage 08f) to the agent subnets, the owner's PC and trusted Azure services; access is RBAC (Entra ID) only
   #checkov:skip=CKV2_AZURE_32:No private endpoint (about $7.30/month): network_acls admit the agent subnets through free service endpoints (stage 08f)
   #checkov:skip=CKV_AZURE_110:Purge protection is on in prod and prod-dr; off in dev and test (no production data) so they can be torn down and rebuilt at once
-  #checkov:skip=CKV_AZURE_42:Soft delete is always on (7-day retention); purge protection is on in prod and prod-dr, off in dev and test, see CKV_AZURE_110
+  #checkov:skip=CKV_AZURE_42:Soft delete is always on (90-day retention); purge protection is on in prod and prod-dr, off in dev and test, see CKV_AZURE_110
   # Globally unique across ALL of Azure (it becomes
   # https://<name>.vault.azure.net), 3-24 characters.
   name                = "kv-${var.workload_name}-${var.environment}-${var.location_short}"
@@ -34,10 +54,12 @@ resource "azurerm_key_vault" "this" {
   # RBAC (Role-Based Access Control), not the legacy access-policy model.
   rbac_authorization_enabled = true
 
-  # Soft-delete is always on in Azure and can't be disabled. 7 days is the
-  # minimum, keeping the "name is reserved after deletion" window short.
-  # Can't be changed after creation.
-  soft_delete_retention_days = 7
+  # Soft-delete is always on in Azure and can't be disabled. 90 days (dev
+  # and test: 7 until the next PR): a deleted vault and its secrets stay
+  # recoverable for three months. Can't
+  # be changed after creation - changing it replaces the vault in dev and
+  # test (terraform_data.soft_delete_retention above).
+  soft_delete_retention_days = local.soft_delete_retention_days
 
   # On in prod and prod-dr (owner, 2026-10-13): a deleted production vault
   # can't be purged early, so it stays recoverable for the full retention.
@@ -62,6 +84,8 @@ resource "azurerm_key_vault" "this" {
   tags = local.common_tags
 
   lifecycle {
+    replace_triggered_by = [terraform_data.soft_delete_retention]
+
     # A firewall that admits only the agent subnets would shut tier 0 and
     # every break-glass run out: no Deny without the owner's address.
     precondition {
