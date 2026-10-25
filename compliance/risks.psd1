@@ -214,9 +214,9 @@
             Asset = 'Key Vaults'
             Threat = 'A vault or its secrets are deleted or purged.'
             Likelihood = 1; Impact = 4; Treatment = 'Modify'
-            Measures = 'Soft delete on every vault (guardrail G6), 90-day retention since PR 3c (GAP-SC-KV-PURGE closed 2026-10-25); purge protection on prod and prod DR; secrets re-creatable from the Library by PR; the same secrets in both production regions.'
+            Measures = 'Soft delete on every vault (guardrail G6), 90-day retention on prod and prod DR since PR 3c (2026-10-25); purge protection on prod and prod DR; secrets re-creatable from the Library by PR; the same secrets in both production regions.'
             ResidualLikelihood = 1; ResidualImpact = 3
-            Controls = @('SC-12', 'CP-9'); Gaps = @('GAP-SC-CMK')
+            Controls = @('SC-12', 'CP-9'); Gaps = @('GAP-SC-KV-PURGE', 'GAP-SC-CMK')
         }
         @{
             Id = 'R-22'; Source = 'Error'; Title = 'Spending beyond the budget'
