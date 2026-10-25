@@ -94,8 +94,11 @@ is a revocation row; a download count is a count of rows).
    recorded with the address it went to. A revoked or expired link answers
    410 Gone.
 
-During a disaster-recovery drill (`DRILL_MODE=true`) productions are off
-(503).
+`DR_MODE` (PR 07-9) is prod-dr's `dr_mode`: `drill` or `failover` turns
+productions and links off (503) and puts a banner on every page. A drill
+writes nothing to storage; in a failover the documents are the
+read-only secondary (`STORAGE_ACCOUNT=stiaclabmatterprodwus-secondary`),
+so productions wait until West US returns. Unset means `off`.
 
 ## The audit workspace (PR 07-8e)
 

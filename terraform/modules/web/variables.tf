@@ -34,7 +34,7 @@ variable "sku_name" {
 }
 
 variable "app_settings" {
-  description = "Settings for the app (STORE, DRILL_MODE...). Nothing secret: the app holds no secret."
+  description = "Settings for the app (STORE, DR_MODE...). Nothing secret: the app holds no secret."
   type        = map(string)
   default     = {}
 }

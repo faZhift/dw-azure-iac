@@ -117,7 +117,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
   }
 
   function page(res: ServerResponse, status: number, title: string, body: string, persona?: Persona) {
-    send(res, status, 'text/html; charset=utf-8', layout({ title, body, persona, drillMode: config.drillMode }));
+    send(res, status, 'text/html; charset=utf-8', layout({ title, body, persona, drMode: config.drMode }));
   }
 
   function redirect(res: ServerResponse, to: string, extra: Record<string, string> = {}) {
@@ -181,7 +181,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       store,
       log,
       matterById,
-      drillMode: config.drillMode,
+      drMode: config.drMode,
       page: (status, title, body, p) => page(res, status, title, body, p),
       send: (status, type, body, extra) => send(res, status, type, body, extra),
       redirect: (to, extra) => redirect(res, to, extra),

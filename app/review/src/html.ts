@@ -2,6 +2,7 @@
 // Policy allows none): every value goes through esc(), and documents are
 // shown as escaped text, never as markup.
 
+import type { DrMode } from './config.ts';
 import type { DocumentRecord, Matter } from './data.ts';
 import { maskCardNumbers } from './mask.ts';
 import type { Persona } from './personas.ts';
@@ -21,17 +22,21 @@ interface LayoutOptions {
   title: string;
   body: string;
   persona?: Persona | undefined;
-  drillMode: boolean;
+  drMode: DrMode;
 }
 
-export function layout({ title, body, persona, drillMode }: LayoutOptions): string {
+const DR_BANNERS: Record<DrMode, string> = {
+  off: '',
+  drill: 'Disaster-recovery drill: productions and links are off; nothing is written to storage.',
+  failover: 'Regional failover: review continues from Canada Central; productions and links are paused until West US returns.',
+};
+
+export function layout({ title, body, persona, drMode }: LayoutOptions): string {
   const who = persona
     ? `<div class="who">Signed in as <strong>${esc(persona.label)}</strong>
          <form method="post" action="/session/end"><button type="submit">Switch persona</button></form></div>`
     : '';
-  const drill = drillMode
-    ? '<div class="drill">Disaster-recovery drill: productions and links are off; nothing is written to storage.</div>'
-    : '';
+  const drill = drMode === 'off' ? '' : `<div class="drill">${DR_BANNERS[drMode]}</div>`;
   return `<!doctype html>
 <html lang="en">
 <head>

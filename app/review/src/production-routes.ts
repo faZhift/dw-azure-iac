@@ -17,6 +17,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type { Audit } from './audit.ts';
+import type { DrMode } from './config.ts';
 import type { Matter } from './data.ts';
 import { notFoundPage } from './html.ts';
 import {
@@ -59,7 +60,7 @@ export interface ProductionContext {
   store: Store;
   log: Audit;
   matterById: Map<string, Matter>;
-  drillMode: boolean;
+  drMode: DrMode;
   page: (status: number, title: string, body: string, persona?: Persona) => void;
   send: (status: number, type: string, body: string | Buffer, extra?: Record<string, string>) => void;
   redirect: (to: string, extra?: Record<string, string>) => void;
@@ -97,8 +98,8 @@ function isProductionPath(parts: string[]): boolean {
 export async function handleProductionRoutes(ctx: ProductionContext): Promise<boolean> {
   const { parts, method } = ctx;
   if (!isProductionPath(parts)) return false;
-  if (ctx.drillMode) {
-    ctx.page(503, 'Productions are off', productionsOffPage(), ctx.persona);
+  if (ctx.drMode !== 'off') {
+    ctx.page(503, 'Productions are off', productionsOffPage(ctx.drMode), ctx.persona);
     return true;
   }
   if (parts[0] === 'receive') {

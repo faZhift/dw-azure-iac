@@ -412,8 +412,12 @@ stage 07 gives prod something that serves requests.
 > fixed (PIR-2026-005) (#167) ✅ · 07-8e the audit workspace: the
 > compliance site of the same commit inside the app, and live evidence -
 > the build's ethical-wall test, audit events, legal holds read from
-> Azure next to the register, productions and their approvals (this
-> change)
+> Azure next to the register, productions and their approvals (#168,
+> done); 07-9a the cold DR web tier: `app-iaclab-review-prod-cnc`
+> declared in prod-dr and created only in a drill or failover, reading
+> the matter account's read-only secondary, productions paused in a
+> failover, its own deploy behind the owner's approval and a DR-mode
+> smoke test (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.

@@ -172,6 +172,10 @@ export function linkGonePage(state: 'expired' | 'revoked'): string {
   return `<h1>This link is no longer valid</h1><p>It has ${state === 'expired' ? 'expired' : 'been revoked'}. Ask the sender for a new one.</p>`;
 }
 
-export function productionsOffPage(): string {
-  return '<h1>Productions are off</h1><p>During a disaster-recovery drill or failover nothing is produced, issued or downloaded.</p>';
+export function productionsOffPage(mode: 'drill' | 'failover'): string {
+  const why =
+    mode === 'drill'
+      ? 'During a disaster-recovery drill nothing is produced, issued or downloaded.'
+      : 'During a regional failover the documents are a read-only copy, so nothing is produced, issued or downloaded until West US returns.';
+  return `<h1>Productions are off</h1><p>${why}</p>`;
 }

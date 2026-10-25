@@ -25,8 +25,13 @@ export interface Config {
   testEvidenceFile: string;
   store: 'memory' | 'azure';
   azure?: AzureConfig | undefined;
-  drillMode: boolean;
+  // prod-dr's dr_mode (PR 07-9): a drill or a failover turns productions
+  // off - the drill writes nothing to storage, and in a failover the
+  // documents are the read-only secondary.
+  drMode: DrMode;
 }
+
+export type DrMode = 'off' | 'drill' | 'failover';
 
 // The pipeline writes build-id.txt into the package (not an app setting:
 // that would be a change outside Terraform, i.e. drift).
@@ -51,6 +56,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (tokenSource !== 'app-service' && tokenSource !== 'azure-cli') {
     throw new Error(`TOKEN_SOURCE must be app-service or azure-cli, not ${tokenSource}`);
   }
+  const drMode = env.DR_MODE ?? 'off';
+  if (drMode !== 'off' && drMode !== 'drill' && drMode !== 'failover') {
+    throw new Error(`DR_MODE must be off, drill or failover, not ${drMode}`);
+  }
   return {
     port: Number(env.PORT ?? 8080),
     buildId: env.BUILD_ID ?? packagedBuildId() ?? 'local',
@@ -68,6 +77,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             tokenSource,
           }
         : undefined,
-    drillMode: env.DRILL_MODE === 'true',
+    drMode,
   };
 }

@@ -10,7 +10,7 @@ region outages in general (state storage, Azure DevOps), see
 
 | Switch | File | Values | What it does |
 |---|---|---|---|
-| `dr_mode` | `terraform/environments/prod-dr/main.tf` | `"off"` / `"drill"` / `"failover"` | `drill` and `failover` geo-restore prod's database onto `sql-iaclab-prod-cnc` (Canada Central) as `sqldb-iaclab-prod`. `drill` also creates the drill alias `sqlalias-iaclab-drill`. Back to `off` **deletes** the restored copy. |
+| `dr_mode` | `terraform/environments/prod-dr/main.tf` | `"off"` / `"drill"` / `"failover"` | `drill` and `failover` geo-restore prod's database onto `sql-iaclab-prod-cnc` (Canada Central) as `sqldb-iaclab-prod`. `drill` also creates the drill alias `sqlalias-iaclab-drill`. Both also create the cold DR review app `app-iaclab-review-prod-cnc` (B1 plan `asp-iaclab-prod-cnc`, PR 07-9): documents from the matter account's read-only secondary, productions off, the mode's banner on every page. Back to `off` **deletes** the restored copy and the app. |
 | `point_prod_alias_at_dr_server` | `terraform/shared/sqlalias/main.tf` | `false` / `true` | Where prod's fixed address `sqlalias-iaclab-prod.database.windows.net` points: West US (`false`) or Canada Central (`true`). **Never** `true` for a drill. |
 | `failback_drill` | `terraform/environments/prod/main.tf` | `"off"` / `"georestore"` / `"copy"` | Builds a temporary `sqldb-iaclab-prod-failback-drill` on `sql-iaclab-prod-wus` from the Canada Central copy. Never touches `sqldb-iaclab-prod`. Back to `off` deletes it. |
 | `copy_from_database_id` / `restore_from_recoverable_database_id` | `module "database"` in `terraform/environments/prod/main.tf` | an ID, or unset | **Real failback only.** Setting one **replaces prod's database** with data from Canada Central. |
@@ -26,6 +26,7 @@ server answered.
 | Apply Prod DR | `drill`: login through `sqlalias-iaclab-drill`. `failover`: login to `sql-iaclab-prod-cnc` directly. |
 | Apply Prod | failback drill on: login to `sqldb-iaclab-prod-failback-drill` |
 | Apply Shared SQL Alias | DNS (Domain Name System): `sqlalias-iaclab-prod` resolves to the server the switch names |
+| Deploy the review app (prod-dr) | `drill` / `failover` only (PR 07-9): the smoke test in that mode - banner, productions off (503), every reviewer opens a document, and every legal hold read from the matter account's secondary with the DR app's identity matches the register |
 
 ## Region independence
 
@@ -72,8 +73,10 @@ wait between steps may need a fresh one.
 
 1. **PR: `dr_mode = "drill"`.** Approve **Apply Prod DR**. The
    geo-restore takes about 50 minutes (build 57: 48m42s). The check
-   then logs in through `sqlalias-iaclab-drill`. Green = failover path
-   proven.
+   then logs in through `sqlalias-iaclab-drill`. Then approve **Deploy
+   the review app (prod-dr)**: the DR app's smoke test runs with
+   `--drill --live-holds`. Green = failover path proven, database and
+   app.
 2. **Wait at least an hour** after step 1 finishes. The Canada Central
    copy needs its first geo-backup (Geo backup storage, copied to Canada
    East) before it can be geo-restored anywhere.
@@ -100,10 +103,14 @@ wait between steps may need a fresh one.
    - `point_prod_alias_at_dr_server = true` (shared/sqlalias)
 
    The dry run plans only `shared/cnc`, `prod-dr` and `shared/sqlalias`.
-2. **Merge; approve Apply Prod DR and Apply Shared SQL Alias.** The
-   alias moves in about 2 minutes; the restore takes about 50 minutes
-   or more. The checks confirm the alias points at Canada Central and
-   that the restored database accepts logins.
+2. **Merge; approve Apply Prod DR, Apply Shared SQL Alias, then Deploy
+   the review app (prod-dr).** The alias moves in about 2 minutes; the
+   restore takes about 50 minutes or more. The checks confirm the alias
+   points at Canada Central and that the restored database accepts
+   logins; the DR app's smoke test runs with `--failover --live-holds`.
+   Review and coding continue at `app-iaclab-review-prod-cnc`;
+   **productions are paused** (the documents are the read-only secondary)
+   until West US returns.
 3. **Expect data loss of up to about 1 hour** (geo-backups lag the live
    database).
 4. **If the alias check fails** (untested: whether "acquire" works while
@@ -166,6 +173,7 @@ parts only a real outage can confirm.
 | Database copy Canada Central → West US | ✅ drill 1, build 73: 2m56s |
 | Changing `create_mode` replaces a database (what a real failback relies on) | ✅ drill 1, build 73, on the drill database |
 | Alias move while the old region is down | ⚠️ can't be drilled; only a real outage |
+| DR review app reads the matter account's secondary (East US) | to prove in the first app drill (PR 07-9b) |
 
 **Drill history**
 

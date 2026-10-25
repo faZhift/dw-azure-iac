@@ -23,20 +23,25 @@ const auditLines: string[] = [];
 const store = new MemoryStore();
 const config = { ...loadConfig({ BUILD_ID: 'test-build', DATA_DIR: DATA }), port: 0 };
 const server = createReviewServer({ config, matters, store, audit: (event, fields) => auditLines.push(JSON.stringify({ audit: event, ...fields })) });
-const drill = createReviewServer({ config: { ...config, drillMode: true }, matters, store: new MemoryStore(), audit: () => {} });
+const drill = createReviewServer({ config: { ...config, drMode: 'drill' }, matters, store: new MemoryStore(), audit: () => {} });
+const failover = createReviewServer({ config: { ...config, drMode: 'failover' }, matters, store: new MemoryStore(), audit: () => {} });
 let base = '';
 let drillBase = '';
+let failoverBase = '';
 const secrets: string[] = [];
 
 before(async () => {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   await new Promise<void>((r) => drill.listen(0, '127.0.0.1', r));
+  await new Promise<void>((r) => failover.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   drillBase = `http://127.0.0.1:${(drill.address() as AddressInfo).port}`;
+  failoverBase = `http://127.0.0.1:${(failover.address() as AddressInfo).port}`;
 });
 after(() => {
   server.close();
   drill.close();
+  failover.close();
 });
 
 async function post(path: string, form: Record<string, string>, cookie = '', origin = base) {
@@ -186,7 +191,25 @@ test('a revoked link is gone (410); so is an expired one', async () => {
 test('during a disaster-recovery drill, productions are off', async () => {
   const res = await fetch(`${drillBase}/receive/${linkId}`);
   assert.equal(res.status, 503);
-  await res.arrayBuffer();
+  const html = await res.text();
+  assert.match(html, /Disaster-recovery drill/);
+  assert.match(html, /During a disaster-recovery drill nothing is produced/);
+});
+
+test('during a regional failover, productions are paused and the banner says so', async () => {
+  const res = await fetch(`${failoverBase}/receive/${linkId}`);
+  assert.equal(res.status, 503);
+  const html = await res.text();
+  assert.match(html, /Regional failover: review continues from Canada Central/);
+  assert.match(html, /read-only copy/);
+  const home = await fetch(`${failoverBase}/`);
+  assert.match(await home.text(), /Regional failover/, 'every page carries the banner');
+});
+
+test('DR_MODE accepts only off, drill or failover', () => {
+  assert.equal(loadConfig({}).drMode, 'off');
+  assert.equal(loadConfig({ DR_MODE: 'failover' }).drMode, 'failover');
+  assert.throws(() => loadConfig({ DR_MODE: 'true' }), /DR_MODE must be off, drill or failover/);
 });
 
 test('the audit log has every step, by link ID - never a code or session ID', async () => {

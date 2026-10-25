@@ -212,6 +212,48 @@ module "secrets" {
   admin_ip_address        = var.admin_ip_address
 }
 
+# The cold DR review app (PR 07-9; design section 10): created only while
+# dr_mode is "drill" or "failover", like the database - "off" costs
+# nothing. Its own identity (tier 0, shared/cicd-cnc; the same storage role
+# as prod's app, and a database user that every restored copy inherits from
+# prod's database). Documents come from the matter account's read-only
+# secondary in East US (the "-secondary" host; the account's firewall and
+# subnet-app's Storage.EastUS rule admit it, PR 07-7). DR_MODE turns
+# productions off: a drill writes nothing to storage, and in a failover the
+# secondary can't be written. SQL: a drill uses its own alias (never prod's
+# clients); a failover uses prod's alias, which the same PR moves here.
+# Inbound: the owner's address and the Canada Central agent subnet only.
+module "web" {
+  count  = local.restore_prod_database ? 1 : 0
+  source = "../../modules/web"
+
+  workload_name       = "iaclab"
+  environment         = "prod"
+  location            = local.location
+  location_short      = local.location_short
+  resource_group_name = module.workload.resource_group_name
+  sku_name            = "B1"
+  data_classification = "restricted" # client matter documents (POL-DATA)
+
+  user_assigned_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-review-prod-cnc" # tier 0 (shared/cicd-cnc)
+  integration_subnet_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-internal-prod-cnc/subnets/subnet-app"
+
+  app_settings = {
+    STORE           = "azure"
+    TOKEN_SOURCE    = "app-service"
+    AZURE_CLIENT_ID = "00000000-0000-0000-0000-000000000005" # id-iaclab-review-prod-cnc: not a secret
+    SQL_SERVER      = local.dr_mode == "drill" ? "sqlalias-iaclab-drill.database.windows.net" : "sqlalias-iaclab-prod.database.windows.net"
+    SQL_DATABASE    = "sqldb-iaclab-prod"
+    STORAGE_ACCOUNT = "stiaclabmatterprodwus-secondary"
+    DR_MODE         = local.dr_mode
+  }
+
+  agent_subnet_id            = local.agent_subnet_by_region[local.location_short]
+  admin_ip_address           = var.admin_ip_address
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+  archive_storage_account_id = local.archive_storage_account_id
+}
+
 module "database" {
   source = "../../modules/database"
 
