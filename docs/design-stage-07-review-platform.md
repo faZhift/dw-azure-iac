@@ -453,11 +453,14 @@ Detect stage adds it to the chains it runs.
   minutes. Legal holds are replicated with the data.
 - **Work product:** the geo-restored database, as today (RPO: the last
   geo-replicated backup).
-- **Drill safety:** `dr_mode = "drill"` sets `DRILL_MODE=true`: productions
-  and links off, a banner on every page, nothing written to storage.
-- **Read-only during a failover:** review continues; productions wait
-  until the region is back, or until a customer-initiated storage
-  failover makes the secondary writable (hours; a runbook step).
+- **Drill safety:** `dr_mode = "drill"` sets the app's `DR_MODE=drill`
+  (PR 07-9): productions and links off, a banner on every page, nothing
+  written to storage.
+- **Read-only during a failover:** `DR_MODE=failover` (owner, 2026-10-25):
+  review continues; productions are paused, with their own banner, until
+  the region is back, or until a customer-initiated storage failover makes
+  the secondary writable (hours; a runbook step). The app reads the
+  secondary through the account's `-secondary` host (`STORAGE_ACCOUNT`).
 - The drill's smoke test now exercises a real request path: page, document
   view, coding written to the restored database.
 

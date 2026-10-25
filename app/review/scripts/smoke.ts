@@ -15,17 +15,26 @@
 // download checked against the manifest, revocation, 410. Never in prod:
 // a production there is written for good (held matters refuse deletes).
 //
-//   node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds]
+// --drill / --failover (prod-dr, PR 07-9): that mode's banner is on every
+// page, and every production path - even a reviewer's or an unknown link -
+// answers 503 "Productions are off" before anything else is decided.
+//
+//   node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds] [--drill | --failover]
 
 import { createHash } from 'node:crypto';
 
 const [base, expectedBuild] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const fullProductions = process.argv.includes('--productions');
 const liveHolds = process.argv.includes('--live-holds');
-if (!base || !expectedBuild) {
-  process.stderr.write('usage: node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds]\n');
+const drMode = process.argv.includes('--drill') ? 'drill' : process.argv.includes('--failover') ? 'failover' : 'off';
+if (!base || !expectedBuild || (drMode !== 'off' && fullProductions) || (process.argv.includes('--drill') && process.argv.includes('--failover'))) {
+  process.stderr.write('usage: node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds] [--drill | --failover] (--productions never with a DR mode)\n');
   process.exit(2);
 }
+// What a production path answers: refused (404) normally, off (503) in a
+// drill or failover; and the banner that mode puts on every page.
+const productionsRefused = drMode === 'off' ? 404 : 503;
+const drBanner = { off: '', drill: 'Disaster-recovery drill', failover: 'Regional failover' }[drMode];
 
 const failures: string[] = [];
 const sessions: string[] = [];
@@ -162,6 +171,7 @@ if (failures.length === 0) {
   const signInPage = await (await fetch(`${base}/`)).text();
   const personas = [...signInPage.matchAll(/name="persona" value="([^"]+)"/g)].map((m) => m[1]!);
   check(personas.length > 0, `${personas.length} personas offered`);
+  if (drBanner) check(signInPage.includes(drBanner), `the ${drMode} banner is on the page`);
   const reviewers = personas.filter((p) => p.startsWith('reviewer-'));
 
   for (const persona of reviewers) {
@@ -186,9 +196,9 @@ if (failures.length === 0) {
   if (reviewers.length) {
     const first = reviewers[0]!;
     const cookie = await signIn(first);
-    check((await status(`/matters/${first.slice('reviewer-'.length)}/productions`, cookie)) === 404, `${first} is refused productions (404)`);
+    check((await status(`/matters/${first.slice('reviewer-'.length)}/productions`, cookie)) === productionsRefused, `${first} is refused productions (${productionsRefused})`);
   }
-  check((await status('/receive/0000000000000000', '')) === 404, 'an unknown link is not found (404)');
+  check((await status('/receive/0000000000000000', '')) === productionsRefused, `an unknown link is ${drMode === 'off' ? 'not found' : 'off'} (${productionsRefused})`);
   await auditWorkspace(reviewers[0]);
   if (fullProductions) await productionFlow(reviewers, personas.filter((p) => p.startsWith('client-attorney-')));
 }

@@ -1208,6 +1208,15 @@ DETECT = r'''
                   }
               }
 
+              # The DR review app (PR 07-9): deployed while prod-dr's dr_mode -
+              # read from the code this run applies - is drill or failover, and
+              # Canada Central's chain or the app itself changed (a new package
+              # must reach the live DR app too). Not while Canada Central is down.
+              $drMode = 'off'
+              if ((Get-Content -Raw terraform/environments/prod-dr/main.tf) -match '(?m)^\s*dr_mode\s*=\s*"(\w+)"') { $drMode = $Matches[1] }
+              $flags.drapp = ($drMode -ne 'off') -and ($down -notcontains 'cnc') -and ($flags.cnc -or $flags.reviewapp)
+              Write-Host "prod-dr dr_mode = $drMode"
+
               # Owner's rule: a PR that removes a resource lock needs a manual
               # verification. Read from the code diff, not a plan, because a
               # PR's dry run never plans prod: a lock switch turned off, a
@@ -1394,21 +1403,23 @@ def build_review_app_stage(ind):
 {ind}# matter - then the package, with its build ID inside. No Azure
 {ind}# access needed. With it, for the audit workspace (PR 07-8e): the
 {ind}# compliance site Validate built from this commit, prod's matter
-{ind}# register, and the tests' results (evidence/tests.json).
+{ind}# register, and the tests' results (evidence/tests.json). Also for the
+{ind}# DR app (PR 07-9), so on the region-less pool: Canada Central's on a
+{ind}# DR-only run, when West US is down.
 {ind}# -------------------------------------------------------------------
 {ind}- stage: BuildReviewApp
 {ind}  displayName: "Build and test the review app"
 {ind}  dependsOn:
 {ind}    - Validate
 {ind}    - DetectChanges
-{ind}  condition: and(succeeded(), eq({flag('wus')}, 'true'))
-{pool_block(ind + '  ', 'wus')}
+{ind}  condition: and(succeeded(), or(eq({flag('wus')}, 'true'), eq({flag('drapp')}, 'true')))
+{pool_block(ind + '  ', 'any')}
 {ind}  jobs:
 {ind}    - job: Build
 {ind}      steps:
 {ind}        - checkout: self
 {ind}          fetchDepth: 1
-{agent_setup(ind + '        ', 'wus', login=False)}{ind}        - pwsh: |
+{agent_setup(ind + '        ', 'any', login=False)}{ind}        - pwsh: |
 {ind}            {FAIL_FAST}
 {ind}            Set-Location app/review
 {ind}            npm ci --ignore-scripts --no-audit --no-fund
@@ -1654,6 +1665,56 @@ def deploy_review_app_prod_stage(ind):
 '''
 
 
+def deploy_review_app_dr_stage(ind):
+    rg, app = 'rg-iaclab-prod-cnc', 'app-iaclab-review-prod-cnc'
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Deploy the review app (prod-dr), PR 07-9: the cold DR app exists only
+{ind}# while prod-dr's dr_mode is drill or failover (Detect Changes' drapp
+{ind}# flag), so this runs only then - after Apply Prod DR built it (or found
+{ind}# nothing to change) - and, like prod's, behind the owner's approval.
+{ind}# No database step: the restored copy carries prod's migrations and both
+{ind}# apps' users. The smoke test runs in the mode's own variant (banner,
+{ind}# productions off) and reads every hold from the matter account's
+{ind}# read-only secondary with the DR app's identity.
+{ind}# -------------------------------------------------------------------
+{ind}- stage: DeployReviewAppProdDR
+{ind}  displayName: "Deploy the review app (prod-dr)"
+{ind}  dependsOn:
+{ind}    - DetectChanges
+{ind}    - PlanProdDR
+{ind}    - ApplyProdDR
+{ind}    - BuildReviewApp
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq({flag('drapp')}, 'true'), eq(dependencies.PlanProdDR.result, 'Succeeded'), in(dependencies.ApplyProdDR.result, 'Succeeded', 'Skipped'), eq(dependencies.BuildReviewApp.result, 'Succeeded'))
+{pool_block(ind + '  ', 'cnc')}
+{ind}  jobs:
+{ind}    - deployment: Deploy
+{ind}      environment: production
+{ind}      strategy:
+{ind}        runOnce:
+{ind}          deploy:
+{ind}            steps:
+{ind}              - checkout: self
+{ind}                fetchDepth: 1
+{agent_setup(ind + '              ', 'cnc')}{ind}              - download: current
+{ind}                artifact: review-app
+{ind}              - pwsh: |
+{ind}                  {FAIL_FAST}
+{ind}                  $zip = "$(Pipeline.Workspace)/review-app/review-app.zip"
+{ind}                  $token = az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv
+{ind}                  Invoke-RestMethod -Method Post -Uri "https://{app}.scm.azurewebsites.net/api/publish?type=zip" -Headers @{{ Authorization = "Bearer $token" }} -InFile $zip -ContentType 'application/zip' -TimeoutSec 600 | Out-Null
+{ind}                  Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to {app} ({rg})."
+{ind}                displayName: "Deploy the review app"
+{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}              - pwsh: |
+{ind}                  if ((Get-Content -Raw terraform/environments/prod-dr/main.tf) -notmatch '(?m)^\\s*dr_mode\\s*=\\s*"(drill|failover)"') {{ Write-Host "##vso[task.logissue type=error]prod-dr's dr_mode is not drill or failover."; exit 1 }}
+{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds "--$($Matches[1])"
+{ind}                  exit $LASTEXITCODE
+{ind}                displayName: "Smoke test the review app (DR mode, holds read from the secondary)"
+{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+'''
+
+
 out += build_review_app_stage(ind).rstrip(chr(10)) + chr(10)
 out += deploy_review_app_stage('Test', ind).rstrip(chr(10)) + chr(10)
 out += review_database_stage('Dev', ind).rstrip(chr(10)) + chr(10)
@@ -1827,6 +1888,7 @@ out += '''
             artifact: tfplan-ProdDR
 '''
 out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK, home='cnc', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += deploy_review_app_dr_stage('  ').rstrip(chr(10)) + chr(10)
 
 # SQL alias chain (always in the YAML, including DR-only runs)
 out += '''

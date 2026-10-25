@@ -35,9 +35,7 @@ ALLOWED = {
         # Central keys vault would hold no key anyone uses.
         # The matter account too (PR 07-7b): one account, read-access
         # geo-redundant - prod-dr's app reads its secondary in East US.
-        # The review app (PR 07-8c2): prod only until PR 07-9 declares the
-        # cold DR app in prod-dr (created by dr_mode, like its database).
-        'prod': {'matter_keys', 'matter_storage', 'web'},
+        'prod': {'matter_keys', 'matter_storage'},
         'prod-dr': set(),
     },
     'module_args': {
@@ -55,6 +53,11 @@ ALLOWED = {
         'monitoring': {
             'flow_log_storage_account_name',  # ...prodwus / ...prodcnc
         },
+        # The review app (PR 07-9): prod-dr's is cold - created only while
+        # dr_mode is drill or failover - with its own identity and subnet,
+        # and settings for the read-only secondary, the drill or prod alias,
+        # and DR_MODE.
+        'web': {'count', 'user_assigned_identity_id', 'integration_subnet_id', 'app_settings'},
         'database': {
             # prod-dr has no database until dr_mode restores prod's.
             'create_database', 'restore_from_recoverable_database_id',
