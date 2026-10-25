@@ -12,6 +12,16 @@ is reached through its REST interface with the identity's token. Plus
 with its integrity hash in `package-lock.json` and installed with
 `npm ci --ignore-scripts`; the build runs `npm audit` on the runtime ones.
 
+**Override (owner, 2026-10-24):** `package.json` forces `@azure/msal-node`
+to **7.1.0**, the fix for GHSA-xcx6-jx8p-x3h5 (high; the nightly's audit
+failed on it, #20261024.1). It arrives through `tedious` ->
+`@azure/identity` 4.14.0, whose declared range (`^6.0.0`) does not yet
+allow the fix. The app never runs MSAL - SQL signs in with a token the app
+already holds (`azure-active-directory-access-token`) - and the tests, the
+integration tests' real SQL sign-ins and every smoke test prove the
+override harmless. **Remove it** once an `@azure/identity` release accepts
+`msal-node` 7.1.0 or later.
+
 | Path | What |
 |---|---|
 | `src/server.ts` | The HTTP server: routes, security headers, the cross-site request check |

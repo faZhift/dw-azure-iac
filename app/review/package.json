@@ -19,5 +19,8 @@
   },
   "dependencies": {
     "tedious": "20.3.8"
+  },
+  "overrides": {
+    "@azure/msal-node": "7.1.0"
   }
 }
