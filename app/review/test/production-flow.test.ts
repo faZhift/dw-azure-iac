@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { loadConfig } from '../src/config.ts';
 import { loadMatters } from '../src/data.ts';
+import { clientAddress } from '../src/production-routes.ts';
 import { createReviewServer } from '../src/server.ts';
 import { MemoryStore } from '../src/store.ts';
 import { sha256 } from '../src/productions.ts';
@@ -218,4 +219,15 @@ test('the audit log has every step, by link ID - never a code or session ID', as
   }
   assert.ok(auditLines.some((l) => l.includes('"production.downloaded"') && l.includes(linkId)));
   for (const s of secrets) assert.ok(!auditLines.some((l) => l.includes(s)), 'a secret reached the audit log');
+});
+
+// The downloads ledger records the front end's address, never one the
+// client chose: App Service appends the real address to a client's own
+// X-Forwarded-For, so only the last entry can be trusted (2026-10-26).
+test("a download is recorded with the front end's address, not a forged one", () => {
+  const req = (forwarded: string | undefined) => ({ headers: forwarded === undefined ? {} : { 'x-forwarded-for': forwarded }, socket: { remoteAddress: '::1' } }) as never;
+  assert.equal(clientAddress(req('[2001:db8::bad]:1234, [2001:db8::5]:51234')), '2001:db8::5', 'forged first entry ignored');
+  assert.equal(clientAddress(req('[2001:db8::5]:51234')), '2001:db8::5', 'port removed');
+  assert.equal(clientAddress(req('2001:db8::5')), '2001:db8::5', 'bare address kept');
+  assert.equal(clientAddress(req(undefined)), '::1', 'no header: the socket address');
 });

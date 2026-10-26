@@ -6,6 +6,10 @@ compliance/sources/** -text
 # so Windows and the Linux agents must see identical bytes.
 app/review/data/** -text
 
+# Exported evidence whose SHA-256 a certificate cites (REG-DISPOSITION):
+# byte-for-byte, so the hash matches on every checkout.
+compliance/evidence/*.json -text
+
 # Shell scripts run on the Linux pipeline agents (stage 08d): always LF,
 # or bash fails on the carriage returns.
 *.sh text eol=lf

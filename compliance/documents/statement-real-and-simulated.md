@@ -21,6 +21,7 @@ be weighed correctly.
 | Evidence | Dated, write-once snapshots of this site in two regions after every deploy |
 | Risk and control catalog | The risk register and control catalog are code; the pipeline fails a change that breaks risk appetite or leaves a control without evidence ({{link:RISK-REGISTER}}, {{link:GEN-SSP}}) |
 | Exercises | The incident response tabletop of 2026-10-15 was a real exercise of a fictional scenario ({{link:PLAN-IR}}) |
+| The review platform (stage 07) | A running application on the real platform, with synthetic matters: a container and a key per matter, the ethical wall tested against every matter on every build, review without downloads, coding and audit events in append-only ledger tables, productions with Bates numbers and a privilege log delivered by expiring link, legal holds placed by PR and enforced by Azure, disposition with crypto-shredding and a destruction certificate ({{link:REG-DISPOSITION}}), and a disaster recovery drill of the app itself ({{link:SYS-DATA-FLOW}}, {{link:REF-DR-RUNBOOK}}) |
 | Owner attestations | Dated statements by the system owner (multi-factor authentication, training, policy acknowledgement), each recorded by pull request ({{link:POL-HR}}) |
 
 ## 2. Simulated: described as if real
@@ -30,17 +31,20 @@ be weighed correctly.
 | The company | Name, services, clients and departments ({{link:ISMS-SCOPE}}, {{link:ORG-ROLES}}) |
 | People | Every role is held by one real person, the system owner. Other staff - forensic examiners, processing analysts, reviewers, sales, finance - are described, not hired |
 | Role-specific training | Employees in HIPAA, FERPA and PCI DSS roles would complete that training and provide a certificate before access and yearly ({{link:POL-HR}}). It was **not completed as part of the lab** (owner, 2026-10-17): the owner's general security awareness training is real and recorded; the role modules are not, because the lab holds no such data |
+| Sign-in to the review platform | Visitors pick a persona (reviewer, client attorney, case manager, auditor) instead of signing in: the university tenant forbids the app registrations that Microsoft Entra sign-in needs. What each persona may see and do is enforced by the server exactly as it would be for a signed-in user |
 | Clients and matters | No real client exists. Contracts, business associate agreements and protective orders are described as the company would hold them ({{link:REG-BAA}}) |
 | Forensics lab | Physical collection, imaging and evidence lockers are described as procedures; nothing physical exists beyond Microsoft's datacenters ({{link:SYS-DATA-FLOW}}) |
 | Business figures | Headcount, downtime tolerances and impacts are planning assumptions approved by the owner ({{link:REC-BIA}}) |
 
 ## 3. Designed, not yet built
 
-The mock review platform (stage 07) - per-matter isolation, intake
-verification and quarantine, the processing sandbox, review without
-downloads, productions by expiring link, legal holds and destruction
-certificates - is designed in {{link:SYS-DATA-FLOW}}. Each part moves to
-section 1 when it is built and proven.
+Intake verification and quarantine, and the processing sandbox (text
+extraction, malware scanning, sensitive-data detection), are designed in
+{{link:SYS-DATA-FLOW}} but outside the review platform's first version
+(owner, 2026-10-17): the pipeline loads the synthetic documents directly,
+and each document is checked against its SHA-256 on every read. The rest
+of the platform moved to section 1 when it was built and proven (stage 07,
+2026-10-17 to 2026-10-26).
 
 ## 4. Rules that keep the line honest
 

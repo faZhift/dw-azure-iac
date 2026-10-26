@@ -114,17 +114,17 @@ platform enforces around untrusted content (B3) and around each matter
 
 ## 2. Flows
 
-| # | From → to | Data | Protection | Status |
+| # | From -> to | Data | Protection | Status |
 |---|---|---|---|---|
-| 1 | Custodian → forensics lab | Devices, cloud-account exports, files | Signed custody form at hand-off; forensic image with a SHA-256 hash taken at source; evidence locker | Simulated (physical) |
-| 2 | Forensics lab → intake storage | Images, collected files and their manifest | Upload over TLS 1.2 or later with the examiner's own identity, no storage keys; the examiner can add but not change or delete; write-once storage | Designed (stage 07) |
-| 3 | Intake → processing sandbox | Copies of the originals | Every hash re-verified against the manifest before processing; mismatches quarantined and reported; malware scan first; the sandbox has no internet access | Designed (stage 07) |
-| 4 | Processing → the matter | Extracted text, metadata, detection results | Written only to that matter's storage and database; detections set the matter's labels (`phi`, `education-record`, `cardholder`, `pii`; {{link:POL-DATA}}) | Designed (stage 07) |
-| 5 | Reviewers → review application | Document views, coding decisions | Multi-factor authentication; access only to matters assigned after the conflicts check; view only, no download; every view logged | Designed (stage 07) |
-| 6 | Review → production | Selected documents | Privilege and redaction checks; card numbers redacted ({{link:PCI-SCOPE}}); production numbering; SHA-256 of every file | Designed (stage 07) |
-| 7 | Production → delivery | The production set | Built only on the client's approval; an expiring, single-purpose link | Designed (stage 07) |
-| 8 | Delivery → recipient | The production set | Recipient confirmed against the client's instruction (risk R-28); every download logged | Designed (stage 07) |
-| 9 | Matter → disposition | Everything in the matter | Legal hold checked first; deleted by reviewed PR; destruction certificate to the client ({{link:STD-RETENTION}}) | Designed (stage 07) |
+| 1 | Custodian -> forensics lab | Devices, cloud-account exports, files | Signed custody form at hand-off; forensic image with a SHA-256 hash taken at source; evidence locker | Simulated (physical) |
+| 2 | Forensics lab -> intake storage | Images, collected files and their manifest | Upload over TLS 1.2 or later with the examiner's own identity, no storage keys; the examiner can add but not change or delete; write-once storage | Designed, not built: intake is outside the first version's scope (owner, 2026-10-17); the pipeline loads the synthetic documents instead |
+| 3 | Intake -> processing sandbox | Copies of the originals | Every hash re-verified against the manifest before processing; mismatches quarantined and reported; malware scan first; the sandbox has no internet access | Designed, not built (outside the first version's scope, as flow 2) |
+| 4 | Processing -> the matter | Extracted text, metadata, detection results | Written only to that matter's storage and database; detections set the matter's labels (`phi`, `education-record`, `cardholder`, `pii`; {{link:POL-DATA}}) | Partly built: documents are written only to their matter's own container under its own key (PRs 150, 157); labels come from the synthetic matter's metadata, not from detection |
+| 5 | Reviewers -> review application | Document views, coding decisions | Multi-factor authentication; access only to matters assigned after the conflicts check; view only, no download; every view logged | **Built** (PRs 159-162), sign-in simulated: personas instead of accounts, because the tenant forbids the app registrations Entra sign-in needs; access only to the persona's matters, enforced on the server and tested against every matter on every build; view only; every view an audit event in an append-only ledger table |
+| 6 | Review -> production | Selected documents | Privilege and redaction checks; card numbers redacted ({{link:PCI-SCOPE}}); production numbering; SHA-256 of every file | **Built** (PR 166): privileged documents withheld and listed in a privilege log; card numbers redacted to their last four digits; Bates numbers; the SHA-256 of every file in a manifest |
+| 7 | Production -> delivery | The production set | Built only on the client's approval; an expiring, single-purpose link | **Built** (PR 166): only after the client's attorney approves that exact manifest; the link carries only its ID, with a separate access code; 7 days by default, 14 at most |
+| 8 | Delivery -> recipient | The production set | Recipient confirmed against the client's instruction (risk R-28); every download logged | Partly built (PR 166): every download recorded with its file's hash in an append-only ledger table; the recipient check against the client's instruction is a manual step (simulated) |
+| 9 | Matter -> disposition | Everything in the matter | Legal hold checked first; deleted by reviewed PR; destruction certificate to the client ({{link:STD-RETENTION}}) | **Built and proven** on the dev canary (PR 154; certificate DW-CERT-0001 in {{link:REG-DISPOSITION}}) |
 | - | Platform administration, deployment, logs, backups, state | Platform | {{link:SYS-DESCRIPTION}}, section 5 | **Built** |
 
 ## 3. Trust boundaries

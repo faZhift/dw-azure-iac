@@ -1,6 +1,6 @@
 # Planning (PL), program management (PM), risk assessment (RA),
 # assessment (CA-2), acquisition/supply chain (SA-9, SR), privacy (PT)
-# and information management (SI-12).
+# and information management (SI-12, MP-6).
 @{
     Controls = @(
         @{
@@ -152,6 +152,14 @@
             Responsibility = 'Customer'
             Implementation = 'The retention and disposal standard (STD-RETENTION, approved 2026-10-15) ties each data type to its requirement: client matter data by matter, with legal holds that nobody can override (Azure Blob legal holds, stage 07) and disposition by reviewed PR with a destruction certificate; logs and evidence 365 days (PCI DSS 10.5.1); security documentation in never-rewritten git history (HIPAA 6 years); FERPA disclosure logs for the life of the records. Live settings in Terraform match it.'
             Evidence       = @('doc:STD-RETENTION', 'repo:terraform/modules/monitoring/main.tf', 'repo:terraform/modules/database/main.tf', 'repo:terraform/modules/evidence/main.tf')
+        }
+        @{
+            Id             = 'MP-6'
+            Title          = 'Media sanitization'
+            Status         = 'Implemented'
+            Responsibility = 'Shared'
+            Implementation = 'A closed matter is destroyed by a reviewed PR (STD-RETENTION, design of stage 07 section 6.4): its container deleted, its encryption scope disabled and its own customer-managed key deleted (crypto-shredding), so no copy - soft-deleted, geo-redundant secondary or backup - can be read again; the account''s delete lock is lifted only behind the owner''s manual verification. The nightly "Closed matters are gone" job checks every disposed matter; a two-part destruction certificate (REG-DISPOSITION) records each one with the SHA-256 of its deletion log records (scripts/Export-DeletionRecords.ps1). Proven end to end on the dev canary dw-2026-9001 (PR 154, deploy #20261018.16; certificate DW-CERT-0001 part 1, 2026-10-26). Physical media in Microsoft''s datacenters are sanitized by Microsoft (inherited).'
+            Evidence       = @('doc:REG-DISPOSITION', 'pr:154', 'build:375', 'repo:scripts/Sync-MatterDocuments.ps1', 'repo:scripts/Export-DeletionRecords.ps1', 'repo:compliance/evidence/2026-10-26-dw-2026-9001-deletion-records.json', 'repo:terraform/modules/matter-storage/main.tf')
         }
     )
 }

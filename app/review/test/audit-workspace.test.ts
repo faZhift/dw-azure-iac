@@ -128,7 +128,7 @@ test('the workspace: the site from the same commit, the tests, holds against the
   // Register and Azure agree on all but the third matter.
   const mismatches = page.text.match(/<strong class="warn">NO<\/strong>/g) ?? [];
   assert.equal(mismatches.length, 1);
-  assert.match(page.text, /None issued yet/);
+  assert.match(page.text, /No matter in this register has been disposed[^<]*DW-CERT-0001/);
   for (const id of ['AC-3', 'SI-12', 'SOD-06', 'SOD-07', 'MP-6']) assert.ok(page.text.includes(`<code>${id}</code>`), id);
 });
 

@@ -268,11 +268,18 @@ ${rows}
 ${controls('SOD-06')}`;
 }
 
-function certificatesSection(register: WorkspaceData['register']): string {
+// The certificates themselves are a register in the compliance site
+// (REG-DISPOSITION), for every environment: dev's canary was the first.
+const CERTIFICATES = 'docs/REG-DISPOSITION.html';
+
+function certificatesSection(register: WorkspaceData['register'], site: Site): string {
   const disposed = register ? [...register].filter(([, e]) => e.status === 'disposed').map(([id]) => id) : [];
+  const where = site.pages.has(CERTIFICATES)
+    ? `<a href="/audit/site/${CERTIFICATES}">the certificate register</a>`
+    : 'the certificate register (REG-DISPOSITION, in the compliance site)';
   const body = disposed.length
-    ? `<p>Disposed matters: ${disposed.map((id) => `<code>${esc(id)}</code>`).join(', ')}.</p>`
-    : "<p>None issued yet: no matter in this register has been disposed. The first certificate is the dev canary's (stage 07, PR 07-10).</p>";
+    ? `<p>Disposed matters: ${disposed.map((id) => `<code>${esc(id)}</code>`).join(', ')}. Their certificates are in ${where}.</p>`
+    : `<p>No matter in this register has been disposed. Certificates from every environment are in ${where}: the first, DW-CERT-0001, is for dev's canary matter.</p>`;
   return `<h2>Destruction certificates</h2>${body}${controls('MP-6', 'SOD-08')}`;
 }
 
@@ -294,7 +301,7 @@ ${controls('AU-2', 'AU-12', 'HIPAA access logging', 'FERPA disclosure records')}
 ${testsSection(ctx.data.tests, ctx.buildId)}
 ${holdsSection(ctx.matters, ctx.data.register, holds)}
 ${productionsSection(productions, links, approvals)}
-${certificatesSection(ctx.data.register)}`;
+${certificatesSection(ctx.data.register, ctx.data.site)}`;
 }
 
 function eventsPage(matters: Matter[], filter: { matter?: string | undefined; event?: string | undefined }, events: AuditRecord[]): string {
