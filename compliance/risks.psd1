@@ -299,7 +299,7 @@
             Asset = 'The production review app and its logs (showcase)'
             Threat = 'Once the app is public, bots, scrapers or a deliberate flood exhaust its single B1 instance or fill the workspace''s 1.5 GB daily log cap, so the site is slow or down when an employer opens it and request logs stop for the rest of the day.'
             Likelihood = 3; Impact = 3; Treatment = 'Modify'
-            Measures = 'Nothing is public yet: the app admits only the owner and the agents until PR S-5. Showcase design: per-address rate limits and request size limits in the app, no uploads, noindex, a request-spike alert emailing the owner; one fixed-price B1 instance with no autoscale bounds compute cost; the daily-cap alert, and every log also copied to the write-once archive, which has no cap; a one-line "close the door" change. No web application firewall (budget).'
+            Measures = 'Nothing is public yet: the app admits only the owner and the agents until PR S-5. Built (S-3a): per-address rate limits of 120 requests and 40 POSTs a minute (sized at 2.5 times the pipeline''s busiest minute), keyed by the address App Service''s front end appends, never one the client sends; 4 KB form bodies; no uploads; noindex and a robots.txt that disallows everything; one fixed-price B1 instance with no autoscale bounds compute cost; the daily-cap alert, and every log also copied to the write-once archive, which has no cap. Still to build: a request-spike alert (S-5) and the one-line "close the door" runbook step. No web application firewall (budget).'
             ResidualLikelihood = 2; ResidualImpact = 3
             Controls = @('SC-7', 'AU-12', 'SI-4'); Gaps = @()
         }
@@ -326,7 +326,7 @@
             Asset = 'The review ledger and matter containers (showcase)'
             Threat = 'A visitor types offensive, unlawful or malicious content into a coding note or a production, and it is stored for good in an append-only ledger or a held container, or shown to the next visitor.'
             Likelihood = 4; Impact = 3; Treatment = 'Avoid'
-            Measures = 'Nothing is public yet. Showcase design: every visitor session is a sandbox - coding decisions and productions stay in that session''s memory, are shown only to that visitor, marked as sandbox, and discarded at sign-out or expiry; the real ledger records only metadata (action, persona, document ID); notes have a length cap; no uploads; output is HTML-escaped under a hash-based Content Security Policy.'
+            Measures = 'Nothing is public yet. Built (S-3a) and tested: every session - the owner''s included - is a sandbox: coding decisions and productions stay in that session''s memory, are shown only to it, and are discarded at sign-out, expiry or a restart (a test proves another visitor and the real store never see them); the real ledger records only metadata, marked sandbox (action, persona, document ID - never a note); notes at most 500 characters; 2 MB a sandbox and 48 MB in all; no uploads; output is HTML-escaped under a Content Security Policy that allows no inline code.'
             ResidualLikelihood = 1; ResidualImpact = 2
             Controls = @('AC-22', 'AU-9', 'AC-3'); Gaps = @()
         }

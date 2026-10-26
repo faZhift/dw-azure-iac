@@ -100,6 +100,39 @@ writes nothing to storage; in a failover the documents are the
 read-only secondary (`STORAGE_ACCOUNT=stiaclabmatterprodwus-secondary`),
 so productions wait until West US returns. Unset means `off`.
 
+## The showcase (S-3a, ADR-0015)
+
+`SHOWCASE=on` (prod and prod-dr; unset means `off`) makes the app ready to
+be public. It still admits only the owner and the agents until S-5 opens
+the door.
+
+- **Every session is a sandbox** (`src/sandbox.ts`), the owner's included
+  (owner, 2026-10-26). Reads are real: documents, holds, the ledger's
+  coding and productions, audit events. Writes stay in that session's
+  memory, shown to it alone and gone at sign-out, expiry or a restart:
+  coding, productions and their files, approvals, links, revocations and
+  downloads. A request without a session gets a throwaway sandbox. Sessions
+  and audit events stay real; a sandbox's writes are logged with
+  `detail: sandbox`, never with a note's text.
+- **Memory is bounded:** 2 MB a sandbox (then 429 "This sandbox is full"),
+  48 MB and 500 sandboxes in all, least recently used evicted first; the
+  pool keys sandboxes by the SHA-256 of the session ID. (The B1 plan peaked
+  at 76% memory, mostly the platform; the app itself at 41 MB.)
+- **Rate limits** (`src/ratelimit.ts`): 120 requests and 40 POSTs a minute
+  per client address (the last `X-Forwarded-For` entry, which App Service's
+  front end appends), then 429 with `Retry-After`; `/health` is exempt.
+  Prod's busiest minute in 7 days was the pipeline's smoke test: 45
+  requests, 22 POSTs. Agents can't be exempted by address - they reach the
+  app from public addresses too. Addresses are kept hashed, in memory, at
+  most 10,000.
+- **`X-Robots-Tag: noindex, nofollow`** on every response and a
+  `robots.txt` that disallows everything: shared by link, not by search.
+- **A banner** on every page: the real platform, your changes stay in your
+  sandbox, a fictional company not affiliated with any real one.
+
+The pipeline's prod and DR smoke tests run with `--showcase` and check the
+banner, the header and `robots.txt`.
+
 ## The audit workspace (PR 07-8e)
 
 The auditor persona's `/audit` (design section 5.6). The package brings
@@ -107,7 +140,7 @@ three inputs, put there by the pipeline's build stage:
 
 | In the package | From |
 |---|---|
-| `site/` | The compliance site Validate built from this commit (`compliance/tools/Build-ComplianceSite.ps1`) |
+| `site/` | The compliance site's **public edition** Validate built from this commit (`Build-ComplianceSite.ps1 -Edition Public`, checked by `Test-PublicEdition.ps1`; S-3a) - the private edition is the audit record in the evidence snapshots |
 | `register.json` | Prod's matter register (`terraform/environments/prod-matters.json`) |
 | `evidence/tests.json` | This build's test results (`npm run test:evidence`) |
 

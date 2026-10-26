@@ -8,19 +8,24 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type Audit, makeAudit } from './audit.ts';
+import { type Audit, type AuditEvent, makeAudit } from './audit.ts';
 import { type WorkspaceData, handleWorkspaceRoutes, loadRegister, loadTestEvidence } from './audit-workspace.ts';
 import { AzureStore } from './azure.ts';
 import { type Config, loadConfig } from './config.ts';
 import { type DocumentRecord, type Matter, loadMatters } from './data.ts';
 import { documentPage, esc, homePage, layout, matterPage, notFoundPage, signInPage } from './html.ts';
 import { type Persona, buildPersonas } from './personas.ts';
-import { handleProductionRoutes, productionAccess } from './production-routes.ts';
+import { clientAddress, handleProductionRoutes, productionAccess } from './production-routes.ts';
+import { RateLimiter } from './ratelimit.ts';
 import { clearedCookieHeader, cookieHeader, readSessionCookie, sessionRef } from './sessions.ts';
+import { SandboxFullError, SandboxPool } from './sandbox.ts';
 import { loadSite } from './site.ts';
 import { type CodingInput, type CodingRecord, MemoryStore, type Store } from './store.ts';
 import { makeTokenProvider } from './tokens.ts';
 import { type Coding, canViewDocument, matterAccess } from './wall.ts';
+
+// The audit events of writes, which a sandbox keeps to itself.
+const SANDBOXED = new Set<AuditEvent>(['document.coded', 'production.built', 'production.approved', 'link.issued', 'link.revoked', 'link.opened', 'production.downloaded']);
 
 const CSS = readFileSync(fileURLToPath(new URL('../static/app.css', import.meta.url)), 'utf8');
 
@@ -110,6 +115,11 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
   const personaById = new Map(personas.map((p) => [p.id, p]));
   const matterById = new Map(matters.map((m) => [m.id, m]));
   const headers = baseHeaders(config.buildId);
+  // The showcase (ADR-0015): every session works in its own sandbox.
+  const sandboxes = config.showcase ? new SandboxPool(store) : undefined;
+  const limiter = config.showcase ? new RateLimiter() : undefined;
+  // Shared by link, not by search (design section 7).
+  if (config.showcase) headers['X-Robots-Tag'] = 'noindex, nofollow';
 
   function send(res: ServerResponse, status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}) {
     res.writeHead(status, { ...headers, 'Content-Type': type, ...extra });
@@ -117,7 +127,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
   }
 
   function page(res: ServerResponse, status: number, title: string, body: string, persona?: Persona) {
-    send(res, status, 'text/html; charset=utf-8', layout({ title, body, persona, drMode: config.drMode }));
+    send(res, status, 'text/html; charset=utf-8', layout({ title, body, persona, drMode: config.drMode, showcase: config.showcase }));
   }
 
   function redirect(res: ServerResponse, to: string, extra: Record<string, string> = {}) {
@@ -140,6 +150,12 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       send(res, 200, 'application/json', JSON.stringify({ status: 'ok', build: config.buildId, matters: matters.length }));
       return;
     }
+    // Rate limits (showcase): every request but the health check counts.
+    const wait = limiter?.take(clientAddress(req), method === 'POST');
+    if (wait !== undefined) return send(res, 429, 'text/plain', 'Too many requests: slow down and try again shortly.', { 'Retry-After': String(wait) });
+    if (config.showcase && method === 'GET' && path === '/robots.txt') {
+      return send(res, 200, 'text/plain', 'User-agent: *\nDisallow: /\n');
+    }
     if (method === 'GET' && path === '/static/app.css') {
       send(res, 200, 'text/css; charset=utf-8', CSS, { 'Cache-Control': 'public, max-age=3600' });
       return;
@@ -149,13 +165,19 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     const session = await store.getSession(sid);
     const persona = session ? personaById.get(session.personaId) : undefined;
     const ref = session ? sessionRef(session.id) : undefined;
+    // What this request reads and writes: the real store, or - in the
+    // showcase - this session's sandbox over it. Its writes are logged as
+    // "sandbox", so the audit trail says what was real.
+    const view: Store = sandboxes ? sandboxes.view(session?.id) : store;
+    const audit: Audit = sandboxes ? (event, fields) => log(event, SANDBOXED.has(event) ? { ...fields, detail: fields.detail ? `sandbox; ${fields.detail}` : 'sandbox' } : fields) : log;
 
     if (method === 'POST' && path === '/session') {
       if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
       const form = await readForm(req);
       const chosen = form ? personaById.get(form.get('persona') ?? '') : undefined;
       if (!chosen) return send(res, 400, 'text/plain', 'Unknown persona');
-      // A new persona is always a new session.
+      // A new persona is always a new session (and a fresh sandbox).
+      sandboxes?.drop(sid);
       await store.endSession(sid);
       const fresh = await store.createSession(chosen.id);
       log('persona.selected', { persona: chosen.id, session: sessionRef(fresh.id) });
@@ -164,6 +186,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     if (method === 'POST' && path === '/session/end') {
       if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'Forbidden');
       if (session) log('session.ended', { persona: session.personaId, session: ref });
+      sandboxes?.drop(sid);
       await store.endSession(sid);
       return redirect(res, '/', { 'Set-Cookie': clearedCookieHeader() });
     }
@@ -178,8 +201,8 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       parts,
       persona,
       ref,
-      store,
-      log,
+      store: view,
+      log: audit,
       matterById,
       drMode: config.drMode,
       page: (status, title, body, p) => page(res, status, title, body, p),
@@ -197,8 +220,8 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       query: url.searchParams,
       persona,
       ref,
-      store,
-      log,
+      store: view,
+      log: audit,
       matters,
       buildId: config.buildId,
       data: workspaceData,
@@ -230,7 +253,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     }
 
     if (isMatter) {
-      const latest = await store.latestCodings(matter.id);
+      const latest = await view.latestCodings(matter.id);
       // A reviewer's list leaves out what the wall hides from them
       // (a document coded privileged by someone else).
       const docs =
@@ -244,7 +267,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     }
 
     const doc: DocumentRecord | undefined = matter.documents.find((d) => d.id === parts[3]);
-    const history = doc ? await store.codingHistory(matter.id, doc.id) : [];
+    const history = doc ? await view.codingHistory(matter.id, doc.id) : [];
     if (!doc || !canViewDocument(persona, doc, wallCoding(history.at(-1)))) {
       if (doc) log('wall.denied', { persona: persona.id, session: ref, matter: matter.id, document: doc.id });
       return notFound(res, persona);
@@ -255,7 +278,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       const form = await readForm(req);
       const input = form ? parseCoding(form) : undefined;
       if (!input) return send(res, 400, 'text/plain', 'Invalid coding');
-      await store.recordCoding({
+      await view.recordCoding({
         ...input,
         matterId: matter.id,
         documentId: doc.id,
@@ -266,17 +289,20 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       const flags = [input.responsive ?? 'no-call', input.privileged ? 'privileged' : '', input.confidential ? 'confidential' : '', input.hot ? 'hot' : '']
         .filter(Boolean)
         .join(',');
-      log('document.coded', { persona: persona.id, session: ref, matter: matter.id, document: doc.id, detail: flags });
+      audit('document.coded', { persona: persona.id, session: ref, matter: matter.id, document: doc.id, detail: flags });
       return redirect(res, `/matters/${matter.id}/documents/${doc.id}`);
     }
 
-    const text = await store.documentText(doc);
+    const text = await view.documentText(doc);
     log('document.viewed', { persona: persona.id, session: ref, matter: matter.id, document: doc.id });
     return page(res, 200, doc.id, documentPage(matter, doc, text, history, true), persona);
   }
 
   return createServer((req, res) => {
     handle(req, res).catch((err: unknown) => {
+      if (err instanceof SandboxFullError && !res.headersSent) {
+        return page(res, 429, 'Sandbox full', '<h1>This sandbox is full</h1><p>Your changes are kept only in your own sandbox, which has a fixed size. Sign out to start a fresh one.</p>');
+      }
       // Never the error's details to the client; the log has them.
       process.stderr.write(`request failed: ${err instanceof Error ? err.stack : String(err)}\n`);
       if (!res.headersSent) send(res, 500, 'text/plain', 'Internal error');

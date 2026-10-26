@@ -23,7 +23,12 @@ interface LayoutOptions {
   body: string;
   persona?: Persona | undefined;
   drMode: DrMode;
+  showcase?: boolean | undefined;
 }
+
+// The showcase (ADR-0015): what a visitor must know before doing anything.
+const SHOWCASE_BANNER =
+  'Public showcase: this is the real platform. Your coding and productions stay in your own sandbox and are gone when you sign out. DW Security Services is fictional and not affiliated with any real company of a similar name.';
 
 const DR_BANNERS: Record<DrMode, string> = {
   off: '',
@@ -31,12 +36,13 @@ const DR_BANNERS: Record<DrMode, string> = {
   failover: 'Regional failover: review continues from Canada Central; productions and links are paused until West US returns.',
 };
 
-export function layout({ title, body, persona, drMode }: LayoutOptions): string {
+export function layout({ title, body, persona, drMode, showcase }: LayoutOptions): string {
   const who = persona
     ? `<div class="who">Signed in as <strong>${esc(persona.label)}</strong>
          <form method="post" action="/session/end"><button type="submit">Switch persona</button></form></div>`
     : '';
   const drill = drMode === 'off' ? '' : `<div class="drill">${DR_BANNERS[drMode]}</div>`;
+  const sandbox = showcase ? `<div class="synthetic">${esc(SHOWCASE_BANNER)}</div>` : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -47,6 +53,7 @@ export function layout({ title, body, persona, drMode }: LayoutOptions): string 
 </head>
 <body>
 <div class="synthetic">Synthetic data, simulated accounts: a DW Security Services lab. Every person, company, case and number here is fictional.</div>
+${sandbox}
 ${drill}
 <header>
   <a class="logo" href="/" aria-label="DW Review home"><span class="d">D</span><span class="w">W</span></a>

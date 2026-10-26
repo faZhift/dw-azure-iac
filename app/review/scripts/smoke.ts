@@ -19,13 +19,18 @@
 // page, and every production path - even a reviewer's or an unknown link -
 // answers 503 "Productions are off" before anything else is decided.
 //
-//   node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds] [--drill | --failover]
+// --showcase (prod and prod-dr, showcase S-3a): the public-showcase banner
+// is on the page, every response carries X-Robots-Tag noindex, and
+// robots.txt disallows everything.
+//
+//   node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds] [--drill | --failover] [--showcase]
 
 import { createHash } from 'node:crypto';
 
 const [base, expectedBuild] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const fullProductions = process.argv.includes('--productions');
 const liveHolds = process.argv.includes('--live-holds');
+const showcase = process.argv.includes('--showcase');
 const drMode = process.argv.includes('--drill') ? 'drill' : process.argv.includes('--failover') ? 'failover' : 'off';
 if (!base || !expectedBuild || (drMode !== 'off' && fullProductions) || (process.argv.includes('--drill') && process.argv.includes('--failover'))) {
   process.stderr.write('usage: node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds] [--drill | --failover] (--productions never with a DR mode)\n');
@@ -172,6 +177,13 @@ if (failures.length === 0) {
   const personas = [...signInPage.matchAll(/name="persona" value="([^"]+)"/g)].map((m) => m[1]!);
   check(personas.length > 0, `${personas.length} personas offered`);
   if (drBanner) check(signInPage.includes(drBanner), `the ${drMode} banner is on the page`);
+  if (showcase) {
+    const home = await fetch(`${base}/`);
+    check(home.headers.get('x-robots-tag') === 'noindex, nofollow', 'showcase: X-Robots-Tag noindex, nofollow');
+    check(signInPage.includes('Public showcase: this is the real platform'), 'showcase: the sandbox banner is on the page');
+    check((await (await fetch(`${base}/robots.txt`)).text()) === 'User-agent: *\nDisallow: /\n', 'showcase: robots.txt disallows everything');
+    await home.arrayBuffer();
+  }
   const reviewers = personas.filter((p) => p.startsWith('reviewer-'));
 
   for (const persona of reviewers) {

@@ -246,6 +246,7 @@ module "web" {
     SQL_DATABASE    = "sqldb-iaclab-prod"
     STORAGE_ACCOUNT = "stiaclabmatterprodwus-secondary"
     DR_MODE         = local.dr_mode
+    SHOWCASE        = "on" # as prod (ADR-0015): a failover keeps the showcase
   }
 
   agent_subnet_id            = local.agent_subnet_by_region[local.location_short]
