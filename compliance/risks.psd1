@@ -308,7 +308,7 @@
             Asset = 'Compliance records and design documents (showcase)'
             Threat = 'A published page carries what must stay private: a real person''s or organization''s name, an Azure tenant, subscription or object ID, an IP address, a shared access signature, licensed framework text, or a secret - a privacy or licence breach, or a map for an attacker.'
             Likelihood = 3; Impact = 3; Treatment = 'Modify'
-            Measures = 'Nothing is public yet. Showcase design: only the pipeline publishes, from a reviewed commit; a public edition built through a reviewed publication filter (people and organizations as roles, no IDs or addresses, files omitted, licensed text as IDs only) with a fail-closed leak check that also tests the Library secrets'' values; the private edition stays the audit record. Resource names and address ranges are public by design: no data path accepts anything but an identity, behind firewalls that deny by default.'
+            Measures = 'Nothing is public yet. Built (S-2): a public edition built from each reviewed commit by the pipeline only, through a reviewed publication filter (people and organizations as roles, no IDs or addresses, files omitted, licensed text as IDs only) with a fail-closed leak check on every pull request and deploy that also tests the Library secrets'' exact values, its rules proven by planted examples; the private edition stays the audit record. Resource names and address ranges are public by design: no data path accepts anything but an identity, behind firewalls that deny by default.'
             ResidualLikelihood = 1; ResidualImpact = 3
             Controls = @('AC-22', 'CM-3', 'SC-28'); Gaps = @()
         }
