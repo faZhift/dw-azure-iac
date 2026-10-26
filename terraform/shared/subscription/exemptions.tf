@@ -161,10 +161,12 @@ locals {
       ]
     }
 
+    # rg-iaclab-prod-cnc: the cold DR app (PR 07-9), which exists only in a
+    # drill or failover - its first drill showed it uncovered.
     "org-app-registrations" = {
       category        = "Waiver"
       reason          = "Best practice: App Service authentication (Easy Auth) with an Entra app registration. Cost: $0. Blocker: organization - ETSU's tenant forbids app registrations. Meanwhile the review apps admit only the owner's address and the agent subnet, decide every access on the server (the ethical wall, tested each build), log every event, and administration uses Entra MFA and just-in-time roles. Revisit: annual review or if ETSU allows a registration."
-      resource_groups = ["rg-iaclab-test-wus", "rg-iaclab-prod-wus"]
+      resource_groups = ["rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
       policies = [
         "95bccee9-a7f8-4bec-9ee9-62c3473701fc", # App Service apps should have authentication enabled
       ]

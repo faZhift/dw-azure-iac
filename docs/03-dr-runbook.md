@@ -91,6 +91,11 @@ wait between steps may need a fresh one.
 4. *(Optional)* **PR: `failback_drill = "copy"`.** Replaces the drill
    database with a **database copy** of the live Canada Central copy:
    the planned-failback path.
+   **Policy compliance dips during a drill, on purpose:** the drill copy
+   keeps no long-term backups (a drill must not leave 12 months of prod's
+   data behind), so "Long-term geo-redundant backup should be enabled"
+   reports it non-compliant until `dr_mode` is `off` again (owner,
+   2026-10-25: measured, not exempted - a real failover's copy has them).
 5. **PR: `failback_drill = "off"` and `dr_mode = "off"`**, together.
    Both drill copies and the drill alias are deleted. Check in Azure:
    `sql-iaclab-prod-cnc` holds only `master`, and `sql-iaclab-prod-wus`
@@ -173,7 +178,8 @@ parts only a real outage can confirm.
 | Database copy Canada Central → West US | ✅ drill 1, build 73: 2m56s |
 | Changing `create_mode` replaces a database (what a real failback relies on) | ✅ drill 1, build 73, on the drill database |
 | Alias move while the old region is down | ⚠️ can't be drilled; only a real outage |
-| DR review app reads the matter account's secondary (East US) | to prove in the first app drill (PR 07-9b) |
+| DR review app reads the matter account's secondary (East US) | Yes - app drill 1, #20261025.18 (2026-10-25): every reviewer opened a document and 6 of 6 legal holds read from the secondary with the DR app's identity matched the register; after PR 175 opened SQL's Redirect ports (PIR-2026-006) |
+| Geo-restore West US -> Canada Central with the app | Yes - app drill 1, #20261025.16: 33m41s; login through the drill alias |
 
 **Drill history**
 
