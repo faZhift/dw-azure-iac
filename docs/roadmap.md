@@ -422,7 +422,7 @@ stage 07 gives prod something that serves requests.
 > documents and all six legal holds from the matter account's
 > read-only secondary (#174; SQL's Redirect ports opened in #175,
 > PIR-2026-006), switched off again, with the DR app's App Service
-> authentication waiver extended to its resource group (this change)
+> authentication waiver extended to its resource group (#176, done)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
@@ -475,6 +475,27 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 | 08f | **VNet injection and firewalls** (owner, 2026-10-12): each pool runs in its own region's VNet (`vnet-iaclab-cicd-wus` / `-cnc`, delegated `subnet-agents`, NSG, VNet flow logs), with service endpoints - free, where private endpoints would cost about $95/month - and default outbound access (no NAT gateway). Then every storage account, Key Vault and SQL server admits only the agent subnets, the owner's PC (`ADMIN_IP_ADDRESS`) and trusted Azure services. PRs: 1 (#105) the subnet-join role for the pool service, the pipeline's data access for the agent VNets' flow-log accounts (beside each region's Network Watcher, tier 1 - a tier-0 root would need the owner to hold a standing data role), and the cross-region storage endpoint feature (`AllowGlobalTagsForStorage`); 2 the VNets, subnets, NSGs and the pool service's roles (tier 0); 3 the pools onto their subnets, one deploy later so the roles have taken effect (the 08e pattern); 4 flow logs, the rules with the default still Allow, SQL VNet rules, drill checks on the pools, then a day of logs proving every caller is allowed; 5 Deny on Key Vaults, evidence and flow logs; 6 Deny on one state account as a canary (`stiaclabtfstatecnc`: whether object replication passes a firewall is undocumented); 7 Deny on the other two, and the compliance close-out. Known dependency: if Azure retires default outbound access, the agent subnets need a NAT gateway (about $37/month per region). PRs 1-4 live (#105-#108); the day of logs (2026-10-13, about 20 hours: deploys, dry runs, the nightly drift run, Publish Evidence, tier 0) showed every caller was an agent subnet, the owner's PC or a trusted service; PR 5 (#110, live 2026-10-14) added the auditor mechanism (`AUDITOR_IP_ADDRESSES`, evidence only) PRs 6 (#111) and 7: the state accounts one at a time - the canary proved object replication passes the firewall on Azure's trusted path | ✅ done 2026-10-14 |
 | 08g | **Least-privilege data access** (owner, 2026-10-11). Tier-0 state belongs to tier 0: the pipeline identities' state role carries an Azure attribute-based access control condition refusing every blob operation (except listing names) on tier-0 state (`shared-identity.tfstate*`, `shared-cicd-*`); the owner's only standing data role is the custom `role-iaclab-tier0-state`, conditioned the other way (tier-0 state only). Everything else the owner had - Storage Blob Data Contributor on state, evidence and flow logs, Key Vault Secrets Officer - becomes **PIM-eligible** (Privileged Identity Management: activated for up to 4 hours with a reason and multi-factor authentication; the activation rules are Terraform too). All on resource groups, because the CanNotDelete locks on the accounts refuse deleting role assignments beneath them (PR #94's apply, deploy #20261011.12). Four pull requests: **A** adds everything (#96); **B** lifts the storage locks (#97); **C** (#98) removes the old container-scope and standing assignments; **D** (#99) restores the locks and adds an **Access checks** stage: on every run (dry runs, deploys, nightly drift) the pipeline identity proves its own limits - every copy of tier-0 state refused, a tier-1 state file readable (the control), and Azure's own effective-permissions answer showing no role-granting right and the deployer role's exclusions. The owner's `grp-iaclab-sql-admins` membership stays standing: PIM for Groups needs a directory role and Microsoft Graph permissions this tenant's sign-in can't provide | ✅ (PRs #94-#99; deploys #20261011.15, #20261011.19, #20261012.2) |
 
+## S - The showcase
+
+> **Designed and approved (owner, 2026-10-25):**
+> [design-showcase.md](design-showcase.md) and
+> [ADR-0015](adr/0015-a-public-showcase-with-private-writes.md). The
+> production review app becomes the public showcase for potential
+> employers: architecture, the full compliance site (public edition),
+> operations and live posture, and the review platform itself. Anyone
+> with the link; visitors' writes stay in a sandbox; people and
+> organizations appear as roles; a nightly posture file in the
+> write-once evidence accounts. Replaces the tabled public edition.
+
+| PR | Contents | Status |
+|---|---|---|
+| S-1 | Design, ADR-0015, risks R-30 to R-33, control AC-22 (Planned) | this change |
+| (07-10) | Stage 07's last PR: App Service deny guardrails (weakening only, never exposure), the dev canary's destruction certificate | next |
+| S-2 | The public edition of the compliance site: publication filter, fail-closed leak check, licensed text as IDs only, Architecture and Operations pages | planned |
+| S-3 | The app: Showcase front door, visitor sandbox, rate limits, noindex, disclaimer - still at the owner's address only | planned |
+| S-4 | Live posture: `public-posture` containers, the app's read role (tier 0), evidence firewalls, the nightly "Publish the public posture" job | planned |
+| S-5 | Open the door (prod and prod-dr), request-spike alert, AC-22 Implemented, SC-5 | planned |
+
 ## C - Compliance program
 
 Decided 2026-09-28 (owner): **alignment with evidence** for every framework
@@ -519,5 +540,5 @@ Evidence reaches auditors as one private, time-limited link.
 | Deny guardrails G5-G8 | Turn report-only checks that already pass everywhere into preventive controls | ✅ done (2026-10-14): storage firewall Deny + trusted-services bypass, Key Vault firewall + soft delete, Entra-only Log Analytics ingestion, resource region = resource group region |
 | State replicas by pipeline copy (ADR-0013) | Object replication's change-feed polling cost about $60 a month (cost review, 2026-10-17) | ✅ done (2026-10-17, PRs #140 and #141): the pipeline copies state after every apply, a nightly hash check, the six policies deleted; change feed off, delete locks back on. All 18 state files matched across the three accounts after the deploy. The cost drop is confirmed from the storage metrics of 2026-10-18 onwards |
 | Deny guardrail G9 | The last two report-only checks that offer Deny | ✅ done (2026-10-17, PRs #135 and #137): no expired storage account keys, no classic storage accounts. The first deploy failed on the initiative description's 512-character limit (PIR-2026-003) |
-| Deny guardrails for App Service (queued) | Prevent the public edition's web apps from weakening: HTTPS only, minimum TLS 1.2, FTP off, remote debugging off | Queued (owner, 2026-10-17): added in the same pull request that creates the first web apps (public edition, tabled), once they pass in test |
+| Deny guardrails for App Service | Prevent the review apps from weakening: HTTPS only, minimum TLS 1.2, FTP off, remote debugging off | Scheduled: stage 07-10 (queued by the owner 2026-10-17). They deny weakening, never public network access: the showcase opens the production app (ADR-0015) |
 | Last Azure Policy gaps in CIS, SOC 2, NIST 800-53, HITRUST | Geo-redundant storage (GRS) on every storage account; every log category on SQL databases and Key Vaults (HITRUST diagnostic check); NetworkWatcher_northcentralus retired (untagged leftover) | ✅ done (2026-10-14); dev measured all SQL categories first (0.04 MB in 5 days) |

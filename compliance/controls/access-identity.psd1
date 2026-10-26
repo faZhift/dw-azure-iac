@@ -51,6 +51,17 @@
             Evidence       = @('doc:POL-AUP', 'doc:REG-CHANGES-MANUAL', 'doc:REG-SUPPLIERS')
         }
         @{
+            Id             = 'AC-22'
+            Title          = 'Publicly accessible content'
+            Status         = 'Planned'
+            Responsibility = 'Customer'
+            Implementation = 'Nothing is publicly accessible today: the review apps admit only the owner''s address and the pipeline''s agents, and every storage account and Key Vault denies public network access. The showcase design (owner, 2026-10-25, ADR-0015) opens the production app to visitors: only the pipeline publishes, from a commit reviewed in a pull request (the owner is the designated reviewer of public content); the public edition is built through a reviewed publication filter (compliance/publication.psd1: replacements, blocked patterns, omitted files) with a fail-closed leak check; visitors cannot add content (every session a sandbox, no uploads).'
+            Evidence       = @('repo:docs/design-showcase.md', 'repo:docs/adr/0015-a-public-showcase-with-private-writes.md')
+            Gaps           = @(
+                @{ Id = 'GAP-AC-PUBLIC-CONTENT'; Description = 'The showcase''s publication controls are designed, not built: no publication filter, leak check or visitor sandbox exists yet, so nothing may be made public.'; Blocker = 'Planned'; Cost = '$0'; RequiredBy = @('NIST-800-53', 'NIST-800-171', 'SOC2', 'ISO27017'); Remediation = 'Built by the showcase pull requests: S-2 the public edition, publication filter and leak check; S-3 the visitor sandbox and rate limits; S-5 opens the production app and sets this control to Implemented with the first public build as evidence.' }
+            )
+        }
+        @{
             Id             = 'IA-2'
             Title          = 'Identification and authentication (organizational users)'
             Status         = 'Implemented'
