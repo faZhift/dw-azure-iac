@@ -422,7 +422,17 @@ stage 07 gives prod something that serves requests.
 > documents and all six legal holds from the matter account's
 > read-only secondary (#174; SQL's Redirect ports opened in #175,
 > PIR-2026-006), switched off again, with the DR app's App Service
-> authentication waiver extended to its resource group (#176, done)
+> authentication waiver extended to its resource group (#176, done);
+> 07-10a deny guardrail G10, App Service apps and slots HTTPS only (#178,
+> done); 07-10b the dev canary's destruction certificate DW-CERT-0001
+> part 1 in the new register REG-DISPOSITION, with its deletion log
+> records exported and hashed (`scripts/Export-DeletionRecords.ps1`),
+> control MP-6, and every "Designed (stage 07)" status and risk measure
+> brought up to what was built - and what was not; downloads recorded with
+> the address App Service's front end appended, never a forged one (this
+> change).
+> **Stage 07 is complete.** Part 2 of the certificate (key purged) is due
+> on or after 2027-01-17
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
@@ -490,7 +500,7 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 | PR | Contents | Status |
 |---|---|---|
 | S-1 | Design, ADR-0015, risks R-30 to R-33, control AC-22 (Planned) | this change |
-| (07-10) | Stage 07's last PRs: 07-10a guardrail G10, App Service HTTPS only (this change); 07-10b the dev canary's destruction certificate, MP-6, and every stale "Designed" status brought up to what was built | in progress |
+| (07-10) | Stage 07's last PRs: 07-10a guardrail G10, App Service HTTPS only (#178); 07-10b the dev canary's destruction certificate, MP-6, and every stale "Designed" status brought up to what was built (this change) | done |
 | S-2 | The public edition of the compliance site: publication filter, fail-closed leak check, licensed text as IDs only, Architecture and Operations pages | planned |
 | S-3 | The app: Showcase front door, visitor sandbox, rate limits, noindex, disclaimer - still at the owner's address only | planned |
 | S-4 | Live posture: `public-posture` containers, the app's read role (tier 0), evidence firewalls, the nightly "Publish the public posture" job | planned |

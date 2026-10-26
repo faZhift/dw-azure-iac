@@ -32,7 +32,7 @@
             Asset = 'Matter data (review platform, stage 07)'
             Threat = 'A permission mistake, shared storage or a query without a matter filter lets reviewers of one matter see another matter''s documents - a breach of protective orders and client contracts.'
             Likelihood = 3; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design (approved 2026-10-17, ADR-0014): a storage container and an encryption key per matter; the ethical wall enforced on the server before any storage call, a denied attempt logged (404, wall.denied); a pipeline test tries every persona against every matter and fails the build on any leak; every view logged. Intake verification is out of the first version''s scope (tabletop 2026-10-15, F5).'
+            Measures = 'No client data is loaded yet. Built and tested (stage 07, ADR-0014): a storage container and a customer-managed key per matter (PRs 150, 157); the ethical wall enforced on the server before any storage call, a denied attempt logged (404, wall.denied); a test tries every persona against every matter on every build and fails it on any leak (PR 159); every view an audit event in an append-only ledger table. Intake verification is outside the first version''s scope (tabletop 2026-10-15, F5).'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('AC-3', 'AC-6', 'PL-8'); Gaps = @()
         }
@@ -41,7 +41,7 @@
             Asset = 'Collected evidence and productions'
             Threat = 'Evidence is altered, or its handling can''t be shown, so a court may exclude it or sanction the client for spoliation.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirement: SHA-256 at intake, verified at each step; originals immutable (write-once); every handling event logged. The evidence store already proves the pattern (immutable snapshots, 365 days).'
+            Measures = 'No client data is loaded yet. Built: every document is checked against its SHA-256 from the repository''s manifest when loaded and on every read, and each production lists the SHA-256 of every file; Azure refuses any overwrite in a held matter (proven on every deploy); coding, productions and audit events are kept in append-only ledger tables. Not built: hashing at intake against a collection manifest (outside the first version''s scope). The evidence store proves the write-once pattern (snapshots, 365 days).'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('AU-9', 'AU-12', 'SC-28'); Gaps = @()
         }
@@ -50,7 +50,7 @@
             Asset = 'Matter data under hold; closed matters'
             Threat = 'Data under a legal hold is deleted (spoliation), or a closed matter''s data is kept after the contract requires its certified destruction.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Retention standard approved (2026-10-15); stage 07 design (2026-10-17, ADR-0014): container legal holds placed and released only by PR, enforced by Azure against everyone, checked nightly against the matter register; a held matter''s key can''t be removed (plan precondition); disposition by PR behind the owner''s manual verification, crypto-shredding, a two-part destruction certificate.'
+            Measures = 'No client data is loaded yet. Built and proven (stage 07, ADR-0014): container legal holds placed and released only by PR and enforced by Azure against everyone (PRs 150-153; all six prod matters held, PR 157), checked nightly against the matter register; a held matter can''t be disposed (Terraform validation and the register guard); disposition by PR behind the owner''s manual verification, with crypto-shredding, proven on the dev canary (PR 154) and recorded in a two-part destruction certificate (REG-DISPOSITION).'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('SI-12', 'CP-9'); Gaps = @()
         }
@@ -59,7 +59,7 @@
             Asset = 'Productions'
             Threat = 'A production includes privileged documents, or unredacted personal, health or card data, and is delivered to opposing counsel.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirement: privilege and confidentiality designations block export; sensitive-data detection with redaction (card numbers always redacted unless ordered); productions delivered by expiring links like today''s auditor links.'
+            Measures = 'No client data is loaded yet. Built (PR 166): privileged documents are withheld and listed in a privilege log, never produced; card numbers are redacted to their last four digits in review and in productions; a production needs the client''s attorney''s approval of its exact manifest; delivery by expiring link with a separate access code. Not built: automated sensitive-data detection (labels come from the synthetic matters'' metadata).'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('AC-3', 'SC-8'); Gaps = @()
         }
@@ -68,7 +68,7 @@
             Asset = 'Matter data'
             Threat = 'A reviewer copies or leaks documents, or browses matters they don''t work on.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Requirements before it is: conflicts check before assignment, ethical walls; per-matter access, removed at matter close; downloads off by default, export granted per matter (tabletop 2026-10-15, F6 and F8); screening and role training.'
+            Measures = 'No client data is loaded yet. Built: per-matter access (the ethical wall, tested on every build); review without downloads; reviewers can''t produce (SOD-06). Before client data: a conflicts check before assignment (simulated today), access removed at matter close, export granted per matter (tabletop 2026-10-15, F6 and F8); screening and role training.'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('AC-2', 'AC-6', 'PS-3', 'AT-2'); Gaps = @('GAP-PS-SCREENING')
         }
@@ -251,7 +251,7 @@
             Asset = 'Matter data (review platform, stage 07)'
             Threat = 'Web attacks (injection, broken access control) or stolen reviewer and client credentials - phishing, password reuse - give an attacker access to matter documents.'
             Likelihood = 4; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirements: Entra sign-in with MFA for every reviewer and client user, no local accounts; per-matter authorization checked on every request; the app reachable only through a hardened front end; security testing before go-live.'
+            Measures = 'No client data is loaded yet. Built: per-matter authorization checked on the server on every request and tested on every build; the app holds no secret (identities only); a Content Security Policy that allows no inline code; HTTPS only (guardrail G10) and TLS 1.2; only the owner''s address and the agents reach the app. Not possible in this tenant: Microsoft Entra sign-in with MFA for reviewers and client users needs an app registration, which the tenant forbids (personas instead; exemption org-app-registrations) - required before any real client data, as is security testing (GAP-RA-PENTEST).'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('AC-3', 'IA-2', 'SC-7', 'RA-5'); Gaps = @('GAP-RA-PENTEST')
         }
@@ -269,7 +269,7 @@
             Asset = 'Processing platform (stage 07)'
             Threat = 'A collection contains malicious files that run or spread during processing or when a reviewer opens a document.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirements: processing in isolated, short-lived compute with no outbound internet; documents shown to reviewers as rendered images or text, never opened natively; malware scanning at intake.'
+            Measures = 'No client data is loaded yet. Built: documents are shown as escaped text, never opened natively or downloaded. Not built (outside the first version''s scope): processing in isolated, short-lived compute with no outbound internet, and malware scanning at intake - both required before any real client data.'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('SC-7', 'SI-4'); Gaps = @()
         }
@@ -278,7 +278,7 @@
             Asset = 'Productions'
             Threat = 'A social-engineering request or an addressing mistake delivers a production to someone not entitled to it.'
             Likelihood = 2; Impact = 4; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design requirements: productions only to recipients registered for the matter, through expiring links with every download logged; delivery details changed only by the client''s confirmed request.'
+            Measures = 'No client data is loaded yet. Built (PR 166): a production only after the client''s attorney approves its exact manifest; delivery by an expiring link with a separate access code; every download recorded with its file''s hash in an append-only ledger table. Not built: a register of each matter''s recipients checked automatically - the recipient check is a manual step (simulated).'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('AC-3', 'AU-12'); Gaps = @()
         }
@@ -336,7 +336,7 @@
             Asset = 'Productions (review platform, stage 07)'
             Threat = 'The expiring link sent to the receiving party is forwarded, posted or intercepted, and someone outside the case downloads the production.'
             Likelihood = 3; Impact = 4; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Built in PR 07-8d2: a link reaches one production only, after the client''s approval; the link carries only its ID, and a separate 256-bit access code (shown once, stored as its hash, never in a URL or log) must be typed in, so a forwarded link alone opens nothing; 7 days by default, 14 at most; revocable (410 Gone); a receiving session lasts an hour at most; every download recorded with file hash and address in an append-only ledger table; HTTPS only.'
+            Measures = 'No client data is loaded yet. Built in PR 07-8d2: a link reaches one production only, after the client''s approval; the link carries only its ID, and a separate 256-bit access code (shown once, stored as its hash, never in a URL or log) must be typed in, so a forwarded link alone opens nothing; 7 days by default, 14 at most; revocable (410 Gone); a receiving session lasts an hour at most; every download recorded with file hash and address in an append-only ledger table - the address App Service''s front end appended, not one the client sent (the first X-Forwarded-For entry was recorded until PR 07-10b; found in the showcase pre-flight, 2026-10-26); HTTPS only.'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('AC-3', 'AU-12', 'SC-8'); Gaps = @()
         }
@@ -345,7 +345,7 @@
             Asset = 'Matter data encrypted with its own key (stage 07)'
             Threat = 'A matter''s customer-managed key is deleted, disabled or unreachable before the matter closes, making its documents unreadable - in effect destroying them while they must be kept.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Stage 07 design: keys only in keys-only vaults with purge protection and 90-day retention from creation; deleted only by a disposition PR behind the manual verification gate; a held matter''s key can''t be removed (plan precondition); deleting the key is recoverable for 90 days; Key Vault replicates itself to the paired region.'
+            Measures = 'No client data is loaded yet. Built (ADR-0014): keys only in keys-only vaults with purge protection and 90-day retention from creation (PR 146); deleted only by a disposition PR behind the manual verification gate (proven on the dev canary, PR 154); a held matter can''t be disposed (Terraform validation); a deleted key stays recoverable for 90 days; Key Vault replicates itself to the paired region.'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('SC-12', 'CP-9'); Gaps = @()
         }

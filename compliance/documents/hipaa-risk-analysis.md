@@ -12,9 +12,9 @@ analysis covers where ePHI **will** be, so those controls are designed in.
 
 | Where ePHI would be | Platform part |
 |---|---|
-| Collected originals | Per-matter write-once storage (stage 07) |
-| Processed text, metadata, review database | Prod database and processing storage (stage 07) |
-| Productions | Expiring delivery links (stage 07) |
+| Collected originals | A container per matter in `stiaclabmatterprodwus`, its own key, under legal hold (built; synthetic data only) |
+| Processed text, metadata, review database | The prod review database (built); processing storage (designed, not in the first version) |
+| Productions | Under `productions/` in the matter's container, delivered by expiring link with an access code (built) |
 | Backups and recovery copies | Database backups (geo-redundant), recovery region Canada Central |
 | Logs | Log Analytics - designed to hold who and what, not document content |
 

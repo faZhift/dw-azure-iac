@@ -1,0 +1,70 @@
+{
+  "matter": "dw-2026-9001",
+  "query": {
+    "from": "2026-10-19T00:50:00.0000000Z",
+    "to": "2026-10-19T01:00:00.0000000Z",
+    "exportedAt": "2026-10-26T03:30:10.1210138Z"
+  },
+  "records": [
+    {
+      "sha256": "d7a7159b296736cea019b891dd93a69767075b8b7f8f12d89801f710c2ff9ef6",
+      "record": {
+        "source": "AzureActivity",
+        "at": "2026-10-19T00:53:33.2376794Z",
+        "operation": "MICROSOFT.AUTHORIZATION/LOCKS/DELETE",
+        "status": "Success",
+        "resource": "(subscription)/resourcegroups/rg-iaclab-dev-wus/providers/microsoft.storage/storageaccounts/stiaclabmatterdevwus/providers/microsoft.authorization/locks/lock-iaclab-cannotdelete",
+        "correlationId": "00000000-0000-0000-0000-000000000011",
+        "caller": "00000000-0000-0000-0000-000000000001"
+      }
+    },
+    {
+      "sha256": "28dad9e7a1a720d0736feca3fa5a0e75787adba070a448cb07e3ec87fd768b7c",
+      "record": {
+        "source": "StorageBlobLogs",
+        "at": "2026-10-19T00:55:26.2588118Z",
+        "operation": "DeleteContainer",
+        "status": "202",
+        "resource": "https://stiaclabmatterdevwus.blob.core.windows.net:443/matter-dw-2026-9001",
+        "correlationId": "00000000-0000-0000-0000-000000000012",
+        "caller": "TrustedAccess"
+      }
+    },
+    {
+      "sha256": "1e91ab4af7e360dfb1f3e0ee39547de18b2f859bd30e0a0d07bc9fabc5750691",
+      "record": {
+        "source": "AzureActivity",
+        "at": "2026-10-19T00:55:26.3472544Z",
+        "operation": "MICROSOFT.STORAGE/STORAGEACCOUNTS/BLOBSERVICES/CONTAINERS/DELETE",
+        "status": "Success",
+        "resource": "(subscription)/resourcegroups/rg-iaclab-dev-wus/providers/microsoft.storage/storageaccounts/stiaclabmatterdevwus/blobservices/default/containers/matter-dw-2026-9001",
+        "correlationId": "00000000-0000-0000-0000-000000000011",
+        "caller": "00000000-0000-0000-0000-000000000001"
+      }
+    },
+    {
+      "sha256": "071d393e4c8742327b547ea51a031e29b05651ad852dfea936687642d621ce00",
+      "record": {
+        "source": "AzureActivity",
+        "at": "2026-10-19T00:55:26.9038501Z",
+        "operation": "MICROSOFT.STORAGE/STORAGEACCOUNTS/ENCRYPTIONSCOPES/WRITE",
+        "status": "Success",
+        "resource": "(subscription)/resourcegroups/rg-iaclab-dev-wus/providers/microsoft.storage/storageaccounts/stiaclabmatterdevwus/encryptionscopes/matterdw20269001",
+        "correlationId": "00000000-0000-0000-0000-000000000011",
+        "caller": "00000000-0000-0000-0000-000000000001"
+      }
+    },
+    {
+      "sha256": "2ff6175f780978c626dfa230620c46ac4fb7a8bbba54f3b3b0c5a21030b5995e",
+      "record": {
+        "source": "KeyVault AuditEvent",
+        "at": "2026-10-19T00:55:28.4844463Z",
+        "operation": "KeyDelete",
+        "status": "200",
+        "resource": "https://kv-iaclab-keys-dev-wus.vault.azure.net/keys/key-matter-dw-2026-9001",
+        "correlationId": "00000000-0000-0000-0000-000000000013",
+        "caller": "00000000-0000-0000-0000-000000000001"
+      }
+    }
+  ]
+}

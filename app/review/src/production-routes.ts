@@ -77,10 +77,17 @@ export function productionAccess(p: Persona, matterId: string): ProductionAccess
 
 // The receiving party's address as App Service passes it on
 // (X-Forwarded-For: "address:port"), kept only in the downloads ledger.
-function clientAddress(req: IncomingMessage): string | null {
-  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0]?.trim();
+// The LAST entry: a client may send its own X-Forwarded-For, which App
+// Service's front end keeps and appends the real address to, so the first
+// entry is whatever the client chose (found 2026-10-26, showcase
+// pre-flight). Nothing else sits in front of the app, so the last entry is
+// always the front end's own.
+export function clientAddress(req: Pick<IncomingMessage, 'headers' | 'socket'>): string | null {
+  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim();
   const raw = forwarded || req.socket.remoteAddress || '';
-  const address = /^\d+\.\d+\.\d+\.\d+:\d+$/.test(raw) ? raw.replace(/:\d+$/, '') : raw;
+  const address = raw
+    .replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, '$1') // 203.0.113.5:51234
+    .replace(/^\[([0-9a-fA-F:.]+)\]:\d+$/, '$1'); // [2001:db8::5]:51234
   return address ? address.slice(0, 64) : null;
 }
 
