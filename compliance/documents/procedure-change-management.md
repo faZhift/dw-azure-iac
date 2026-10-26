@@ -118,7 +118,7 @@ controls**, each automatic and recorded:
 - Nothing reaches `main` without a pull request and a passing dry run.
 - Checkov fails any insecure setting not fixed or accepted with a written
   reason on the resource itself.
-- Azure Policy deny guardrails (G1-G9) refuse insecure settings whoever
+- Azure Policy deny guardrails (G1-G10) refuse insecure settings whoever
   applies them, the owner included.
 - Every production apply waits for a recorded approval.
 - The pipeline identity cannot change its own permissions, agents or tier-0
