@@ -291,8 +291,46 @@
             ResidualLikelihood = 2; ResidualImpact = 3
             Controls = @('SC-7', 'CP-7'); Gaps = @()
         }
+        # ---- The showcase (design approved 2026-10-25, ADR-0015) -----------
+        # Nothing is public until PR S-5; each risk is re-scored in the
+        # pull request that builds its measures.
+        @{
+            Id = 'R-30'; Source = 'External'; Title = 'Public abuse of the showcase, or its cost'
+            Asset = 'The production review app and its logs (showcase)'
+            Threat = 'Once the app is public, bots, scrapers or a deliberate flood exhaust its single B1 instance or fill the workspace''s 1.5 GB daily log cap, so the site is slow or down when an employer opens it and request logs stop for the rest of the day.'
+            Likelihood = 3; Impact = 3; Treatment = 'Modify'
+            Measures = 'Nothing is public yet: the app admits only the owner and the agents until PR S-5. Showcase design: per-address rate limits and request size limits in the app, no uploads, noindex, a request-spike alert emailing the owner; one fixed-price B1 instance with no autoscale bounds compute cost; the daily-cap alert, and every log also copied to the write-once archive, which has no cap; a one-line "close the door" change. No web application firewall (budget).'
+            ResidualLikelihood = 2; ResidualImpact = 3
+            Controls = @('SC-7', 'AU-12', 'SI-4'); Gaps = @()
+        }
+        @{
+            Id = 'R-31'; Source = 'Error'; Title = 'Information disclosure through the public site'
+            Asset = 'Compliance records and design documents (showcase)'
+            Threat = 'A published page carries what must stay private: a real person''s or organization''s name, an Azure tenant, subscription or object ID, an IP address, a shared access signature, licensed framework text, or a secret - a privacy or licence breach, or a map for an attacker.'
+            Likelihood = 3; Impact = 3; Treatment = 'Modify'
+            Measures = 'Nothing is public yet. Showcase design: only the pipeline publishes, from a reviewed commit; a public edition built through a reviewed publication filter (people and organizations as roles, no IDs or addresses, files omitted, licensed text as IDs only) with a fail-closed leak check that also tests the Library secrets'' values; the private edition stays the audit record. Resource names and address ranges are public by design: no data path accepts anything but an identity, behind firewalls that deny by default.'
+            ResidualLikelihood = 1; ResidualImpact = 3
+            Controls = @('AC-22', 'CM-3', 'SC-28'); Gaps = @()
+        }
+        @{
+            Id = 'R-32'; Source = 'External'; Title = 'Confusion with a real company of a similar name'
+            Asset = 'The owner''s reputation; third parties of a similar name'
+            Threat = 'A real security company named "DW Security" (in Canada and the UK) or its customers mistake the fictional DW Security Services for it, or someone takes the showcase for a real provider holding real client data.'
+            Likelihood = 2; Impact = 3; Treatment = 'Modify'
+            Measures = 'Nothing is public yet. Showcase design: every page says the company is fictional and not affiliated with any real company of a similar name, and that every document is synthetic; the site is kept out of search engines (noindex, robots.txt) and shared by link; no custom domain that looks like a company''s.'
+            ResidualLikelihood = 1; ResidualImpact = 3
+            Controls = @('AC-22', 'PL-4'); Gaps = @()
+        }
+        @{
+            Id = 'R-33'; Source = 'External'; Title = 'Visitor content stored or shown to others'
+            Asset = 'The review ledger and matter containers (showcase)'
+            Threat = 'A visitor types offensive, unlawful or malicious content into a coding note or a production, and it is stored for good in an append-only ledger or a held container, or shown to the next visitor.'
+            Likelihood = 4; Impact = 3; Treatment = 'Avoid'
+            Measures = 'Nothing is public yet. Showcase design: every visitor session is a sandbox - coding decisions and productions stay in that session''s memory, are shown only to that visitor, marked as sandbox, and discarded at sign-out or expiry; the real ledger records only metadata (action, persona, document ID); notes have a length cap; no uploads; output is HTML-escaped under a hash-based Content Security Policy.'
+            ResidualLikelihood = 1; ResidualImpact = 2
+            Controls = @('AC-22', 'AU-9', 'AC-3'); Gaps = @()
+        }
         # ---- Stage 07 (design approved 2026-10-17, ADR-0014) ---------------
-        # R-30 to R-33 are reserved for the public edition (tabled).
         @{
             Id = 'R-34'; Source = 'External'; Title = 'A production link forwarded or leaked'
             Asset = 'Productions (review platform, stage 07)'
