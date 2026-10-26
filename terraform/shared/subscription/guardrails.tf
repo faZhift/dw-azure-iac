@@ -49,6 +49,17 @@
 #                 are off everywhere (G4), so this keeps a policy from being
 #                 set while stale keys exist); no classic
 #                 (Microsoft.ClassicStorage) accounts
+# Added 2026-10-26 (owner's decision, stage 07-10): the one App Service
+# check that offers Deny. Both review apps passed it (and the three
+# checks below) the same day; the web module sets https_only in the
+# CREATE request, so the cold DR app is never refused half-built:
+#   G10 App Service - apps and deployment slots HTTPS only. The other
+#                 hardening checks (TLS 1.2, FTP off, remote debugging
+#                 off) are AuditIfNotExists only: they read the app's
+#                 config/web child after the fact, so they can't refuse a
+#                 request. The web module, Checkov and nightly drift
+#                 detection enforce those. Exposure is never denied: the
+#                 production app is public by design (ADR-0015).
 #   Not made Deny: Key Vault purge protection (dev and test vaults are
 #   off on purpose - every update to them would be refused) and the
 #   AuditIfNotExists checks (they can't deny; Terraform plus nightly drift
@@ -88,6 +99,10 @@ locals {
     # G9 (verified 2026-10-17; built-in versions noted).
     "storage-keys-not-expired" = { id = "044985bb-afe1-42cd-8a36-9d5d42424537", params = {} } # Storage account keys should not be expired (3.0.0)
     "storage-no-classic"       = { id = "37e0d2fe-28a5-43d6-a273-67d37d1f5606", params = {} } # Storage accounts should be migrated to new Azure Resource Manager resources (1.0.0)
+
+    # G10 (verified 2026-10-26; built-in versions noted).
+    "appservice-https-only"       = { id = "a4af4a39-4135-47fb-b175-47fbdf85311d", params = {} } # App Service apps should only be accessible over HTTPS (4.0.0)
+    "appservice-slots-https-only" = { id = "ae1b9a8c-dfce-4605-bd91-69213b4a26fc", params = {} } # App Service app slots should only be accessible over HTTPS (2.0.0)
   }
 }
 
@@ -96,13 +111,13 @@ locals {
   # and only at apply: the dry run can't see it (G9's first deploy,
   # #20261017.9, failed on 516 - REG-CHANGES-PIR, PIR-2026-003). The
   # precondition below makes the plan fail instead.
-  guardrails_description = "Preventive controls: blocks public blob access, plain HTTP, TLS below 1.2, shared-key access, expired keys, an open firewall or no trusted-services bypass on storage, and classic storage; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model, a firewall or soft delete; Log Analytics workspaces accepting key-based ingestion; resources outside their resource group's region. Managed by Terraform (terraform/shared/subscription/guardrails.tf)."
+  guardrails_description = "Blocks public blob access, plain HTTP, TLS below 1.2, shared-key access, expired keys, an open firewall or no trusted-services bypass on storage, and classic storage; SQL servers without Entra-only authentication or below TLS 1.2; Key Vaults without the RBAC permission model, a firewall or soft delete; Log Analytics workspaces accepting key-based ingestion; App Service apps and slots without HTTPS only; resources outside their resource group's region. Terraform: shared/subscription/guardrails.tf."
 }
 
 resource "azurerm_policy_set_definition" "guardrails" {
   name         = "psd-iaclab-deny-guardrails"
   policy_type  = "Custom"
-  display_name = "iaclab: deny guardrails (storage, SQL, Key Vault, Log Analytics, regions)"
+  display_name = "iaclab: deny guardrails (storage, SQL, Key Vault, Log Analytics, App Service, regions)"
   description  = local.guardrails_description
   metadata     = jsonencode({ category = "Guardrails" })
 
@@ -136,13 +151,13 @@ resource "azurerm_subscription_policy_assignment" "guardrails" {
   name                 = "pa-iaclab-deny-guardrails"
   subscription_id      = data.azurerm_subscription.current.id
   policy_definition_id = azurerm_policy_set_definition.guardrails.id
-  display_name         = "Deny: iaclab guardrails (storage, SQL, Key Vault, Log Analytics, regions)"
-  description          = "Blocks insecure storage, SQL, Key Vault and Log Analytics settings and out-of-region resources (G1-G9). Owner's decisions 2026-10-08, 2026-10-14 and 2026-10-17. To lift in an emergency, set effect = Audit here by PR."
+  display_name         = "Deny: iaclab guardrails (storage, SQL, Key Vault, Log Analytics, App Service, regions)"
+  description          = "Blocks insecure storage, SQL, Key Vault, Log Analytics and App Service settings and out-of-region resources (G1-G10). Owner's decisions 2026-10-08, 2026-10-14, 2026-10-17 and 2026-10-26. To lift in an emergency, set effect = Audit here by PR."
   enforce              = true
 
   parameters = jsonencode({ effect = { value = "Deny" } })
 
   non_compliance_message {
-    content = "Blocked by iaclab deny guardrails: storage needs public blob access off, HTTPS only, TLS 1.2, shared keys off, no expired keys, firewall default Deny and the trusted-services bypass, and no classic accounts; SQL needs Entra-only authentication and TLS 1.2; Key Vault needs the RBAC permission model, a firewall and soft delete; Log Analytics needs Entra-only ingestion; every resource must be in its resource group's region. Fix the setting in Terraform."
+    content = "Blocked by iaclab deny guardrails: storage needs public blob access off, HTTPS only, TLS 1.2, shared keys off, no expired keys, firewall default Deny and the trusted-services bypass, and no classic accounts; SQL needs Entra-only authentication and TLS 1.2; Key Vault needs the RBAC permission model, a firewall and soft delete; Log Analytics needs Entra-only ingestion; App Service apps and slots need HTTPS only; every resource must be in its resource group's region. Fix the setting in Terraform."
   }
 }
