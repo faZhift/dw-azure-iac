@@ -104,13 +104,24 @@ is: it is the audit record.
   - `Omit`: files left out entirely (the university MFA screenshot).
   - The owner's admin address and the auditor addresses are checked
     from the Library secrets at build time, never written in the file.
-- **Leak check, fail-closed:** after the build, every output file is
-  scanned against `Block`; one hit fails the build and names the file
-  and line (never the matched value, if it came from a secret).
-- **Licensed text: IDs only** for the frameworks whose `License` says so
-  (decision of 2026-10-16), and for CIS too: its titles are licensed
-  CC BY-NC-SA 4.0, and a portfolio shown to employers should not have to
-  argue "non-commercial". Each row links to the publisher.
+- **Leak check, fail-closed** (`compliance/tools/Test-PublicEdition.ps1`):
+  after the build, every output file is scanned whole (a name can break
+  across lines) against `Block`, every GUID, every email address outside
+  the example domains, every phone number outside 555-0100..0199, every
+  public IPv4 address that is not a framework control ID (CIS `2.1.1.1`
+  looks like one), and the exact values of the contacts group's secrets.
+  One hit fails the build and names the file, line and rule - never the
+  matched text. Each rule was proven in S-2 by planting a fake example of
+  each in a copy of the build; one planted shared access signature was
+  missed at first (HTML writes `&` as `&amp;`) and the rule fixed.
+- **Runbook commands keep working as documentation:** a real
+  organization in a `dev.azure.com` URL becomes `YOUR-ORG`.
+- **Licensed text: IDs only.** Built in S-2, it turned out narrower than
+  planned: the frameworks whose `License` says "IDs only, own wording"
+  already carry the author's own short titles, which are published. Only
+  CIS's titles are the publisher's text (CC BY-NC-SA 4.0), and a portfolio
+  shown to employers should not have to argue "non-commercial", so the
+  public edition drops them (`DropTitles`) and says so on the page.
 - **Links:** repository paths become site pages where one exists (the
   decision records, runbooks and designs are rendered as pages), else
   plain text; Azure DevOps links become plain PR numbers and titles.
@@ -124,12 +135,12 @@ is: it is the audit record.
 ## 6. The visitor sandbox
 
 - **Every session on the production app is a sandbox session while
-  `SHOWCASE=on`.** Proposed: no exception, the owner included - the real
+  `SHOWCASE=on` - the owner's included** (owner, 2026-10-26). The real
   write path stays proven by dev's integration tests on every deploy
   (coding, productions and links against the real ledger tables), and
-  the production ledger keeps what it holds. *To confirm in S-3's
-  pre-flight:* the alternative is real writes for requests from the
-  owner's address, which would put that address into an app setting.
+  the production ledger keeps what it holds. Rejected: real writes from
+  the owner's address, which would put that address into an app setting
+  and make a header a trust decision.
 - **Reads are real:** documents from the matter account (SHA-256 checked),
   legal holds from Azure, the ledger's existing coding and productions,
   audit events.
@@ -280,15 +291,15 @@ owner's approval in that PR if Azure offers it a log category.
 |---|---|---|
 | S-1 | This design, ADR-0015, risks R-30 to R-33, control AC-22 (Planned) | None |
 | (07-10) | Stage 07's last PR: App Service deny guardrails (weakening only), the dev canary's destruction certificate - after its soft-delete ends (about 2026-10-26) | Shared Subscription |
-| S-2 | The public build: publication filter and leak check, IDs-only licensed text, links, the Architecture and Operations pages | None (builder and pipeline only) |
-| S-3 | The app: Showcase front door, visitor sandbox, rate limits, `noindex`, disclaimer - still at the owner's address only | Prod app deploy |
+| S-2 | The public build: publication filter and leak check, IDs-only licensed text, links; built and checked on every run in Validate | Build agent image (pipeline file), prod app (pipeline file) |
+| S-3 | The app: Showcase front door with the Architecture and Operations pages (decision records, designs, the DR runbook's proven table, incidents and post-implementation reviews rewritten generically, diagrams - folded in by the owner, 2026-10-26), the public edition packaged in place of the private one, visitor sandbox, rate limits, `noindex`, disclaimer - still at the owner's address only | Prod app deploy |
 | S-4 | Tier 0 role, `public-posture` containers, evidence firewalls, prod-dr NSG rule, the nightly job, the Live posture page | Shared Identity (tier 0), Shared West US, Shared Canada Central, Prod DR, prod app |
 | S-5 | Open the door (prod and prod-dr), the request-spike alert, AC-22 Implemented, SC-5, STMT-REAL-SIMULATED, D2 superseded | Prod, Prod DR |
 
 ## 17. Open points, settled in each pull request's pre-flight
 
-1. S-3: whether the owner's own sessions are real or sandboxed (section 6;
-   proposed: sandboxed).
+1. ~~S-3: whether the owner's own sessions are real or sandboxed~~ -
+   decided 2026-10-26: sandboxed (section 6).
 2. S-3: the forwarded-address header App Service sets that a client can't
    forge (section 7).
 3. S-3: sandbox and rate-limit numbers from the B1 plan's memory.

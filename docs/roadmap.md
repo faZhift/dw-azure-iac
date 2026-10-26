@@ -429,8 +429,8 @@ stage 07 gives prod something that serves requests.
 > records exported and hashed (`scripts/Export-DeletionRecords.ps1`),
 > control MP-6, and every "Designed (stage 07)" status and risk measure
 > brought up to what was built - and what was not; downloads recorded with
-> the address App Service's front end appended, never a forged one (this
-> change).
+> the address App Service's front end appended, never a forged one (#179,
+> done).
 > **Stage 07 is complete.** Part 2 of the certificate (key purged) is due
 > on or after 2027-01-17
 
@@ -500,9 +500,9 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 | PR | Contents | Status |
 |---|---|---|
 | S-1 | Design, ADR-0015, risks R-30 to R-33, control AC-22 (Planned) | this change |
-| (07-10) | Stage 07's last PRs: 07-10a guardrail G10, App Service HTTPS only (#178); 07-10b the dev canary's destruction certificate, MP-6, and every stale "Designed" status brought up to what was built (this change) | done |
-| S-2 | The public edition of the compliance site: publication filter, fail-closed leak check, licensed text as IDs only, Architecture and Operations pages | planned |
-| S-3 | The app: Showcase front door, visitor sandbox, rate limits, noindex, disclaimer - still at the owner's address only | planned |
+| (07-10) | Stage 07's last PRs: 07-10a guardrail G10, App Service HTTPS only (#178); 07-10b the dev canary's destruction certificate, MP-6, and every stale "Designed" status brought up to what was built (#179) | done |
+| S-2 | The public edition of the compliance site: publication filter (`compliance/publication.psd1`), fail-closed leak check (`compliance/tools/Test-PublicEdition.ps1`), licensed titles dropped, private links as plain references; built and checked in Validate on every run | this change |
+| S-3 | The app: Showcase front door with the Architecture and Operations pages (decision records, designs, DR results, incidents and post-implementation reviews written generically, diagrams), the public edition packaged in the app, visitor sandbox for everyone (the owner included), rate limits, noindex, disclaimer - still at the owner's address only | planned |
 | S-4 | Live posture: `public-posture` containers, the app's read role (tier 0), evidence firewalls, the nightly "Publish the public posture" job | planned |
 | S-5 | Open the door (prod and prod-dr), request-spike alert, AC-22 Implemented, SC-5 | planned |
 

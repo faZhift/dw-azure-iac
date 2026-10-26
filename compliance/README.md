@@ -19,7 +19,9 @@ frameworks.psd1      the frameworks, and which documents each auditor receives
 documents.psd1       every document: authored, generated, or an existing runbook
 documents/*.md       the authored documents (policies, plans, statements)
 resource-map.psd1    every Terraform resource type -> the controls it serves
+publication.psd1     what the site's public edition may show (AC-22, ADR-0015)
 tools/               Test-Compliance.ps1 (the check), Build-ComplianceSite.ps1,
+                     Test-PublicEdition.ps1 (the public edition's leak check),
                      import_framework_catalogs.py (refreshes catalogs/)
 ```
 
@@ -137,6 +139,8 @@ register.
 ```powershell
 pwsh -NoProfile -File compliance/tools/Test-Compliance.ps1
 pwsh -NoProfile -File compliance/tools/Build-ComplianceSite.ps1   # -> out/compliance-site/index.html
+pwsh -NoProfile -File compliance/tools/Build-ComplianceSite.ps1 -OutDir out/site-public -Edition Public
+pwsh -NoProfile -File compliance/tools/Test-PublicEdition.ps1 -SiteDir out/site-public   # exit 1 on a leak
 ```
 
 ## Phases

@@ -1060,6 +1060,10 @@ val += r'''
       # history (fetchDepth: 0) for the change log. PowerShell 7 (pwsh).
       - job: Compliance
         displayName: "Compliance check + evidence site"
+        # The public edition's leak check compares every page with the
+        # contacts group's secret values (showcase S-2, AC-22).
+        variables:
+          - group: ''' + CONTACTS_GROUP + r'''
         steps:
           - checkout: self
             fetchDepth: 0
@@ -1078,6 +1082,26 @@ val += r'''
           - publish: "$(Build.ArtifactStagingDirectory)/compliance-site"
             artifact: compliance-site
             displayName: "Publish the site as a pipeline artifact (download to review)"
+          # Showcase S-2 (ADR-0015, AC-22): the public edition, from the
+          # same commit through the publication filter, and the leak check
+          # that fails the run on anything that must not be published -
+          # including the contacts group's own secret values, compared but
+          # never printed.
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir "$(Build.ArtifactStagingDirectory)/compliance-site-public" -Edition Public
+            displayName: "Build the public edition of the site"
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-PublicEdition.ps1" -SiteDir "$(Build.ArtifactStagingDirectory)/compliance-site-public"
+              exit $LASTEXITCODE
+            displayName: "Public edition: nothing that must not be published (leak check)"
+            env:
+              PUBLIC_CHECK_ADMIN_IP: $(ADMIN_IP_ADDRESS)
+              PUBLIC_CHECK_AUDITOR_IPS: $(AUDITOR_IP_ADDRESSES)
+              PUBLIC_CHECK_EMAILS: $(OWNER_ALERT_EMAILS)
+              PUBLIC_CHECK_PHONE: $(SECURITY_CONTACT_PHONE)
+          - publish: "$(Build.ArtifactStagingDirectory)/compliance-site-public"
+            artifact: compliance-site-public
+            displayName: "Publish the public edition as a pipeline artifact"
 '''
 
 DETECT = r'''

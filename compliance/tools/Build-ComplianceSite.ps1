@@ -9,7 +9,17 @@
 # auditor given ONE time-limited link to index.html (a SAS - shared access
 # signature - for the container) can open every document from it.
 #
-#   pwsh -NoProfile -File compliance/tools/Build-ComplianceSite.ps1 [-OutDir out/compliance-site]
+# Two editions (showcase design section 5, ADR-0015):
+#   Private  the audit record, stored in the write-once evidence snapshots:
+#            everything, with links into the private repository and runs.
+#   Public   what visitors to the showcase may read: built from the same
+#            commit through the publication filter (compliance/
+#            publication.psd1) - people and organizations as roles, IDs
+#            withheld, licensed titles dropped, private links as plain
+#            text. compliance/tools/Test-PublicEdition.ps1 then checks the
+#            output and fails the build on anything that must not appear.
+#
+#   pwsh -NoProfile -File compliance/tools/Build-ComplianceSite.ps1 [-OutDir out/compliance-site] [-Edition Public]
 
 [CmdletBinding()]
 param(
@@ -17,7 +27,8 @@ param(
     [string] $InventoryPath,  # optional JSON from the pipeline: [{ root, address, type, name, location }]
     [string] $PolicyResultsPath,  # optional JSON from Export-PolicyResults.ps1 (Publish Evidence stage)
     [string] $RepoUrl = 'https://dev.azure.com/ETSU-WATSOND4/dw-azure-iac/_git/dw-azure-iac',
-    [string] $BuildUrl = 'https://dev.azure.com/ETSU-WATSOND4/dw-azure-iac/_build/results?buildId='
+    [string] $BuildUrl = 'https://dev.azure.com/ETSU-WATSOND4/dw-azure-iac/_build/results?buildId=',
+    [ValidateSet('Private', 'Public')] [string] $Edition = 'Private'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,13 +41,21 @@ $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC'
 $docById = @{}; foreach ($d in $data.Documents) { $docById[$d.Id] = $d }
 $ctlById = @{}; foreach ($c in $data.Controls) { $ctlById[$c.Id] = $c }
 $gaps = @(Get-ComplianceGaps $data)
+$public = $Edition -eq 'Public'
+$pub = if ($public) { Import-PowerShellDataFile (Join-Path $root 'compliance' 'publication.psd1') }
+$omit = @(if ($public) { $pub.Omit })
 
 # ---- Helpers ----------------------------------------------------------------
 function Cell([string] $s) { ($s -replace '\|', '\|' -replace "`r?`n", ' ').Trim() }
-function DocLink([string] $id) { "[$(Cell $docById[$id].Title)]($id.html)" }
+function DocLink([string] $id) { if ($id -in $omit) { Cell $docById[$id].Title } else { "[$(Cell $docById[$id].Title)]($id.html)" } }
 function CtlLink([string] $id) { "[$id](GEN-SSP.html#$($id.ToLower()))" }
 function EvidenceLink([string] $ev) {
     $kind, $ref = $ev -split ':', 2
+    # The public edition can't link into the private repository or runs:
+    # the reference stays, as plain text a reader can ask about.
+    if ($public -and $kind -in 'repo', 'pr', 'build') {
+        return $(switch ($kind) { 'repo' { "``$ref``" } 'pr' { "PR $ref" } 'build' { "build $ref" } })
+    }
     switch ($kind) {
         'repo'  { "[$ref]($RepoUrl`?path=/$ref&version=GC$commit)" }
         'doc'   { DocLink $ref }
@@ -110,10 +129,12 @@ function StatusSummary($rows) {
 function Gen-FrameworkMatrix([string] $fw) {
     $f = $data.Frameworks | Where-Object Id -eq $fw
     $rows = @(FrameworkRows $fw)
+    $dropTitles = $public -and $fw -in $pub.DropTitles
     $md = "Framework: **$($f.Name)**. Each $($f.Publisher) control is met by one or more controls in this environment's catalog (keyed by NIST SP 800-53 Rev. 5; details in $(DocLink 'GEN-SSP')). $($f.License).$(SourceNote $fw)`n"
     if ($rows.Count) {
         $md += "$($rows.Count) controls: $(StatusSummary $rows).`n`n| $($f.Id) control | Status | Met by |`n|---|---|---|`n"
-        foreach ($r in $rows) { $md += "| **$($r.Id)** $(Cell $r.Title) | $($r.Status) | $(MetBy $r) |`n" }
+        if ($dropTitles) { $md = $md.Replace("`n$($rows.Count) controls:", "`n> **Public edition:** this framework's control titles are the publisher's licensed text, so only their IDs are shown here.`n`n$($rows.Count) controls:") }
+        foreach ($r in $rows) { $md += "| **$($r.Id)**$(if (-not $dropTitles) { ' ' + (Cell $r.Title) }) | $($r.Status) | $(MetBy $r) |`n" }
     } else {
         $md += "> **Mapping pending.** This framework's controls are mapped to the catalog from an official crosswalk in phase C1c. Until then, the gaps below are already tracked against it.`n"
     }
@@ -196,13 +217,15 @@ function Gen-Inventory {
 function Gen-Changelog {
     $lines = git -C $root log --first-parent --merges --format='%H|%cs|%s|%P' -n 300 2>$null
     if (-not $lines) { return '> Git history is not available to this build.' }
-    $md = "Every change merged to ``main`` through a pull request (newest first). Each links to its PR (description, diff, dry run) in Azure DevOps.`n`n| Date | PR | Change | Commit |`n|---|---|---|---|`n"
+    $md = if ($public) { "Every change merged to ``main`` through a pull request (newest first). Each pull request's description, diff and dry run are kept in the project's private Azure DevOps repository.`n`n| Date | PR | Change | Commit |`n|---|---|---|---|`n" }
+          else { "Every change merged to ``main`` through a pull request (newest first). Each links to its PR (description, diff, dry run) in Azure DevOps.`n`n| Date | PR | Change | Commit |`n|---|---|---|---|`n" }
     foreach ($l in $lines) {
         $h, $date, $subj, $parents = $l -split '\|', 4
         if ($subj -notmatch '^Merge pull request (\d+)') { continue }
         $n = $Matches[1]; $p2 = ($parents -split ' ')[1]
         $title = if ($p2) { git -C $root log -1 --format=%s $p2 2>$null } else { $subj }
-        $md += "| $date | [#$n]($RepoUrl/pullrequest/$n) | $(Cell $title) | ``$($h.Substring(0,7))`` |`n"
+        $pr = if ($public) { "#$n" } else { "[#$n]($RepoUrl/pullrequest/$n)" }
+        $md += "| $date | $pr | $(Cell $title) | ``$($h.Substring(0,7))`` |`n"
     }
     $md
 }
@@ -276,14 +299,27 @@ window.passToken=function(scope){var q=location.search;if(!q)return;(scope||docu
 document.addEventListener('DOMContentLoaded',function(){passToken()});
 </script>
 '@
+# The public edition has no access token to pass on: the same function,
+# doing nothing, so the index's script is identical in both editions.
+if ($public) { $passthrough = '<script>window.passToken=function(){};</script>' }
+$siteLabel = if ($public) { 'Compliance evidence (public edition)' } else { 'Compliance evidence' }
+$footerText = if ($public) {
+    'DW Security Services, LLC is a fictional company, not affiliated with any real company of a similar name; its platform, controls and evidence are real, and all client data is synthetic. This public edition shows people and organizations by their roles and withholds IDs.'
+} else { 'DW Security Services, LLC is a fictional company; its platform, controls and evidence are real.' }
+# The publication filter's replacements, in order (public edition only).
+function Publish([string] $html) {
+    if (-not $public) { return $html }
+    foreach ($r in $pub.Replace) { $html = [regex]::Replace($html, $r.Pattern, $r.With, [Text.RegularExpressions.RegexOptions]::Multiline) }
+    $html
+}
 function Page([string] $title, [string] $bodyHtml, [string] $back) {
     # $back is set on document pages (they live in docs/); the index has none
     $homeHref = if ($back) { '../index.html' } else { 'index.html' }
     $real = if ($back) { 'STMT-REAL-SIMULATED.html' } else { 'docs/STMT-REAL-SIMULATED.html' }
     "<!doctype html><html lang=`"en`"><head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width,initial-scale=1`"><title>$([Net.WebUtility]::HtmlEncode($title)) &middot; DW Security Services</title><link rel=`"icon`" type=`"image/svg+xml`" href=`"$favicon`"><style>$css</style>$passthrough</head><body>" +
-    "<header class=`"brandbar`"><div class=`"wrap`"><a class=`"logo`" href=`"$homeHref`" aria-label=`"DW Security Services compliance evidence: home`">$wordmark</a><span class=`"site`">Compliance evidence</span></div></header>" +
+    "<header class=`"brandbar`"><div class=`"wrap`"><a class=`"logo`" href=`"$homeHref`" aria-label=`"DW Security Services compliance evidence: home`">$wordmark</a><span class=`"site`">$siteLabel</span></div></header>" +
     "<div class=`"wrap crumbs`">$back<div class=`"meta`">Commit $($commit.Substring(0, [Math]::Min(7, $commit.Length))) - generated $stamp</div></div><main>$bodyHtml</main>" +
-    "<footer><div class=`"wrap`">DW Security Services, LLC is a fictional company; its platform, controls and evidence are real. <a href=`"$real`">What is real and what is simulated</a></div></footer></body></html>"
+    "<footer><div class=`"wrap`">$footerText <a href=`"$real`">What is real and what is simulated</a></div></footer></body></html>"
 }
 
 # ---- Build -------------------------------------------------------------------
@@ -291,6 +327,7 @@ if (Test-Path $OutDir) { Get-ChildItem $OutDir -Force | Remove-Item -Recurse -Fo
 New-Item -ItemType Directory -Force -Path (Join-Path $OutDir 'docs') | Out-Null
 
 foreach ($doc in $data.Documents) {
+    if ($doc.Id -in $omit) { continue }
     switch ($doc.Type) {
         'Generated' {
             $g, $arg = $doc.Source -split ':', 2
@@ -309,7 +346,7 @@ foreach ($doc in $data.Documents) {
     $meta = "<p class=`"meta`"><b>$($doc.Id)</b> - $($doc.Type) - owner: $($doc.Owner) - review: $($doc.Review)" +
             $(if ($usedBy) { " - used by: $($usedBy -join ', ')" } else { '' }) + '</p>'
     $html = $meta + (ConvertFrom-Markdown -InputObject $md).Html
-    Set-Content -Path (Join-Path $OutDir 'docs' "$($doc.Id).html") -Value (Page "$($doc.Title) ($($doc.Id))" $html '<a href="../index.html">&larr; All frameworks</a>') -Encoding utf8
+    Set-Content -Path (Join-Path $OutDir 'docs' "$($doc.Id).html") -Value (Publish (Page "$($doc.Title) ($($doc.Id))" $html '<a href="../index.html">&larr; All frameworks</a>')) -Encoding utf8
 }
 
 # Index: all data inline, rendered client-side; #<framework id> deep-links.
@@ -323,14 +360,14 @@ $fwData = foreach ($fw in $data.Frameworks) {
         assessed = @($rows | Where-Object Status -ne 'Not assessed').Count
         implemented = @($rows | Where-Object Status -in 'Implemented', 'Inherited').Count
         gaps = @($gaps | Where-Object { $_.RequiredBy -contains $fw.Id }).Count
-        docs = @($fw.Documents | ForEach-Object { [ordered]@{ id = $_; title = $docById[$_].Title; type = $docById[$_].Type } })
+        docs = @($fw.Documents | Where-Object { $_ -notin $omit } | ForEach-Object { [ordered]@{ id = $_; title = $docById[$_].Title; type = $docById[$_].Type } })
     }
 }
-$json = @{ frameworks = @($fwData); commit = $commit; stamp = $stamp; docs = @($data.Documents | ForEach-Object { [ordered]@{ id = $_.Id; title = $_.Title; type = $_.Type } }) } | ConvertTo-Json -Depth 6 -Compress
+$json = [ordered]@{ frameworks = @($fwData); commit = $commit; stamp = $stamp; docs = @($data.Documents | Where-Object { $_.Id -notin $omit } | ForEach-Object { [ordered]@{ id = $_.Id; title = $_.Title; type = $_.Type } }) } | ConvertTo-Json -Depth 6 -Compress
 $json = $json -replace '</', '<\/'
 $indexBody = @"
 <h1>Compliance evidence</h1>
-<p class="meta">New here? Start with <a href="docs/STMT-REAL-SIMULATED.html">What is real and what is simulated</a>.</p>
+<p class="meta">New here? Start with <a href="docs/STMT-REAL-SIMULATED.html">What is real and what is simulated</a>.</p>$(if ($public) { '<p class="meta"><b>Public edition.</b> The same documents as the audit record, built from the same commit, with people and organizations shown by their roles, Azure IDs withheld, licensed control titles left out and links into the private repository shown as plain references.</p>' })
 <p>Choose the framework being audited to see every document that supports it. Everything here is generated from the environment's source repository on each merged pull request; nothing is maintained by hand.</p>
 <div class="grid"><nav id="fws" aria-label="Frameworks"></nav><section class="panel" id="panel" aria-live="polite"></section></div>
 <script>
@@ -349,5 +386,5 @@ D.frameworks.forEach(function(f){var b=document.createElement('button');b.classN
 show(decodeURIComponent(location.hash.slice(1)));
 </script>
 "@
-Set-Content -Path (Join-Path $OutDir 'index.html') -Value (Page 'Compliance evidence' $indexBody '') -Encoding utf8
-Write-Host "Built $(@($data.Documents).Count) documents + index.html in $OutDir"
+Set-Content -Path (Join-Path $OutDir 'index.html') -Value (Publish (Page 'Compliance evidence' $indexBody '')) -Encoding utf8
+Write-Host "Built the $($Edition.ToLower()) edition: $(@($data.Documents | Where-Object { $_.Id -notin $omit }).Count) documents + index.html in $OutDir"
