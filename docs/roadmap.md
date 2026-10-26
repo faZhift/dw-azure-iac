@@ -417,7 +417,12 @@ stage 07 gives prod something that serves requests.
 > declared in prod-dr and created only in a drill or failover, reading
 > the matter account's read-only secondary, productions paused in a
 > failover, its own deploy behind the owner's approval and a DR-mode
-> smoke test (this change)
+> smoke test (#173, done); 07-9b the first app drill: prod's database
+> geo-restored into Canada Central in 33m41s, the DR app reading
+> documents and all six legal holds from the matter account's
+> read-only secondary (#174; SQL's Redirect ports opened in #175,
+> PIR-2026-006), switched off again, with the DR app's App Service
+> authentication waiver extended to its resource group (this change)
 
 - **Prod's SQL private endpoint** (deferred from stage 05, names above),
   and the in-database `CREATE USER` for the app's managed identity.
