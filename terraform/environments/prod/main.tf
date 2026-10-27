@@ -337,6 +337,11 @@ module "web" {
     # private writes - and the pages marked public. The app still admits
     # only the owner and the agents until S-5 opens it.
     SHOWCASE = "on"
+    # The live posture and the newest public edition (showcase S-4c): this
+    # region's public-showcase container, read with the app's identity
+    # (Storage Blob Data Reader on that container alone, tier 0, S-4b).
+    POSTURE_ACCOUNT   = "stiaclabevidencewus"
+    POSTURE_CONTAINER = "public-showcase"
   }
 
   agent_subnet_id            = local.agent_subnet_by_region[local.location_short]

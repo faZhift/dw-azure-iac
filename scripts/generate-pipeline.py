@@ -525,6 +525,15 @@ def first(flagname, shared_sid):
 # ---- never reach a step unless mapped into env: by name; Terraform reads
 # ---- them as sensitive TF_VAR_* inputs, so plans show (sensitive value).
 CONTACTS_GROUP = 'vg-iaclab-contacts'
+# The public edition's leak check (showcase S-2, AC-22): every published
+# file is compared with the contacts group's secret values, never printed.
+# Validate, Publish Evidence and the nightly posture (S-4c) all run it.
+LEAK_ENV = '''            env:
+              PUBLIC_CHECK_ADMIN_IP: $(ADMIN_IP_ADDRESS)
+              PUBLIC_CHECK_AUDITOR_IPS: $(AUDITOR_IP_ADDRESSES)
+              PUBLIC_CHECK_EMAILS: $(OWNER_ALERT_EMAILS)
+              PUBLIC_CHECK_PHONE: $(SECURITY_CONTACT_PHONE)
+'''
 # Stage 08c (owner, 2026-10-10): the environment stages read only
 # ADMIN_IP_ADDRESS from the group - the owner's IP for the SQL firewall
 # ("none" = no rule) - instead of looking up the agent's own address.
@@ -1094,12 +1103,7 @@ val += r'''
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-PublicEdition.ps1" -SiteDir "$(Build.ArtifactStagingDirectory)/compliance-site-public"
               exit $LASTEXITCODE
             displayName: "Public edition: nothing that must not be published (leak check)"
-            env:
-              PUBLIC_CHECK_ADMIN_IP: $(ADMIN_IP_ADDRESS)
-              PUBLIC_CHECK_AUDITOR_IPS: $(AUDITOR_IP_ADDRESSES)
-              PUBLIC_CHECK_EMAILS: $(OWNER_ALERT_EMAILS)
-              PUBLIC_CHECK_PHONE: $(SECURITY_CONTACT_PHONE)
-          - publish: "$(Build.ArtifactStagingDirectory)/compliance-site-public"
+''' + LEAK_ENV + r'''          - publish: "$(Build.ArtifactStagingDirectory)/compliance-site-public"
             artifact: compliance-site-public
             displayName: "Publish the public edition as a pipeline artifact"
 '''
@@ -2081,9 +2085,13 @@ out += """
     jobs:
       - job: Publish
         variables:
+          # The public edition's leak check (showcase S-4c).
+          - group: """ + CONTACTS_GROUP + """
           # Set only when this run built a new agent image (stage 08e).
-          imageBuilt: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.built'] ]
-          imageVersion: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.imageVersion'] ]
+          - name: imageBuilt
+            value: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.built'] ]
+          - name: imageVersion
+            value: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.imageVersion'] ]
         steps:
           - checkout: self
             fetchDepth: 0
@@ -2130,7 +2138,43 @@ out += """
               if (-not $stored) { Write-Host "##vso[task.logissue type=error]Snapshot $snap was stored in no region."; exit 1 }
               if ($failed) { Write-Host "##vso[task.complete result=SucceededWithIssues;]Stored in $($stored -join ', ') only." }
               Write-Host "Auditor link: scripts/New-AuditorLink.ps1 -Snapshot $snap"
+              Write-Host "##vso[task.setvariable variable=snap]$snap"
             displayName: "Upload the snapshot to both evidence accounts"
+          # Showcase S-4c (owner, 2026-10-27): the public edition, with this
+          # deploy's policy results, refreshed by every deploy - the review
+          # app serves the newest from public-showcase (its read role covers
+          # that container alone). Leak-checked first; a hit fails the stage
+          # and the app keeps the last good copy. Each file under
+          # site/<snapshot>/, then the manifest (every file's SHA-256, which
+          # the app checks) last, as the sign that the snapshot is complete.
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir "$(Agent.TempDirectory)/public-site" -Edition Public -PolicyResultsPath "$(Agent.TempDirectory)/policy-results.json"
+            displayName: "Build the public edition with the policy results"
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-PublicEdition.ps1" -SiteDir "$(Agent.TempDirectory)/public-site"
+              exit $LASTEXITCODE
+            displayName: "Public edition: nothing that must not be published (leak check)"
+""" + LEAK_ENV + """          - pwsh: |
+              $site = "$(Agent.TempDirectory)/public-site"
+              $snap = '$(snap)'
+              $files = @(Get-ChildItem -LiteralPath $site -Recurse -File | Sort-Object FullName | ForEach-Object {
+                  [ordered]@{ path = [IO.Path]::GetRelativePath($site, $_.FullName) -replace '\\\\', '/'; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower() }
+              })
+              $manifest = "$(Agent.TempDirectory)/public-manifest.json"
+              [IO.File]::WriteAllText($manifest, ([ordered]@{ snapshot = $snap; edition = 'public'; commit = '$(Build.SourceVersion)'; files = $files } | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+              $down = @()
+              if (Test-Path regions-down.txt) { $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ }) }
+              $stored = @()
+              foreach ($r in @(""" + ', '.join(f"'{k}'" for k in EVIDENCE_ACCOUNTS) + """)) {
+                  $account = 'stiaclabevidence' + $r
+                  if ($r -in $down) { Write-Host "##vso[task.logissue type=warning]regions-down.txt declares $r down: the public edition $snap is not in $account."; continue }
+                  az storage blob upload-batch --auth-mode login --account-name $account --destination public-showcase --destination-path "site/$snap" --source $site --no-progress --only-show-errors -o none
+                  if ($LASTEXITCODE -eq 0) { az storage blob upload --auth-mode login --account-name $account --container-name public-showcase --name "site/$snap.json" --file $manifest --no-progress --only-show-errors -o none }
+                  if ($LASTEXITCODE -eq 0) { $stored += $account; Write-Host "Public edition $snap ($($files.Count) files) stored in $account/public-showcase." }
+                  else { Write-Host "##vso[task.logissue type=warning]The public edition $snap could not be stored in $account: the app there keeps its last good copy." }
+              }
+              if (-not $stored) { Write-Host "##vso[task.complete result=SucceededWithIssues;]The public edition was stored in no region." }
+            displayName: "Upload the public edition to both evidence accounts"
 """
 
 
@@ -2346,6 +2390,62 @@ out += """
               if ($found) { Write-Host "##vso[task.logissue type=error]Remove it by PR (see IR-2026-001: terraform/environments/prod/main.tf) and find out who added it (Activity Log: Microsoft.Sql/servers/firewallRules/write)."; exit 1 }
               Write-Host "Every SQL firewall rule is one Terraform makes."
             displayName: "Are all SQL firewall rules Terraform's?"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+
+      # Showcase S-4c (owner, 2026-10-27; design docs/design-showcase.md
+      # section 8): the public posture - Azure Policy for every assignment
+      # that applies to the subscription (ours by name, the rest counted and
+      # disclosed) and every check above - as one write-once file in
+      # public-showcase in both evidence accounts. After the checks, so it
+      # reports them; whatever they returned, it publishes, because a
+      # failure is part of the posture. Leak-checked before upload.
+      - job: PublicPosture
+        displayName: "Publish the public posture"
+        dependsOn: [Report, Replicas, Holds, Disposed, Policy, SqlFirewall]
+        condition: not(canceled())
+        variables:
+          - group: """ + CONTACTS_GROUP + """
+          - name: resReport
+            value: $[ dependencies.Report.result ]
+          - name: resReplicas
+            value: $[ dependencies.Replicas.result ]
+          - name: resHolds
+            value: $[ dependencies.Holds.result ]
+          - name: resDisposed
+            value: $[ dependencies.Disposed.result ]
+          - name: resPolicy
+            value: $[ dependencies.Policy.result ]
+          - name: resSqlFirewall
+            value: $[ dependencies.SqlFirewall.result ]
+        steps:
+          - checkout: self
+            fetchDepth: 1
+""" + agent_setup('          ', 'any') + """          - pwsh: |
+              $name = '{0}-build{1}' -f (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd'), '$(Build.BuildId)'
+              if ([int]'$(System.JobAttempt)' -gt 1) { $name += '-attempt$(System.JobAttempt)' }
+              $checks = 'Drift Report=$(resReport);State replicas match their home=$(resReplicas);Legal holds match the register=$(resHolds);Closed matters are gone=$(resDisposed);Our policy findings are fixed or exempted=$(resPolicy);SQL firewall rules are only Terraform''s=$(resSqlFirewall)'
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Export-PublicPosture.ps1" -OutPath "$(Agent.TempDirectory)/posture/$name.json" -Run '$(Build.BuildNumber)' -Commit '$(Build.SourceVersion)' -Checks $checks
+              Write-Host "##vso[task.setvariable variable=postureName]$name"
+            displayName: "Write the posture file"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/compliance/tools/Test-PublicEdition.ps1" -SiteDir "$(Agent.TempDirectory)/posture"
+              exit $LASTEXITCODE
+            displayName: "The posture: nothing that must not be published (leak check)"
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+""" + LEAK_ENV + """          - pwsh: |
+              $file = "$(Agent.TempDirectory)/posture/$(postureName).json"
+              $down = @(Get-Content regions-down.txt | ForEach-Object { ($_ -replace '#.*', '').Trim() } | Where-Object { $_ })
+              $stored = @()
+              foreach ($r in @(""" + ', '.join(f"'{k}'" for k in EVIDENCE_ACCOUNTS) + """)) {
+                  $account = 'stiaclabevidence' + $r
+                  if ($r -in $down) { Write-Host "##vso[task.logissue type=warning]regions-down.txt declares $r down: the posture is not in $account."; continue }
+                  az storage blob upload --auth-mode login --account-name $account --container-name public-showcase --name "posture/$(postureName).json" --file $file --no-progress --only-show-errors -o none
+                  if ($LASTEXITCODE -eq 0) { $stored += $account; Write-Host "Posture $(postureName) stored in $account/public-showcase (write-once, 365 days)." }
+                  else { Write-Host "##vso[task.logissue type=warning]The posture could not be stored in $account." }
+              }
+              if (-not $stored) { Write-Host "##vso[task.logissue type=error]The posture was stored in no region."; exit 1 }
+            displayName: "Upload the posture to both evidence accounts"
             condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 """
 

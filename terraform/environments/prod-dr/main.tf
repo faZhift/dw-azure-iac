@@ -251,6 +251,10 @@ module "web" {
     STORAGE_ACCOUNT = "stiaclabmatterprodwus-secondary"
     DR_MODE         = local.dr_mode
     SHOWCASE        = "on" # as prod (ADR-0015): a failover keeps the showcase
+    # Showcase S-4c: Canada Central's own copy (AllowEvidenceStorageOutbound,
+    # its Reader role), so a failover keeps the live posture too.
+    POSTURE_ACCOUNT   = "stiaclabevidencecnc"
+    POSTURE_CONTAINER = "public-showcase"
   }
 
   agent_subnet_id            = local.agent_subnet_by_region[local.location_short]

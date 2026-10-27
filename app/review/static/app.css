@@ -7,6 +7,9 @@
   --ink: #1d2730;
   --paper: #ffffff;
   --warn: #fff2c2;
+  --ok-ink: #1f6b2e;
+  --warn-ink: #7a5200;
+  --bad-ink: #a32d2d;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -17,6 +20,9 @@
     --ink: #e6ebef;
     --paper: #161b20;
     --warn: #4a3f17;
+    --ok-ink: #8fd19e;
+    --warn-ink: #f0c869;
+    --bad-ink: #f29b9b;
   }
 }
 * { box-sizing: border-box; }
@@ -104,3 +110,17 @@ span.warn, strong.warn { padding: 1px 6px; }
 form.filter { margin: 12px 0; }
 details summary { cursor: pointer; }
 details ul { margin: 4px 0; padding-left: 18px; }
+
+/* The showcase (S-4c, layout C, owner 2026-10-27): the navigation bar and
+   posture strip on every page - the public-edition pages define the same
+   classes in their own stylesheet - and the front door's two-by-two grid. */
+.shownav { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 16px; border-bottom: 1px solid var(--gray); font-size: 14px; }
+.shownav a { color: var(--ink); text-decoration: none; }
+.shownav a:hover, .shownav a:focus { text-decoration: underline; }
+.strip { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 16px; font-size: 13px; background: var(--gray); }
+.strip .ok, td.ok { color: var(--ok-ink); }
+.strip .attn { color: var(--warn-ink); }
+.strip .bad, td.bad, strong.bad { color: var(--bad-ink); }
+.cards.tour2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 600px) { .cards.tour2x2 { grid-template-columns: 1fr; } }
+.card.lead a.tour { border-width: 2px; border-color: var(--blue-deep); }
