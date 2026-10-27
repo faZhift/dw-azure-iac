@@ -192,21 +192,43 @@ is: it is the audit record.
 ## 8. The live posture feed
 
 - **The nightly run** (schedule 07:00 UTC), after the Drift Report, runs a
-  new job "Publish the public posture". It writes one JSON file to
-  container `public-posture` in **both** evidence accounts
+  new job "Publish the public posture" (`PublicPosture`). It writes one
+  JSON file to container `public-showcase` in **both** evidence accounts
   (`stiaclabevidencewus`, `stiaclabevidencecnc`), named
-  `<yyyy-MM-dd>-build<id>.json`, write-once for 365 days like every
-  evidence blob.
+  `posture/<yyyy-MM-dd>-build<id>.json`, write-once for 365 days like
+  every evidence blob. The accounts' locked, account-level immutability
+  applies to every container in them, so nothing in `public-showcase` is
+  ever overwritten: each run adds a new file and the app reads the newest
+  (S-4 pre-flight, 2026-10-27). The public posture's history can't be
+  edited after the fact.
 - **Contents** (no names, IDs or addresses - the publication filter's
   `Block` check runs on the file before upload): the run's number and
   commit; per Azure Policy assignment, compliant, non-compliant and
-  exempt counts; the drift verdict per Terraform root; each nightly job's
-  result (legal holds, closed matters, SQL firewall, policy findings,
-  state replicas); the review app's test counts; month-to-date cost
-  against the $100 budget; the last 30 nightly runs' results.
+  exempt counts - **every** assignment that applies to the subscription,
+  ours (`pa-iaclab-*` and the Microsoft cloud security benchmark default)
+  and the hosting tenant's inherited ones, reported separately; the drift
+  verdict per Terraform root; each nightly job's result (legal holds,
+  closed matters, SQL firewall, policy findings, state replicas); the
+  review app's test counts; the last 30 nightly runs' results. Cost was
+  dropped (the owner's layout, 2026-10-27, shows none), so the pipeline
+  needs no Cost Management read.
+- **The inherited policy** (2026-10-27: 1 assignment, 1 finding -
+  "Configure Azure Activity logs to stream to specified Log Analytics
+  workspace", assigned above this subscription): shown as inherited and
+  outside our control, with the reason it isn't exempted
+  (`terraform/shared/subscription/exemptions.tf`): exempting the
+  organization's assignment isn't ours to do, and our own diagnostic
+  setting already streams every Activity Log category for 365 days.
 - **The app reads the newest file** with its own identity and a read-only
-  role on that container alone: the full snapshots in `compliance-evidence`
-  carry the unfiltered names, so the app is never granted them.
+  role on `public-showcase` alone: the full snapshots in
+  `compliance-evidence` carry the unfiltered names, so the app is never
+  granted them.
+- **Where it shows** (the owner's choice, layout C, 2026-10-27): a
+  navigation bar (Home, Compliance, Architecture, Operations, Live
+  posture, Review platform) and a posture strip (Azure Policy, drift,
+  legal holds, the time of the check) on every `/site/` page and in the
+  review platform; the home page's four cards in a two-by-two grid,
+  Compliance first.
 - **The page shows** the file's name, time and SHA-256, so a reader can
   ask the owner for the same record from the evidence account.
 - **Stale or missing:** older than 36 hours -> the page says so in red
@@ -215,7 +237,8 @@ is: it is the audit record.
   the site is packaged with the app, so a docs- or compliance-only change
   wouldn't reach it until the app next deployed. Publish Evidence, which
   runs after every deploy, also uploads the public edition (built and
-  leak-checked in Validate) to the evidence accounts, and the app serves
+  leak-checked in Validate) to `public-showcase/site/<snapshot>/` in the
+  evidence accounts (the private evidence's snapshot name), and the app serves
   the newest copy, with the packaged one as the fallback - through the same
   read role and firewall rule as the posture file. Rejected: redeploying
   the app on every docs change (your prod gate on almost every PR), or
@@ -250,18 +273,21 @@ It reads the posture file from `stiaclabevidencecnc`, which needs a
 | Risks | R-30 public abuse or cost, R-31 information disclosure, R-32 confusion with a real company, R-33 visitor content |
 | Control | AC-22 Publicly accessible content |
 | Publication map | `compliance/publication.psd1` |
-| Posture container | `public-posture` in `stiaclabevidencewus` and `stiaclabevidencecnc` |
-| Posture blobs | `<yyyy-MM-dd>-build<id>.json` (write-once 365 days) |
-| App role (tier 0) | Storage Blob Data Reader on `public-posture` only: `id-iaclab-review-prod-wus` (West US), `id-iaclab-review-prod-cnc` (Canada Central) |
+| Showcase container | `public-showcase` in `stiaclabevidencewus` and `stiaclabevidencecnc` (owner, 2026-10-27; was `public-posture` - it holds the public site too) |
+| Posture blobs | `posture/<yyyy-MM-dd>-build<id>.json` (write-once 365 days) |
+| Public site blobs | `site/<yyyy-MM-dd>-build<id>-<commit>/...` (write-once 365 days) |
+| Pipeline role (tier 0) | Storage Blob Data Contributor on `public-showcase`: both pipeline identities |
+| DR app subnet rule | `AllowEvidenceStorageOutbound` on prod-dr's `nsg-app-prod` (`rg-iaclab-prod-cnc`): `Storage.CanadaCentral`, 443, priority 130 |
+| App role (tier 0) | Storage Blob Data Reader on `public-showcase` only: `id-iaclab-review-prod-wus` (West US), `id-iaclab-review-prod-cnc` (Canada Central) |
 | Evidence account firewalls | plus prod's `subnet-app` (West US) and prod-dr's `subnet-app` (Canada Central) |
 | Web module variable | `public_access` (bool; true only in prod and prod-dr) |
 | App settings | `SHOWCASE=on`, `POSTURE_ACCOUNT`, `POSTURE_CONTAINER` |
-| Nightly job | "Publish the public posture" (after the Drift Report) |
+| Nightly job | `PublicPosture`, "Publish the public posture" (after the Drift Report) |
 | Alert (S-5) | `alert-iaclab-review-requests-prod-wus` |
 
 ## 12. Diagnostic settings
 
-None new. The posture container is covered by each evidence account's
+None new. The `public-showcase` container is covered by each evidence account's
 existing blob diagnostic setting (reads, writes and deletes, to the
 workspace and the archive). The alert rule (S-5) is listed for the
 owner's approval in that PR if Azure offers it a log category.
@@ -314,7 +340,9 @@ owner's approval in that PR if Azure offers it a log category.
 | S-2 | The public build: publication filter and leak check, IDs-only licensed text, links; built and checked on every run in Validate | Build agent image (pipeline file), prod app (pipeline file) |
 | S-3a | The app's showcase mechanics: `SHOWCASE=on` in prod and prod-dr, the public edition packaged in place of the private one, the visitor sandbox for every session, rate limits, `noindex`, the banner, smoke `--showcase` - still at the owner's address only | Build agent image (pipeline file), Prod, Prod DR, prod app |
 | S-3b | The Showcase front door with the Architecture and Operations pages (decision records, designs, the DR runbook's proven table, incidents and post-implementation reviews rewritten generically, diagrams - folded in by the owner, 2026-10-26). As built: `docs/architecture.md` and `docs/operations.md` (three diagrams), every ADR and design rendered by the site builder, every repository link in the site rewritten to a page or a plain reference (12 were broken), the public edition at `/site/`, SYS-DESCRIPTION and SYS-DATA-FLOW as built | Prod app |
-| S-4 | Tier 0 role, `public-posture` containers, evidence firewalls, prod-dr NSG rule, the nightly job, the Live posture page | Shared Identity (tier 0), Shared West US, Shared Canada Central, Prod DR, prod app |
+| S-4a | The `public-showcase` containers, the evidence firewalls admitting each region's `subnet-app`, prod-dr's `AllowEvidenceStorageOutbound` | Shared West US, Shared Canada Central, Prod DR |
+| S-4b | Tier 0 roles on `public-showcase`: the apps' Reader, the pipeline identities' Contributor. After S-4a: tier 0 and Shared West US apply in parallel, and a role on a container that doesn't exist yet fails at apply | Shared Identity (tier 0) |
+| S-4c | The nightly `PublicPosture` job, Publish Evidence uploading the public edition, the app serving both (packaged copy as the fallback), layout C's navigation bar and posture strip | Build agent image (pipeline file), prod app |
 | S-5 | Open the door (prod and prod-dr), the request-spike alert, AC-22 Implemented, SC-5, STMT-REAL-SIMULATED, D2 superseded | Prod, Prod DR |
 
 ## 17. Open points, settled in each pull request's pre-flight

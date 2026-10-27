@@ -108,3 +108,20 @@ variable "app_storage_outbound" {
   })
   default = null
 }
+
+variable "app_evidence_outbound" {
+  description = <<-EOT
+    Showcase S-4a (owner, 2026-10-27): a second outbound NSG rule from
+    subnet-app to Azure Storage on 443, for the review app's read of its
+    region's public-showcase container when that evidence account sits in a
+    region app_storage_outbound doesn't cover: { name, service_tag }.
+    prod-dr: AllowEvidenceStorageOutbound to Storage.CanadaCentral
+    (stiaclabevidencecnc). Prod needs none: Storage.WestUS already covers
+    stiaclabevidencewus. null: no rule.
+  EOT
+  type = object({
+    name        = string
+    service_tag = string
+  })
+  default = null
+}

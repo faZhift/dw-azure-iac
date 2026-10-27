@@ -35,6 +35,11 @@ locals {
     "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-wus/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-wus/subnets/subnet-agents",
     "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-cnc/subnets/subnet-agents",
   ]
+  # Showcase S-4a (owner, 2026-10-27): the DR review app (prod-dr) reads this region's
+  # public-showcase container through its subnet-app (Microsoft.Storage.Global
+  # service endpoint since PR 07-7a). Its role (tier 0, S-4b) covers that
+  # container alone; compliance-evidence stays the pipeline's and the owner's.
+  review_app_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-internal-prod-cnc/subnets/subnet-app"
 }
 
 # ---------------------------------------------------------------------
