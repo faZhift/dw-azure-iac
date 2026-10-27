@@ -80,6 +80,11 @@ locals {
     # Compliance evidence: the Publish Evidence stage uploads snapshots.
     "evidence-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-wus/providers/Microsoft.Storage/storageAccounts/stiaclabevidencewus/blobServices/default/containers/compliance-evidence"
     "evidence-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabevidencecnc/blobServices/default/containers/compliance-evidence"
+    # The public showcase (S-4b, owner 2026-10-27): Publish Evidence uploads
+    # the public edition, the nightly run the posture file. Containers made
+    # by S-4a (shared/wus, shared/cnc), so they exist before this grant.
+    "showcase-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-wus/providers/Microsoft.Storage/storageAccounts/stiaclabevidencewus/blobServices/default/containers/public-showcase"
+    "showcase-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabevidencecnc/blobServices/default/containers/public-showcase"
     # Flow-log accounts: shared keys off, so Terraform's own data-plane calls
     # on them (blob service properties) need a data role (PR #72).
     "flowlogs-dev"     = "${local.subscription_id}/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsdevwus"

@@ -253,6 +253,30 @@ resource "azurerm_role_assignment" "review_app" {
   condition          = local.only_matter_productions
 }
 
+# The public showcase (S-4b; design docs/design-showcase.md section 8,
+# owner 2026-10-27): each review app reads its own region's
+# public-showcase container - the public edition of the compliance site
+# and the nightly posture - and nothing else in the evidence accounts
+# (compliance-evidence holds the unfiltered site, with names). Built-in
+# Storage Blob Data Reader: read and list, no write. On the container, not
+# the account: the account's CanNotDelete lock means removing a grant
+# later lifts the lock first (as for the pipeline's evidence grants).
+locals {
+  review_app_showcase = {
+    "id-iaclab-review-prod-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-wus/providers/Microsoft.Storage/storageAccounts/stiaclabevidencewus/blobServices/default/containers/public-showcase"
+    "id-iaclab-review-prod-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabevidencecnc/blobServices/default/containers/public-showcase"
+  }
+}
+
+resource "azurerm_role_assignment" "review_app_showcase" {
+  for_each = local.review_app_showcase
+
+  scope                = each.value
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = local.review_apps[each.key]
+  principal_type       = "ServicePrincipal"
+}
+
 # The same role, with the same condition, for the pipeline identities on
 # dev's resource group (PR 07-8d1, owner 2026-10-21): the integration
 # tests build a real production in dev's test matter dw-2026-9002 with
