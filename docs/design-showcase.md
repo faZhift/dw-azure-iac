@@ -147,15 +147,18 @@ is: it is the audit record.
 - **Writes stay in memory:** a visitor's coding decisions and productions
   are kept in a sandbox tied to the session, shown back to that visitor
   layered over the real data, and discarded at sign-out or expiry. They
-  are never shown to anyone else, never written to SQL or storage, and
-  marked "sandbox" on every page that shows them.
-- **Audit events stay real:** a sandbox write records a metadata-only
-  event (`coding.sandboxed`, `production.sandboxed`) in the real ledger -
-  the action, persona and document ID, never the note's text.
-- **Caps:** per sandbox, a fixed number of coding decisions and
-  productions, and notes of a fixed length; a fixed number of live
-  sandboxes, oldest evicted first. Exact numbers set in S-3 from the B1
-  plan's memory (1.75 GB).
+  are never shown to anyone else, never written to SQL or storage. A
+  banner on every page says so (as built in S-3a, in place of a mark on
+  each item).
+- **Audit events stay real:** a sandbox write keeps its usual event name
+  (`document.coded`, `production.built`, ...) with `detail: sandbox` in the
+  real ledger - the action, persona and document ID, never the note's
+  text (as built: no new event types for queries to learn).
+- **Caps (S-3a, from the B1 plan's memory - 76% at peak, mostly the
+  platform; the app 41 MB):** 2 MB a sandbox, then 429 "This sandbox is
+  full"; 48 MB and 500 sandboxes in all, least recently used evicted
+  first; notes at most 500 characters. The pool keys sandboxes by the
+  SHA-256 of the session ID.
 - **The receiving party:** a sandbox production's link and access code
   work only inside that visitor's sandbox.
 - **Sessions:** as today (random ID, hashed in SQL, 8 hours at most);
@@ -164,13 +167,21 @@ is: it is the audit record.
 ## 7. Abuse limits
 
 - **Per-address rate limits in the app** (no web application firewall:
-  Azure Front Door is about $35 a month, recorded as a budget gap): a
-  token bucket per client address for requests, a lower one for sign-ins
-  and sandbox writes; over the limit -> 429 with `Retry-After`. Addresses
-  are kept in memory only, hashed, for the bucket's lifetime. *To verify
-  in S-3's pre-flight:* which forwarded-address value App Service's
-  front end sets and a client can't forge.
-- **Request size limits** on every form; no uploads at all.
+  Azure Front Door is about $35 a month, recorded as a budget gap), as
+  built in S-3a: token buckets of 120 requests and 40 POSTs a minute per
+  client address; over the limit -> 429 with `Retry-After`; `/health`
+  exempt. Sized from prod's request log (7 days to 2026-10-26): the
+  pipeline's smoke test peaks at 45 requests and 22 POSTs a minute, a
+  person at 11. **Agents can't be exempted by address:** every request in
+  that log came from a public address, the agents' included. Addresses
+  are kept hashed, in memory, at most 10,000.
+- **The client address** is the **last** `X-Forwarded-For` entry: App
+  Service's front end keeps a client-supplied header and appends the real
+  address, so the first entry is the client's choice (found in S-3's
+  pre-flight; the downloads ledger used the first entry until PR 179).
+  Nothing else sits in front of the app; adding Front Door later moves the
+  trusted entry.
+- **Request size limits** on every form (4 KB a body); no uploads at all.
 - **`X-Robots-Tag: noindex, nofollow`** and a `robots.txt` that disallows
   everything: the site is for people given the link.
 - **A request-spike alert** (S-5): a Log Analytics query alert on the
@@ -292,7 +303,8 @@ owner's approval in that PR if Azure offers it a log category.
 | S-1 | This design, ADR-0015, risks R-30 to R-33, control AC-22 (Planned) | None |
 | (07-10) | Stage 07's last PR: App Service deny guardrails (weakening only), the dev canary's destruction certificate - after its soft-delete ends (about 2026-10-26) | Shared Subscription |
 | S-2 | The public build: publication filter and leak check, IDs-only licensed text, links; built and checked on every run in Validate | Build agent image (pipeline file), prod app (pipeline file) |
-| S-3 | The app: Showcase front door with the Architecture and Operations pages (decision records, designs, the DR runbook's proven table, incidents and post-implementation reviews rewritten generically, diagrams - folded in by the owner, 2026-10-26), the public edition packaged in place of the private one, visitor sandbox, rate limits, `noindex`, disclaimer - still at the owner's address only | Prod app deploy |
+| S-3a | The app's showcase mechanics: `SHOWCASE=on` in prod and prod-dr, the public edition packaged in place of the private one, the visitor sandbox for every session, rate limits, `noindex`, the banner, smoke `--showcase` - still at the owner's address only | Build agent image (pipeline file), Prod, Prod DR, prod app |
+| S-3b | The Showcase front door with the Architecture and Operations pages (decision records, designs, the DR runbook's proven table, incidents and post-implementation reviews rewritten generically, diagrams - folded in by the owner, 2026-10-26) | Prod app |
 | S-4 | Tier 0 role, `public-posture` containers, evidence firewalls, prod-dr NSG rule, the nightly job, the Live posture page | Shared Identity (tier 0), Shared West US, Shared Canada Central, Prod DR, prod app |
 | S-5 | Open the door (prod and prod-dr), the request-spike alert, AC-22 Implemented, SC-5, STMT-REAL-SIMULATED, D2 superseded | Prod, Prod DR |
 
@@ -300,9 +312,9 @@ owner's approval in that PR if Azure offers it a log category.
 
 1. ~~S-3: whether the owner's own sessions are real or sandboxed~~ -
    decided 2026-10-26: sandboxed (section 6).
-2. S-3: the forwarded-address header App Service sets that a client can't
-   forge (section 7).
-3. S-3: sandbox and rate-limit numbers from the B1 plan's memory.
+2. ~~S-3: the forwarded-address header App Service sets that a client
+   can't forge~~ - settled: the last `X-Forwarded-For` entry (section 7).
+3. ~~S-3: sandbox and rate-limit numbers~~ - set in S-3a (sections 6, 7).
 4. S-4: the pipeline identity's read of Cost Management for the
    month-to-date figure (its deployer role should allow it; checked
    first).

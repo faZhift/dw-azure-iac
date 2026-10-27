@@ -333,6 +333,10 @@ module "web" {
     SQL_SERVER      = "sqlalias-iaclab-prod.database.windows.net"
     SQL_DATABASE    = "sqldb-iaclab-prod"
     STORAGE_ACCOUNT = "stiaclabmatterprodwus"
+    # The showcase (ADR-0015, S-3a): every session a sandbox - real reads,
+    # private writes - and the pages marked public. The app still admits
+    # only the owner and the agents until S-5 opens it.
+    SHOWCASE = "on"
   }
 
   agent_subnet_id            = local.agent_subnet_by_region[local.location_short]

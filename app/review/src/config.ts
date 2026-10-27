@@ -29,6 +29,10 @@ export interface Config {
   // off - the drill writes nothing to storage, and in a failover the
   // documents are the read-only secondary.
   drMode: DrMode;
+  // The showcase (ADR-0015, decision S-D2): every session is a sandbox -
+  // real reads, private writes (src/sandbox.ts) - and the pages say the
+  // site is public. SHOWCASE=on in prod and prod-dr only.
+  showcase: boolean;
 }
 
 export type DrMode = 'off' | 'drill' | 'failover';
@@ -60,6 +64,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (drMode !== 'off' && drMode !== 'drill' && drMode !== 'failover') {
     throw new Error(`DR_MODE must be off, drill or failover, not ${drMode}`);
   }
+  const showcase = env.SHOWCASE ?? 'off';
+  if (showcase !== 'on' && showcase !== 'off') throw new Error(`SHOWCASE must be on or off, not ${showcase}`);
   return {
     port: Number(env.PORT ?? 8080),
     buildId: env.BUILD_ID ?? packagedBuildId() ?? 'local',
@@ -78,5 +84,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           }
         : undefined,
     drMode,
+    showcase: showcase === 'on',
   };
 }

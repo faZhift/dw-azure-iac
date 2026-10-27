@@ -1454,8 +1454,8 @@ def build_review_app_stage(ind):
 {ind}          displayName: "Build and test the review app (type check, tests, ethical-wall test)"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - download: current
-{ind}          artifact: compliance-site
-{ind}          displayName: "Download the compliance site (Validate, this commit)"
+{ind}          artifact: compliance-site-public
+{ind}          displayName: "Download the compliance site's public edition (Validate, this commit)"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - pwsh: |
 {ind}            {FAIL_FAST}
@@ -1464,12 +1464,15 @@ def build_review_app_stage(ind):
 {ind}            # STORE=memory also serves their text), the runtime packages
 {ind}            # (installed from the lockfile, no development tools, no install
 {ind}            # scripts) and the build ID. For the audit workspace: the compliance
-{ind}            # site, the matter register and the tests' results.
+{ind}            # site's PUBLIC edition (showcase S-3a: anyone may be the auditor
+{ind}            # persona once the site is open; the private edition stays the
+{ind}            # audit record in the evidence snapshots), the matter register and
+{ind}            # the tests' results.
 {ind}            $stage = "$(Agent.TempDirectory)/review-app"
 {ind}            New-Item -ItemType Directory -Force "$stage/data", "$stage/evidence" | Out-Null
 {ind}            Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json, app/review/package-lock.json $stage
 {ind}            Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
-{ind}            Copy-Item -Recurse "$(Pipeline.Workspace)/compliance-site" "$stage/site"
+{ind}            Copy-Item -Recurse "$(Pipeline.Workspace)/compliance-site-public" "$stage/site"
 {ind}            Copy-Item -LiteralPath terraform/environments/prod-matters.json -Destination "$stage/register.json"
 {ind}            Copy-Item -LiteralPath app/review/test-results/tests.json -Destination "$stage/evidence/tests.json"
 {ind}            Push-Location $stage
@@ -1682,7 +1685,7 @@ def deploy_review_app_prod_stage(ind):
 {ind}              # Signs in as each reviewer and opens a document: its sessions
 {ind}              # and views are in prod's audit ledger, from the agent subnet.
 {ind}              - pwsh: |
-{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds
+{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds --showcase
 {ind}                  exit $LASTEXITCODE
 {ind}                displayName: "Smoke test the review app"
 {ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
@@ -1732,7 +1735,7 @@ def deploy_review_app_dr_stage(ind):
 {ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}              - pwsh: |
 {ind}                  if ((Get-Content -Raw terraform/environments/prod-dr/main.tf) -notmatch '(?m)^\\s*dr_mode\\s*=\\s*"(drill|failover)"') {{ Write-Host "##vso[task.logissue type=error]prod-dr's dr_mode is not drill or failover."; exit 1 }}
-{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds "--$($Matches[1])"
+{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds --showcase "--$($Matches[1])"
 {ind}                  exit $LASTEXITCODE
 {ind}                displayName: "Smoke test the review app (DR mode, holds read from the secondary)"
 {ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
