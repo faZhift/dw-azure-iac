@@ -155,6 +155,10 @@ module "networking" {
   # read-only secondary in East US (West US's pair).
   app_service_integration = true
   app_storage_outbound    = { name = "AllowStorageSecondaryOutbound", service_tag = "Storage.EastUS" }
+
+  # Showcase S-4a (owner, 2026-10-27): the DR app reads public-showcase in
+  # stiaclabevidencecnc, in this region.
+  app_evidence_outbound = { name = "AllowEvidenceStorageOutbound", service_tag = "Storage.CanadaCentral" }
 }
 
 module "monitoring" {

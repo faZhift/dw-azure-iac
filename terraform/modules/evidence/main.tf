@@ -121,7 +121,9 @@ resource "azurerm_storage_account" "evidence" {
 
   # Where requests may come from (stage 08f): the two agent subnets, the
   # owner's PC and Azure's trusted services (flow logs, diagnostics) -
-  # enforced once firewall_default_action is Deny.
+  # enforced once firewall_default_action is Deny. Since showcase S-4a, also
+  # the region's prod subnet-app: the review app reads public-showcase (its
+  # role covers that container alone).
   network_rules {
     default_action             = var.firewall_default_action
     bypass                     = ["AzureServices"]
@@ -138,6 +140,25 @@ resource "azurerm_storage_container" "evidence" {
   name                  = "compliance-evidence"
   storage_account_id    = azurerm_storage_account.evidence.id
   container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# The public showcase's files (showcase S-4a, design docs/design-showcase.md
+# section 8; name approved by the owner, 2026-10-27): the public edition of
+# the compliance site under site/<snapshot>/ (every deploy) and the nightly
+# posture under posture/<date>-build<id>.json. A container of its own so
+# the review app can be given read access to it alone - compliance-evidence
+# holds the unfiltered site, with names. The account's locked immutability
+# covers it too: nothing here is ever overwritten, each run adds a file.
+resource "azurerm_storage_container" "showcase" {
+  # Checkov findings accepted after review (owner, 2026-10-06; docs/01-cicd-setup.md, IaC scanning):
+  #checkov:skip=CKV2_AZURE_21:Blob read logging is on: the account's diagnostic setting sends StorageRead to Log Analytics
+  name                  = "public-showcase"
+  storage_account_id    = azurerm_storage_account.evidence.id
+  container_access_type = "private" # read through Entra ID roles only, never anonymously
 
   lifecycle {
     prevent_destroy = true
@@ -188,5 +209,5 @@ resource "azurerm_management_lock" "evidence" {
   lock_level = "CanNotDelete"
   notes      = "Compliance evidence. Lift only by PR (storage_delete_locks = false in this region's shared root)."
 
-  depends_on = [azurerm_storage_container.evidence, azurerm_monitor_diagnostic_setting.evidence_blobs]
+  depends_on = [azurerm_storage_container.evidence, azurerm_storage_container.showcase, azurerm_monitor_diagnostic_setting.evidence_blobs]
 }

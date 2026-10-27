@@ -49,6 +49,10 @@ ALLOWED = {
             # Stage 07: prod's app writes to its own region's storage;
             # prod-dr's reads that account's secondary in East US.
             'app_storage_outbound',
+            # Showcase S-4a: prod-dr's app reads public-showcase in
+            # Canada Central's evidence account; prod's Storage.WestUS
+            # rule already covers West US's.
+            'app_evidence_outbound',
         },
         'monitoring': {
             'flow_log_storage_account_name',  # ...prodwus / ...prodcnc

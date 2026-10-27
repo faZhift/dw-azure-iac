@@ -141,6 +141,7 @@ prod-dr from PR 07-7a:
 |---|---|
 | `app_service_integration = true` | `subnet-app` is **delegated to `Microsoft.Web/serverFarms`** (the review app's virtual network integration: its outbound traffic leaves from this subnet) and gains the **`Microsoft.Storage.Global`** service endpoint beside `Microsoft.Sql`, so the matter account's firewall can admit the subnet from either region |
 | `app_storage_outbound = { name, service_tag }` | One more outbound rule on `nsg-app-<env>`: subnet-app to Azure Storage on 443 by service tag. Prod: `AllowStorageOutbound` to `Storage.WestUS` (the matter account); prod-dr: `AllowStorageSecondaryOutbound` to `Storage.EastUS` (that account's read-only secondary, West US's pair) |
+| `app_evidence_outbound = { name, service_tag }` | Showcase S-4a: a second Storage rule (priority 130) for the review app's read of its region's `public-showcase` container, where `app_storage_outbound` doesn't cover that region. Prod-dr only: `AllowEvidenceStorageOutbound` to `Storage.CanadaCentral` (`stiaclabevidencecnc`); prod's `Storage.WestUS` rule already covers `stiaclabevidencewus` |
 
 This closes the egress gap for the app without a NAT gateway: deny-all
 outbound stays, and the integrated app reaches only SQL (the private

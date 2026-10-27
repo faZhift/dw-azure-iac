@@ -499,12 +499,14 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 
 | PR | Contents | Status |
 |---|---|---|
-| S-1 | Design, ADR-0015, risks R-30 to R-33, control AC-22 (Planned) | this change |
+| S-1 | Design, ADR-0015, risks R-30 to R-33, control AC-22 (Planned) (#177) | done |
 | (07-10) | Stage 07's last PRs: 07-10a guardrail G10, App Service HTTPS only (#178); 07-10b the dev canary's destruction certificate, MP-6, and every stale "Designed" status brought up to what was built (#179) | done |
-| S-2 | The public edition of the compliance site: publication filter (`compliance/publication.psd1`), fail-closed leak check (`compliance/tools/Test-PublicEdition.ps1`), licensed titles dropped, private links as plain references; built and checked in Validate on every run | this change |
-| S-3a | The app's showcase mechanics: `SHOWCASE=on` (prod, prod-dr), the public edition packaged in the app, a sandbox for every session (the owner included), rate limits (120 requests / 40 POSTs a minute per address), noindex, the banner, smoke `--showcase` - still at the owner's address only | built, after S-2 |
-| S-3b | The Showcase front door with the Architecture and Operations pages (`docs/architecture.md`, `docs/operations.md`, three diagrams), every decision record and design rendered, the site's repository links fixed, the public edition at `/site/`; SYS-DESCRIPTION and SYS-DATA-FLOW as built (GAP-PL-DATAFLOW-ASBUILT closed, GAP-PL-MATTER-ISOLATION opened for the storage-layer residual) | this change |
-| S-4 | Live posture: `public-posture` containers, the app's read role (tier 0), evidence firewalls, the nightly "Publish the public posture" job; and the public edition served from the evidence accounts, refreshed by every deploy (owner, 2026-10-27) | planned |
+| S-2 | The public edition of the compliance site: publication filter (`compliance/publication.psd1`), fail-closed leak check (`compliance/tools/Test-PublicEdition.ps1`), licensed titles dropped, private links as plain references; built and checked in Validate on every run (#180) | done |
+| S-3a | The app's showcase mechanics: `SHOWCASE=on` (prod, prod-dr), the public edition packaged in the app, a sandbox for every session (the owner included), rate limits (120 requests / 40 POSTs a minute per address), noindex, the banner, smoke `--showcase` - still at the owner's address only (#181; proven on prod 2026-10-27: a visitor's coding stays in the session, and no write reaches `dbo.coding`) | done |
+| S-3b | The Showcase front door with the Architecture and Operations pages (`docs/architecture.md`, `docs/operations.md`, three diagrams), every decision record and design rendered, the site's repository links fixed, the public edition at `/site/`; SYS-DESCRIPTION and SYS-DATA-FLOW as built (GAP-PL-DATAFLOW-ASBUILT closed, GAP-PL-MATTER-ISOLATION opened for the storage-layer residual) (#182) | done |
+| S-4a | The `public-showcase` containers (both evidence accounts; write-once like all evidence), the evidence firewalls admitting each region's `subnet-app`, prod-dr's `AllowEvidenceStorageOutbound` (`Storage.CanadaCentral`) | this change |
+| S-4b | Tier 0 roles on `public-showcase`: Storage Blob Data Reader for the two review app identities, Storage Blob Data Contributor for the two pipeline identities | planned |
+| S-4c | Live posture: the nightly "Publish the public posture" job (every policy assignment, inherited ones disclosed), the public edition served from the evidence accounts and refreshed by every deploy (owner, 2026-10-27), layout C's navigation bar and posture strip on every page (owner, 2026-10-27) | planned |
 | S-5 | Open the door (prod and prod-dr), request-spike alert, AC-22 Implemented, SC-5 | planned |
 
 ## C - Compliance program

@@ -248,6 +248,24 @@ resource "azurerm_network_security_group" "app" {
     }
   }
 
+  # Showcase S-4a: the review app reads its region's public-showcase
+  # container (an evidence account) - one more Storage service tag, where
+  # the matter account's rule above doesn't already cover that region.
+  dynamic "security_rule" {
+    for_each = var.app_evidence_outbound == null ? [] : [var.app_evidence_outbound]
+    content {
+      name                       = security_rule.value.name
+      priority                   = 130
+      direction                  = "Outbound"
+      access                     = "Allow"
+      protocol                   = "Tcp"
+      source_port_range          = "*"
+      destination_port_range     = "443"
+      source_address_prefix      = var.app_subnet_cidr
+      destination_address_prefix = security_rule.value.service_tag
+    }
+  }
+
   security_rule {
     name                       = "DenyAllOutbound"
     priority                   = 4096

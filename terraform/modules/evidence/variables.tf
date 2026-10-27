@@ -67,7 +67,7 @@ variable "firewall_default_action" {
 }
 
 variable "firewall_subnet_ids" {
-  description = "Subnets admitted through the firewall: the two agent subnets (subnet-agents in vnet-iaclab-cicd-wus / -cnc), so either region's pool can run every chain."
+  description = "Subnets admitted through the firewall: the two agent subnets (subnet-agents in vnet-iaclab-cicd-wus / -cnc), so either region's pool can run every chain, and the region's prod subnet-app (the review app reads public-showcase; showcase S-4a)."
   type        = list(string)
   default     = []
 }
