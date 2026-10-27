@@ -12,7 +12,7 @@
 #   - every email address outside the reserved example domains;
 #   - every phone number outside 555-0100..0199 (the synthetic range);
 #   - every public IPv4 address that is not a framework control ID
-#     (CIS 2.1.1.1 and PCI DSS 1.2.3.4 look like addresses);
+#     (CIS 6.1.1.1 and PCI DSS 3.3.1.1 look like addresses);
 #   - the exact values of the contacts group's secrets, read from the
 #     environment the pipeline maps them into: PUBLIC_CHECK_ADMIN_IP,
 #     PUBLIC_CHECK_AUDITOR_IPS, PUBLIC_CHECK_EMAILS, PUBLIC_CHECK_PHONE

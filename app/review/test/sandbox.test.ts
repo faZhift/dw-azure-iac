@@ -65,7 +65,15 @@ test('the pool: one sandbox per session, hashed keys, oldest evicted, signed-out
 const auditLines: string[] = [];
 const real = new MemoryStore();
 const config = { ...loadConfig({ BUILD_ID: 'test-build', DATA_DIR: DATA, SHOWCASE: 'on' }), port: 0 };
-const server = createReviewServer({ config, matters, store: real, audit: (event, fields) => auditLines.push(JSON.stringify({ audit: event, ...fields })) });
+// A one-page public edition, as the package would bring it (S-3b).
+const site = { commit: undefined, pages: new Map([['index.html', { body: Buffer.from('<p>public edition</p>'), type: 'text/html; charset=utf-8', csp: "default-src 'none'" }]]) };
+const server = createReviewServer({
+  config,
+  matters,
+  store: real,
+  audit: (event, fields) => auditLines.push(JSON.stringify({ audit: event, ...fields })),
+  workspace: { site, register: undefined, tests: undefined },
+});
 let base = '';
 
 before(async () => {
@@ -120,4 +128,17 @@ test('the showcase is marked on every page, kept out of search engines', async (
   assert.match(await res.text(), /Public showcase: this is the real platform\. Your coding and productions stay in your own sandbox/);
   const robots = await fetch(`${base}/robots.txt`);
   assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
+});
+
+test('the front door: the tour above the personas, and the public edition at /site/ to anyone', async () => {
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, /a cloud platform you can inspect/);
+  for (const href of ['/site/docs/ARCHITECTURE.html', '/site/index.html', '/site/docs/OPERATIONS.html']) assert.ok(home.includes(`href="${href}"`), href);
+  assert.ok(home.indexOf('a cloud platform you can inspect') < home.indexOf('name="persona"'), 'the tour comes first');
+  const page = await fetch(`${base}/site/index.html`);
+  assert.equal(page.status, 200, 'no sign-in needed');
+  assert.equal(page.headers.get('content-security-policy'), "default-src 'none'", "the page's own policy");
+  assert.equal(await page.text(), '<p>public edition</p>');
+  assert.equal((await fetch(`${base}/site/docs/%2e%2e/%2e%2e/src/server.ts`)).status, 404, 'an encoded path is not a page');
+  assert.equal((await fetch(`${base}/site/nothing.html`)).status, 404);
 });

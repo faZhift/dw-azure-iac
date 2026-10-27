@@ -1,6 +1,6 @@
 # Client data flow and trust boundaries
 
-> **Status: approved design** by the system owner, 2026-10-15. Updated to the as-built flow when stage 07 is built (GAP-PL-DATAFLOW-ASBUILT); changed only through pull requests.
+> **Status: as built** (2026-10-26, stage 07 complete; design approved by the system owner 2026-10-15). Intake and processing (flows 2-4) are designed, not built - dashed in the diagram and marked in section 2; changed only through pull requests.
 
 How a client's data moves through DW Security Services, from the custodian
 to the court, and what protects it at each step. The platform's own
@@ -12,8 +12,8 @@ and described in {{link:SYS-DESCRIPTION}}.
 <!--DATAFLOW-->
 <figure class="diagram">
 <svg viewBox="0 0 1000 580" width="100%" role="img" aria-labelledby="dg-Cli-t dg-Cli-d" xmlns="http://www.w3.org/2000/svg">
-<title id="dg-Cli-t">Client data flow and trust boundaries</title><desc id="dg-Cli-d">Data flows from clients and custodians (1) to the forensics lab, (2) to write-once intake storage, (3) to an isolated processing sandbox, (4) into one matter&#x27;s storage and database, where (5) reviewers work through the review application with MFA and no downloads; (6) productions are built, (7) delivered by expiring link and (8) received by opposing counsel or regulators; (9) at matter close the matter is disposed of with a destruction certificate. Dashed boundaries mark the outside world, the forensics lab, the Azure platform, the processing sandbox and each matter.</desc>
-<style>.dg-box{fill:var(--card);stroke:var(--line);stroke-width:1.2}.dg-real{fill:var(--brand-tint,var(--card));stroke:var(--brand,var(--accent));stroke-width:2}.dg-ext{fill:var(--bg);stroke:var(--muted);stroke-width:1.2}.dg-zone{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 4}.dg-zin{fill:none;stroke:var(--brand,var(--accent));stroke-width:1.6;stroke-dasharray:6 4}.dg-t{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--fg)}.dg-b{font-weight:600}.dg-z{font:600 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--muted)}.dg-line{stroke:var(--muted);stroke-width:1.2;fill:none}.dg-a{stroke:var(--brand,var(--accent));stroke-width:1.8;fill:none;marker-end:url(#dg-arrow)}.dg-n{font:700 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--accent)}.dg-m{fill:var(--brand,var(--accent))}.dg-c{fill:var(--card);stroke:var(--brand,var(--accent));stroke-width:1.6}</style>
+<title id="dg-Cli-t">Client data flow and trust boundaries</title><desc id="dg-Cli-d">Data flows from clients and custodians (1) to the forensics lab, (2) to write-once intake storage, (3) to an isolated processing sandbox, (4) into one matter&#x27;s storage and database, where (5) reviewers work through the review application with MFA and no downloads; (6) productions are built, (7) delivered by expiring link and (8) received by opposing counsel or regulators; (9) at matter close the matter is disposed of with a destruction certificate. Dashed boundaries mark the outside world, the forensics lab, the Azure platform, the processing sandbox and each matter. Intake storage and processing, drawn with dotted outlines, are designed but not built: the first version loads synthetic documents directly into each matter.</desc>
+<style>.dg-box{fill:var(--card);stroke:var(--line);stroke-width:1.2}.dg-plan{fill:var(--bg);stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3}.dg-real{fill:var(--brand-tint,var(--card));stroke:var(--brand,var(--accent));stroke-width:2}.dg-ext{fill:var(--bg);stroke:var(--muted);stroke-width:1.2}.dg-zone{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 4}.dg-zin{fill:none;stroke:var(--brand,var(--accent));stroke-width:1.6;stroke-dasharray:6 4}.dg-t{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--fg)}.dg-b{font-weight:600}.dg-z{font:600 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--muted)}.dg-line{stroke:var(--muted);stroke-width:1.2;fill:none}.dg-a{stroke:var(--brand,var(--accent));stroke-width:1.8;fill:none;marker-end:url(#dg-arrow)}.dg-n{font:700 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--accent)}.dg-m{fill:var(--brand,var(--accent))}.dg-c{fill:var(--card);stroke:var(--brand,var(--accent));stroke-width:1.6}</style>
 <defs><marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-m" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="dg-zone" x="10" y="30" width="150" height="540" rx="10"/>
 <text class="dg-z" x="20" y="47">OUTSIDE THE COMPANY</text>
@@ -70,19 +70,21 @@ and described in {{link:SYS-DESCRIPTION}}.
 <text class="dg-t" x="257.5" y="139.0" text-anchor="middle">SHA-256 at source</text>
 <text class="dg-t" x="257.5" y="154.0" text-anchor="middle">evidence locker</text>
 <text class="dg-t" x="257.5" y="169.0" text-anchor="middle">custody forms</text>
-<rect class="dg-box" x="365" y="75" width="165" height="120" rx="6"/>
+<rect class="dg-plan" x="365" y="75" width="165" height="120" rx="6"/>
 <text class="dg-t dg-b" x="447.5" y="109.0" text-anchor="middle">Intake storage</text>
 <text class="dg-t" x="447.5" y="124.0" text-anchor="middle">write-once</text>
 <text class="dg-t" x="447.5" y="139.0" text-anchor="middle">hash re-verified</text>
 <text class="dg-t" x="447.5" y="154.0" text-anchor="middle">quarantine until the</text>
 <text class="dg-t" x="447.5" y="169.0" text-anchor="middle">manifest matches</text>
-<rect class="dg-box" x="555" y="92" width="160" height="130" rx="6"/>
+<text class="dg-z" x="447.5" y="188" text-anchor="middle">DESIGNED - NOT BUILT</text>
+<rect class="dg-plan" x="555" y="92" width="160" height="130" rx="6"/>
 <text class="dg-t dg-b" x="635.0" y="123.5" text-anchor="middle">Processing</text>
 <text class="dg-t" x="635.0" y="138.5" text-anchor="middle">malware scan</text>
 <text class="dg-t" x="635.0" y="153.5" text-anchor="middle">text extraction, OCR</text>
 <text class="dg-t" x="635.0" y="168.5" text-anchor="middle">de-duplication</text>
 <text class="dg-t" x="635.0" y="183.5" text-anchor="middle">PII, PHI and card</text>
 <text class="dg-t" x="635.0" y="198.5" text-anchor="middle">number detection</text>
+<text class="dg-z" x="635.0" y="215" text-anchor="middle">DESIGNED - NOT BUILT</text>
 <rect class="dg-box" x="750" y="92" width="220" height="56" rx="6"/>
 <text class="dg-t dg-b" x="860.0" y="116.5" text-anchor="middle">Matter storage</text>
 <text class="dg-t" x="860.0" y="131.5" text-anchor="middle">write-once copies, legal hold</text>

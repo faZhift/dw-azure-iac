@@ -13,7 +13,7 @@ import { type WorkspaceData, handleWorkspaceRoutes, loadRegister, loadTestEviden
 import { AzureStore } from './azure.ts';
 import { type Config, loadConfig } from './config.ts';
 import { type DocumentRecord, type Matter, loadMatters } from './data.ts';
-import { documentPage, esc, homePage, layout, matterPage, notFoundPage, signInPage } from './html.ts';
+import { documentPage, esc, frontDoor, homePage, layout, matterPage, notFoundPage, signInPage } from './html.ts';
 import { type Persona, buildPersonas } from './personas.ts';
 import { clientAddress, handleProductionRoutes, productionAccess } from './production-routes.ts';
 import { RateLimiter } from './ratelimit.ts';
@@ -193,6 +193,16 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
 
     const parts = path.split('/').filter(Boolean);
 
+    // The showcase's public pages (S-3b): the compliance site's public
+    // edition, to everyone. The package's page map is the allow-list, as
+    // for the auditor's /audit/site; each page keeps its own hash-based
+    // policy. Not audited per view: the request log has every request.
+    if (config.showcase && parts[0] === 'site' && method === 'GET') {
+      const p = workspaceData.site.pages.get(parts.length === 1 ? 'index.html' : parts.slice(1).join('/'));
+      if (!p) return notFound(res, persona);
+      return send(res, 200, p.type, p.body, { 'Content-Security-Policy': p.csp });
+    }
+
     // Productions and the receiving party's link (src/production-routes.ts).
     const handled = await handleProductionRoutes({
       req,
@@ -235,7 +245,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     if (method !== 'GET' && !isCoding) return send(res, 405, 'text/plain', 'Method not allowed', { Allow: 'GET, POST' });
 
     if (path === '/' && method === 'GET') {
-      if (!persona) return page(res, 200, 'Sign in', signInPage(personas));
+      if (!persona) return page(res, 200, config.showcase ? 'DW Security Services' : 'Sign in', (config.showcase ? frontDoor() : '') + signInPage(personas, config.showcase));
       const visible = matters.filter((m) => matterAccess(persona, m.id) !== 'none');
       return page(res, 200, 'Matters', homePage(persona, visible), persona);
     }

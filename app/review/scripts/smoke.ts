@@ -183,6 +183,12 @@ if (failures.length === 0) {
     check(signInPage.includes('Public showcase: this is the real platform'), 'showcase: the sandbox banner is on the page');
     check((await (await fetch(`${base}/robots.txt`)).text()) === 'User-agent: *\nDisallow: /\n', 'showcase: robots.txt disallows everything');
     await home.arrayBuffer();
+    check(signInPage.includes('a cloud platform you can inspect'), 'showcase: the front door is on the home page');
+    for (const page of ['/site/index.html', '/site/docs/ARCHITECTURE.html', '/site/docs/OPERATIONS.html']) {
+      const res = await fetch(`${base}${page}`);
+      check(res.status === 200 && /'sha256-/.test(res.headers.get('content-security-policy') ?? ''), `showcase: ${page} answers to anyone, under its own hash-based policy`);
+      await res.arrayBuffer();
+    }
   }
   const reviewers = personas.filter((p) => p.startsWith('reviewer-'));
 

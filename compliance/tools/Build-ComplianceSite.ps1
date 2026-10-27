@@ -264,6 +264,47 @@ function Expand-Tokens([string] $md) {
     $md.Replace('{{accepted-risks}}', (GapsTable ($gaps | Where-Object { $_.Blocker -in 'Budget', 'Organizational' } | Sort-Object Blocker, Id)))
 }
 
+# ---- Pages from the repository's docs (showcase S-3b) --------------------------
+# The architecture and operations overviews, the decision records and the
+# stage designs become pages too. Every rendered page is known by its
+# repository path, so a Markdown link to a file that is a page becomes a
+# link to that page; a link to anything else becomes a plain reference
+# (the site can't open the repository).
+$pageByPath = @{}
+foreach ($d in $data.Documents | Where-Object Type -eq 'Reference') { $pageByPath[$d.Source] = $d.Id }
+foreach ($d in $data.Documents | Where-Object { $_.Type -notin 'Reference', 'Generated' }) { $pageByPath["compliance/documents/$($d.Source)"] = $d.Id }
+$docPages = [Collections.Generic.List[object]]::new()
+function Add-DocPage([string] $path, [string] $id, [string] $kind) {
+    $pageByPath[$path] = $id
+    $docPages.Add([pscustomobject]@{ Path = $path; Id = $id; Kind = $kind })
+}
+foreach ($n in 'architecture', 'operations') {
+    if (Test-Path (Join-Path $root 'docs' "$n.md")) { Add-DocPage "docs/$n.md" $n.ToUpper() 'Overview' }
+}
+foreach ($f in Get-ChildItem (Join-Path $root 'docs' 'adr') -Filter *.md | Sort-Object Name) {
+    if ($f.Name -eq 'README.md') { Add-DocPage 'docs/adr/README.md' 'ADR-INDEX' 'Decision records' }
+    else { Add-DocPage "docs/adr/$($f.Name)" "ADR-$($f.Name.Substring(0, 4))" 'Decision record' }
+}
+foreach ($f in Get-ChildItem (Join-Path $root 'docs') -Filter 'design-*.md' | Sort-Object Name) {
+    Add-DocPage "docs/$($f.Name)" ('DESIGN-' + ($f.BaseName -replace '^design-', '' -replace '-review-platform$', '').ToUpper()) 'Design'
+}
+# [text](relative/path#anchor) -> a page link, or "text (`path`)". Web links,
+# in-page anchors and images are left alone.
+function Fix-Links([string] $md, [string] $sourcePath) {
+    $dir = Split-Path $sourcePath -Parent
+    [regex]::Replace($md, '(?<!!)\[([^\]]+)\]\(([^)\s]+)\)', {
+        param($m)
+        $text = $m.Groups[1].Value; $target = $m.Groups[2].Value
+        if ($target -match '^(https?:|mailto:|#)' -or $target -match '\.html(#|$)') { return $m.Value }
+        $file, $anchor = $target -split '#', 2
+        $full = [IO.Path]::GetFullPath((Join-Path $root $dir $file))
+        $rel = [IO.Path]::GetRelativePath($root, $full) -replace '\\', '/'
+        if ($pageByPath.ContainsKey($rel)) { return "[$text]($($pageByPath[$rel]).html$(if ($anchor) { "#$anchor" }))" }
+        if ($text -eq $rel -or $text -eq "``$rel``") { return "``$rel``" }
+        "$text (``$rel``)"
+    })
+}
+
 # ---- HTML shell ----------------------------------------------------------------
 # ---- Brand (brand/: the single source for colors and logos) -------------------
 $brandDir = Join-Path $root 'brand'
@@ -339,14 +380,24 @@ foreach ($doc in $data.Documents) {
             }
             $md = "# $($doc.Title)`n`n> **Generated** on every merge from the control catalog, the Terraform code and git history. Never edited by hand.`n`n" + $md
         }
-        'Reference' { $md = Get-Content (Join-Path $root $doc.Source) -Raw }
-        default     { $md = Expand-Tokens (Get-Content (Join-Path $root 'compliance' 'documents' $doc.Source) -Raw) }
+        'Reference' { $md = Fix-Links (Get-Content (Join-Path $root $doc.Source) -Raw) $doc.Source }
+        default     { $md = Fix-Links (Expand-Tokens (Get-Content (Join-Path $root 'compliance' 'documents' $doc.Source) -Raw)) "compliance/documents/$($doc.Source)" }
     }
     $usedBy = @($data.Frameworks | Where-Object { $_.Documents -contains $doc.Id } | ForEach-Object { $_.Id })
     $meta = "<p class=`"meta`"><b>$($doc.Id)</b> - $($doc.Type) - owner: $($doc.Owner) - review: $($doc.Review)" +
             $(if ($usedBy) { " - used by: $($usedBy -join ', ')" } else { '' }) + '</p>'
     $html = $meta + (ConvertFrom-Markdown -InputObject $md).Html
     Set-Content -Path (Join-Path $OutDir 'docs' "$($doc.Id).html") -Value (Publish (Page "$($doc.Title) ($($doc.Id))" $html '<a href="../index.html">&larr; All frameworks</a>')) -Encoding utf8
+}
+
+# The architecture and operations pages (showcase S-3b): Markdown from docs/,
+# token-expanded like authored documents, so they can link and quote the
+# catalog ({{link:...}}).
+foreach ($p in $docPages) {
+    $md = Fix-Links (Expand-Tokens (Get-Content (Join-Path $root $p.Path) -Raw)) $p.Path
+    $title = if ($md -match '(?m)^#\s+(.+)$') { $Matches[1].Trim() } else { $p.Id }
+    $html = "<p class=`"meta`"><b>$($p.Id)</b> - $($p.Kind) - from ``$($p.Path)``, changed only by pull request</p>" + (ConvertFrom-Markdown -InputObject $md).Html
+    Set-Content -Path (Join-Path $OutDir 'docs' "$($p.Id).html") -Value (Publish (Page $title $html '<a href="../index.html">&larr; Home</a>')) -Encoding utf8
 }
 
 # Index: all data inline, rendered client-side; #<framework id> deep-links.
@@ -368,6 +419,7 @@ $json = $json -replace '</', '<\/'
 $indexBody = @"
 <h1>Compliance evidence</h1>
 <p class="meta">New here? Start with <a href="docs/STMT-REAL-SIMULATED.html">What is real and what is simulated</a>.</p>$(if ($public) { '<p class="meta"><b>Public edition.</b> The same documents as the audit record, built from the same commit, with people and organizations shown by their roles, Azure IDs withheld, licensed control titles left out and links into the private repository shown as plain references.</p>' })
+$(if ($docPages.Count) { '<p><b>Architecture and operations:</b> ' + (($docPages | Where-Object Kind -in 'Overview', 'Decision records', 'Design' | ForEach-Object { "<a href=`"docs/$($_.Id).html`">$([Net.WebUtility]::HtmlEncode(($_.Id -replace '^ADR-INDEX$', 'Decision records' -replace '^DESIGN-', 'Design: ').Replace('ARCHITECTURE', 'Architecture').Replace('OPERATIONS', 'Operations')))</a>" }) -join ' - ') + '</p>' })
 <p>Choose the framework being audited to see every document that supports it. Everything here is generated from the environment's source repository on each merged pull request; nothing is maintained by hand.</p>
 <div class="grid"><nav id="fws" aria-label="Frameworks"></nav><section class="panel" id="panel" aria-live="polite"></section></div>
 <script>

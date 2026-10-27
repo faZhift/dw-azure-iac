@@ -130,8 +130,16 @@ the door.
 - **A banner** on every page: the real platform, your changes stay in your
   sandbox, a fictional company not affiliated with any real one.
 
+- **The front door** (S-3b): signed out, the home page opens with what this
+  is and four links - Architecture, Compliance, Operations, What is real -
+  above the personas.
+- **`/site/`** serves the packaged public edition to anyone (the auditor's
+  `/audit/site/` stays): the package's page map is the allow-list, each
+  page keeps its own hash-based Content Security Policy, and page views
+  aren't audited (the request log has them).
+
 The pipeline's prod and DR smoke tests run with `--showcase` and check the
-banner, the header and `robots.txt`.
+banner, the header, `robots.txt`, the front door and three `/site/` pages.
 
 ## The audit workspace (PR 07-8e)
 

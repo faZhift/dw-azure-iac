@@ -67,7 +67,8 @@ ${body}
 </html>`;
 }
 
-export function signInPage(personas: Persona[]): string {
+// nested: under the showcase's front door, as a subsection.
+export function signInPage(personas: Persona[], nested = false): string {
   const cards = personas
     .map(
       (p) => `<li class="card">
@@ -79,12 +80,38 @@ export function signInPage(personas: Persona[]): string {
 </li>`,
     )
     .join('\n');
-  return `<h1>Sign in as...</h1>
+  const h = nested ? 'h3' : 'h1';
+  return `<${h}>Sign in as...</${h}>
 <p class="note">There are no real accounts: the tenant allows no app registrations. Pick a persona.
 What each one may see is decided on the server, and everything it does is logged.</p>
 <ul class="cards">
 ${cards}
 </ul>`;
+}
+
+// The showcase's front door (S-3b, ADR-0015): what this is and where to
+// look, above the personas. The pages are the compliance site's public
+// edition, served at /site/ (built and leak-checked by the pipeline).
+const TOUR: { href: string; label: string; desc: string }[] = [
+  { href: '/site/docs/ARCHITECTURE.html', label: 'Architecture', desc: 'Regions, networks, identities and data protection, with the decision record behind each choice.' },
+  { href: '/site/index.html', label: 'Compliance', desc: 'Thirteen frameworks: every control, document, gap, risk and accepted exception, and Azure Policy measuring them.' },
+  { href: '/site/docs/OPERATIONS.html', label: 'Operations', desc: 'How a change is made and approved, the nightly checks, disaster recovery drills, incidents and lessons.' },
+  { href: '/site/docs/STMT-REAL-SIMULATED.html', label: 'What is real', desc: 'The line between the fictional company and the real platform, controls and evidence.' },
+];
+
+export function frontDoor(): string {
+  const cards = TOUR.map(
+    (t) => `<li class="card"><a class="tour" href="${esc(t.href)}"><span class="label">${esc(t.label)}</span>
+<span class="desc">${esc(t.desc)}</span></a></li>`,
+  ).join('\n');
+  return `<h1>DW Security Services: a cloud platform you can inspect</h1>
+<p>DW Security Services is a fictional eDiscovery provider. Its platform is real: built only as Terraform code through pull requests,
+governed by Azure Policy, recovered across regions in drills, and documented control by control. Look around, then use the review
+platform below as any persona - your changes stay in your own sandbox.</p>
+<ul class="cards">
+${cards}
+</ul>
+<h2>The review platform</h2>`;
 }
 
 export function homePage(persona: Persona, matters: Matter[]): string {

@@ -73,6 +73,8 @@ h1 { font-size: 22px; }
 }
 .card button:hover, .card button:focus { background: var(--gray); }
 .card .label { display: block; font-weight: 600; }
+.card a.tour { display: block; height: 100%; padding: 12px; border: 1px solid var(--blue); border-radius: 6px; color: var(--ink); text-decoration: none; }
+.card a.tour:hover, .card a.tour:focus { background: var(--gray); }
 .card .desc { display: block; font-size: 13px; color: var(--gray-deep); }
 button { font: inherit; }
 table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }

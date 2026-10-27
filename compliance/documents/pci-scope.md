@@ -34,8 +34,10 @@ inside client collections - a spreadsheet, an email, a scanned receipt.
 
 ## 4. To complete with stage 07
 
-- The data-flow diagram, designed in {{link:SYS-DATA-FLOW}}, brought up to
-  the built platform, and segmentation testing that proves non-cardholder
-  matters can't reach cardholder ones (GAP-PL-DATAFLOW-ASBUILT).
+- Done (2026-10-26): {{link:SYS-DATA-FLOW}} is as built, and separation
+  between matters is tested in the application on every build.
+- To do before a cardholder matter: segmentation at the storage layer - an
+  identity per matter, and a test proving one matter's identity can't
+  reach another's container (GAP-PL-MATTER-ISOLATION).
 - External vulnerability scans and penetration testing (GAP-RA-ASV,
   GAP-RA-PENTEST, budget - {{link:REG-RISK-ACCEPT}}).
