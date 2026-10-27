@@ -503,8 +503,8 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 | (07-10) | Stage 07's last PRs: 07-10a guardrail G10, App Service HTTPS only (#178); 07-10b the dev canary's destruction certificate, MP-6, and every stale "Designed" status brought up to what was built (#179) | done |
 | S-2 | The public edition of the compliance site: publication filter (`compliance/publication.psd1`), fail-closed leak check (`compliance/tools/Test-PublicEdition.ps1`), licensed titles dropped, private links as plain references; built and checked in Validate on every run | this change |
 | S-3a | The app's showcase mechanics: `SHOWCASE=on` (prod, prod-dr), the public edition packaged in the app, a sandbox for every session (the owner included), rate limits (120 requests / 40 POSTs a minute per address), noindex, the banner, smoke `--showcase` - still at the owner's address only | built, after S-2 |
-| S-3b | The Showcase front door with the Architecture and Operations pages: decision records, designs, DR results, incidents and post-implementation reviews written generically, diagrams | planned |
-| S-4 | Live posture: `public-posture` containers, the app's read role (tier 0), evidence firewalls, the nightly "Publish the public posture" job | planned |
+| S-3b | The Showcase front door with the Architecture and Operations pages (`docs/architecture.md`, `docs/operations.md`, three diagrams), every decision record and design rendered, the site's repository links fixed, the public edition at `/site/`; SYS-DESCRIPTION and SYS-DATA-FLOW as built (GAP-PL-DATAFLOW-ASBUILT closed, GAP-PL-MATTER-ISOLATION opened for the storage-layer residual) | this change |
+| S-4 | Live posture: `public-posture` containers, the app's read role (tier 0), evidence firewalls, the nightly "Publish the public posture" job; and the public edition served from the evidence accounts, refreshed by every deploy (owner, 2026-10-27) | planned |
 | S-5 | Open the door (prod and prod-dr), request-spike alert, AC-22 Implemented, SC-5 | planned |
 
 ## C - Compliance program

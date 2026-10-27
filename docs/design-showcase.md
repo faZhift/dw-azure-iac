@@ -108,7 +108,7 @@ is: it is the audit record.
   after the build, every output file is scanned whole (a name can break
   across lines) against `Block`, every GUID, every email address outside
   the example domains, every phone number outside 555-0100..0199, every
-  public IPv4 address that is not a framework control ID (CIS `2.1.1.1`
+  public IPv4 address that is not a framework control ID (CIS `6.1.1.1`
   looks like one), and the exact values of the contacts group's secrets.
   One hit fails the build and names the file, line and rule - never the
   matched text. Each rule was proven in S-2 by planting a fake example of
@@ -211,6 +211,15 @@ is: it is the audit record.
   ask the owner for the same record from the evidence account.
 - **Stale or missing:** older than 36 hours -> the page says so in red
   and shows the last good file; it never invents a value.
+- **The public edition, kept current the same way** (owner, 2026-10-27):
+  the site is packaged with the app, so a docs- or compliance-only change
+  wouldn't reach it until the app next deployed. Publish Evidence, which
+  runs after every deploy, also uploads the public edition (built and
+  leak-checked in Validate) to the evidence accounts, and the app serves
+  the newest copy, with the packaged one as the fallback - through the same
+  read role and firewall rule as the posture file. Rejected: redeploying
+  the app on every docs change (your prod gate on almost every PR), or
+  accepting a stale site.
 
 ## 9. Opening the door (S-5)
 
@@ -304,7 +313,7 @@ owner's approval in that PR if Azure offers it a log category.
 | (07-10) | Stage 07's last PR: App Service deny guardrails (weakening only), the dev canary's destruction certificate - after its soft-delete ends (about 2026-10-26) | Shared Subscription |
 | S-2 | The public build: publication filter and leak check, IDs-only licensed text, links; built and checked on every run in Validate | Build agent image (pipeline file), prod app (pipeline file) |
 | S-3a | The app's showcase mechanics: `SHOWCASE=on` in prod and prod-dr, the public edition packaged in place of the private one, the visitor sandbox for every session, rate limits, `noindex`, the banner, smoke `--showcase` - still at the owner's address only | Build agent image (pipeline file), Prod, Prod DR, prod app |
-| S-3b | The Showcase front door with the Architecture and Operations pages (decision records, designs, the DR runbook's proven table, incidents and post-implementation reviews rewritten generically, diagrams - folded in by the owner, 2026-10-26) | Prod app |
+| S-3b | The Showcase front door with the Architecture and Operations pages (decision records, designs, the DR runbook's proven table, incidents and post-implementation reviews rewritten generically, diagrams - folded in by the owner, 2026-10-26). As built: `docs/architecture.md` and `docs/operations.md` (three diagrams), every ADR and design rendered by the site builder, every repository link in the site rewritten to a page or a plain reference (12 were broken), the public edition at `/site/`, SYS-DESCRIPTION and SYS-DATA-FLOW as built | Prod app |
 | S-4 | Tier 0 role, `public-posture` containers, evidence firewalls, prod-dr NSG rule, the nightly job, the Live posture page | Shared Identity (tier 0), Shared West US, Shared Canada Central, Prod DR, prod app |
 | S-5 | Open the door (prod and prod-dr), the request-spike alert, AC-22 Implemented, SC-5, STMT-REAL-SIMULATED, D2 superseded | Prod, Prod DR |
 
