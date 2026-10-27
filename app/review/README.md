@@ -138,8 +138,32 @@ the door.
   page keeps its own hash-based Content Security Policy, and page views
   aren't audited (the request log has them).
 
+- **The live posture and the newest public edition** (S-4c,
+  `src/showcase.ts`): with `POSTURE_ACCOUNT` and `POSTURE_CONTAINER` set
+  (prod: `stiaclabevidencewus`, prod-dr: `stiaclabevidencecnc`; both
+  `public-showcase`), the app reads that container with its own identity
+  (Storage Blob Data Reader on it alone). `posture/<date>-build<id>.json`
+  is the nightly posture; `site/<snapshot>.json` is a deploy's manifest -
+  every file's SHA-256 - and `/site/` serves the newest snapshot only when
+  every file matches it, else the last good one, else the packaged copy.
+  Everything there is write-once, so a file read once is cached for good;
+  listings are re-read every 10 minutes. A failed read keeps the last good
+  copy and is logged as `showcase.read-failed`.
+- **Layout C** (owner, 2026-10-27): a navigation bar (Home, Compliance,
+  Architecture, Operations, Live posture, Review platform) and the posture
+  strip (Azure Policy, inherited findings, drift, legal holds, nightly
+  checks, the time of the check - red after 36 hours) on every page,
+  including the public edition's (the builder leaves `<!--posture-strip-->`
+  outside the page's hashed blocks); the front door's cards two by two,
+  Compliance first.
+- **`/posture`** (anyone): the newest file's every number, the inherited
+  policy disclosed, the file's name and SHA-256, and the last 30 nights.
+  Before the first nightly file it says so - it never shows a number it
+  can't back.
+
 The pipeline's prod and DR smoke tests run with `--showcase` and check the
-banner, the header, `robots.txt`, the front door and three `/site/` pages.
+banner, the header, `robots.txt`, the front door, three `/site/` pages,
+the navigation bar and strip, and `/posture`.
 
 ## The audit workspace (PR 07-8e)
 

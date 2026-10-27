@@ -189,6 +189,13 @@ if (failures.length === 0) {
       check(res.status === 200 && /'sha256-/.test(res.headers.get('content-security-policy') ?? ''), `showcase: ${page} answers to anyone, under its own hash-based policy`);
       await res.arrayBuffer();
     }
+    // S-4c: the navigation bar and the posture strip on every page, and the
+    // Live posture page - before the first nightly file it says so instead.
+    check(/class="shownav"/.test(signInPage) && /class="strip"/.test(signInPage), 'showcase: the navigation bar and the posture strip are on the page');
+    const posture = await fetch(`${base}/posture`);
+    const postureText = await posture.text();
+    check(posture.status === 200 && /<h1>Live posture<\/h1>/.test(postureText), 'showcase: /posture answers to anyone');
+    if (/of our resources compliant/.test(postureText)) check(/SHA-256 <code>[0-9a-f]{64}<\/code>/.test(postureText), 'showcase: the posture page names its file and SHA-256');
   }
   const reviewers = personas.filter((p) => p.startsWith('reviewer-'));
 

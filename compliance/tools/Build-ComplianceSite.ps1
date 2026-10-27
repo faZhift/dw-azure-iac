@@ -235,6 +235,7 @@ function Gen-Policy {
     }
     $r = Get-Content $PolicyResultsPath -Raw | ConvertFrom-Json
     $md = "Results of this project's Azure Policy assignments in subscription **$($r.subscription)**, exported **$($r.exportedAt)** for this snapshot. The ``Audit only`` assignments (compliance phase C2 and the data_classification audit) are report-only: they never deny or change anything; non-compliant results are triaged in phase C4 and recorded as gaps in $(DocLink 'GEN-POAM') or as accepted findings below. The deny guardrails assignment, if present, **blocks** any create or update that would break its rules, so it should always show zero non-compliant resources.`n`n" +
+        "> **Correction (2026-10-27, showcase S-4c):** snapshots from 2026-10-05 to 2026-10-27 show 1 in every row's *Compliant resources*: the export counted the states, not the resources in them. The *Non-compliant* columns were always right. Those snapshots are write-once, so they keep the old figure; from 2026-10-27 the column is the real count.`n`n" +
         "| Assignment | Non-compliant resources | Compliant resources | Non-compliant policies |`n|---|---|---|---|`n" +
         (($r.assignments | ForEach-Object { "| $(Cell $_.displayName) | $($_.nonCompliantResources) | $($_.compliantResources) | $($_.nonCompliantPolicies) |" }) -join "`n") + "`n"
     foreach ($a in $r.assignments) {
@@ -332,6 +333,8 @@ blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid var(--brand);back
 .pill{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--brand-tint);margin-right:4px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.panel h2{margin-top:0}.doclist li{margin:.25em 0}figure.diagram{margin:1em 0}
 footer{border-top:1px solid var(--line);margin-top:24px}footer .wrap{padding-top:12px;padding-bottom:20px;color:var(--muted);font-size:.85rem}
+.shownav{display:flex;flex-wrap:wrap;gap:4px 18px;max-width:1100px;margin:0 auto;padding:8px 16px;font-size:.9rem}.shownav a{color:var(--fg);text-decoration:none}.shownav a:hover,.shownav a:focus{text-decoration:underline}
+.strip{display:flex;flex-wrap:wrap;gap:4px 16px;max-width:1100px;margin:0 auto;padding:6px 16px;font-size:.85rem;background:var(--brand-tint);border-radius:6px}.strip .ok{color:var(--ok)}.strip .attn{color:var(--part)}.strip .bad{color:var(--no)}
 '@
 $passthrough = @'
 <script>
@@ -353,12 +356,22 @@ function Publish([string] $html) {
     foreach ($r in $pub.Replace) { $html = [regex]::Replace($html, $r.Pattern, $r.With, [Text.RegularExpressions.RegexOptions]::Multiline) }
     $html
 }
+# The showcase's navigation (layout C, owner 2026-10-27; S-4c): the public
+# edition is served by the review app, so its links are the app's own paths
+# - the same bar as the app's pages (app/review/src/html.ts SHOWCASE_NAV).
+# The marker is where the app puts the live posture strip, outside the
+# page's hashed style and script blocks, so the page's policy is unchanged.
+$showcaseNav = if ($public) {
+    $links = @(@('/', 'Home'), @('/site/index.html', 'Compliance'), @('/site/docs/ARCHITECTURE.html', 'Architecture'), @('/site/docs/OPERATIONS.html', 'Operations'), @('/posture', 'Live posture'), @('/#review', 'Review platform')) | ForEach-Object { "<a href=`"$($_[0])`">$($_[1])</a>" }
+    '<nav class="shownav" aria-label="Showcase">' + ($links -join '') + '</nav><!--posture-strip-->'
+} else { '' }
 function Page([string] $title, [string] $bodyHtml, [string] $back) {
     # $back is set on document pages (they live in docs/); the index has none
     $homeHref = if ($back) { '../index.html' } else { 'index.html' }
     $real = if ($back) { 'STMT-REAL-SIMULATED.html' } else { 'docs/STMT-REAL-SIMULATED.html' }
     "<!doctype html><html lang=`"en`"><head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width,initial-scale=1`"><title>$([Net.WebUtility]::HtmlEncode($title)) &middot; DW Security Services</title><link rel=`"icon`" type=`"image/svg+xml`" href=`"$favicon`"><style>$css</style>$passthrough</head><body>" +
     "<header class=`"brandbar`"><div class=`"wrap`"><a class=`"logo`" href=`"$homeHref`" aria-label=`"DW Security Services compliance evidence: home`">$wordmark</a><span class=`"site`">$siteLabel</span></div></header>" +
+    $showcaseNav +
     "<div class=`"wrap crumbs`">$back<div class=`"meta`">Commit $($commit.Substring(0, [Math]::Min(7, $commit.Length))) - generated $stamp</div></div><main>$bodyHtml</main>" +
     "<footer><div class=`"wrap`">$footerText <a href=`"$real`">What is real and what is simulated</a></div></footer></body></html>"
 }

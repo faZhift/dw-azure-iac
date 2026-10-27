@@ -24,6 +24,7 @@ interface LayoutOptions {
   persona?: Persona | undefined;
   drMode: DrMode;
   showcase?: boolean | undefined;
+  strip?: string | undefined; // the posture strip (src/showcase.ts), showcase only
 }
 
 // The showcase (ADR-0015): what a visitor must know before doing anything.
@@ -36,7 +37,22 @@ const DR_BANNERS: Record<DrMode, string> = {
   failover: 'Regional failover: review continues from Canada Central; productions and links are paused until West US returns.',
 };
 
-export function layout({ title, body, persona, drMode, showcase }: LayoutOptions): string {
+// The showcase's navigation (layout C, owner 2026-10-27): the same bar on
+// every app page and every public-edition page (Build-ComplianceSite.ps1).
+export const SHOWCASE_NAV: { href: string; label: string }[] = [
+  { href: '/', label: 'Home' },
+  { href: '/site/index.html', label: 'Compliance' },
+  { href: '/site/docs/ARCHITECTURE.html', label: 'Architecture' },
+  { href: '/site/docs/OPERATIONS.html', label: 'Operations' },
+  { href: '/posture', label: 'Live posture' },
+  { href: '/#review', label: 'Review platform' },
+];
+
+export function showcaseNav(): string {
+  return `<nav class="shownav" aria-label="Showcase">${SHOWCASE_NAV.map((n) => `<a href="${esc(n.href)}">${esc(n.label)}</a>`).join('')}</nav>`;
+}
+
+export function layout({ title, body, persona, drMode, showcase, strip }: LayoutOptions): string {
   const who = persona
     ? `<div class="who">Signed in as <strong>${esc(persona.label)}</strong>
          <form method="post" action="/session/end"><button type="submit">Switch persona</button></form></div>`
@@ -60,6 +76,7 @@ ${drill}
   <span class="product">Review</span>
   ${who}
 </header>
+${showcase ? showcaseNav() + (strip ?? '') : ''}
 <main>
 ${body}
 </main>
@@ -92,26 +109,28 @@ ${cards}
 // The showcase's front door (S-3b, ADR-0015): what this is and where to
 // look, above the personas. The pages are the compliance site's public
 // edition, served at /site/ (built and leak-checked by the pipeline).
+// Layout C (owner, 2026-10-27): a two-by-two grid, Compliance first and
+// accented.
 const TOUR: { href: string; label: string; desc: string }[] = [
-  { href: '/site/docs/ARCHITECTURE.html', label: 'Architecture', desc: 'Regions, networks, identities and data protection, with the decision record behind each choice.' },
   { href: '/site/index.html', label: 'Compliance', desc: 'Thirteen frameworks: every control, document, gap, risk and accepted exception, and Azure Policy measuring them.' },
+  { href: '/site/docs/ARCHITECTURE.html', label: 'Architecture', desc: 'Regions, networks, identities and data protection, with the decision record behind each choice.' },
   { href: '/site/docs/OPERATIONS.html', label: 'Operations', desc: 'How a change is made and approved, the nightly checks, disaster recovery drills, incidents and lessons.' },
   { href: '/site/docs/STMT-REAL-SIMULATED.html', label: 'What is real', desc: 'The line between the fictional company and the real platform, controls and evidence.' },
 ];
 
 export function frontDoor(): string {
   const cards = TOUR.map(
-    (t) => `<li class="card"><a class="tour" href="${esc(t.href)}"><span class="label">${esc(t.label)}</span>
+    (t, i) => `<li class="card${i === 0 ? ' lead' : ''}"><a class="tour" href="${esc(t.href)}"><span class="label">${esc(t.label)}</span>
 <span class="desc">${esc(t.desc)}</span></a></li>`,
   ).join('\n');
   return `<h1>DW Security Services: a cloud platform you can inspect</h1>
 <p>DW Security Services is a fictional eDiscovery provider. Its platform is real: built only as Terraform code through pull requests,
 governed by Azure Policy, recovered across regions in drills, and documented control by control. Look around, then use the review
 platform below as any persona - your changes stay in your own sandbox.</p>
-<ul class="cards">
+<ul class="cards tour2x2">
 ${cards}
 </ul>
-<h2>The review platform</h2>`;
+<h2 id="review">The review platform</h2>`;
 }
 
 export function homePage(persona: Persona, matters: Matter[]): string {

@@ -31,7 +31,10 @@ foreach ($d in Invoke-AzJson @('policy', 'definition', 'list', '--query', '[].{i
 
 $rows = foreach ($a in $assignments | Sort-Object name) {
     $s = (Invoke-AzJson @('policy', 'state', 'summarize', '--policy-assignment', $a.name)).policyAssignments | Select-Object -First 1
-    $count = { param($details, $state) [int](@($details | Where-Object complianceState -eq $state).count | Measure-Object -Sum).Sum }
+    # Each state's "count" field, summed. Not @(...).count: that is the
+    # array's own length (1), which GEN-POLICY showed as every assignment's
+    # compliant resources from 2026-10-05 until S-4c (2026-10-27).
+    $count = { param($details, $state) [int](@($details | Where-Object complianceState -eq $state | ForEach-Object { $_.count }) | Measure-Object -Sum).Sum }
     [ordered]@{
         name                  = $a.name
         displayName           = $a.displayName

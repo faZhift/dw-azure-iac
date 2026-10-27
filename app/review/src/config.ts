@@ -33,6 +33,11 @@ export interface Config {
   // real reads, private writes (src/sandbox.ts) - and the pages say the
   // site is public. SHOWCASE=on in prod and prod-dr only.
   showcase: boolean;
+  // The showcase's live content (S-4c): this region's public-showcase
+  // container in the evidence account - the nightly posture and the newest
+  // public edition. Both or neither; without them the packaged site is
+  // served and the posture strip says nothing has been published.
+  posture?: { account: string; container: string } | undefined;
 }
 
 export type DrMode = 'off' | 'drill' | 'failover';
@@ -66,6 +71,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const showcase = env.SHOWCASE ?? 'off';
   if (showcase !== 'on' && showcase !== 'off') throw new Error(`SHOWCASE must be on or off, not ${showcase}`);
+  const postureAccount = env.POSTURE_ACCOUNT ?? '';
+  const postureContainer = env.POSTURE_CONTAINER ?? '';
+  if (!postureAccount !== !postureContainer) throw new Error('POSTURE_ACCOUNT and POSTURE_CONTAINER are set together, or neither');
+  if (postureAccount && !/^[a-z0-9]{3,24}$/.test(postureAccount)) throw new Error('POSTURE_ACCOUNT must be a storage account name');
+  if (postureContainer && !/^[a-z0-9](?:[a-z0-9-]{1,61})[a-z0-9]$/.test(postureContainer)) throw new Error('POSTURE_CONTAINER must be a container name');
   return {
     port: Number(env.PORT ?? 8080),
     buildId: env.BUILD_ID ?? packagedBuildId() ?? 'local',
@@ -85,5 +95,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         : undefined,
     drMode,
     showcase: showcase === 'on',
+    posture: postureAccount ? { account: postureAccount, container: postureContainer } : undefined,
   };
 }

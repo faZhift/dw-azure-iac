@@ -19,6 +19,7 @@ import { clientAddress, handleProductionRoutes, productionAccess } from './produ
 import { RateLimiter } from './ratelimit.ts';
 import { clearedCookieHeader, cookieHeader, readSessionCookie, sessionRef } from './sessions.ts';
 import { SandboxFullError, SandboxPool } from './sandbox.ts';
+import { ShowcaseFeed, postureStrip, posturePage, withStrip } from './showcase.ts';
 import { loadSite } from './site.ts';
 import { type CodingInput, type CodingRecord, MemoryStore, type Store } from './store.ts';
 import { makeTokenProvider } from './tokens.ts';
@@ -101,9 +102,11 @@ export interface AppOptions {
   store?: Store;
   audit?: Audit;
   workspace?: WorkspaceData; // default: read from the package (config's paths)
+  feed?: ShowcaseFeed | undefined; // default: config.posture's container (S-4c)
+  now?: () => number;
 }
 
-export function createReviewServer({ config, matters, store = new MemoryStore(), audit, workspace }: AppOptions): Server {
+export function createReviewServer({ config, matters, store = new MemoryStore(), audit, workspace, feed, now = Date.now }: AppOptions): Server {
   // Every store keeps the audit trail: the auditor reads it back (PR 07-8e).
   const log = audit ?? makeAudit(config.buildId, store);
   const workspaceData = workspace ?? {
@@ -120,6 +123,18 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
   const limiter = config.showcase ? new RateLimiter() : undefined;
   // Shared by link, not by search (design section 7).
   if (config.showcase) headers['X-Robots-Tag'] = 'noindex, nofollow';
+  // The live posture and the newest public edition (S-4c): this region's
+  // public-showcase container, read with the app's own identity.
+  const showcaseFeed =
+    feed ??
+    (config.showcase && config.posture && config.azure
+      ? new ShowcaseFeed({ ...config.posture, getToken: makeTokenProvider(config.azure.tokenSource) })
+      : undefined);
+  // Each response's posture strip (layout C): set once per request, so
+  // every page on it carries the same one.
+  const strips = new WeakMap<ServerResponse, string>();
+  // Warm it at start, so the first visitor doesn't wait for the read.
+  void showcaseFeed?.latest();
 
   function send(res: ServerResponse, status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}) {
     res.writeHead(status, { ...headers, 'Content-Type': type, ...extra });
@@ -127,7 +142,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
   }
 
   function page(res: ServerResponse, status: number, title: string, body: string, persona?: Persona) {
-    send(res, status, 'text/html; charset=utf-8', layout({ title, body, persona, drMode: config.drMode, showcase: config.showcase }));
+    send(res, status, 'text/html; charset=utf-8', layout({ title, body, persona, drMode: config.drMode, showcase: config.showcase, strip: strips.get(res) }));
   }
 
   function redirect(res: ServerResponse, to: string, extra: Record<string, string> = {}) {
@@ -160,6 +175,8 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       send(res, 200, 'text/css; charset=utf-8', CSS, { 'Cache-Control': 'public, max-age=3600' });
       return;
     }
+
+    if (config.showcase) strips.set(res, postureStrip(await showcaseFeed?.latest(), now()));
 
     const sid = readSessionCookie(req.headers.cookie);
     const session = await store.getSession(sid);
@@ -197,10 +214,18 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     // edition, to everyone. The package's page map is the allow-list, as
     // for the auditor's /audit/site; each page keeps its own hash-based
     // policy. Not audited per view: the request log has every request.
+    // From S-4c the newest verified snapshot in the evidence account comes
+    // first (every deploy refreshes it), the packaged copy as the fallback;
+    // the posture strip goes into the page's marker.
     if (config.showcase && parts[0] === 'site' && method === 'GET') {
-      const p = workspaceData.site.pages.get(parts.length === 1 ? 'index.html' : parts.slice(1).join('/'));
+      const site = (await showcaseFeed?.site()) ?? workspaceData.site;
+      const p = site.pages.get(parts.length === 1 ? 'index.html' : parts.slice(1).join('/'));
       if (!p) return notFound(res, persona);
-      return send(res, 200, p.type, p.body, { 'Content-Security-Policy': p.csp });
+      return send(res, 200, p.type, withStrip(p, strips.get(res) ?? ''), { 'Content-Security-Policy': p.csp });
+    }
+    if (config.showcase && method === 'GET' && path === '/posture') {
+      const latest = await showcaseFeed?.latest();
+      return page(res, 200, 'Live posture', posturePage(latest, latest ? await showcaseFeed!.history(30) : [], now()), persona);
     }
 
     // Productions and the receiving party's link (src/production-routes.ts).

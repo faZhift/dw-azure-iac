@@ -233,6 +233,16 @@ is: it is the audit record.
   ask the owner for the same record from the evidence account.
 - **Stale or missing:** older than 36 hours -> the page says so in red
   and shows the last good file; it never invents a value.
+- **As built (S-4c, 2026-10-27):** `compliance/tools/Export-PublicPosture.ps1`
+  writes the file; `src/showcase.ts` reads it. Each deploy's public edition
+  goes to `site/<snapshot>/` with a manifest, `site/<snapshot>.json`, holding
+  every file's SHA-256 and uploaded last as the sign that the snapshot is
+  complete; the app serves a snapshot only when every file matches. The
+  history is the last 30 posture files themselves (no Azure DevOps API).
+  The pre-flight found GEN-POLICY's *Compliant resources* column showing 1
+  for every assignment since 2026-10-05 (the export counted states, not
+  resources); fixed in both exports, with a dated correction on the page,
+  as the snapshots before it are write-once.
 - **The public edition, kept current the same way** (owner, 2026-10-27):
   the site is packaged with the app, so a docs- or compliance-only change
   wouldn't reach it until the app next deployed. Publish Evidence, which
