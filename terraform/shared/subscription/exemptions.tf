@@ -38,6 +38,7 @@
 #
 # Every exemption expires on exemption_expiry: the annual review renews
 # them by PR (new date) or lets them lapse, so nothing is waived forever.
+# A group may set its own, shorter expires_on (owner-count-measurement).
 #
 # Exemptions cost nothing and have no log categories: their creation,
 # change and deletion reach the Activity Log (Administrative, Policy).
@@ -48,6 +49,17 @@ locals {
   exemption_expiry = "2027-10-08T00:00:00Z"
 
   exemption_groups = {
+    # Owner, 2026-10-28: a short exemption, not the annual one - the check
+    # is met and only its measurement is broken; the expiry puts it back
+    # in front of the nightly policy check in 14 days.
+    "owner-count-measurement" = {
+      category   = "Mitigated"
+      expires_on = "2026-11-11T00:00:00Z"
+      reason     = "Intent met, measurement broken (Mitigated): the subscription has one Owner (RBAC checked 2026-10-28) and Defender for Cloud's own assessment of this check is Healthy. The policy reads Azure Resource Graph's security table, empty for this subscription since about 2026-10-27, so it can't find that assessment. Cost: $0. Blocker: Azure platform data. Revisit: expires 2026-11-11, then measured again."
+      policies = [
+        "4f11b553-d42e-4e3a-89be-32ca364cad4c", # A maximum of 3 owners should be designated for your subscription
+      ]
+    }
     "budget-defender" = {
       category = "Waiver"
       reason   = "Best practice: Microsoft Defender for Cloud plans on every resource type. Cost: Key Vault about $1/month (4 vaults), Resource Manager about $5/month, SQL about $15/server/month, Storage about $10/account/month, CSPM about $5/resource/month. Blocker: budget (owner declined 2026-10-08); would be implemented if budget allowed, Key Vault and Resource Manager first. Revisit: annual review."
@@ -274,7 +286,7 @@ resource "azurerm_subscription_policy_exemption" "accepted" {
   exemption_category              = local.exemption_groups[each.value.group].category
   display_name                    = "${local.exemption_groups[each.value.group].category}: ${each.value.group}"
   description                     = local.exemption_groups[each.value.group].reason
-  expires_on                      = local.exemption_expiry
+  expires_on                      = lookup(local.exemption_groups[each.value.group], "expires_on", local.exemption_expiry)
 }
 
 resource "azurerm_resource_group_policy_exemption" "accepted" {
@@ -287,7 +299,7 @@ resource "azurerm_resource_group_policy_exemption" "accepted" {
   exemption_category              = local.exemption_groups[each.value.group].category
   display_name                    = "${local.exemption_groups[each.value.group].category}: ${each.value.group}"
   description                     = local.exemption_groups[each.value.group].reason
-  expires_on                      = local.exemption_expiry
+  expires_on                      = lookup(local.exemption_groups[each.value.group], "expires_on", local.exemption_expiry)
 }
 
 # ---------------------------------------------------------------------

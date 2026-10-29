@@ -1017,6 +1017,14 @@ val += '''
           # leaves it tainted.
           - script: python scripts/check-storage-auth.py
             displayName: "Key-less storage: every root that manages one uses Entra ID"
+
+          # Every inline PowerShell step parses (after deploy #20261027.9,
+          # where "$account:" stopped Publish Evidence mid-deploy): a syntax
+          # error fails here, on the pull request.
+          - pwsh: |
+              & "$(System.DefaultWorkingDirectory)/scripts/check-pipeline-pwsh.ps1"
+              exit $LASTEXITCODE
+            displayName: "Every inline PowerShell step in the pipeline parses"
 '''
 val += '''
           # Roadmap R2: prod-dr must build everything prod does (same
@@ -2171,7 +2179,7 @@ out += """
                   az storage blob upload-batch --auth-mode login --account-name $account --destination public-showcase --destination-path "site/$snap" --source $site --no-progress --only-show-errors -o none
                   if ($LASTEXITCODE -eq 0) { az storage blob upload --auth-mode login --account-name $account --container-name public-showcase --name "site/$snap.json" --file $manifest --no-progress --only-show-errors -o none }
                   if ($LASTEXITCODE -eq 0) { $stored += $account; Write-Host "Public edition $snap ($($files.Count) files) stored in $account/public-showcase." }
-                  else { Write-Host "##vso[task.logissue type=warning]The public edition $snap could not be stored in $account: the app there keeps its last good copy." }
+                  else { Write-Host "##vso[task.logissue type=warning]The public edition $snap could not be stored in ${account}: the app there keeps its last good copy." }
               }
               if (-not $stored) { Write-Host "##vso[task.complete result=SucceededWithIssues;]The public edition was stored in no region." }
             displayName: "Upload the public edition to both evidence accounts"
