@@ -507,7 +507,32 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 | S-4a | The `public-showcase` containers (both evidence accounts; write-once like all evidence), the evidence firewalls admitting each region's `subnet-app`, prod-dr's `AllowEvidenceStorageOutbound` (`Storage.CanadaCentral`) (#183) | done |
 | S-4b | Tier 0 roles on `public-showcase`: Storage Blob Data Reader for the two review app identities, Storage Blob Data Contributor for the two pipeline identities (#184) | done |
 | S-4c | Live posture: the nightly "Publish the public posture" job (every policy assignment, inherited ones disclosed), the public edition served from the evidence accounts and refreshed by every deploy (owner, 2026-10-27), layout C's navigation bar and posture strip on every page (owner, 2026-10-27); GEN-POLICY's compliant-resource counts corrected (#185); fixes (#186): the public upload's `$account:` parse error, now caught by a Validate check that parses every inline PowerShell step, and a 14-day `owner-count-measurement` exemption (Azure Resource Graph's security table empty since about 2026-10-27; owner 2026-10-28) | done |
-| S-5 | Open the door: `public_access` on prod and prod-dr (owner, 2026-10-29; test stays private), `alert-iaclab-review-requests-prod-wus` (over 1,000 requests in 15 minutes), AC-22 Implemented, SC-5 with GAP-SC-WAF, R-30 to R-33 updated, STMT-REAL-SIMULATED, D2 superseded, "Closing the door" in `docs/operations.md` | this change |
+| S-5 | Open the door: `public_access` on prod and prod-dr (owner, 2026-10-29; test stays private), `alert-iaclab-review-requests-prod-wus` (over 1,000 requests in 15 minutes), AC-22 Implemented, SC-5 with GAP-SC-WAF, R-30 to R-33 updated, STMT-REAL-SIMULATED, D2 superseded, "Closing the door" in `docs/operations.md` (#187; public since 2026-10-29, checked from outside the owner's address) | done |
+
+## W - The wind-down
+
+> **Designed and approved (owner, 2026-10-29):**
+> [design-wind-down.md](design-wind-down.md) and
+> [ADR-0016](adr/0016-wind-down-keep-the-showcase.md). The subscription
+> is one $100 credit for 12 months, not $100 a month: $61.53 spent by
+> 2026-10-28 at about $2.20 a day. The showcase stays up at the same
+> address on the Free (F1) tier, with its final content in the package.
+> Everything else that costs money goes, by pull request. The target is
+> about $1 a month.
+
+| PR | Contents | Status |
+|---|---|---|
+| W-1 | Stop the meter: the design, ADR-0016, the nightly schedule removed, `budget-iaclab-subscription` (the 12-month credit) and `budget-iaclab-monthly` at $5, the Decommissioned status, the "$100 a month" framing corrected | next |
+| W-2 | Self-contained app: the frozen public edition and posture bundled from the write-once evidence (checked against the manifest), "As operated through 2026-10-29" | planned |
+| W-3 | Prod off the network: no `POSTURE_*`, no VNet integration, `STORE=memory` | planned |
+| W-4 | Test destroyed | planned |
+| W-5 | Prod's plan B1 -> F1, the same app and address | planned |
+| W-6 | Matter disposal: holds released (own PR), matters disposed, destruction certificates, per-matter keys erased, matter accounts and keys vaults destroyed | planned |
+| W-7 | Prod's SQL, private endpoint, private DNS and `shared/sqlalias` (the Locked long-term backups remain) | planned |
+| W-8 | dev and prod-dr destroyed | planned |
+| W-9 | Canada Central: `shared/cnc` except its Locked accounts, `shared/cicd-cnc`, the state copy | planned |
+| W-10 | West US leftovers: flow logs, Network Watcher, the gallery (the pool on a Microsoft image), the alerts swapped, the extra workspace | planned |
+| W-11 | The decommission record: a public page, final control statuses, the operations guide | planned |
 
 ## C - Compliance program
 

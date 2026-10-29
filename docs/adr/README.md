@@ -23,6 +23,7 @@ evolves.
 | [0013](0013-state-replicas-copied-by-the-pipeline.md) | State replicas copied by the pipeline, not object replication | Resilience, cost | 2026-10-17 |
 | [0014](0014-matters-as-containers-holds-as-code.md) | Matters as containers, holds as code | Stage 07, data protection | 2026-10-17 |
 | [0015](0015-a-public-showcase-with-private-writes.md) | A public showcase with private writes | Program, publication | 2026-10-25 |
+| [0016](0016-wind-down-keep-the-showcase.md) | Wind the platform down, keep the showcase | Program, cost | 2026-10-29 |
 
 **Constraints behind many of these decisions:** an Azure for Students
 subscription in a university tenant that forbids app registrations; five
