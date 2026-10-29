@@ -103,8 +103,9 @@ so productions wait until West US returns. Unset means `off`.
 ## The showcase (S-3a, ADR-0015)
 
 `SHOWCASE=on` (prod and prod-dr; unset means `off`) makes the app ready to
-be public. It still admits only the owner and the agents until S-5 opens
-the door.
+be public. Since S-5 (2026-10-29) prod is open to anyone (the web module's
+`public_access`); test stays private, and closing the door is one line
+(`docs/operations.md`).
 
 - **Every session is a sandbox** (`src/sandbox.ts`), the owner's included
   (owner, 2026-10-26). Reads are real: documents, holds, the ledger's

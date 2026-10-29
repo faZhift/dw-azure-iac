@@ -22,6 +22,7 @@ be weighed correctly.
 | Risk and control catalog | The risk register and control catalog are code; the pipeline fails a change that breaks risk appetite or leaves a control without evidence ({{link:RISK-REGISTER}}, {{link:GEN-SSP}}) |
 | Exercises | The incident response tabletop of 2026-10-15 was a real exercise of a fictional scenario ({{link:PLAN-IR}}) |
 | The review platform (stage 07) | A running application on the real platform, with synthetic matters: a container and a key per matter, the ethical wall tested against every matter on every build, review without downloads, coding and audit events in append-only ledger tables, productions with Bates numbers and a privilege log delivered by expiring link, legal holds placed by PR and enforced by Azure, disposition with crypto-shredding and a destruction certificate ({{link:REG-DISPOSITION}}), and a disaster recovery drill of the app itself ({{link:SYS-DATA-FLOW}}, {{link:REF-DR-RUNBOOK}}) |
+| The public showcase | Since 2026-10-29 the production review app is open to anyone with the link: the compliance site's public edition, the architecture and operations pages, a live posture published nightly as a write-once file, and the review platform itself, where every visitor works in a private sandbox that is discarded at sign-out ({{link:SYS-DESCRIPTION}}) |
 | Owner attestations | Dated statements by the system owner (multi-factor authentication, training, policy acknowledgement), each recorded by pull request ({{link:POL-HR}}) |
 
 ## 2. Simulated: described as if real

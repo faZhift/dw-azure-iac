@@ -120,6 +120,46 @@ locals {
   }
 }
 
+# The public showcase's request spike (showcase S-5, design section 7;
+# name approved 2026-10-25, threshold by the owner 2026-10-29): more than
+# 1,000 requests to prod's review app in 15 minutes. The busiest real
+# 15 minutes in the 14 days before was 84 (the pipeline's smoke test); one
+# address alone is held to 1,800 by the app's rate limit, so this catches a
+# crawler or a distributed burst early. Rows include throttled (429)
+# answers - those are the abuse. Muted for an hour once fired. About
+# $0.50/month; an alert rule has no diagnostic settings. The DR app has
+# none: it exists only in a drill or a failover.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "review_requests" {
+  name                = "alert-iaclab-review-requests-prod-wus"
+  resource_group_name = azurerm_resource_group.alerts.name
+  location            = azurerm_resource_group.alerts.location
+  description         = "Over 1,000 requests to the public review app (app-iaclab-review-prod-wus) in 15 minutes: a crawler, a burst or an attack. See AppServiceHTTPLogs for the addresses and the 429s; to close the door, docs/operations.md. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
+  severity            = 2
+  enabled             = true
+  tags                = azurerm_resource_group.alerts.tags
+
+  scopes                            = [local.capped_workspaces.prod]
+  evaluation_frequency              = "PT15M"
+  window_duration                   = "PT15M"
+  mute_actions_after_alert_duration = "PT1H"
+
+  criteria {
+    # LF only, as for the rules below (PR 92).
+    query = replace(<<-KQL
+      AppServiceHTTPLogs
+      | where _ResourceId endswith "/providers/microsoft.web/sites/app-iaclab-review-prod-wus"
+    KQL
+    , "\r", "")
+    time_aggregation_method = "Count"
+    operator                = "GreaterThan"
+    threshold               = 1000
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.owner.id]
+  }
+}
+
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "log_daily_cap" {
   name                = "alert-iaclab-log-daily-cap"
   resource_group_name = azurerm_resource_group.alerts.name

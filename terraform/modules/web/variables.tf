@@ -56,6 +56,19 @@ variable "agent_subnet_id" {
   type        = string
 }
 
+variable "public_access" {
+  description = <<-EOT
+    Showcase S-5 (ADR-0015; owner, 2026-10-29): true opens the main site to
+    anyone - its access restrictions' default becomes Allow. The deployment
+    (SCM) site keeps its own Deny list (the agents only), and HTTPS only,
+    TLS 1.2, FTP off and remote debugging off are unchanged. true in prod
+    and prod-dr only; test stays private. "Close the door" (docs/operations.md)
+    is this back to false.
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "admin_ip_address" {
   description = "The owner's public IPv4 address, admitted to the main site, or none."
   type        = string

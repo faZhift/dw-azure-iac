@@ -257,6 +257,10 @@ module "web" {
     POSTURE_CONTAINER = "public-showcase"
   }
 
+  # Showcase S-5 (ADR-0015; owner, 2026-10-29): open to anyone. Close the
+  # door: false here (docs/operations.md).
+  public_access = true
+
   agent_subnet_id            = local.agent_subnet_by_region[local.location_short]
   admin_ip_address           = var.admin_ip_address
   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id

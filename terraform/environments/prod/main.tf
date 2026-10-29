@@ -334,8 +334,8 @@ module "web" {
     SQL_DATABASE    = "sqldb-iaclab-prod"
     STORAGE_ACCOUNT = "stiaclabmatterprodwus"
     # The showcase (ADR-0015, S-3a): every session a sandbox - real reads,
-    # private writes - and the pages marked public. The app still admits
-    # only the owner and the agents until S-5 opens it.
+    # private writes - and the pages marked public. Open to anyone since
+    # S-5 (public_access, below).
     SHOWCASE = "on"
     # The live posture and the newest public edition (showcase S-4c): this
     # region's public-showcase container, read with the app's identity
@@ -343,6 +343,10 @@ module "web" {
     POSTURE_ACCOUNT   = "stiaclabevidencewus"
     POSTURE_CONTAINER = "public-showcase"
   }
+
+  # Showcase S-5 (ADR-0015; owner, 2026-10-29): open to anyone. Close the
+  # door: false here (docs/operations.md).
+  public_access = true
 
   agent_subnet_id            = local.agent_subnet_by_region[local.location_short]
   admin_ip_address           = var.admin_ip_address

@@ -353,7 +353,7 @@ owner's approval in that PR if Azure offers it a log category.
 | S-4a | The `public-showcase` containers, the evidence firewalls admitting each region's `subnet-app`, prod-dr's `AllowEvidenceStorageOutbound` | Shared West US, Shared Canada Central, Prod DR |
 | S-4b | Tier 0 roles on `public-showcase`: the apps' Reader, the pipeline identities' Contributor. After S-4a: tier 0 and Shared West US apply in parallel, and a role on a container that doesn't exist yet fails at apply | Shared Identity (tier 0) |
 | S-4c | The nightly `PublicPosture` job, Publish Evidence uploading the public edition, the app serving both (packaged copy as the fallback), layout C's navigation bar and posture strip | Build agent image (pipeline file), prod app |
-| S-5 | Open the door (prod and prod-dr), the request-spike alert, AC-22 Implemented, SC-5, STMT-REAL-SIMULATED, D2 superseded | Prod, Prod DR |
+| S-5 | Open the door (prod and prod-dr), the request-spike alert, AC-22 Implemented, SC-5, STMT-REAL-SIMULATED, D2 superseded | Shared Subscription (the alert), Prod (prod-dr's app exists only in a drill, so its plan has no change) |
 
 ## 17. Open points, settled in each pull request's pre-flight
 

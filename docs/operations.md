@@ -112,6 +112,24 @@ administrator, a pull request removed the firewall rule, the security alert
 was widened to these operations, and a nightly check now fails on any
 firewall rule Terraform didn't make. The response follows {{link:PLAN-IR}}.
 
+## Closing the door
+
+The public showcase is one setting: `public_access = true` on the web
+module in `terraform/environments/prod/main.tf` and
+`terraform/environments/prod-dr/main.tf`. For an incident, abuse or a cost
+surprise (the request-spike alert, `alert-iaclab-review-requests-prod-wus`,
+emails the owner above 1,000 requests in 15 minutes):
+
+1. A pull request setting both to `false`, with the reason.
+2. Its dry run shows one in-place change per app: the access restrictions'
+   default back to Deny. Merge, and approve Apply Prod (and Apply Prod DR
+   if its app exists).
+3. The app then admits only the owner's address and the pipeline's agents,
+   exactly as before the showcase opened; nothing else changes, and the
+   evidence, the posture and the logs carry on.
+
+Reopening is the same pull request with `true`.
+
 ## Evidence
 
 - **Every deploy** publishes a write-once snapshot of the compliance site
