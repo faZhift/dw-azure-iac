@@ -1,8 +1,9 @@
 # Web (stage 07, design sections 3, 8 and 9): one environment's App Service
-# plan and its review app. Inbound is closed until the public edition
-# (decision D2): the main site admits only the owner's address and the
-# agent subnet of the app's region; the deployment (SCM) site admits only
-# that agent subnet. The app holds no secret at all; the pipeline deploys
+# plan and its review app. Inbound (decision D2, superseded for prod and
+# prod-dr by showcase S-5): the main site admits the owner's address and the
+# agent subnet of the app's region - and anyone, where public_access is true
+# (prod and prod-dr); the deployment (SCM) site admits only that agent
+# subnet, always. The app holds no secret at all; the pipeline deploys
 # its package with its own identity (publishing basic authentication off).
 
 terraform {
@@ -44,7 +45,7 @@ resource "azurerm_service_plan" "this" {
 resource "azurerm_linux_web_app" "review" {
   #checkov:skip=CKV_AZURE_17:Client certificates: the personas are simulated (no app registrations in the tenant); inbound is restricted to the owner's address and the agent subnet (design section 13)
   #checkov:skip=CKV_AZURE_13:App Service authentication needs an app registration, which the tenant forbids; simulated personas instead (STMT-REAL-SIMULATED, design section 13)
-  #checkov:skip=CKV_AZURE_222:Public endpoint kept, closed by access restrictions (default Deny) until the public edition (decision D2, design section 13)
+  #checkov:skip=CKV_AZURE_222:Public endpoint kept: prod and prod-dr serve the public showcase (public_access, ADR-0015, S-5); test closes it with access restrictions (default Deny)
   #checkov:skip=CKV_AZURE_88:No Azure Files mount: the package runs read-only from WEBSITE_RUN_FROM_PACKAGE, and documents live in the matter account
   #checkov:skip=CKV_AZURE_214:Always on is set for every tier but F1 (test, free; decision D5), which can't keep an app always on; prod's B1 has it
   #checkov:skip=CKV_AZURE_16:Microsoft Entra ID registration (app registrations) is forbidden in the tenant; the app's own managed identity is used for Azure access
@@ -104,8 +105,11 @@ resource "azurerm_linux_web_app" "review" {
       node_version = "24-lts"
     }
 
-    # Main site: the owner's address and the agent subnet; nothing else.
-    ip_restriction_default_action = "Deny"
+    # Main site: the owner's address and the agent subnet - and, with
+    # public_access (prod and prod-dr since showcase S-5), anyone: the
+    # default becomes Allow. The two rules stay, naming who was admitted
+    # before, and take over again if the door is closed.
+    ip_restriction_default_action = var.public_access ? "Allow" : "Deny"
     dynamic "ip_restriction" {
       for_each = local.admin_ip_valid ? [local.admin_ip] : []
       content {

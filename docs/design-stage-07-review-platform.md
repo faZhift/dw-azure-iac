@@ -588,7 +588,7 @@ production and prod-dr also to the region's write-once archive.
 
 | | Decision | Owner's decision (2026-10-17): the recommendation |
 |---|---|---|
-| D2 | Inbound before the public edition | **Owner's address and the agent subnet only** (the app is private until the public edition is built) |
+| D2 | Inbound before the public edition | **Owner's address and the agent subnet only** (the app is private until the public edition is built). **Superseded for prod and prod-dr by showcase S-5 (2026-10-29, ADR-0015):** open to anyone; test and every deployment (SCM) site unchanged |
 | D3 | Private endpoint for prod's SQL now | **Yes** (about $7.80 a month): the roadmap's stage 07 commitment and the Microsoft cloud security benchmark's network control; the service endpoint stays as the fallback |
 | D4 | Node.js on the agent image (tier 0 rebuild on the PC) | **Yes**: the only runtime the build and the database step need |
 | D5 | Test without SQL or storage (bundled data, in-memory store) | **Yes**: F1 can't reach either safely; dev's integration tests cover those paths |
