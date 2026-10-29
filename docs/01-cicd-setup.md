@@ -783,6 +783,14 @@ the database restore wiring, each side's own DR switches) are listed in
 the script's `ALLOWED` table, each with its reason; adding one is a
 reviewed line of a PR. Run it locally the same way before pushing.
 
+Validate also parses **every inline PowerShell step** in the pipeline file
+(`pwsh -NoProfile -File scripts/check-pipeline-pwsh.ps1`) with PowerShell's
+own parser, so a syntax error fails the pull request instead of the step
+itself, mid-deploy. It was added after deploy #20261027.9, where
+`"...stored in $account: the app..."` - PowerShell reads `$account:` as a
+scope-qualified name, like `$env:` - stopped Publish Evidence's public
+upload; write `${account}:` instead. Parse only: nothing runs.
+
 ## Operating the pipeline from the command line
 
 Useful once you don't want to click through the UI for every run:
