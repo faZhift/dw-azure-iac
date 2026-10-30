@@ -68,8 +68,8 @@ resource "azurerm_monitor_diagnostic_setting" "activity_log" {
 # pipeline reads state constantly, which would be noise.
 
 # ---------------------------------------------------------------------
-# Cost guard: a monthly budget for the whole subscription, with email
-# alerts as ACTUAL spend (not forecast) passes 50%, 80% and 90% of it.
+# Cost guard: budgets for the whole subscription, with email alerts as
+# ACTUAL spend (not forecast) passes each threshold (see below).
 # A budget only alerts - it never stops or deletes anything. Azure
 # checks spend about once a day, so an alert can lag the spend by up to
 # a day or so. Emails come from azure-noreply@microsoft.com.
@@ -122,14 +122,21 @@ variable "security_contact_phone" {
   }
 }
 
+# Two budgets (wind-down W-1, ADR-0016; owner 2026-10-29). The
+# subscription is Azure for Students: ONE $100 credit for its 12 months,
+# not $100 a month (the earlier framing, corrected here). The credit
+# budget watches the whole credit; the monthly one is the run-rate
+# tripwire, so a regression shows within a month, not when the credit is
+# gone. Budgets are free.
 locals {
-  budget_alert_thresholds = [50, 80, 90] # percent of the monthly amount
+  budget_alert_thresholds        = [50, 80, 90]     # percent of the monthly amount
+  credit_budget_alert_thresholds = [70, 80, 90, 95] # percent of the credit
 }
 
 resource "azurerm_consumption_budget_subscription" "monthly" {
   name            = "budget-iaclab-monthly"
   subscription_id = data.azurerm_subscription.current.id
-  amount          = 100 # USD per calendar month
+  amount          = 5 # USD per calendar month: the wind-down's target is about $1
   time_grain      = "Monthly"
 
   time_period {
@@ -150,6 +157,33 @@ resource "azurerm_consumption_budget_subscription" "monthly" {
 
   # Azure fills in an end date 10 years out when none is given; without
   # this, every plan would show it as a change.
+  lifecycle {
+    ignore_changes = [time_period[0].end_date]
+  }
+}
+
+resource "azurerm_consumption_budget_subscription" "credit" {
+  name            = "budget-iaclab-subscription"
+  subscription_id = data.azurerm_subscription.current.id
+  amount          = 100 # USD: the whole Azure for Students credit (usage began 2026-09-25)
+  time_grain      = "Annually"
+
+  time_period {
+    start_date = "2026-09-01T00:00:00Z" # the 1st of the month the credit began
+  }
+
+  dynamic "notification" {
+    for_each = local.credit_budget_alert_thresholds
+
+    content {
+      enabled        = true
+      threshold      = notification.value
+      threshold_type = "Actual"
+      operator       = "GreaterThanOrEqualTo"
+      contact_emails = local.owner_alert_emails
+    }
+  }
+
   lifecycle {
     ignore_changes = [time_period[0].end_date]
   }

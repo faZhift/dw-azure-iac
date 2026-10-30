@@ -17,13 +17,13 @@ is generated from the same repository on every merge.
 
 | Area | Where it stands (2026-10-15) |
 |---|---|
-| **Change control** | About 125 pull requests. Each is planned by an automated dry run, reviewed, approved and deployed by the pipeline; a nightly run detects any change made outside it |
+| **Change control** | About 125 pull requests. Each is planned by an automated dry run, reviewed, approved and deployed by the pipeline; a nightly run detected any change made outside it (2026-10-06 to 2026-10-29) |
 | **Regions** | West US (primary), Canada Central (disaster recovery), North Central US (Terraform state). Any single region can be lost without blocking changes or recovery |
 | **Security** | No storage keys or database passwords: identity-only data access. Deny-by-default firewalls on every data service. Fourteen Azure Policy deny rules. The pipeline proves its own permission limits on every run |
 | **Resilience** | A full disaster recovery drill passed in every direction; restore measured at about 48 minutes against a 2-hour target |
 | **Compliance** | ISO/IEC 27001 (with 27017, 27018, 27701), SOC 2, PCI DSS, HIPAA, FERPA, NIST CSF 2.0, NIST SP 800-53 and 800-171, CIS Azure and the Microsoft cloud security benchmark - from **one control catalog** |
 | **Risk** | 29 risks kept as code; the pipeline enforces a low risk appetite |
-| **Cost** | Under $100 a month (about $25 by mid-October) |
+| **Cost** | One $100 Azure for Students credit for 12 months: $61.53 by 2026-10-28, then wound down to about $1 a month with the showcase kept ([ADR-0016](docs/adr/0016-wind-down-keep-the-showcase.md)) |
 
 ## A five-minute tour
 
@@ -75,7 +75,7 @@ link that expires within 7 days.
   pipeline signs in to Azure ([decision 0002](docs/adr/0002-azure-devops-without-app-registrations.md)).
 - **Five allowed regions**, and Azure SQL is unavailable in one of them
   ([roadmap](docs/roadmap.md#subscription-constraints-that-shape-every-stage)).
-- **A $100 monthly budget**: backup-and-restore recovery rather than a
+- **A $100 budget** (one credit for 12 months): backup-and-restore recovery rather than a
   running copy; service endpoints rather than private endpoints; every
   control the budget rules out is priced and recorded with what would be
   done.

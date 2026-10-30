@@ -14,7 +14,7 @@ be weighed correctly.
 | Area | What a reviewer can check |
 |---|---|
 | Azure platform | Every resource is declared in Terraform and deployed by the pipeline: networks, databases, key vaults, storage, monitoring, the build runners ({{link:SYS-DESCRIPTION}}, {{link:GEN-INVENTORY}}) |
-| Change control | Every change is a pull request with an automated dry run, a recorded approval and a pipeline deploy; nightly drift detection ({{link:PROC-CHANGE}}, {{link:GEN-CHANGELOG}}) |
+| Change control | Every change is a pull request with an automated dry run, a recorded approval and a pipeline deploy; drift detection on every merge, nightly until 2026-10-29 ({{link:PROC-CHANGE}}, {{link:GEN-CHANGELOG}}) |
 | Policy enforcement | Azure Policy deny guardrails and report-only benchmark assignments, with live results ({{link:GEN-POLICY}}) |
 | Logging and alerting | Diagnostic settings on every resource, 365-day audit retention, alerts to the owner ({{link:STD-LOGGING}}) |
 | Recovery | A full disaster recovery drill between regions, with measured times ({{link:PLAN-BCDR}}, {{link:REF-DR-RUNBOOK}}) |
@@ -22,7 +22,7 @@ be weighed correctly.
 | Risk and control catalog | The risk register and control catalog are code; the pipeline fails a change that breaks risk appetite or leaves a control without evidence ({{link:RISK-REGISTER}}, {{link:GEN-SSP}}) |
 | Exercises | The incident response tabletop of 2026-10-15 was a real exercise of a fictional scenario ({{link:PLAN-IR}}) |
 | The review platform (stage 07) | A running application on the real platform, with synthetic matters: a container and a key per matter, the ethical wall tested against every matter on every build, review without downloads, coding and audit events in append-only ledger tables, productions with Bates numbers and a privilege log delivered by expiring link, legal holds placed by PR and enforced by Azure, disposition with crypto-shredding and a destruction certificate ({{link:REG-DISPOSITION}}), and a disaster recovery drill of the app itself ({{link:SYS-DATA-FLOW}}, {{link:REF-DR-RUNBOOK}}) |
-| The public showcase | Since 2026-10-29 the production review app is open to anyone with the link: the compliance site's public edition, the architecture and operations pages, a live posture published nightly as a write-once file, and the review platform itself, where every visitor works in a private sandbox that is discarded at sign-out ({{link:SYS-DESCRIPTION}}) |
+| The public showcase | Since 2026-10-29 the production review app is open to anyone with the link: the compliance site's public edition, the architecture and operations pages, a posture published nightly as a write-once file (until 2026-10-29), and the review platform itself, where every visitor works in a private sandbox that is discarded at sign-out ({{link:SYS-DESCRIPTION}}) |
 | Owner attestations | Dated statements by the system owner (multi-factor authentication, training, policy acknowledgement), each recorded by pull request ({{link:POL-HR}}) |
 
 ## 2. Simulated: described as if real

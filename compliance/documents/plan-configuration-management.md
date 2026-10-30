@@ -31,7 +31,7 @@ prod and the disaster-recovery copy are structurally identical.
 
 Changes follow {{link:PROC-CHANGE}}.
 
-**Nightly drift detection** (phase C4): every night at 07:00 UTC the
+**Nightly drift detection** (phase C4; ran from 2026-10-06 to 2026-10-29, then ended for the wind-down, ADR-0016 and GAP-CA-NIGHTLY - every merge still re-plans the roots it touches): every night at 07:00 UTC the
 pipeline plans every Terraform root and applies nothing. The main branch
 is always what is deployed, so any planned change is drift: something was
 changed or deleted outside Terraform. The run then fails, its Drift Report

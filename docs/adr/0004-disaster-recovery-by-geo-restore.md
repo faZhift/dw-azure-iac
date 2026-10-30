@@ -11,7 +11,7 @@
 ## Context
 
 Production must survive the loss of its region. The subscription may deploy
-in only five regions; its databases are small; the budget is $100 a month.
+in only five regions; its databases are small; the budget is $100 a month (corrected 2026-10-29: one $100 credit for 12 months, ADR-0016).
 
 ## Decision
 

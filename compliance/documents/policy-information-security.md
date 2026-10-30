@@ -26,7 +26,7 @@ The system owner, as the company's management, commits to:
 
 ## 2. Principles (practised and enforced)
 
-- Everything as code, changed only by reviewed pull requests ({{link:PROC-CHANGE}}); changes made any other way are detected nightly.
+- Everything as code, changed only by reviewed pull requests ({{link:PROC-CHANGE}}); changes made any other way are detected when a merge re-plans the root (nightly from 2026-10-06 to 2026-10-29).
 - Identity over secrets: no passwords for data access; just-in-time data roles ({{link:POL-ACCESS}}).
 - Least privilege and separation of tiers: the pipeline cannot change its own permissions.
 - Deny by default on networks; firewalls on every data service.

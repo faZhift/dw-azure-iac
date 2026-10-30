@@ -12,7 +12,7 @@
 |---|---|
 | Actions from previous reviews | None - first review |
 | Changes in context | The environment now serves a defined business: DW Security Services, LLC, an eDiscovery provider ({{link:ISMS-SCOPE}}). Client data varies by matter, which brings HIPAA (as a business associate), FERPA, PCI DSS for cardholder matters, state privacy laws and court orders into scope |
-| Performance and monitoring | Every Azure Policy assignment - ten frameworks, the Microsoft cloud security benchmark, the tagging audit and the deny guardrails - at 100% compliant or exempt (2026-10-15); hourly alert on any regression; nightly drift runs "No changes"; failed runs email the owner |
+| Performance and monitoring | Every Azure Policy assignment - ten frameworks, the Microsoft cloud security benchmark, the tagging audit and the deny guardrails - at 100% compliant or exempt (2026-10-15); hourly alert on any regression; nightly drift runs "No changes" (until 2026-10-29, when the schedule ended for the wind-down); failed runs email the owner |
 | Audit results | No internal audit yet; programme approved today ({{link:PROG-AUDIT}}), first audit due by 2026-12-31 |
 | Risk status | Risk register assessed today ({{link:RISK-REGISTER}}): 24 risks, none outside appetite; exceptions recorded with their gaps |
 | Nonconformities and corrective actions | GAP-IA-MFA-REMEMBER was found to be wrongly worded (the owner never uses "remember this device") and corrected as GAP-IA-MFA-SESSION (2026-10-15) |

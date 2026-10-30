@@ -11,7 +11,7 @@ considered and priced, not ignored.
 
 One person writes, approves and applies every change. **Compensating
 controls:** mandatory PRs with automated dry runs; recorded approvals for
-every production apply; immutable git and pipeline history; nightly drift
+every production apply; immutable git and pipeline history; drift detection on every merge (nightly until 2026-10-29)
 detection, which flags any change made outside the pipeline (phase C4). **Would do:** a second person as required reviewer and
 production approver. The company's designed separation of duties is in
 {{link:ORG-ROLES}}.

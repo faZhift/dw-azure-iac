@@ -56,7 +56,7 @@ clients' own systems before collection.
   regions, so disaster-recovery copies are in Canada Central. A US-only
   client would need US-only primary and recovery regions
   (GAP-CM-RESIDENCY).
-- Budget ceiling: $100/month. Controls that cost more are documented as
+- Budget ceiling: one $100 Azure for Students credit for 12 months (planned as $100 a month until 2026-10-29; now wound down to about $1 a month, ADR-0016). Controls that cost more are documented as
   considered, with what would be done ({{link:REG-RISK-ACCEPT}}).
 
 ## 4. Interested parties
@@ -88,7 +88,7 @@ The Sedona Principles and NIST SP 800-86 ({{link:SYS-DATA-FLOW}}).
 
 | Objective | Measure | Where it is evidenced |
 |---|---|---|
-| No unapproved change | Every nightly drift run "No changes"; every change a merged PR | Pipeline history, {{link:GEN-CHANGELOG}} |
+| No unapproved change | Every nightly drift run "No changes" (2026-10-06 to 2026-10-29), then every merge's plan; every change a merged PR | Pipeline history, {{link:GEN-CHANGELOG}} |
 | Every resource logged | Every Terraform resource type mapped and given its diagnostic setting; the completeness check passes | {{link:STD-LOGGING}}, `compliance/resource-map.psd1` |
 | Policy compliance held | 100% compliant or exempt on every assignment; a regression emails the owner within the hour | {{link:GEN-POLICY}} |
 | Recovery works | Disaster-recovery drill passes at least yearly | {{link:PLAN-BCDR}} |

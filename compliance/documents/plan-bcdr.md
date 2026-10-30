@@ -27,7 +27,7 @@ due on a court deadline), and the analysis sets the recovery order.
 - **Control plane:** the pipeline can deploy with any single region down
   without break-glass: each chain keeps its Terraform state in its own
   region, every state container is copied to the other two regions after
-  every apply and checked nightly (ADR-0013),
+  every apply (ADR-0013; checked nightly until 2026-10-29),
   and an outage is declared by PR (`regions-down.txt`) so changes keep
   flowing to the regions that are up.
 

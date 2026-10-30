@@ -48,10 +48,10 @@ evidence must be preserved defensibly, and privilege must be protected.
 | Source | What it catches |
 |---|---|
 | `alert-iaclab-security-changes` | Role assignments, PIM eligibility and activation requests, SQL Entra admin and firewall changes, policy and lock changes, deletions of key resources |
-| Nightly "SQL firewall rules are only Terraform's" | A SQL firewall rule added outside Terraform (the drift plan can't see unmanaged children; IR-2026-001) |
+| Nightly "SQL firewall rules are only Terraform's" (until 2026-10-29) | A SQL firewall rule added outside Terraform (the drift plan can't see unmanaged children; IR-2026-001) |
 | `alert-iaclab-security-denials` | Failed SQL logins, denied secret access, refused state or evidence requests, Azure Policy denials |
 | `alert-iaclab-policy-noncompliant` | Any resource falling out of compliance (hourly) |
-| Failed-run email (nightly drift) | Any change made outside the pipeline |
+| Failed-run email (a merge's plan; nightly drift until 2026-10-29) | Any change made outside the pipeline |
 | `alert-iaclab-log-daily-cap`, budget alerts | Runaway volume or cost - possible abuse |
 | Microsoft Service Health, Defender for Cloud | Platform incidents, security recommendations |
 | Reports | Clients, reviewers, ETSU, Microsoft, the public |
@@ -65,7 +65,7 @@ happening?*
 Containment may use the portal or CLI under the break-glass procedure when
 waiting for a pull request would let harm continue; every such action is
 written in the incident record and reconciled into Terraform by PR
-afterwards (the nightly drift run will flag it until then).
+afterwards (the next merge's plan of that root flags it until then).
 
 | Playbook | First actions |
 |---|---|

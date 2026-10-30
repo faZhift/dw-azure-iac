@@ -68,7 +68,7 @@ Security-relevant control-plane changes email the owner as they happen
 assignments, resource-lock deletions, Key Vault deletions, network
 security rules and diagnostic-setting deletions - including the
 pipeline's own, so every such change is seen. Changes made outside
-Terraform are caught by the nightly drift run. Log content that means
+Terraform are caught by the next plan of their root (the nightly drift run until 2026-10-29). Log content that means
 someone was refused - failed SQL logins, denied Key Vault secret
 operations, Azure Policy denials, refused state/evidence storage requests
 - emails the owner within 15 minutes (`alert-iaclab-security-denials`,

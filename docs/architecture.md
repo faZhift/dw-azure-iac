@@ -95,7 +95,7 @@ site maps every control to the frameworks it satisfies.
 <text class="dg-t" x="24" y="537">insecure settings from anyone - the pipeline, the portal or the CLI.</text>
 <text class="dg-t" x="24" y="562"><tspan class="dg-b">Terraform state</tspan> in three regions (West US, Canada Central, North Central US), each chain at home and copied to the other two after every apply.</text>
 <text class="dg-t" x="24" y="587"><tspan class="dg-b">Identity:</tspan> no app registrations (the hosting tenant forbids them) - managed identities everywhere; people hold data roles just in time (PIM).</text>
-<text class="dg-t" x="24" y="612"><tspan class="dg-b">Alerts</tspan> to the owner on security changes, denied requests and the log cap; a nightly run checks for drift and re-proves the controls.</text>
+<text class="dg-t" x="24" y="612"><tspan class="dg-b">Alerts</tspan> to the owner on security changes, denied requests and the log cap; a nightly run checked for drift and re-proved the controls until 2026-10-29.</text>
 </svg>
 </figure>
 
