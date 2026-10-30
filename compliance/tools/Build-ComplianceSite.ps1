@@ -362,7 +362,7 @@ function Publish([string] $html) {
 # The marker is where the app puts the live posture strip, outside the
 # page's hashed style and script blocks, so the page's policy is unchanged.
 $showcaseNav = if ($public) {
-    $links = @(@('/', 'Home'), @('/site/index.html', 'Compliance'), @('/site/docs/ARCHITECTURE.html', 'Architecture'), @('/site/docs/OPERATIONS.html', 'Operations'), @('/posture', 'Live posture'), @('/#review', 'Review platform')) | ForEach-Object { "<a href=`"$($_[0])`">$($_[1])</a>" }
+    $links = @(@('/', 'Home'), @('/site/index.html', 'Compliance'), @('/site/docs/ARCHITECTURE.html', 'Architecture'), @('/site/docs/OPERATIONS.html', 'Operations'), @('/posture', 'Posture'), @('/#review', 'Review platform')) | ForEach-Object { "<a href=`"$($_[0])`">$($_[1])</a>" }
     '<nav class="shownav" aria-label="Showcase">' + ($links -join '') + '</nav><!--posture-strip-->'
 } else { '' }
 function Page([string] $title, [string] $bodyHtml, [string] $back) {

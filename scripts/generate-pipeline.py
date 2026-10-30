@@ -1439,8 +1439,9 @@ def build_review_app_stage(ind):
 {ind}# (every package pinned by hash; install scripts off), npm audit of
 {ind}# the runtime packages, the type check, the tests - the ethical-wall
 {ind}# test among them: every persona against every document of every
-{ind}# matter - then the package, with its build ID inside. No Azure
-{ind}# access needed. With it, for the audit workspace (PR 07-8e): the
+{ind}# matter - then the package, with its build ID inside. Azure access
+{ind}# only to read the showcase's frozen content (wind-down W-2, below).
+{ind}# With it, for the audit workspace (PR 07-8e): the
 {ind}# compliance site Validate built from this commit, prod's matter
 {ind}# register, and the tests' results (evidence/tests.json). Also for the
 {ind}# DR app (PR 07-9), so on the region-less pool: Canada Central's on a
@@ -1458,7 +1459,7 @@ def build_review_app_stage(ind):
 {ind}      steps:
 {ind}        - checkout: self
 {ind}          fetchDepth: 1
-{agent_setup(ind + '        ', 'any', login=False)}{ind}        - pwsh: |
+{agent_setup(ind + '        ', 'any')}{ind}        - pwsh: |
 {ind}            {FAIL_FAST}
 {ind}            Set-Location app/review
 {ind}            npm ci --ignore-scripts --no-audit --no-fund
@@ -1471,6 +1472,42 @@ def build_review_app_stage(ind):
 {ind}        - download: current
 {ind}          artifact: compliance-site-public
 {ind}          displayName: "Download the compliance site's public edition (Validate, this commit)"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+{ind}        - pwsh: |
+{ind}            {FAIL_FAST}
+{ind}            # Wind-down W-2 (ADR-0016): the showcase's final content, so the
+{ind}            # app reads no storage. From this region's write-once evidence
+{ind}            # account (the pool's identity has a data role on public-showcase;
+{ind}            # its firewall admits this region's agents): every posture file up
+{ind}            # to the pinned one, and the pinned public edition with its
+{ind}            # manifest - each file checked against the manifest's SHA-256, or
+{ind}            # no package. Pinned in app/review/frozen.json.
+{ind}            $pin = Get-Content -Raw -LiteralPath app/review/frozen.json | ConvertFrom-Json
+{ind}            $region = if ('${{{{ parameters.drOnly }}}}' -eq 'True') {{ 'cnc' }} else {{ 'wus' }}
+{ind}            $account = $pin.accounts.$region
+{ind}            $ctr = $pin.container
+{ind}            $dir = "$(Agent.TempDirectory)/frozen"
+{ind}            New-Item -ItemType Directory -Force "$dir/posture", "$dir/site" | Out-Null
+{ind}            function Order([string] $n) {{ if ($n -match '(\\d{{4}}-\\d\\d-\\d\\d)-build(\\d+)') {{ '{{0}}-{{1:D9}}' -f $Matches[1], [int]$Matches[2] }} else {{ '' }} }}
+{ind}            $names = @(az storage blob list --auth-mode login --account-name $account --container-name $ctr --prefix posture/ --query "[].name" -o tsv --only-show-errors) | Where-Object {{ $_ -like '*.json' }}
+{ind}            if ($names -notcontains $pin.posture) {{ Write-Host "##vso[task.logissue type=error]$($pin.posture) is not in $account/$ctr."; exit 1 }}
+{ind}            $keep = @($names | Where-Object {{ (Order $_) -le (Order $pin.posture) }})
+{ind}            foreach ($n in $keep) {{ az storage blob download --auth-mode login --account-name $account --container-name $ctr --name $n --file "$dir/$n" --no-progress --only-show-errors -o none }}
+{ind}            $snap = $pin.snapshot
+{ind}            az storage blob download --auth-mode login --account-name $account --container-name $ctr --name "site/$snap.json" --file "$dir/site/$snap.json" --no-progress --only-show-errors -o none
+{ind}            az storage blob download-batch --auth-mode login --account-name $account --source $ctr --pattern "site/$snap/*" --destination $dir --no-progress --only-show-errors -o none
+{ind}            $manifest = Get-Content -Raw -LiteralPath "$dir/site/$snap.json" | ConvertFrom-Json
+{ind}            if ($manifest.edition -ne 'public' -or $manifest.snapshot -ne $snap) {{ Write-Host "##vso[task.logissue type=error]site/$snap.json is not the public edition $snap."; exit 1 }}
+{ind}            foreach ($f in $manifest.files) {{
+{ind}                $file = Join-Path "$dir/site/$snap" $f.path
+{ind}                if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower() -ne $f.sha256.ToLower()) {{
+{ind}                    Write-Host "##vso[task.logissue type=error]site/$snap/$($f.path) is missing or does not match its manifest."; exit 1
+{ind}                }}
+{ind}            }}
+{ind}            $extra = @(Get-ChildItem -LiteralPath "$dir/site/$snap" -Recurse -File).Count - @($manifest.files).Count
+{ind}            if ($extra -ne 0) {{ Write-Host "##vso[task.logissue type=error]site/$snap has $extra file(s) its manifest does not list."; exit 1 }}
+{ind}            Write-Host "Frozen showcase from $account/${{ctr}}: $($keep.Count) posture file(s), the newest $($pin.posture) (SHA-256 $((Get-FileHash -LiteralPath "$dir/$($pin.posture)" -Algorithm SHA256).Hash.ToLower())); public edition $snap, $(@($manifest.files).Count) files, each matching its manifest (manifest SHA-256 $((Get-FileHash -LiteralPath "$dir/site/$snap.json" -Algorithm SHA256).Hash.ToLower()))."
+{ind}          displayName: "Copy the showcase's frozen content from the write-once evidence (wind-down W-2)"
 {ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - pwsh: |
 {ind}            {FAIL_FAST}
@@ -1488,6 +1525,7 @@ def build_review_app_stage(ind):
 {ind}            Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json, app/review/package-lock.json $stage
 {ind}            Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
 {ind}            Copy-Item -Recurse "$(Pipeline.Workspace)/compliance-site-public" "$stage/site"
+{ind}            Copy-Item -Recurse "$(Agent.TempDirectory)/frozen" "$stage/frozen"
 {ind}            Copy-Item -LiteralPath terraform/environments/prod-matters.json -Destination "$stage/register.json"
 {ind}            Copy-Item -LiteralPath app/review/test-results/tests.json -Destination "$stage/evidence/tests.json"
 {ind}            Push-Location $stage
@@ -1506,7 +1544,8 @@ def build_review_app_stage(ind):
 {ind}            $entries = @($zip.Entries.FullName)
 {ind}            $zip.Dispose()
 {ind}            if (-not ($entries -contains 'build-id.txt') -or -not (Test-Path "$out/build-id.txt")) {{ Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }}
-{ind}            foreach ($need in 'site/index.html', 'register.json', 'evidence/tests.json') {{
+{ind}            $pin = Get-Content -Raw -LiteralPath app/review/frozen.json | ConvertFrom-Json
+{ind}            foreach ($need in 'site/index.html', 'register.json', 'evidence/tests.json', "frozen/$($pin.posture)", "frozen/site/$($pin.snapshot).json", "frozen/site/$($pin.snapshot)/index.html") {{
 {ind}                if ($entries -notcontains $need) {{ Write-Host "##vso[task.logissue type=error]$need missing from the package (the audit workspace needs it)."; exit 1 }}
 {ind}            }}
 {ind}            Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"

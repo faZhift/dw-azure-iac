@@ -38,6 +38,11 @@ export interface Config {
   // public edition. Both or neither; without them the packaged site is
   // served and the posture strip says nothing has been published.
   posture?: { account: string; container: string } | undefined;
+  // The final posture and public edition (wind-down W-2, ADR-0016): the
+  // package's frozen/ folder, copied by the build from public-showcase and
+  // checked against its manifest. Served when posture is not configured
+  // and the folder is there.
+  frozenDir: string;
 }
 
 export type DrMode = 'off' | 'drill' | 'failover';
@@ -83,6 +88,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     siteDir: env.SITE_DIR ?? fileURLToPath(new URL('../site', import.meta.url)),
     registerFile: env.REGISTER_FILE ?? fileURLToPath(new URL('../register.json', import.meta.url)),
     testEvidenceFile: env.TEST_EVIDENCE_FILE ?? fileURLToPath(new URL('../evidence/tests.json', import.meta.url)),
+    frozenDir: env.FROZEN_DIR ?? fileURLToPath(new URL('../frozen', import.meta.url)),
     store,
     azure:
       store === 'azure'

@@ -1,0 +1,7 @@
+{
+  "about": "Wind-down W-2 (ADR-0016): the showcase's final content, copied by the build from the write-once evidence account into the package's frozen/ folder and checked against its manifest. The posture is the last nightly run (#20261029.5: 100%, 6 of 6); the public edition is the last one the running platform published (deploy #20261030.2, W-1's records). Pinned: changing either is a reviewed pull request.",
+  "container": "public-showcase",
+  "accounts": { "wus": "stiaclabevidencewus", "cnc": "stiaclabevidencecnc" },
+  "posture": "posture/2026-10-29-build457.json",
+  "snapshot": "2026-10-30-build459-c30d20e"
+}

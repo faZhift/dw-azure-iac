@@ -3,7 +3,7 @@
 // ledger) and document content come from a Store (src/store.ts): memory in
 // test, SQL and the matter account in production (src/azure.ts).
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,11 +19,15 @@ import { clientAddress, handleProductionRoutes, productionAccess } from './produ
 import { RateLimiter } from './ratelimit.ts';
 import { clearedCookieHeader, cookieHeader, readSessionCookie, sessionRef } from './sessions.ts';
 import { SandboxFullError, SandboxPool } from './sandbox.ts';
-import { ShowcaseFeed, postureStrip, posturePage, withStrip } from './showcase.ts';
+import { DirSource, ShowcaseFeed, postureStrip, posturePage, withStrip } from './showcase.ts';
 import { loadSite } from './site.ts';
 import { type CodingInput, type CodingRecord, MemoryStore, type Store } from './store.ts';
 import { makeTokenProvider } from './tokens.ts';
 import { type Coding, canViewDocument, matterAccess } from './wall.ts';
+
+// Editions built before W-2 carry the bar's old label; the app's bar
+// (src/html.ts) is the one the site pages match.
+const NAV_LABELS: [string, string][] = [['href="/posture">Live posture</a>', 'href="/posture">Posture</a>']];
 
 // The audit events of writes, which a sandbox keeps to itself.
 const SANDBOXED = new Set<AuditEvent>(['document.coded', 'production.built', 'production.approved', 'link.issued', 'link.revoked', 'link.opened', 'production.downloaded']);
@@ -102,7 +106,7 @@ export interface AppOptions {
   store?: Store;
   audit?: Audit;
   workspace?: WorkspaceData; // default: read from the package (config's paths)
-  feed?: ShowcaseFeed | undefined; // default: config.posture's container (S-4c)
+  feed?: ShowcaseFeed | undefined; // default: config.posture's container (S-4c), else the package's frozen/ folder (W-2)
   now?: () => number;
 }
 
@@ -124,12 +128,19 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
   // Shared by link, not by search (design section 7).
   if (config.showcase) headers['X-Robots-Tag'] = 'noindex, nofollow';
   // The live posture and the newest public edition (S-4c): this region's
-  // public-showcase container, read with the app's own identity.
+  // public-showcase container, read with the app's own identity. Once the
+  // platform is wound down (W-2, ADR-0016) no storage is configured and the
+  // package's frozen/ folder takes its place: the final measurement.
   const showcaseFeed =
     feed ??
-    (config.showcase && config.posture && config.azure
-      ? new ShowcaseFeed({ ...config.posture, getToken: makeTokenProvider(config.azure.tokenSource) })
-      : undefined);
+    (!config.showcase
+      ? undefined
+      : config.posture && config.azure
+        ? new ShowcaseFeed({ ...config.posture, getToken: makeTokenProvider(config.azure.tokenSource) })
+        : existsSync(config.frozenDir)
+          ? new ShowcaseFeed({ source: new DirSource(config.frozenDir), frozen: true })
+          : undefined);
+  const frozen = showcaseFeed?.frozen ?? false;
   // Each response's posture strip (layout C): set once per request, so
   // every page on it carries the same one.
   const strips = new WeakMap<ServerResponse, string>();
@@ -176,7 +187,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       return;
     }
 
-    if (config.showcase) strips.set(res, postureStrip(await showcaseFeed?.latest(), now()));
+    if (config.showcase) strips.set(res, postureStrip(await showcaseFeed?.latest(), now(), frozen));
 
     const sid = readSessionCookie(req.headers.cookie);
     const session = await store.getSession(sid);
@@ -221,11 +232,11 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
       const site = (await showcaseFeed?.site()) ?? workspaceData.site;
       const p = site.pages.get(parts.length === 1 ? 'index.html' : parts.slice(1).join('/'));
       if (!p) return notFound(res, persona);
-      return send(res, 200, p.type, withStrip(p, strips.get(res) ?? ''), { 'Content-Security-Policy': p.csp });
+      return send(res, 200, p.type, withStrip(p, strips.get(res) ?? '', NAV_LABELS), { 'Content-Security-Policy': p.csp });
     }
     if (config.showcase && method === 'GET' && path === '/posture') {
       const latest = await showcaseFeed?.latest();
-      return page(res, 200, 'Live posture', posturePage(latest, latest ? await showcaseFeed!.history(30) : [], now()), persona);
+      return page(res, 200, 'Posture', posturePage(latest, latest ? await showcaseFeed!.history(30) : [], now(), frozen), persona);
     }
 
     // Productions and the receiving party's link (src/production-routes.ts).

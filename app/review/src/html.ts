@@ -44,7 +44,7 @@ export const SHOWCASE_NAV: { href: string; label: string }[] = [
   { href: '/site/index.html', label: 'Compliance' },
   { href: '/site/docs/ARCHITECTURE.html', label: 'Architecture' },
   { href: '/site/docs/OPERATIONS.html', label: 'Operations' },
-  { href: '/posture', label: 'Live posture' },
+  { href: '/posture', label: 'Posture' },
   { href: '/#review', label: 'Review platform' },
 ];
 
