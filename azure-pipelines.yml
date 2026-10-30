@@ -2463,10 +2463,11 @@ stages:
                       Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to app-iaclab-review-prod-wus (rg-iaclab-prod-wus)."
                     displayName: "Deploy the review app"
                     condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
-                  # Signs in as each reviewer and opens a document: its sessions
-                  # and views are in prod's audit ledger, from the agent subnet.
+                  # Signs in as each reviewer and opens a document, from the agent
+                  # subnet. No --live-holds since wind-down W-3: the app reads no
+                  # storage now (STORE=memory), so it has no holds of Azure's to show.
                   - pwsh: |
-                      node app/review/scripts/smoke.ts "https://app-iaclab-review-prod-wus.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds --showcase
+                      node app/review/scripts/smoke.ts "https://app-iaclab-review-prod-wus.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --showcase
                       exit $LASTEXITCODE
                     displayName: "Smoke test the review app"
                     condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

@@ -322,26 +322,21 @@ module "web" {
   data_classification = "restricted" # client matter documents (POL-DATA)
 
   user_assigned_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-review-prod-wus" # tier 0 (shared/cicd-wus)
-  integration_subnet_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-internal-prod-wus/subnets/subnet-app"
 
+  # Off the network (wind-down W-3, ADR-0016; owner 2026-10-29): no VNet
+  # integration, so the plan can scale to Free (F1, W-5), which has none.
+  # The app reaches no database and no storage: like test, it serves the
+  # bundled synthetic matters from memory (STORE=memory), and the
+  # showcase's final posture and public edition from the package's
+  # frozen/ folder (W-2), since no POSTURE_* is set. Until 2026-10-30:
+  # STORE=azure - SQL by the alias's private endpoint, the matter account
+  # and public-showcase - over subnet-app.
   app_settings = {
-    STORE           = "azure"
-    TOKEN_SOURCE    = "app-service"
-    AZURE_CLIENT_ID = "00000000-0000-0000-0000-000000000006" # id-iaclab-review-prod-wus: not a secret
-    # The SQL alias (owner, 2026-10-20): a failover moves the alias, not
-    # this setting. Inside the VNet it resolves to the private endpoint.
-    SQL_SERVER      = "sqlalias-iaclab-prod.database.windows.net"
-    SQL_DATABASE    = "sqldb-iaclab-prod"
-    STORAGE_ACCOUNT = "stiaclabmatterprodwus"
+    STORE = "memory"
     # The showcase (ADR-0015, S-3a): every session a sandbox - real reads,
     # private writes - and the pages marked public. Open to anyone since
     # S-5 (public_access, below).
     SHOWCASE = "on"
-    # The live posture and the newest public edition (showcase S-4c): this
-    # region's public-showcase container, read with the app's identity
-    # (Storage Blob Data Reader on that container alone, tier 0, S-4b).
-    POSTURE_ACCOUNT   = "stiaclabevidencewus"
-    POSTURE_CONTAINER = "public-showcase"
   }
 
   # Showcase S-5 (ADR-0015; owner, 2026-10-29): open to anyone. Close the

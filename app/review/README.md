@@ -59,10 +59,10 @@ Then open http://localhost:8080 and pick a persona.
 
 ## Stores
 
-`STORE=memory` (test, and local runs): the bundled synthetic matters,
-in-memory sessions and coding.
+`STORE=memory` (test, local runs, and prod since wind-down W-3,
+2026-10-30): the bundled synthetic matters, in-memory sessions and coding.
 
-`STORE=azure` (production, PR 07-8c2; database users by SID with per-table
+`STORE=azure` (production until W-3, PR 07-8c2; database users by SID with per-table
 grants, created by `scripts/Update-ReviewDatabase.ps1 -AppUsers`): `SQL_SERVER`, `SQL_DATABASE`,
 `STORAGE_ACCOUNT` and `TOKEN_SOURCE` (`app-service`, with `AZURE_CLIENT_ID`
 naming the user-assigned identity; or `azure-cli`). Coding, audit events
