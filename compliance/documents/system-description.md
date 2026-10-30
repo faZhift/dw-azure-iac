@@ -49,15 +49,20 @@ can be unavailable without blocking changes or recovery ({{link:PLAN-BCDR}}).
   and data subnets), peered; network security groups (NSGs) on every subnet
   deny all traffic not explicitly needed, including internet-bound outbound.
 - **Compute:** the review app on App Service (Basic B1 in prod, Free F1 in
-  test, none in dev), integrated into prod's app subnet, with its own
-  user-assigned identity and no secrets; the subnet's NSG allows only SQL
-  and Storage outbound. Prod-dr's copy exists only in a drill or failover.
+  test, none in dev), with its own user-assigned identity and no secrets.
+  Since the wind-down (W-3, 2026-10-30; ADR-0016) prod's app, like test's,
+  serves the bundled synthetic matters from memory and the showcase's final
+  posture and public edition from its package: it reaches no database or
+  storage and has no VNet integration. Until then it was integrated into
+  prod's app subnet, whose NSG allows only SQL and Storage outbound.
+  Prod-dr's copy exists only in a drill or failover.
 - **Data:** Azure SQL Database (Basic in prod, free offer in dev/test);
   Microsoft Entra ID authentication only; TLS 1.2 minimum; prod reached
   through a private endpoint in its data subnet, the others from their app
   subnet; the pipeline's agent subnets and the administrator's address are
   the only other callers. Coding, productions and audit events are
-  append-only ledger tables.
+  append-only ledger tables (prod's app wrote them until W-3; the database
+  stays until W-7, with its Locked long-term backups after that).
 - **Matter storage:** one storage account per environment, a container and
   a customer-managed key per matter (keys-only Key Vault), legal holds
   placed by pull request; read-access geo-redundant in prod.
@@ -74,7 +79,7 @@ can be unavailable without blocking changes or recovery ({{link:PLAN-BCDR}}).
 |---|---|---|
 | Administration | Operator -> Azure Resource Manager (HTTPS) | Entra ID with ETSU MFA; Azure RBAC |
 | Deployment | Git -> Azure DevOps -> Managed DevOps Pool (tier 0: the owner's PC) -> Azure | PR review, dry run, approval gates |
-| Review | Browser -> App Service (HTTPS, access restrictions) -> SQL (private endpoint) and matter storage (service endpoint) | TLS 1.2, persona authorization on the server, the app's identity only |
+| Review | Browser -> App Service (HTTPS, access restrictions); since W-3 the app answers from memory and its package (until then -> SQL by private endpoint and matter storage by service endpoint) | TLS 1.2, persona authorization on the server, a sandbox per session |
 | Database access | App subnet / admin IP -> SQL (TCP 1433) | TLS 1.2, Entra ID, firewall + VNet rule |
 | Logs | Every resource -> Log Analytics | Azure backbone, RBAC |
 | Backups | SQL -> Microsoft-managed geo-redundant storage | Platform encryption |

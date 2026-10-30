@@ -523,8 +523,8 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 | PR | Contents | Status |
 |---|---|---|
 | W-1 | Stop the meter: the design, ADR-0016, the nightly schedule removed, `budget-iaclab-subscription` (the 12-month credit) and `budget-iaclab-monthly` at $5, CA-7 Partially implemented with GAP-CA-NIGHTLY, the "$100 a month" framing corrected (#188) | done |
-| W-2 | Self-contained app: the frozen public edition (2026-10-30-build459-c30d20e, W-1's records) and posture (#20261029.5) bundled from the write-once evidence, checked against the manifest, pinned in `app/review/frozen.json`; "Final measurement ... as operated through 2026-10-29", never "stale"; the bar's "Live posture" becomes "Posture" | this change |
-| W-3 | Prod off the network: no `POSTURE_*`, no VNet integration, `STORE=memory` | planned |
+| W-2 | Self-contained app: the frozen public edition (2026-10-30-build459-c30d20e, W-1's records) and posture (#20261029.5) bundled from the write-once evidence, checked against the manifest, pinned in `app/review/frozen.json`; "Final measurement ... as operated through 2026-10-29", never "stale"; the bar's "Live posture" becomes "Posture" (#189) | done |
+| W-3 | Prod off the network: no `POSTURE_*`, no VNet integration, `STORE=memory` (the frozen showcase takes over); prod's smoke test without `--live-holds`; the system description and AC-22 as built | this change |
 | W-4 | Test destroyed | planned |
 | W-5 | Prod's plan B1 -> F1, the same app and address | planned |
 | W-6 | Matter disposal: holds released (own PR), matters disposed, destruction certificates, per-matter keys erased, matter accounts and keys vaults destroyed | planned |

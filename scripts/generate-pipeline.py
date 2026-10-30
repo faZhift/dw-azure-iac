@@ -1736,10 +1736,11 @@ def deploy_review_app_prod_stage(ind):
 {ind}                  Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to {app} ({rg})."
 {ind}                displayName: "Deploy the review app"
 {ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
-{ind}              # Signs in as each reviewer and opens a document: its sessions
-{ind}              # and views are in prod's audit ledger, from the agent subnet.
+{ind}              # Signs in as each reviewer and opens a document, from the agent
+{ind}              # subnet. No --live-holds since wind-down W-3: the app reads no
+{ind}              # storage now (STORE=memory), so it has no holds of Azure's to show.
 {ind}              - pwsh: |
-{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --live-holds --showcase
+{ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --showcase
 {ind}                  exit $LASTEXITCODE
 {ind}                displayName: "Smoke test the review app"
 {ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
