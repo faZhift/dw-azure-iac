@@ -2,18 +2,23 @@
 // the newest posture and the newest public edition from the
 // public-showcase container - all or nothing, each file checked against its
 // manifest's SHA-256 - and, over HTTP, the posture strip on every page, the
-// Live posture page, and /site/ from the container before the package.
+// posture page, and /site/ from the container before the package. Frozen
+// (wind-down W-2): the same checks over the package's frozen/ folder, the
+// final measurement labelled as such and never stale.
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { loadConfig } from '../src/config.ts';
 import { loadMatters } from '../src/data.ts';
 import { createReviewServer } from '../src/server.ts';
-import { type Posture, ShowcaseFeed, STRIP_MARKER, newestFirst, policySummary, postureStrip } from '../src/showcase.ts';
+import { DirSource, type Posture, ShowcaseFeed, STRIP_MARKER, newestFirst, policySummary, posturePage, postureStrip, withStrip } from '../src/showcase.ts';
 
 const NOW = Date.parse('2026-10-27T08:00:00Z');
 
@@ -81,6 +86,16 @@ function feedOver(blobs: Map<string, Buffer>, seen?: string[]) {
   });
 }
 
+// The same layout as the container, on disk: the package's frozen/ folder.
+function frozenFolder(blobs: Map<string, Buffer>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'frozen-'));
+  for (const [name, body] of blobs) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), body);
+  }
+  return dir;
+}
+
 test('newest first: by date, then build number as a number', () => {
   const names = ['posture/2026-10-26-build999.json', 'posture/2026-10-27-build1000.json', 'posture/2026-10-27-build999.json'];
   assert.deepEqual([...names].sort(newestFirst), ['posture/2026-10-27-build1000.json', 'posture/2026-10-27-build999.json', 'posture/2026-10-26-build999.json']);
@@ -123,6 +138,43 @@ test('the feed: the newest posture, and the newest public edition only when ever
   assert.equal(await feedOver(tampered).site(), undefined, 'nothing verified: the package copy is served');
 });
 
+test('frozen: the package folder gets the same checks, read once, and a tampered file is refused', async () => {
+  const blobs = new Map<string, Buffer>();
+  blobs.set('posture/2026-10-26-build440.json', Buffer.from(JSON.stringify(posture({ run: 'older' }))));
+  blobs.set('posture/2026-10-27-build450.json', Buffer.from(JSON.stringify(posture())));
+  publish(blobs, '2026-10-27-build449-abc1234', { 'index.html': '<p>final edition</p>' });
+  const feed = new ShowcaseFeed({ source: new DirSource(frozenFolder(blobs)), frozen: true, now: () => NOW, log: () => {} });
+  assert.equal(feed.frozen, true);
+  assert.equal((await feed.latest())?.posture.run, '20261027.11');
+  assert.equal((await feed.history()).length, 2);
+  assert.equal((await feed.site())?.pages.get('index.html')?.body.toString(), '<p>final edition</p>');
+
+  const tampered = new Map(blobs);
+  publish(tampered, '2026-10-27-build449-abc1234', { 'index.html': '<p>final edition</p>' }, 'index.html');
+  assert.equal(await new ShowcaseFeed({ source: new DirSource(frozenFolder(tampered)), frozen: true, log: () => {} }).site(), undefined);
+  await assert.rejects(new DirSource(frozenFolder(blobs)).get('posture/../../etc'), /leaves the frozen folder/);
+});
+
+test('frozen: the final measurement, as operated through its date - never "stale", even a year on', () => {
+  const file = { name: 'posture/2026-10-27-build450.json', sha256: 'h', posture: posture() };
+  const later = NOW + 365 * 24 * 3600 * 1000;
+  const strip = postureStrip(file, later, true);
+  assert.match(strip, /class="ok">Final measurement 2026-10-27 07:25 UTC: the platform as operated through 2026-10-27/);
+  assert.ok(!/over 36 hours/.test(strip) && !/Checked /.test(strip));
+  const page = posturePage(file, [file], later, true);
+  assert.match(page, /<h1>Posture<\/h1>/);
+  assert.match(page, /The platform as operated through 2026-10-27\./);
+  assert.match(page, /<h2>The final nightly checks<\/h2>/);
+  assert.match(page, /<h2>The last 1 nights it ran<\/h2>/);
+  assert.ok(!/over 36 hours/.test(page));
+});
+
+test('a site page built before the label changed gets the bar the app has', () => {
+  const body = Buffer.from(`<nav class="shownav"><a href="/posture">Live posture</a></nav>${STRIP_MARKER}<p>x</p>`);
+  const out = withStrip({ body, type: 'text/html; charset=utf-8', csp: '' }, '<div class="strip"></div>', [['href="/posture">Live posture</a>', 'href="/posture">Posture</a>']]).toString();
+  assert.ok(out.includes('href="/posture">Posture</a>') && !out.includes('Live posture') && out.includes('<div class="strip"></div>'));
+});
+
 // ---- Over HTTP -----------------------------------------------------------
 
 const DATA = fileURLToPath(new URL('../data/matters', import.meta.url));
@@ -147,7 +199,7 @@ after(() => server.close());
 
 test('every page carries the navigation bar and the posture strip; /site/ comes from the evidence account', async () => {
   const home = await (await fetch(`${base}/`)).text();
-  assert.match(home, /<nav class="shownav"[^>]*>.*href="\/posture">Live posture<\/a>/s);
+  assert.match(home, /<nav class="shownav"[^>]*>.*href="\/posture">Posture<\/a>/s);
   assert.match(home, /class="strip"[^>]*>.*Azure Policy: 100% compliant/s);
   assert.ok(home.indexOf('>Compliance<') < home.indexOf('>Architecture<'), 'Compliance first (layout C)');
   const site = await (await fetch(`${base}/site/index.html`)).text();
@@ -155,7 +207,7 @@ test('every page carries the navigation bar and the posture strip; /site/ comes 
   assert.ok(site.includes('Azure Policy: 100% compliant') && !site.includes(STRIP_MARKER), 'the strip in place of the marker');
 });
 
-test('the Live posture page: every number, the inherited finding disclosed, and the file it came from', async () => {
+test('the posture page: every number, the inherited finding disclosed, and the file it came from', async () => {
   const res = await fetch(`${base}/posture`);
   assert.equal(res.status, 200, 'no sign-in needed');
   const html = await res.text();
@@ -171,4 +223,27 @@ test('POSTURE_ACCOUNT and POSTURE_CONTAINER: both or neither, and real names', (
   assert.equal(loadConfig({}).posture, undefined);
   assert.throws(() => loadConfig({ POSTURE_ACCOUNT: 'stiaclabevidencewus' }), /set together/);
   assert.throws(() => loadConfig({ POSTURE_ACCOUNT: 'Bad.Name', POSTURE_CONTAINER: 'public-showcase' }), /storage account name/);
+});
+
+test('with no posture storage configured, the server serves the package frozen/ folder', async () => {
+  const blobs = new Map<string, Buffer>();
+  blobs.set('posture/2026-10-27-build450.json', Buffer.from(JSON.stringify(posture())));
+  publish(blobs, '2026-10-27-build449-abc1234', { 'index.html': `<nav class="shownav"><a href="/posture">Live posture</a></nav>${STRIP_MARKER}<p>final edition</p>` });
+  const frozenServer = createReviewServer({
+    config: { ...loadConfig({ BUILD_ID: 'test-build', DATA_DIR: DATA, SHOWCASE: 'on', FROZEN_DIR: frozenFolder(blobs) }), port: 0 },
+    matters: loadMatters(DATA),
+    audit: () => {},
+    workspace: { site: packaged, register: undefined, tests: undefined },
+    now: () => NOW + 30 * 24 * 3600 * 1000,
+  });
+  await new Promise<void>((resolve) => frozenServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const at = `http://127.0.0.1:${(frozenServer.address() as AddressInfo).port}`;
+    const page = await (await fetch(`${at}/posture`)).text();
+    assert.match(page, /The platform as operated through 2026-10-27\./);
+    const site = await (await fetch(`${at}/site/index.html`)).text();
+    assert.ok(site.includes('final edition') && site.includes('Final measurement') && site.includes('>Posture</a>') && !site.includes('Live posture'));
+  } finally {
+    frozenServer.close();
+  }
 });

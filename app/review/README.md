@@ -150,10 +150,21 @@ be public. Since S-5 (2026-10-29) prod is open to anyone (the web module's
   Everything there is write-once, so a file read once is cached for good;
   listings are re-read every 10 minutes. A failed read keeps the last good
   copy and is logged as `showcase.read-failed`.
+- **Frozen** (wind-down W-2, ADR-0016): with no posture storage set and a
+  `frozen/` folder in the package, the app serves that folder instead -
+  the same layout as the container, the same checks (every site file
+  against its manifest's SHA-256, all or nothing), read once. The build
+  copies it from the region's evidence account: every posture file up to
+  the one pinned in `frozen.json` (the last nightly run, #20261029.5) and
+  the pinned public edition (the last the running platform published,
+  2026-10-30-build459-c30d20e), and fails on any mismatch. The strip and
+  `/posture` then say "Final measurement ... as operated through" its date,
+  never "stale".
 - **Layout C** (owner, 2026-10-27): a navigation bar (Home, Compliance,
-  Architecture, Operations, Live posture, Review platform) and the posture
+  Architecture, Operations, Posture, Review platform) and the posture
   strip (Azure Policy, inherited findings, drift, legal holds, nightly
-  checks, the time of the check - red after 36 hours) on every page,
+  checks, the time of the check - red after 36 hours, unless frozen) on
+  every page,
   including the public edition's (the builder leaves `<!--posture-strip-->`
   outside the page's hashed blocks); the front door's cards two by two,
   Compliance first.
