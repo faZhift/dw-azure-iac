@@ -109,8 +109,8 @@ administrator account outside this project granted itself access, changed
 the production SQL server's firewall and administrator, and read synthetic
 data. The next deploy's plan showed the change; Terraform restored the
 administrator, a pull request removed the firewall rule, the security alert
-was widened to these operations, and a nightly check now fails on any
-firewall rule Terraform didn't make. The response follows {{link:PLAN-IR}}.
+was widened to these operations, and a nightly check failed on any
+firewall rule Terraform didn't make (until the schedule ended, 2026-10-29). The response follows {{link:PLAN-IR}}.
 
 ## Closing the door
 

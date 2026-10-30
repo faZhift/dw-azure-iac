@@ -27,4 +27,4 @@ evolves.
 
 **Constraints behind many of these decisions:** an Azure for Students
 subscription in a university tenant that forbids app registrations; five
-allowed regions; a $100 monthly budget; and one person in every role.
+allowed regions; a $100 budget (one Azure for Students credit for 12 months, at first read as $100 a month; ADR-0016); and one person in every role.

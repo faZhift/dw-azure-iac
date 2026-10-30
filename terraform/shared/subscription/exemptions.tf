@@ -85,7 +85,7 @@ locals {
 
     "budget-network" = {
       category = "Waiver"
-      reason   = "Best practice: DDoS (Distributed Denial of Service) Network Protection and private endpoints for storage, Key Vault and SQL. Cost: DDoS about $2,900/month; private endpoints about $7.30 each, roughly $120/month in total. Blocker: budget ($100/month); would be implemented if budget allowed. Revisit: annual review."
+      reason   = "Best practice: DDoS (Distributed Denial of Service) Network Protection and private endpoints for storage, Key Vault and SQL. Cost: DDoS about $2,900/month; private endpoints about $7.30 each, roughly $120/month in total. Blocker: budget (one $100 credit for 12 months); would be implemented if budget allowed. Revisit: annual review."
       policies = [
         "a7aca53f-2ed4-4466-a25e-0b45ade68efd", # Azure DDoS Protection should be enabled
         "6edd7eda-6dd8-40f7-810d-67160c639cd9", # Storage accounts should use private link

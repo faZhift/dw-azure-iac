@@ -50,7 +50,7 @@
             Asset = 'Matter data under hold; closed matters'
             Threat = 'Data under a legal hold is deleted (spoliation), or a closed matter''s data is kept after the contract requires its certified destruction.'
             Likelihood = 2; Impact = 5; Treatment = 'Avoid'
-            Measures = 'No client data is loaded yet. Built and proven (stage 07, ADR-0014): container legal holds placed and released only by PR and enforced by Azure against everyone (PRs 150-153; all six prod matters held, PR 157), checked nightly against the matter register; a held matter can''t be disposed (Terraform validation and the register guard); disposition by PR behind the owner''s manual verification, with crypto-shredding, proven on the dev canary (PR 154) and recorded in a two-part destruction certificate (REG-DISPOSITION).'
+            Measures = 'No client data is loaded yet. Built and proven (stage 07, ADR-0014): container legal holds placed and released only by PR and enforced by Azure against everyone (PRs 150-153; all six prod matters held, PR 157), checked nightly against the matter register until 2026-10-29 (GAP-CA-NIGHTLY); a held matter can''t be disposed (Terraform validation and the register guard); disposition by PR behind the owner''s manual verification, with crypto-shredding, proven on the dev canary (PR 154) and recorded in a two-part destruction certificate (REG-DISPOSITION).'
             ResidualLikelihood = 1; ResidualImpact = 5
             Controls = @('SI-12', 'CP-9'); Gaps = @()
         }
@@ -95,7 +95,7 @@
             Asset = 'Review and production services'
             Threat = 'A regional outage or failed deployment stops a production due under a court order.'
             Likelihood = 2; Impact = 4; Treatment = 'Modify'
-            Measures = 'State copied to three regions after every apply and checked nightly (ADR-0013), and a pipeline pool per region; production restorable in Canada Central behind a DNS alias, with drills by PR; every storage account geo-redundant.'
+            Measures = 'State copied to three regions after every apply (ADR-0013; checked nightly until 2026-10-29), and a pipeline pool per region; production restorable in Canada Central behind a DNS alias, with drills by PR; every storage account geo-redundant.'
             ResidualLikelihood = 2; ResidualImpact = 2
             Controls = @('CP-2', 'CP-4', 'CP-6', 'CP-7', 'CP-10', 'CP-2(8)', 'RA-9'); Gaps = @()
         }
@@ -115,7 +115,7 @@
             Asset = 'All infrastructure (Terraform on main)'
             Threat = 'A mistaken or malicious pull request is approved and applied by the same person who wrote it.'
             Likelihood = 3; Impact = 4; Treatment = 'Modify'
-            Measures = 'Every change is a PR with an automated dry run, Checkov scan and recorded approval at each production gate; deny guardrails G1-G10 refuse insecure settings whoever applies them; delete locks; nightly drift detection; immutable git and pipeline history.'
+            Measures = 'Every change is a PR with an automated dry run, Checkov scan and recorded approval at each production gate; deny guardrails G1-G10 refuse insecure settings whoever applies them; delete locks; drift detection on every merge (every root nightly until 2026-10-29); immutable git and pipeline history.'
             ResidualLikelihood = 2; ResidualImpact = 4
             Controls = @('AC-5', 'CM-3', 'CM-6', 'SA-11'); Gaps = @('GAP-AC-SOD')
         }
@@ -124,7 +124,7 @@
             Asset = 'All infrastructure'
             Threat = 'Someone with Azure rights changes a resource in the portal or CLI, so Azure no longer matches the reviewed code.'
             Likelihood = 3; Impact = 3; Treatment = 'Modify'
-            Measures = 'Nightly drift detection plans every root and fails, naming the resource, on any difference; failed runs email the owner; security-relevant changes and policy regressions alert. Changes the pipeline cannot make (Azure DevOps settings, the tenant, the workstation) are recorded the same day in REG-CHANGES-MANUAL and reconciled quarterly against the Azure DevOps audit log (2026-10-17).'
+            Measures = 'Drift detection: every merge re-plans the roots it touches and fails, naming the resource, on any difference (every root nightly from 2026-10-06 to 2026-10-29; GAP-CA-NIGHTLY); failed runs email the owner; security-relevant changes and policy regressions alert. Changes the pipeline cannot make (Azure DevOps settings, the tenant, the workstation) are recorded the same day in REG-CHANGES-MANUAL and reconciled quarterly against the Azure DevOps audit log (2026-10-17).'
             ResidualLikelihood = 2; ResidualImpact = 2
             Controls = @('CM-5', 'CM-3', 'CA-7'); Gaps = @('GAP-CM-PORTAL', 'GAP-CM-ADO-AS-CODE')
         }
@@ -205,7 +205,7 @@
             Asset = 'Subscription'
             Threat = 'Tenant administrators with root User Access Administrator (ETSU) could grant themselves access to client data.'
             Likelihood = 3; Impact = 5; Treatment = 'Retain'
-            Measures = 'Happened 2026-10-21 (IR-2026-001): an ETSU administrator granted itself Owner by PIM and changed the prod SQL server''s admin and firewall; only synthetic data was read. The owner did not report it, assuming routine audits. Since then the security alert also covers PIM eligibility and activation requests and SQL admin and firewall writes, and a nightly job fails on any SQL firewall rule Terraform does not make. Root assignments re-checked quarterly; exception accepted 2026-10-07.'
+            Measures = 'Happened 2026-10-21 (IR-2026-001): an ETSU administrator granted itself Owner by PIM and changed the prod SQL server''s admin and firewall; only synthetic data was read. The owner did not report it, assuming routine audits. Since then the security alert also covers PIM eligibility and activation requests and SQL admin and firewall writes, and a nightly job failed on any SQL firewall rule Terraform did not make (until 2026-10-29; GAP-CA-NIGHTLY). Root assignments re-checked quarterly; exception accepted 2026-10-07.'
             ResidualLikelihood = 3; ResidualImpact = 4
             Controls = @('AC-2', 'AC-6'); Gaps = @('GAP-AC-ROOT-ACCESS')
         }
@@ -220,10 +220,10 @@
         }
         @{
             Id = 'R-22'; Source = 'Error'; Title = 'Spending beyond the budget'
-            Asset = 'The $100 monthly budget'
+            Asset = 'The $100 Azure for Students credit (one credit for 12 months)'
             Threat = 'A change, a runaway log volume, a large client collection or an attack runs up costs and forces services off.'
             Likelihood = 2; Impact = 3; Treatment = 'Modify'
-            Measures = 'Monthly budget with alerts; daily ingestion caps per workspace with an alert; every cost-bearing change priced in its PR; the free SQL offer pauses when idle.'
+            Measures = 'Found 2026-10-29: the credit is one $100 for 12 months, not $100 a month, and $61.53 was spent by 2026-10-28 at about $2.20 a day; treated by the wind-down (ADR-0016) to about $1 a month, the showcase kept. A budget for the whole credit (budget-iaclab-subscription, 70/80/90/95%) and a $5 monthly tripwire (budget-iaclab-monthly); daily ingestion caps per workspace with an alert; every cost-bearing change priced in its PR; the free SQL offer pauses when idle.'
             ResidualLikelihood = 1; ResidualImpact = 3
             Controls = @('AU-5', 'CM-3'); Gaps = @()
         }
@@ -232,7 +232,7 @@
             Asset = 'Operations, recovery and client deadlines'
             Threat = 'Illness or absence leaves nobody able to approve, recover or respond during a matter.'
             Likelihood = 3; Impact = 3; Treatment = 'Retain'
-            Measures = 'Everything is code with runbooks (setup, break-glass, disaster recovery); the platform keeps running unattended; nightly drift and alerts keep watching.'
+            Measures = 'Everything is code with runbooks (setup, break-glass, disaster recovery); the platform keeps running unattended; the alerts and Azure Policy keep watching (nightly drift ended 2026-10-29 for the wind-down, ADR-0016).'
             ResidualLikelihood = 3; ResidualImpact = 3
             Controls = @('CP-2', 'AC-5'); Gaps = @('GAP-AC-SOD')
         }

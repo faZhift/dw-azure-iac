@@ -103,7 +103,7 @@ The last 14 days ($33.54), by driver:
 
 | PR | Contents |
 |---|---|
-| W-1 | **Stop the meter.** This design, ADR-0016 and the roadmap. Remove the nightly schedule (drift, posture, policy and evidence jobs then run only when a pull request deploys). The two budgets. The Decommissioned status in the control catalog and its checks, and the controls whose nightly measure ends. The "$100 a month" framing corrected wherever it appears (13 places: the README, the ADR index, ADR-0004, the roadmap, the ISMS scope, roles, a control, the risks, the subscription root). |
+| W-1 | **Stop the meter.** This design, ADR-0016 and the roadmap. Remove the nightly schedule: its scheduled-only jobs (drift report, replicas, holds, disposed matters, policy, SQL firewall, public posture) stay in the pipeline, dormant; every merge still plans the roots it touches. The two budgets. The controls whose nightly measure ends: CA-7 becomes Partially implemented with GAP-CA-NIGHTLY, and seven others and the risks and documents say "until 2026-10-29". The Decommissioned status moves to the first PR that retires a control outright, since none does here. The "$100 a month" framing corrected wherever it appears (13 places: the README, the ADR index, ADR-0004, the roadmap, the ISMS scope, roles, a control, the risks, the subscription root). |
 | W-2 | **Self-contained app.** When no posture storage is configured, the app serves the bundled public edition and posture. The build copies the frozen snapshot from `stiaclabevidencewus`, checked against its manifest. "As operated through 2026-10-29" goes on the strip and on `/posture`. Prod is compared page by page with today's. |
 | W-3 | **Prod off the network.** Remove `POSTURE_*` and VNet integration from prod, and set `STORE=memory`. The app reaches nothing. |
 | W-4 | **Test destroyed.** This frees the region's free Linux plan if only one is allowed (pre-flight). |
@@ -129,3 +129,4 @@ The last 14 days ($33.54), by driver:
 - Which keys protect what? The per-matter keys in `kv-iaclab-keys-prod-wus` (23) protect only the matter accounts. Confirm before the cryptographic erase.
 - How does the state copy reach `stiaclabtfstatecnc` today, and what replaces it once the Canada Central pool is gone?
 - What happens to evidence-firewall rules that name a destroyed subnet?
+- DW-CERT-0001's part 2 waits for a nightly "Closed matters are gone" run to report the purged key (after 2027-01-17). With no schedule, W-6 needs another way to run that read-only check, for example on a pull request deploy.

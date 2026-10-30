@@ -58,7 +58,8 @@ request's description.
    manual verification.
 7. **Verify:** post-apply checks run automatically (sign-ins, DNS, the
    pipeline identity's own limits), the evidence snapshot is published,
-   and the nightly drift run confirms Azure matches `main`.
+   and the next plan of each root confirms Azure matches `main` (the
+   nightly drift run did so until 2026-10-29).
 
 **If a change fails** (a stage fails, or the change must be reversed), it
 is fixed forward by another pull request - never by hand - and recorded in
@@ -123,7 +124,7 @@ controls**, each automatic and recorded:
 - Every production apply waits for a recorded approval.
 - The pipeline identity cannot change its own permissions, agents or tier-0
   state, proven on every run by the access checks.
-- Nightly drift detection fails, naming the resource, on any change made
+- Drift detection (every merge's plan; every root nightly until 2026-10-29) fails, naming the resource, on any change made
   outside the pipeline.
 - Git history, pipeline runs, approvals and write-once evidence and state
   copies cannot be quietly rewritten.

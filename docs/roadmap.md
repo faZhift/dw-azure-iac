@@ -522,7 +522,7 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 
 | PR | Contents | Status |
 |---|---|---|
-| W-1 | Stop the meter: the design, ADR-0016, the nightly schedule removed, `budget-iaclab-subscription` (the 12-month credit) and `budget-iaclab-monthly` at $5, the Decommissioned status, the "$100 a month" framing corrected | next |
+| W-1 | Stop the meter: the design, ADR-0016, the nightly schedule removed, `budget-iaclab-subscription` (the 12-month credit) and `budget-iaclab-monthly` at $5, CA-7 Partially implemented with GAP-CA-NIGHTLY, the "$100 a month" framing corrected | this change |
 | W-2 | Self-contained app: the frozen public edition and posture bundled from the write-once evidence (checked against the manifest), "As operated through 2026-10-29" | planned |
 | W-3 | Prod off the network: no `POSTURE_*`, no VNet integration, `STORE=memory` | planned |
 | W-4 | Test destroyed | planned |
@@ -537,7 +537,7 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 ## C - Compliance program
 
 Decided 2026-09-28 (owner): **alignment with evidence** for every framework
-above, within the $100/month budget, as if the system held education, health
+above, within the budget (planned as $100 a month; it is one $100 credit for 12 months, ADR-0016), as if the system held education, health
 and card data. Built into every change from now on: a PR that changes the
 environment also updates its controls and documents; the pipeline refuses
 unmapped resources. Budget-blocked controls are priced and documented with

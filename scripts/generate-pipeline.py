@@ -841,21 +841,21 @@ trigger:
       - docs/**
       - scripts/**
 
-# NIGHTLY DRIFT DETECTION (roadmap C4, owner 2026-10-06): every night at
-# 07:00 UTC (midnight Pacific daylight time) this pipeline plans EVERY
-# chain and applies nothing. Main is always what's deployed, so any plan
-# with changes is drift - something changed outside Terraform (portal,
-# CLI) or deleted under it. The Drift Report stage names each drifted root
-# and fails the run; each plan's warnings name the resources. always: true
-# runs it even when main hasn't changed. The agent is the owner's PC: if
-# it's off, the run waits in the queue and starts when it's back.
-schedules:
-  - cron: "0 7 * * *"
-    displayName: "Nightly drift detection (plans only, never applies)"
-    branches:
-      include:
-        - main
-    always: true
+# NO SCHEDULE (wind-down W-1, ADR-0016; owner 2026-10-29). Nightly drift
+# detection (roadmap C4, owner 2026-10-06) ran every night at 07:00 UTC
+# from 2026-10-06 to 2026-10-29: it planned every chain, applied nothing,
+# and failed on any drift. It ended to save the $100 credit (about $4 to
+# $5 a month in agent time). The scheduled-only jobs below (Report,
+# Replicas, Holds, Disposed, Policy, SqlFirewall, PublicPosture) are kept
+# but dormant: they run only when Build.Reason is Schedule. Restoring it is
+# this block again (GAP-CA-NIGHTLY):
+#   schedules:
+#     - cron: "0 7 * * *"
+#       displayName: "Nightly drift detection (plans only, never applies)"
+#       branches:
+#         include:
+#           - main
+#       always: true
 
 # No `pr:` block on purpose: YAML pr: triggers only work for GitHub and
 # Bitbucket. PR dry runs come from a build-validation branch policy on
@@ -1162,7 +1162,10 @@ DETECT = r'''
                   foreach ($f in $files) {
                       Write-Host "changed: $f"
                       if ($f -like '*.md') { continue }                 # docs never deploy anything
-                      if ($f -eq 'azure-pipelines.yml') { foreach ($k in @($flags.Keys)) { $flags[$k] = $true }; continue }
+                      # The pipeline file plans every chain - but not the agent image,
+                      # which depends only on images/ and scripts/toolchain/ (wind-down
+                      # W-1, ADR-0016: an image build is agent time against the credit).
+                      if ($f -eq 'azure-pipelines.yml') { foreach ($k in @($flags.Keys)) { if ($k -ne 'image') { $flags[$k] = $true } }; continue }
                       # The runners' module is used only by the tier-0 runner roots.
                       if ($f -like 'terraform/modules/agent-pool/*')     { $flags.cicdwus = $true; $flags.cicdcnc = $true; $tier0Code.cicdwus = $true; $tier0Code.cicdcnc = $true }
                       elseif ($f -like 'terraform/modules/*')            { $flags.wus = $true; $flags.cnc = $true }
