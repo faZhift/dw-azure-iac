@@ -1427,9 +1427,9 @@ out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'au
 # ---- too: the ethical-wall test gates the merge); deployed after each
 # ---- environment's apply, then smoke-tested from an agent - the only
 # ---- place besides the owner's PC the app admits (decision D2).
-REVIEW_APPS = {  # environment -> (resource group, app); prod joins in PR 07-8c
-    'Test': ('rg-iaclab-test-wus', 'app-iaclab-review-test-wus'),
-}
+# ---- Test's app and its deploy stage (with the whole-production smoke
+# ---- test, --productions) are gone since wind-down W-4 (ADR-0016): test
+# ---- is destroyed, and prod's deploy follows dev's integration tests.
 
 
 def build_review_app_stage(ind):
@@ -1558,51 +1558,6 @@ def build_review_app_stage(ind):
 '''
 
 
-def deploy_review_app_stage(sid, ind):
-    rg, app = REVIEW_APPS[sid]
-    return f'''
-{ind}# -------------------------------------------------------------------
-{ind}# Deploy the review app ({sid.lower()}): after this environment's apply
-{ind}# (or its plan finding nothing to change), deploys only. OneDeploy with
-{ind}# the pipeline identity's own token (publishing basic authentication is
-{ind}# off), to the SCM site, which admits only the agent subnet; the app
-{ind}# runs the package read-only (WEBSITE_RUN_FROM_PACKAGE=1). Then the
-{ind}# smoke test: the new build answers, every reviewer opens a document,
-{ind}# a cross-matter request is refused.
-{ind}# -------------------------------------------------------------------
-{ind}- stage: DeployReviewApp{sid}
-{ind}  displayName: "Deploy the review app ({sid.lower()})"
-{ind}  dependsOn:
-{ind}    - Plan{sid}
-{ind}    - Apply{sid}
-{ind}    - BuildReviewApp
-{ind}  condition: and(not(canceled()), {DEPLOY}, eq(dependencies.Plan{sid}.result, 'Succeeded'), in(dependencies.Apply{sid}.result, 'Succeeded', 'Skipped'), eq(dependencies.BuildReviewApp.result, 'Succeeded'))
-{pool_block(ind + '  ', 'wus')}
-{ind}  jobs:
-{ind}    - job: Deploy
-{ind}      steps:
-{ind}        - checkout: self
-{ind}          fetchDepth: 1
-{agent_setup(ind + '        ', 'wus')}{ind}        - download: current
-{ind}          artifact: review-app
-{ind}        - pwsh: |
-{ind}            {FAIL_FAST}
-{ind}            $zip = "$(Pipeline.Workspace)/review-app/review-app.zip"
-{ind}            $token = az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv
-{ind}            Invoke-RestMethod -Method Post -Uri "https://{app}.scm.azurewebsites.net/api/publish?type=zip" -Headers @{{ Authorization = "Bearer $token" }} -InFile $zip -ContentType 'application/zip' -TimeoutSec 600 | Out-Null
-{ind}            Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to {app} ({rg})."
-{ind}          displayName: "Deploy the review app"
-{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
-{ind}        # --productions: a whole production as well (PR 07-8d2) - test only,
-{ind}        # where the store is in memory; in prod a production is permanent.
-{ind}        - pwsh: |
-{ind}            node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --productions
-{ind}            exit $LASTEXITCODE
-{ind}          displayName: "Smoke test the review app"
-{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
-'''
-
-
 REVIEW_DATABASES = {  # environment -> (server, database); prod joins in PR 07-8c2
     'Dev': ('sql-iaclab-dev-wus.database.windows.net', 'sqldb-iaclab-dev'),
 }
@@ -1697,7 +1652,8 @@ def deploy_review_app_prod_stage(ind):
 {ind}# deployment job in the production environment, owner 2026-10-20) -
 {ind}# even when Apply Prod had nothing to change - and only when the app
 {ind}# itself changed (Detect Changes' reviewapp flag), after dev's
-{ind}# integration tests and test's smoke test passed with the same package.
+{ind}# integration tests passed with the same package (and, until wind-down
+{ind}# W-4, test's smoke test).
 {ind}# In order: prod's migrations and the apps' database users (by SID,
 {ind}# per-table grants), the package (OneDeploy, the pipeline identity's
 {ind}# token), the smoke test from the agent subnet.
@@ -1709,8 +1665,7 @@ def deploy_review_app_prod_stage(ind):
 {ind}    - PlanProd
 {ind}    - ApplyProd
 {ind}    - IntegrationTestReviewApp
-{ind}    - DeployReviewAppTest
-{ind}  condition: and(not(canceled()), {DEPLOY}, eq({flag('reviewapp')}, 'true'), eq(dependencies.PlanProd.result, 'Succeeded'), in(dependencies.ApplyProd.result, 'Succeeded', 'Skipped'), eq(dependencies.IntegrationTestReviewApp.result, 'Succeeded'), eq(dependencies.DeployReviewAppTest.result, 'Succeeded'))
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq({flag('reviewapp')}, 'true'), eq(dependencies.PlanProd.result, 'Succeeded'), in(dependencies.ApplyProd.result, 'Succeeded', 'Skipped'), eq(dependencies.IntegrationTestReviewApp.result, 'Succeeded'))
 {pool_block(ind + '  ', 'wus')}
 {ind}  jobs:
 {ind}    - deployment: Deploy
@@ -1798,7 +1753,6 @@ def deploy_review_app_dr_stage(ind):
 
 
 out += build_review_app_stage(ind).rstrip(chr(10)) + chr(10)
-out += deploy_review_app_stage('Test', ind).rstrip(chr(10)) + chr(10)
 out += review_database_stage('Dev', ind).rstrip(chr(10)) + chr(10)
 out += integration_test_stage(ind).rstrip(chr(10)) + chr(10)
 out += deploy_review_app_prod_stage(ind).rstrip(chr(10)) + chr(10)

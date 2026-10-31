@@ -35,7 +35,7 @@ See {{link:STMT-SHARED-RESP}}.
 
 | Region | Role |
 |---|---|
-| West US | Primary: dev, test, prod |
+| West US | Primary: dev, prod (test until 2026-10-31, wind-down W-4) |
 | Canada Central | Disaster recovery: pre-staged copy of prod, restored on demand |
 | North Central US | Terraform state of the region-less roots (a third region); each region also holds its own chain's state and replicas of the others |
 | East US, Canada East | Microsoft-managed geo-backup copies (paired regions) |
@@ -48,15 +48,16 @@ can be unavailable without blocking changes or recovery ({{link:PLAN-BCDR}}).
 - **Networks:** a DMZ virtual network and an internal virtual network (app
   and data subnets), peered; network security groups (NSGs) on every subnet
   deny all traffic not explicitly needed, including internet-bound outbound.
-- **Compute:** the review app on App Service (Basic B1 in prod, Free F1 in
-  test, none in dev), with its own user-assigned identity and no secrets.
-  Since the wind-down (W-3, 2026-10-30; ADR-0016) prod's app, like test's,
+- **Compute:** the review app on App Service (Basic B1 in prod, none in
+  dev; Free F1 in test until test was destroyed, W-4, 2026-10-31), with its
+  own user-assigned identity and no secrets.
+  Since the wind-down (W-3, 2026-10-30; ADR-0016) prod's app, as test's did,
   serves the bundled synthetic matters from memory and the showcase's final
   posture and public edition from its package: it reaches no database or
   storage and has no VNet integration. Until then it was integrated into
   prod's app subnet, whose NSG allows only SQL and Storage outbound.
   Prod-dr's copy exists only in a drill or failover.
-- **Data:** Azure SQL Database (Basic in prod, free offer in dev/test);
+- **Data:** Azure SQL Database (Basic in prod, free offer in dev, and in test until W-4);
   Microsoft Entra ID authentication only; TLS 1.2 minimum; prod reached
   through a private endpoint in its data subnet, the others from their app
   subnet; the pipeline's agent subnets and the administrator's address are

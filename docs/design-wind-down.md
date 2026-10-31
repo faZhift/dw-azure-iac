@@ -123,7 +123,7 @@ The last 14 days ($33.54), by driver:
 ## 8. Pre-flight questions still open
 
 - Does Azure for Students accept a budget with the Annually time grain? (Monthly budgets work: `budget-iaclab-monthly` exists.)
-- How many free (F1) Linux plans does West US allow per subscription? This decides whether W-4 must come before W-5.
+- How many free (F1) Linux plans does West US allow per subscription? This decides whether W-4 must come before W-5. **Answered (W-4, 2026-10-31):** one per region per subscription - Azure refuses another with "This subscription has reached the limit of 1 Free Linux app service plan(s) it can create in this region". Test's holds West US's, so W-4 comes first.
 - Does scaling to F1 keep the access restrictions, the managed identity, HTTPS-only and TLS 1.2? (Test's app shows most of it.)
 - Can the SQL server be deleted while its long-term backups are Locked, with the backups surviving?
 - Which keys protect what? The per-matter keys in `kv-iaclab-keys-prod-wus` (23) protect only the matter accounts. Confirm before the cryptographic erase.

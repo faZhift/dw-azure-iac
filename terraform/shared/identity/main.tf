@@ -436,12 +436,16 @@ locals {
   # Every resource group holding state, evidence, flow-log storage or a
   # Key Vault - where the owner's standing data roles were until stage 08g.
   blob_resource_groups = [
-    "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",                 # state
-    "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",                                    # compliance evidence
-    "rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc", # flow logs
-    "rg-iaclab-networkwatcher-wus", "rg-iaclab-networkwatcher-cnc",                        # agent VNets' flow logs (stage 08f)
+    "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc", # state
+    "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",                    # compliance evidence
+    "rg-iaclab-dev-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc",       # flow logs (test's until wind-down W-4)
+    "rg-iaclab-networkwatcher-wus", "rg-iaclab-networkwatcher-cnc",        # agent VNets' flow logs (stage 08f)
   ]
-  vault_resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
+  # Test's group left both lists with wind-down W-4 (ADR-0016): the owner's
+  # eligibility goes before test is destroyed, in the same run. The
+  # pipeline's own grants on test's flow-log account and vault
+  # (data_scopes, key_vaults above) stay until W-5: the destroy needs them.
+  vault_resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
 
   owner_eligible = merge(
     { for rg in local.blob_resource_groups : "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob } },

@@ -109,7 +109,7 @@ locals {
     "scope-nonprod-backup" = {
       category        = "Waiver"
       reason          = "Best practice: long-term geo-redundant backups for databases holding real data - prod has them (weekly 4 weeks, monthly 12 months) and stays measured. Cost avoided: LTR storage for dev and test. Blocker: none needed - dev and test hold no real data and are rebuilt from code (standard enterprise scoping). Revisit: annual review."
-      resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus"]
+      resource_groups = ["rg-iaclab-dev-wus"] # test until wind-down W-4
       policies = [
         "d38fc420-0735-4ef3-ac11-c806f651a570", # Long-term geo-redundant backup for Azure SQL Databases
       ]
@@ -127,7 +127,7 @@ locals {
     "scope-nonprod-keyvault-purge" = {
       category        = "Waiver"
       reason          = "Best practice: purge protection on every vault - prod and prod-dr have it (2026-10-13) and stay measured. Cost avoided: none in dollars; purge protection can never be turned off, and dev and test are torn down and rebuilt from code, which it would block for the 90-day retention. Blocker: none needed - dev and test hold no real secrets (standard enterprise scoping). Revisit: annual review."
-      resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-test-wus"]
+      resource_groups = ["rg-iaclab-dev-wus"] # test until wind-down W-4
       policies = [
         "0b60c0b2-2dc2-4e1c-b5c9-abbed971de53", # Key vaults should have deletion protection enabled
       ]
@@ -178,20 +178,14 @@ locals {
     "org-app-registrations" = {
       category        = "Waiver"
       reason          = "Best practice: App Service authentication (Easy Auth) with an Entra app registration. Cost: $0. Blocker: organization - ETSU's tenant forbids app registrations. Meanwhile the review apps admit only the owner's address and the agent subnet, decide every access on the server (the ethical wall, tested each build), log every event, and administration uses Entra MFA and just-in-time roles. Revisit: annual review or if ETSU allows a registration."
-      resource_groups = ["rg-iaclab-test-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
+      resource_groups = ["rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"] # test until wind-down W-4
       policies = [
         "95bccee9-a7f8-4bec-9ee9-62c3473701fc", # App Service apps should have authentication enabled
       ]
     }
 
-    "scope-test-app-network" = {
-      category        = "Waiver"
-      reason          = "Best practice: App Service apps send their traffic through a virtual network. Prod's review app does (VNet integration, subnet-app) and stays measured. Cost avoided: B1 instead of F1 for test, about $13/month. Blocker: none needed - test's app runs on the free F1 tier, which has no VNet integration, and holds synthetic data only (design decision D5). Revisit: annual review."
-      resource_groups = ["rg-iaclab-test-wus"]
-      policies = [
-        "2d21331d-a4c2-4def-a9ad-ee4e1e023beb", # App Service apps should use a virtual network service endpoint
-      ]
-    }
+    # "scope-test-app-network" (test's F1 app had no VNet integration) went
+    # with test (wind-down W-4, ADR-0016).
 
     # Not exempted here: "Configure Azure Activity logs to stream to
     # specified Log Analytics workspace" (2465583e), DeployIfNotExists,

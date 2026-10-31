@@ -107,14 +107,14 @@ resource "azapi_resource" "security_changes" {
   }
 }
 
-# A daily cap reached in ANY of the five workspaces: one rule, one query
+# A daily cap reached in ANY of the four workspaces (five until test went,
+# wind-down W-4): one rule, one query
 # across all of them (tested 2026-10-07). Workspace IDs are plain strings,
 # so this root still plans with no region reachable.
 locals {
   capped_workspaces = {
     platform = local.platform_workspace_id
     dev      = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-dev-wus"
-    test     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-test-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-test-wus"
     prod     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-prod-wus"
     prod_dr  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-prod-cnc"
   }
@@ -169,7 +169,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "log_daily_cap" {
   enabled             = true
   tags                = azurerm_resource_group.alerts.tags
 
-  # Runs in the platform workspace and reads the other four with workspace().
+  # Runs in the platform workspace and reads the other three with workspace().
   scopes               = [local.capped_workspaces.platform]
   evaluation_frequency = "PT15M"
   window_duration      = "PT15M"
@@ -212,7 +212,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
   tags                = azurerm_resource_group.alerts.tags
 
   # Runs in the platform workspace (Activity Log, storage logs) and reads
-  # the four environment workspaces (SQL and Key Vault audit) with workspace().
+  # the three environment workspaces (SQL and Key Vault audit) with workspace().
   scopes               = [local.capped_workspaces.platform]
   evaluation_frequency = "PT15M"
   window_duration      = "PT15M"

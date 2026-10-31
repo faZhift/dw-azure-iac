@@ -44,7 +44,7 @@ override harmless. **Remove it** once an `@azure/identity` release accepts
 | `test/productions.test.ts`, `test/production-flow.test.ts` | Productions without HTTP, then end to end over HTTP: who may do each step, 410 for revoked and expired links, no secret in the audit log |
 | `test/audit-workspace.test.ts` | Only the auditor gets in; each site page's policy lists exactly its own scripts; holds against the register; no content, no access code, no address |
 | `scripts/test-evidence.ts` | A test reporter: the build's results by file, packaged as `evidence/tests.json` for the auditor |
-| `scripts/smoke.ts` | The pipeline's smoke test of a deployed app; on test (`--productions`) a whole production too. It ends every session it opens |
+| `scripts/smoke.ts` | The pipeline's smoke test of a deployed app; with `--productions` a whole production too (run on test until test was destroyed, wind-down W-4). It ends every session it opens |
 
 ## Run it locally
 
@@ -59,7 +59,7 @@ Then open http://localhost:8080 and pick a persona.
 
 ## Stores
 
-`STORE=memory` (test, local runs, and prod since wind-down W-3,
+`STORE=memory` (test until W-4, local runs, and prod since wind-down W-3,
 2026-10-30): the bundled synthetic matters, in-memory sessions and coding.
 
 `STORE=azure` (production until W-3, PR 07-8c2; database users by SID with per-table
