@@ -45,10 +45,8 @@ locals {
     "${pair[0]}-${pair[1]}" => { identity = pair[0], scope = local.keys_resource_groups[pair[1]] }
   }
 
-  matter_key_users = {
-    dev  = { principal = local.workload_identities["id-iaclab-matter-dev-wus"].principal, scope = local.keys_resource_groups.dev }
-    prod = { principal = local.workload_identities["id-iaclab-matter-prod-wus"].principal, scope = local.keys_resource_groups.prod }
-  }
+  # Empty since BD-A (2026-10-31): the matter accounts and keys vaults are destroyed.
+  matter_key_users = {}
 
   identity_operators = {
     for pair in setproduct(keys(local.pipeline_identities), keys(local.workload_identities)) :
@@ -200,10 +198,9 @@ resource "azurerm_role_assignment" "pipeline_matter_loader" {
 # the scope is still prod's resource group.
 # ---------------------------------------------------------------------
 locals {
-  review_apps = {
-    "id-iaclab-review-prod-wus" = local.workload_identities["id-iaclab-review-prod-wus"].principal
-    "id-iaclab-review-prod-cnc" = local.workload_identities["id-iaclab-review-prod-cnc"].principal
-  }
+  # Empty since BD-A (2026-10-31): the site reads no storage (W-3), and the
+  # matter account it was granted on is destroyed.
+  review_apps = {}
 
   only_matter_productions = join("\n", [
     "(",
@@ -262,10 +259,8 @@ resource "azurerm_role_assignment" "review_app" {
 # the account: the account's CanNotDelete lock means removing a grant
 # later lifts the lock first (as for the pipeline's evidence grants).
 locals {
-  review_app_showcase = {
-    "id-iaclab-review-prod-wus" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-wus/providers/Microsoft.Storage/storageAccounts/stiaclabevidencewus/blobServices/default/containers/public-showcase"
-    "id-iaclab-review-prod-cnc" = "${local.subscription_id}/resourceGroups/rg-iaclab-evidence-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabevidencecnc/blobServices/default/containers/public-showcase"
-  }
+  # Empty since BD-A: the site's showcase content is frozen in its package (W-2).
+  review_app_showcase = {}
 }
 
 resource "azurerm_role_assignment" "review_app_showcase" {

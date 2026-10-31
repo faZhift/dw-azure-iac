@@ -17,9 +17,10 @@
 #   id-iaclab-matter-prod-wus  prod's matter storage account, for its keys
 locals {
   workload_identities = {
+    # The site's own identity - the only one kept. The matter identities went
+    # with the matter accounts (burn-down BD-A, 2026-10-31): dev's sat, locked,
+    # in rg-iaclab-dev-wus, which Azure would refuse to delete with it there.
     "id-iaclab-review-prod-wus" = { resource_group = "rg-iaclab-prod-wus", purpose = "review-app", data_classification = "internal" }
-    "id-iaclab-matter-dev-wus"  = { resource_group = "rg-iaclab-dev-wus", purpose = "matter-storage-keys", data_classification = "internal" }
-    "id-iaclab-matter-prod-wus" = { resource_group = "rg-iaclab-prod-wus", purpose = "matter-storage-keys", data_classification = "internal" }
   }
 }
 

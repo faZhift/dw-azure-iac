@@ -1043,11 +1043,8 @@ val += '''
             displayName: "Every inline PowerShell step in the pipeline parses"
 '''
 val += '''
-          # Roadmap R2: prod-dr must build everything prod does (same
-          # modules, arguments, settings, variables, outputs), apart from
-          # the intended differences listed in the script.
-          - script: python scripts/check-dr-parity.py
-            displayName: "DR parity: prod-dr builds everything prod does"
+          # (The DR parity check, roadmap R2, stopped with the burn-down,
+          # BD-A 2026-10-31: prod-dr is destroyed.)
 
           # Static security scan of every root and module (roadmap C4,
           # owner 2026-10-06). Fails on ANY finding: each accepted one is a
@@ -1416,7 +1413,7 @@ def matter_documents_stage(sid, env, ind):
 '''
 
 
-out += matter_documents_stage('Dev', 'dev', ind).rstrip(chr(10)) + chr(10)
+# (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
 out += '\n' + plan_stage('Test', 'Test', 'testDir', 'test.tfstate', ['PlanDev', 'ApplyDev'], after('Dev'), ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Test', 'Test', 'testDir', 'test.tfstate', 'test', 'auto', ind=ind, home='wus', env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 
@@ -1738,15 +1735,15 @@ def deploy_review_app_dr_stage(ind):
 '''
 
 
-out += build_review_app_stage(ind).rstrip(chr(10)) + chr(10)
-out += review_database_stage('Dev', ind).rstrip(chr(10)) + chr(10)
-out += integration_test_stage(ind).rstrip(chr(10)) + chr(10)
-out += deploy_review_app_prod_stage(ind).rstrip(chr(10)) + chr(10)
+# (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
+# (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
+# (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
+# (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
-out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', post_steps=PROD_CHECK.replace('\n              ', '\n                '), secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 # Prod's six matters (PR 07-7b): loaded after the approved apply, every
 # hold proven by an overwrite Azure must refuse.
-out += matter_documents_stage('Prod', 'prod', ind).rstrip(chr(10)) + chr(10)
+# (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
 
 # ---- Build agent image (stage 08e, owner 2026-10-12). TIER 0: whoever
 # ---- publishes the image controls every agent, so Packer runs on the
@@ -1909,8 +1906,8 @@ out += '''
           - publish: "$(prodDrDir)/tfplan"
             artifact: tfplan-ProdDR
 '''
-out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', post_steps=PROD_DR_CHECK, home='cnc', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
-out += deploy_review_app_dr_stage('  ').rstrip(chr(10)) + chr(10)
+out += '\n' + apply_stage('ProdDR', 'Prod DR', 'prodDrDir', 'prod-dr.tfstate', 'production', 'manual approval gate', home='cnc', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
+# (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
 
 # SQL alias chain (always in the YAML, including DR-only runs)
 out += '''

@@ -131,6 +131,19 @@ import {
   id = "${local.rg}/providers/Microsoft.DevOpsInfrastructure/pools/mdp-iaclab-cicd-cnc|diag-to-log-iaclab-platform-wus"
 }
 
+# Burn-down BD-A (owner, 2026-10-31): the gallery's image versions 1.0.1 and
+# 1.0.2 were built by Packer (the Build agent image stage), outside Terraform,
+# so no plan would delete them - and Azure refuses to delete a gallery that
+# still holds a version. Deleted here, while the module still exists, so
+# BD-B can remove the module (pool, gallery, VNet) in one apply.
+resource "azapi_resource_action" "delete_packer_image_version" {
+  for_each = toset(["1.0.1", "1.0.2"])
+
+  type        = "Microsoft.Compute/galleries/images/versions@2024-03-03"
+  resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.Compute/galleries/gal_iaclab_cicd_cnc/images/img-iaclab-agent-ubuntu2404-arm64/versions/${each.key}"
+  method      = "DELETE"
+}
+
 output "agent_pool_name" {
   value = module.agent_pool.pool_name
 }

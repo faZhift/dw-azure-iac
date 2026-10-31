@@ -106,14 +106,7 @@ locals {
 
 
 
-    "scope-nonprod-backup" = {
-      category        = "Waiver"
-      reason          = "Best practice: long-term geo-redundant backups for databases holding real data - prod has them (weekly 4 weeks, monthly 12 months) and stays measured. Cost avoided: LTR storage for dev and test. Blocker: none needed - dev and test hold no real data and are rebuilt from code (standard enterprise scoping). Revisit: annual review."
-      resource_groups = ["rg-iaclab-dev-wus"] # test until wind-down W-4
-      policies = [
-        "d38fc420-0735-4ef3-ac11-c806f651a570", # Long-term geo-redundant backup for Azure SQL Databases
-      ]
-    }
+    # "scope-nonprod-backup" (dev only) went with dev (burn-down BD-A).
 
 
     "deferred-keyvault" = {
@@ -124,14 +117,7 @@ locals {
       ]
     }
 
-    "scope-nonprod-keyvault-purge" = {
-      category        = "Waiver"
-      reason          = "Best practice: purge protection on every vault - prod and prod-dr have it (2026-10-13) and stay measured. Cost avoided: none in dollars; purge protection can never be turned off, and dev and test are torn down and rebuilt from code, which it would block for the 90-day retention. Blocker: none needed - dev and test hold no real secrets (standard enterprise scoping). Revisit: annual review."
-      resource_groups = ["rg-iaclab-dev-wus"] # test until wind-down W-4
-      policies = [
-        "0b60c0b2-2dc2-4e1c-b5c9-abbed971de53", # Key vaults should have deletion protection enabled
-      ]
-    }
+    # "scope-nonprod-keyvault-purge" (dev only) went with dev (burn-down BD-A).
 
     "deferred-encryption" = {
       category = "Waiver"
@@ -178,7 +164,7 @@ locals {
     "org-app-registrations" = {
       category        = "Waiver"
       reason          = "Best practice: App Service authentication (Easy Auth) with an Entra app registration. Cost: $0. Blocker: organization - ETSU's tenant forbids app registrations. Meanwhile the review apps admit only the owner's address and the agent subnet, decide every access on the server (the ethical wall, tested each build), log every event, and administration uses Entra MFA and just-in-time roles. Revisit: annual review or if ETSU allows a registration."
-      resource_groups = ["rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"] # test until wind-down W-4
+      resource_groups = ["rg-iaclab-prod-wus"] # test until W-4, prod-cnc until BD-A
       policies = [
         "95bccee9-a7f8-4bec-9ee9-62c3473701fc", # App Service apps should have authentication enabled
       ]

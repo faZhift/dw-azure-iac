@@ -84,8 +84,8 @@ module "evidence" {
   log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string, not a data source: planning Canada Central never reads West US
   storage_delete_lock        = local.storage_delete_locks
 
-  firewall_default_action = local.firewall_default_action                                # stage 08f
-  firewall_subnet_ids     = concat(local.agent_subnet_ids, [local.review_app_subnet_id]) # showcase S-4a
+  firewall_default_action = local.firewall_default_action # stage 08f
+  firewall_subnet_ids     = []                            # BD-A: no subnets - the owner's address and trusted services only
   admin_ip_address        = var.admin_ip_address
   auditor_ip_addresses    = var.auditor_ip_addresses
 }
@@ -111,7 +111,7 @@ module "archive" {
   storage_delete_lock        = local.storage_delete_locks
 
   firewall_default_action = local.firewall_default_action
-  firewall_subnet_ids     = local.agent_subnet_ids
+  firewall_subnet_ids     = [] # BD-A: no subnets - the owner's address and trusted services only
   admin_ip_address        = var.admin_ip_address
 }
 

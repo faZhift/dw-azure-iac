@@ -17,7 +17,9 @@
 #                              needs no new grant and no new database user
 locals {
   workload_identities = {
-    "id-iaclab-review-prod-cnc" = { resource_group = "rg-iaclab-prod-cnc", purpose = "review-app", data_classification = "internal" }
+    # (id-iaclab-review-prod-cnc went with prod-dr, burn-down BD-A 2026-10-31:
+    # it sat, locked, in rg-iaclab-prod-cnc, which Azure would refuse to
+    # delete with it there.)
   }
 }
 

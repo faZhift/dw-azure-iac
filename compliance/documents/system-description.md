@@ -2,6 +2,19 @@
 
 > **Status: populated** from the deployed system. It changes only through pull requests, in the same PR as the change it describes.
 
+> **Burn-down (BD-A, 2026-10-31; ADR-0016).** This page describes the
+> platform as operated through 2026-10-29. Since BD-A, all that runs is the
+> public site: prod's App Service app on the Free plan (F1), in
+> `rg-iaclab-prod-wus`, serving the final posture and public edition from
+> its package. Dev, test and prod-dr are destroyed; so are prod's networks,
+> vault, workspace, flow logs, matter account and keys vault. Kept: the
+> Terraform state, the write-once evidence and archive accounts (Locked:
+> Azure refuses to delete them early), the platform workspace (the app's
+> logs and the Activity Log), budgets, policy and the security-change
+> alert. Prod's SQL server stays, empty and out of Terraform, until its
+> last Locked long-term backup expires on 2026-11-23. The decommission
+> record (W-11) lists every resource and its fate.
+
 ## 1. System purpose
 
 `azure-iac-lab` is the platform of **DW Security Services, LLC**, a
