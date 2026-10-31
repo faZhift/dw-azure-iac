@@ -11,6 +11,20 @@ pull request, named in its review.
 
 ## Reviews
 
+### PIR-2026-010: the state accounts refused their update, still naming the destroyed agent subnets (#20261031.12)
+
+| | |
+|---|---|
+| Change | A manual run of main with runAll (every chain), queued by the assistant after PR 198, 2026-10-31 |
+| Run | #20261031.12 |
+| What failed | **Apply Shared State**: all four state and archive accounts, "NetworkAclsValidationFailure ... Resource group 'rg-iaclab-cicd-cnc' could not be found" - their firewall rules still named the agent subnets BD-B destroyed. **Build agent image**: Packer found no rg-iaclab-cicd-cnc. **Apply Prod** and **Apply Prod DR**: AnotherOperationInProgress on a subnet (transient). **Apply Shared Identity**: the four grants under prod's flow-log accounts, still locked until prod applies |
+| What else happened | Every plan passed, including prod and prod-dr with PR 198's Key Vault grant |
+| Impact | None to the site. State was not changed: Azure refused the updates whole |
+| Detection | The failed stages, seen by the assistant watching the run |
+| Root cause | BD-B destroyed the agent subnets but left them in shared/state's firewall list and left the image stage in the pipeline; Azure validates every rule on each account update |
+| Fix | Pull request 199: shared/state's subnet list emptied, the image stage removed; its merge run plans every chain and retries the transient failures |
+| Prevent recurrence | Before destroying a resource, every root and stage that names it is found and changed in the same pull request |
+
 ### PIR-2026-009: prod and prod-dr could not plan their destroy, refused by Key Vault (#20261031.10)
 
 | | |
