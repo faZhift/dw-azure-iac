@@ -151,7 +151,7 @@
             Asset = 'Production database'
             Threat = 'A bad change, deletion or corruption destroys or damages the data.'
             Likelihood = 2; Impact = 5; Treatment = 'Modify'
-            Measures = 'Point-in-time restore plus long-term backups (weekly 4 weeks, monthly 12 months), geo-redundant; drills prove the restore; a change that destroys the database shows in the dry run and needs approval.'
+            Measures = 'Wind-down W-7 (2026-10-31): the database was deleted on purpose, by reviewed PR, with its long-term backups kept until they expire. As operated until then: point-in-time restore plus long-term backups (weekly 4 weeks, monthly 12 months), geo-redundant; drills prove the restore; a change that destroys the database shows in the dry run and needs approval.'
             ResidualLikelihood = 1; ResidualImpact = 4
             Controls = @('CP-9', 'CP-10', 'CP-4'); Gaps = @()
         }

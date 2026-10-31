@@ -297,21 +297,6 @@ resource "azurerm_resource_group_policy_exemption" "accepted" {
 }
 
 # ---------------------------------------------------------------------
-# One resource, one check (owner, 2026-10-21): HITRUST/HIPAA's "Audit
-# diagnostic setting for selected resource types" wants a diagnostic
-# setting with logs on every resource of its listed types. A network
-# interface has no log categories at all (metrics only), so prod's SQL
-# private endpoint's interface can never pass. Exempted on that interface
-# alone - the check still covers everything else. Its traffic is logged
-# by the VNet flow logs and SQL auditing.
-# ---------------------------------------------------------------------
-resource "azurerm_resource_policy_exemption" "pe_nic_no_log_categories" {
-  name                            = "ex-iaclab-nic-no-log-categories-hipaa-hitrust"
-  resource_id                     = "${data.azurerm_subscription.current.id}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Network/networkInterfaces/nic-pe-sql-iaclab-prod-wus"
-  policy_assignment_id            = azurerm_subscription_policy_assignment.audit["hipaa-hitrust"].id
-  policy_definition_reference_ids = ["auditDiagnosticSetting"]
-  exemption_category              = "Mitigated"
-  display_name                    = "Mitigated: nic-no-log-categories"
-  description                     = "Intent met another way (Mitigated). The check wants a diagnostic setting with logs; a network interface has no log categories (metrics only, kept free 93 days by Azure Monitor). The private endpoint's traffic is recorded by the VNet flow logs and SQL auditing, both 365 days. Cost: $0. Revisit: annual review."
-  expires_on                      = local.exemption_expiry
-}
+# The exemption on prod's SQL private endpoint's network interface
+# (pe_nic_no_log_categories, owner 2026-10-21) went with the endpoint
+# (wind-down W-7, ADR-0016).

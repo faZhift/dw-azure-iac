@@ -2338,9 +2338,9 @@ stages:
     # itself changed (Detect Changes' reviewapp flag), after dev's
     # integration tests passed with the same package (and, until wind-down
     # W-4, test's smoke test).
-    # In order: prod's migrations and the apps' database users (by SID,
-    # per-table grants), the package (OneDeploy, the pipeline identity's
-    # token), the smoke test from the agent subnet.
+    # In order: the package (OneDeploy, the pipeline identity's token),
+    # the smoke test from the agent subnet. (Prod's migrations and the apps'
+    # database users ran first until wind-down W-7 removed the database.)
     # -------------------------------------------------------------------
     - stage: DeployReviewAppProd
       displayName: "Deploy the review app (prod)"
@@ -2386,11 +2386,6 @@ stages:
                       PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000008
                   - download: current
                     artifact: review-app
-                  - pwsh: |
-                      & "$(System.DefaultWorkingDirectory)/scripts/Update-ReviewDatabase.ps1" -Server sql-iaclab-prod-wus.database.windows.net -Database sqldb-iaclab-prod -AppUsers @('id-iaclab-review-prod-wus=00000000-0000-0000-0000-000000000006', 'id-iaclab-review-prod-cnc=00000000-0000-0000-0000-000000000005')
-                      exit $LASTEXITCODE
-                    displayName: "Database users for the app (prod): migrations and the apps' users"
-                    condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
                   - pwsh: |
                       $PSNativeCommandUseErrorActionPreference = $true
                       $zip = "$(Pipeline.Workspace)/review-app/review-app.zip"

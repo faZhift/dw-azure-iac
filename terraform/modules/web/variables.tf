@@ -33,6 +33,17 @@ variable "sku_name" {
   }
 }
 
+variable "always_on" {
+  description = <<-EOT
+    null (the default): on for every tier but F1, which can't have it. false
+    turns it off on a paid tier first - Azure refuses to move a plan to F1
+    while an app on it still has always-on (PIR-2026-007), and Terraform
+    updates the plan before the app, so the two can't happen in one apply.
+  EOT
+  type        = bool
+  default     = null
+}
+
 variable "app_settings" {
   description = "Settings for the app (STORE, DR_MODE...). Nothing secret: the app holds no secret."
   type        = map(string)

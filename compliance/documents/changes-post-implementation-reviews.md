@@ -11,6 +11,20 @@ pull request, named in its review.
 
 ## Reviews
 
+### PIR-2026-007: Apply Prod refused the move to the Free plan, because of always-on (#20261031.4)
+
+| | |
+|---|---|
+| Change | Pull request 192, "Wind-down W-5: prod's review app on the Free plan (F1), in place; test's pipeline grants removed" (normal) |
+| Run | #20261031.4, merge of PR 192, 2026-10-31 |
+| What failed | **Apply Prod** at 06:00 UTC. The plan was the expected two in-place updates: the App Service plan B1 -> F1 and the app's `always_on` true -> false. Azure refused the first with 409 Conflict: "Cannot update the site 'app-iaclab-review-prod-wus' because it uses AlwaysOn feature which is not allowed in the target compute mode." The second never ran |
+| What else happened | Nothing changed: the plan stayed B1 and the app kept serving (build 20261031.2, frozen strip, `/posture` and `/site/` answering). By their conditions, the stages after Apply Prod were skipped. Shared Identity had nothing to change |
+| Impact | None to the site. Main held a prod plan that could not apply, so every later deploy would have failed the same way until fixed |
+| Detection | The failed stage, seen by the assistant watching the run; the 409's message in the apply log |
+| Root cause | Order. The app refers to its plan, so Terraform updates the plan first, and Azure checks every app on a plan before moving it to F1. Pre-flight checked that the web module turns always-on off on F1 (`always_on = !free_tier`), and test had always run F1 with it off, but test was created on F1 and never moved: the order of the two updates was never tested |
+| Fix | The pull request that adds this review: prod back to `sku_name = "B1"` with the new `always_on = false` input, so this apply turns always-on off alone. The next pull request moves the plan to F1 |
+| Prevent recurrence | A tier change of an existing plan is pre-flighted against the target tier's feature limits for every app on it, and changed in two applies when the app has to give up a feature first |
+
 ### PIR-2026-006: the DR review app could not reach SQL in its first drill (#20261025.16)
 
 | | |

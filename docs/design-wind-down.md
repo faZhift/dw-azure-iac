@@ -125,7 +125,7 @@ The last 14 days ($33.54), by driver:
 - Does Azure for Students accept a budget with the Annually time grain? (Monthly budgets work: `budget-iaclab-monthly` exists.)
 - How many free (F1) Linux plans does West US allow per subscription? This decides whether W-4 must come before W-5. **Answered (W-4, 2026-10-31):** one per region per subscription - Azure refuses another with "This subscription has reached the limit of 1 Free Linux app service plan(s) it can create in this region". Test's holds West US's, so W-4 comes first.
 - Does scaling to F1 keep the access restrictions, the managed identity, HTTPS-only and TLS 1.2? (Test's app shows most of it.)
-- Can the SQL server be deleted while its long-term backups are Locked, with the backups surviving?
+- Can the SQL server be deleted while its long-term backups are Locked, with the backups surviving? **Answered (W-7, 2026-10-31):** no - since 2026-02-17 Azure blocks deleting a logical server until every immutable long-term backup is gone. Prod's immutable ones are two weeklies (expiring 2026-11-16 and 2026-11-23); the monthly of 2026-10-07 predates the lock. So W-7 deletes the database now (no new Locked backup extends the date) and a later PR deletes the server and the alias after 2026-11-23.
 - Which keys protect what? The per-matter keys in `kv-iaclab-keys-prod-wus` (23) protect only the matter accounts. Confirm before the cryptographic erase.
 - How does the state copy reach `stiaclabtfstatecnc` today, and what replaces it once the Canada Central pool is gone?
 - What happens to evidence-firewall rules that name a destroyed subnet?

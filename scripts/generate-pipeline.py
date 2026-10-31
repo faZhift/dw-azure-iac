@@ -1634,18 +1634,10 @@ def integration_test_stage(ind):
 '''
 
 
-# The review apps' identities (tier 0, shared/cicd-wus and cicd-cnc): their
-# database users are created by SID in prod's database - both, so a
-# geo-restored copy in Canada Central already holds the DR app's user.
-REVIEW_APP_IDENTITIES = {
-    'id-iaclab-review-prod-wus': '00000000-0000-0000-0000-000000000006',
-    'id-iaclab-review-prod-cnc': '00000000-0000-0000-0000-000000000005',
-}
 
 
 def deploy_review_app_prod_stage(ind):
     rg, app = 'rg-iaclab-prod-wus', 'app-iaclab-review-prod-wus'
-    users = ', '.join(f"'{n}={c}'" for n, c in REVIEW_APP_IDENTITIES.items())
     return f'''
 {ind}# -------------------------------------------------------------------
 {ind}# Deploy the review app (prod): ALWAYS behind the owner's approval (a
@@ -1654,9 +1646,9 @@ def deploy_review_app_prod_stage(ind):
 {ind}# itself changed (Detect Changes' reviewapp flag), after dev's
 {ind}# integration tests passed with the same package (and, until wind-down
 {ind}# W-4, test's smoke test).
-{ind}# In order: prod's migrations and the apps' database users (by SID,
-{ind}# per-table grants), the package (OneDeploy, the pipeline identity's
-{ind}# token), the smoke test from the agent subnet.
+{ind}# In order: the package (OneDeploy, the pipeline identity's token),
+{ind}# the smoke test from the agent subnet. (Prod's migrations and the apps'
+{ind}# database users ran first until wind-down W-7 removed the database.)
 {ind}# -------------------------------------------------------------------
 {ind}- stage: DeployReviewAppProd
 {ind}  displayName: "Deploy the review app (prod)"
@@ -1678,11 +1670,6 @@ def deploy_review_app_prod_stage(ind):
 {ind}                fetchDepth: 1
 {agent_setup(ind + '              ', 'wus')}{ind}              - download: current
 {ind}                artifact: review-app
-{ind}              - pwsh: |
-{ind}                  & "$(System.DefaultWorkingDirectory)/scripts/Update-ReviewDatabase.ps1" -Server sql-iaclab-prod-wus.database.windows.net -Database sqldb-iaclab-prod -AppUsers @({users})
-{ind}                  exit $LASTEXITCODE
-{ind}                displayName: "Database users for the app (prod): migrations and the apps' users"
-{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}              - pwsh: |
 {ind}                  {FAIL_FAST}
 {ind}                  $zip = "$(Pipeline.Workspace)/review-app/review-app.zip"
