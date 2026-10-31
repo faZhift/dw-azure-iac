@@ -11,6 +11,20 @@ pull request, named in its review.
 
 ## Reviews
 
+### PIR-2026-008: the first run on the owner's PC could not deploy the app (#20261031.8)
+
+| | |
+|---|---|
+| Change | Pull request 194, "Teardown mode: no gates, every job on the owner's PC, a site guard in every plan; prod's plan to F1" (normal) |
+| Run | #20261031.8, merge of PR 194, 2026-10-31 |
+| What failed | **Deploy the review app (prod)**, step "Download": "Artifact review-app was not found". On the PC agent the review app's build steps, Linux-only by design, skipped themselves, so no package was published |
+| What else happened | Everything else succeeded on the PC, the first such run since stage 08: all 12 plans (each passing the new site guard) and Apply Prod, which moved the plan to F1 (W-5 done). The site kept its package and kept serving |
+| Impact | None: the app was not redeployed, and its package is the frozen one (W-2) |
+| Detection | The failed stage, seen by the assistant watching the run |
+| Root cause | Teardown mode moved every job to the PC but left the app's build and deploy stages, which can only work on a Linux pool |
+| Fix | Pull request 196 (burn-down A), already prepared: the app's build and deploy stages are removed - the site is frozen in its package and is never rebuilt |
+| Prevent recurrence | When the runner changes, every stage is checked for steps limited to the old runner's operating system |
+
 ### PIR-2026-007: Apply Prod refused the move to the Free plan, because of always-on (#20261031.4)
 
 | | |
