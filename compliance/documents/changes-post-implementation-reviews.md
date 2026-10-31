@@ -11,6 +11,20 @@ pull request, named in its review.
 
 ## Reviews
 
+### PIR-2026-009: prod and prod-dr could not plan their destroy, refused by Key Vault (#20261031.10)
+
+| | |
+|---|---|
+| Change | Pull request 197, "Burn-down B: both cloud pools and everything under them; the owner's roles narrowed" (normal) |
+| Run | #20261031.10, merge of PR 197, 2026-10-31 |
+| What failed | **Plan Prod** and **Plan Prod DR**: 403 "Caller is not authorized" reading prod's matter keys in kv-iaclab-keys-prod-wus and the sql-connection-string secrets. **Apply Shared Identity** failed again on ScopeLocked, as expected: the locks came off later in the same run |
+| What else happened | Dev's last resources, both Managed DevOps Pools and everything under them, and every shared root applied. The evidence and archive locks are gone |
+| Impact | None to the site: prod was not applied, and it kept serving. The prod-dr copy and prod's leftovers ran one day longer |
+| Detection | The failed stages, seen by the assistant watching the run |
+| Root cause | BD-B narrowed the owner's standing data roles to the groups that would remain, before the two roots that still held Key Vault keys and secrets had destroyed them. Terraform reads every key and secret on refresh, even in a plan that only destroys |
+| Fix | Pull request 198: Key Vault Administrator for the owner on the subscription for the rest of the teardown, removed with the other teardown grants at its end |
+| Prevent recurrence | A grant is removed only after every root that reads through it has applied its destroy; scope teardown grants where the deletions cannot take them away |
+
 ### PIR-2026-008: the first run on the owner's PC could not deploy the app (#20261031.8)
 
 | | |

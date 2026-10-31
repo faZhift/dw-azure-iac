@@ -430,6 +430,7 @@ locals {
     blob  = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/ba92f5b4-2d11-453d-a403-e96b0029c9fe" # Storage Blob Data Contributor
     vault = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/b86a8fe4-44ce-4948-aee5-eccb2c155cd7" # Key Vault Secrets Officer
     keys  = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/14b46e9e-c2b7-41b4-b07b-48a6ebf60603" # Key Vault Crypto Officer
+    kv    = "${local.subscription_id}/providers/Microsoft.Authorization/roleDefinitions/00482a5a-887f-4fb3-b363-3b7fe8e74483" # Key Vault Administrator
   }
 
   # Every resource group holding state, evidence, flow-log storage or a
@@ -467,13 +468,24 @@ locals {
 resource "azurerm_role_assignment" "owner_teardown" {
   # Since BD-B: only the groups that remain - the state, the write-once
   # evidence and archives. The others were deleted in BD-A.
-  for_each = {
-    for rg in [
-      "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",
-      "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",
-      "rg-iaclab-archive-wus", "rg-iaclab-archive-cnc", "rg-iaclab-archive-ncus",
-    ] : "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob }
-  }
+  #
+  # Plus Key Vault Administrator on the subscription (PIR-2026-009): prod
+  # and prod-dr still hold Key Vault keys and secrets, and Terraform reads
+  # each one on every refresh, so their plans were refused (403) once BD-B
+  # narrowed the grants above. The subscription, not each vault's group: the
+  # prod-dr destroy deletes its group, and a grant scoped there would vanish
+  # with it and fail to be recreated on the next tier-0 run. The vaults'
+  # firewalls still admit only the owner's address.
+  for_each = merge(
+    {
+      for rg in [
+        "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",
+        "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",
+        "rg-iaclab-archive-wus", "rg-iaclab-archive-cnc", "rg-iaclab-archive-ncus",
+      ] : "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob }
+    },
+    { "kv-subscription" = { scope = local.subscription_id, role = local.role_ids.kv } },
+  )
 
   scope              = each.value.scope
   role_definition_id = each.value.role
