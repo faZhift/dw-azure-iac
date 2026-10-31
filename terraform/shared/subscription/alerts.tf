@@ -107,216 +107,32 @@ resource "azapi_resource" "security_changes" {
   }
 }
 
-# A daily cap reached in ANY of the four workspaces (five until test went,
-# wind-down W-4): one rule, one query
-# across all of them (tested 2026-10-07). Workspace IDs are plain strings,
-# so this root still plans with no region reachable.
-locals {
-  capped_workspaces = {
-    platform = local.platform_workspace_id
-    dev      = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-dev-wus"
-    prod     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-prod-wus"
-    prod_dr  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-prod-cnc"
-  }
-}
-
-# The public showcase's request spike (showcase S-5, design section 7;
-# name approved 2026-10-25, threshold by the owner 2026-10-29): more than
-# 1,000 requests to prod's review app in 15 minutes. The busiest real
-# 15 minutes in the 14 days before was 84 (the pipeline's smoke test); one
-# address alone is held to 1,800 by the app's rate limit, so this catches a
-# crawler or a distributed burst early. Rows include throttled (429)
-# answers - those are the abuse. Muted for an hour once fired. About
-# $0.50/month; an alert rule has no diagnostic settings. The DR app has
-# none: it exists only in a drill or a failover.
-resource "azurerm_monitor_scheduled_query_rules_alert_v2" "review_requests" {
+# The burn-down (BD-A, owner 2026-10-31; ADR-0016): the four log-search
+# alerts (daily cap, security denials, policy non-compliance, the request
+# spike) are gone - about $0.50 a month each, and the workspaces they read
+# are destroyed. The request spike is now a metric alert (owner, wind-down
+# decision W3): same name, the app's own Requests metric, no workspace.
+resource "azurerm_monitor_metric_alert" "review_requests" {
   name                = "alert-iaclab-review-requests-prod-wus"
   resource_group_name = azurerm_resource_group.alerts.name
-  location            = azurerm_resource_group.alerts.location
-  description         = "Over 1,000 requests to the public review app (app-iaclab-review-prod-wus) in 15 minutes: a crawler, a burst or an attack. See AppServiceHTTPLogs for the addresses and the 429s; to close the door, docs/operations.md. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
+  scopes              = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Web/sites/app-iaclab-review-prod-wus"]
+  description         = "Over 1,000 requests to the public site (app-iaclab-review-prod-wus) in 15 minutes: a crawler, a burst or an attack. To close the door, docs/operations.md. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
   severity            = 2
-  enabled             = true
+  frequency           = "PT5M"
+  window_size         = "PT15M"
   tags                = azurerm_resource_group.alerts.tags
 
-  scopes                            = [local.capped_workspaces.prod]
-  evaluation_frequency              = "PT15M"
-  window_duration                   = "PT15M"
-  mute_actions_after_alert_duration = "PT1H"
-
   criteria {
-    # LF only, as for the rules below (PR 92).
-    query = replace(<<-KQL
-      AppServiceHTTPLogs
-      | where _ResourceId endswith "/providers/microsoft.web/sites/app-iaclab-review-prod-wus"
-    KQL
-    , "\r", "")
-    time_aggregation_method = "Count"
-    operator                = "GreaterThan"
-    threshold               = 1000
+    metric_namespace = "Microsoft.Web/sites"
+    metric_name      = "Requests"
+    aggregation      = "Total"
+    operator         = "GreaterThan"
+    threshold        = 1000
   }
 
   action {
-    action_groups = [azurerm_monitor_action_group.owner.id]
+    action_group_id = azurerm_monitor_action_group.owner.id
   }
-}
-
-resource "azurerm_monitor_scheduled_query_rules_alert_v2" "log_daily_cap" {
-  name                = "alert-iaclab-log-daily-cap"
-  resource_group_name = azurerm_resource_group.alerts.name
-  location            = azurerm_resource_group.alerts.location
-  description         = "A Log Analytics workspace reached its daily ingestion cap: logs are being dropped until the daily reset. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
-  severity            = 1
-  enabled             = true
-  tags                = azurerm_resource_group.alerts.tags
-
-  # Runs in the platform workspace and reads the other three with workspace().
-  scopes               = [local.capped_workspaces.platform]
-  evaluation_frequency = "PT15M"
-  window_duration      = "PT15M"
-
-  criteria {
-    # replace(..., "\r", ""): the query is stored in Azure as written, and a
-    # Windows checkout (the owner's PC) has CR+LF line endings where a Linux
-    # one (the pipeline pools) has LF - the same query would look changed on
-    # every switch between them (PR 92's dry run). Normalized to LF.
-    query = replace(<<-KQL
-      union isfuzzy=true _LogOperation, ${join(", ", [for k, id in local.capped_workspaces : "workspace('${id}')._LogOperation" if k != "platform"])}
-      | where Category =~ "Ingestion"
-      | where Detail contains "OverQuota"
-    KQL
-    , "\r", "")
-    time_aggregation_method = "Count"
-    operator                = "GreaterThan"
-    threshold               = 0
-  }
-
-  action {
-    action_groups = [azurerm_monitor_action_group.owner.id]
-  }
-}
-
-# Log CONTENT that means someone was refused (owner's design, 2026-10-08;
-# GAP-AU-REVIEW): one rule, four signals, each row labelled with which one
-# fired. Tested on 14 days of real logs: quiet - its only match was a
-# deliberate write attempt with a read-only auditor link (2026-10-06).
-# Deliberately NOT alerted (noise, measured): Key Vault "Authentication /
-# Unauthorized" (every client's sign-in handshake) and
-# "CertificateContactsGet / Forbidden" (Terraform's own refresh).
-resource "azurerm_monitor_scheduled_query_rules_alert_v2" "security_denials" {
-  name                = "alert-iaclab-security-denials"
-  resource_group_name = azurerm_resource_group.alerts.name
-  location            = azurerm_resource_group.alerts.location
-  description         = "Access was refused: a SQL login failed, a Key Vault secret operation was denied, Azure Policy denied a change, or state/evidence storage refused a request. The Signal column says which. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
-  severity            = 2
-  enabled             = true
-  tags                = azurerm_resource_group.alerts.tags
-
-  # Runs in the platform workspace (Activity Log, storage logs) and reads
-  # the three environment workspaces (SQL and Key Vault audit) with workspace().
-  scopes               = [local.capped_workspaces.platform]
-  evaluation_frequency = "PT15M"
-  window_duration      = "PT15M"
-
-  criteria {
-    # replace(..., "\r", ""): the query is stored in Azure as written, and a
-    # Windows checkout (the owner's PC) has CR+LF line endings where a Linux
-    # one (the pipeline pools) has LF - the same query would look changed on
-    # every switch between them (PR 92's dry run). Normalized to LF.
-    query = replace(<<-KQL
-      let diag = union isfuzzy=true AzureDiagnostics, ${join(", ", [for k, id in local.capped_workspaces : "workspace('${id}').AzureDiagnostics" if k != "platform"])};
-      let sqlFailed = diag
-          | where Category == "SQLSecurityAuditEvents" and column_ifexists("action_name_s", "") == "DATABASE AUTHENTICATION FAILED"
-          | project TimeGenerated, Signal = "SQL failed login", Target = Resource, Detail = strcat(column_ifexists("server_principal_name_s", ""), " from ", column_ifexists("client_ip_s", ""));
-      let kvDenied = diag
-          | where ResourceProvider == "MICROSOFT.KEYVAULT" and Category == "AuditEvent" and OperationName startswith "Secret" and ResultSignature == "Forbidden"
-          | project TimeGenerated, Signal = "Key Vault secret access denied", Target = Resource, Detail = strcat(OperationName, " by ", column_ifexists("identity_claim_upn_s", ""), column_ifexists("identity_claim_oid_g", ""), " from ", CallerIPAddress);
-      let policyDenied = AzureActivity
-          | where CategoryValue == "Policy" and OperationNameValue =~ "Microsoft.Authorization/policies/deny/action"
-          | project TimeGenerated, Signal = "Azure Policy denied a change", Target = _ResourceId, Detail = Caller;
-      let storageDenied = StorageBlobLogs
-          | where StatusCode in (401, 403) and (AccountName startswith "stiaclabtfstate" or AccountName startswith "stiaclabevidence")
-          | project TimeGenerated, Signal = "State/evidence storage access denied", Target = AccountName, Detail = strcat(OperationName, " ", StatusText, " via ", AuthenticationType, " from ", CallerIpAddress);
-      union sqlFailed, kvDenied, policyDenied, storageDenied
-    KQL
-    , "\r", "")
-    time_aggregation_method = "Count"
-    operator                = "GreaterThan"
-    threshold               = 0
-  }
-
-  action {
-    action_groups = [azurerm_monitor_action_group.owner.id]
-  }
-}
-
-# Azure Policy got worse (GAP-CA-NOTIFY, the remaining half; owner,
-# 2026-10-14): any resource NON-COMPLIANT - and not exempt - with one of
-# our assignments (the pa-iaclab-* report-only and deny assignments) or
-# Defender for Cloud's ASC Default. Since 2026-10-14 every one of them is
-# at 100%, so any row is a regression: a new resource built wrong, a
-# setting changed, or a check Microsoft added. Exempt findings never show
-# (they are "Exempt", not "NonCompliant").
-#
-# Why Azure Resource Graph (arg("")) and not the Activity Log: Policy
-# events in the Activity Log come only from writes (not the daily scan),
-# AuditIfNotExists events don't say which assignment raised them, and
-# Microsoft's own mandatory-MFA audits (sys.mfa-*) would drown it (616 in
-# 30 days). Resource Graph holds the current state of every evaluation,
-# exemptions applied. Query tested 2026-10-14 from the platform workspace.
-#
-# Hourly; once fired it stays quiet for a day (mute_actions), so a finding
-# being fixed doesn't email every hour. About $0.50/month.
-#
-# Its own (system-assigned) identity runs the query - Resource Graph
-# answers only what that identity may read. Its Reader role on the
-# subscription is tier 0 (terraform/shared/identity, 2026-10-15). Not a
-# user-assigned identity: the pipeline's deployer role may not create
-# managed identities (stage 08d). Created switched off (2026-10-14) and
-# switched on with its Reader role, once the query returned no rows.
-resource "azurerm_monitor_scheduled_query_rules_alert_v2" "policy_noncompliant" {
-  name                = "alert-iaclab-policy-noncompliant"
-  resource_group_name = azurerm_resource_group.alerts.name
-  location            = azurerm_resource_group.alerts.location
-  description         = "A resource is non-compliant (and not exempt) with an iaclab Azure Policy assignment or Defender for Cloud's ASC Default: something got worse. Each row names the resource, assignment and policy. Managed by Terraform (terraform/shared/subscription/alerts.tf)."
-  severity            = 3
-  enabled             = true
-  tags                = azurerm_resource_group.alerts.tags
-
-  # A log search alert needs a workspace scope; arg("") reads Resource Graph.
-  scopes                            = [local.capped_workspaces.platform]
-  evaluation_frequency              = "PT1H"
-  window_duration                   = "PT1H"
-  mute_actions_after_alert_duration = "P1D"
-  skip_query_validation             = true # tier 0 (its Reader role) applies after this root in every run
-
-  identity {
-    type = "SystemAssigned"
-  }
-
-  criteria {
-    # LF-normalized, like the rules above.
-    query = replace(<<-KQL
-      arg("").policyresources
-      | where type =~ "microsoft.policyinsights/policystates"
-      | where tostring(properties.complianceState) =~ "NonCompliant"
-      | extend Assignment = tostring(properties.policyAssignmentName)
-      | where Assignment startswith "pa-iaclab-" or Assignment =~ "SecurityCenterBuiltIn"
-      | project Resource = tostring(properties.resourceId), Assignment, Policy = tostring(properties.policyDefinitionName), Reference = tostring(properties.policyDefinitionReferenceId)
-    KQL
-    , "\r", "")
-    time_aggregation_method = "Count"
-    operator                = "GreaterThan"
-    threshold               = 0
-  }
-
-  action {
-    action_groups = [azurerm_monitor_action_group.owner.id]
-  }
-}
-
-output "policy_alert_principal_id" {
-  description = "Object (principal) ID of alert-iaclab-policy-noncompliant's own identity, for its Reader role in terraform/shared/identity (tier 0)."
-  value       = azurerm_monitor_scheduled_query_rules_alert_v2.policy_noncompliant.identity[0].principal_id
 }
 
 # Microsoft Defender for Cloud's security contact (free; Azure Policy

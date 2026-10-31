@@ -63,8 +63,9 @@ variable "integration_subnet_id" {
 }
 
 variable "agent_subnet_id" {
-  description = "The pipeline agents' subnet in the app's region: admitted to the main site (smoke test) and the deployment site (deploys)."
+  description = "The pipeline agents' subnet in the app's region: admitted to the main site (smoke test) and the deployment site (deploys). null since the teardown (2026-10-31): no agent rules, and the deployment site admits no one."
   type        = string
+  default     = null
 }
 
 variable "public_access" {

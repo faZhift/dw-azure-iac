@@ -119,21 +119,28 @@ resource "azurerm_linux_web_app" "review" {
         ip_address = "${ip_restriction.value}/32"
       }
     }
-    ip_restriction {
-      name                      = "allow-agents"
-      priority                  = 200
-      action                    = "Allow"
-      virtual_network_subnet_id = var.agent_subnet_id
+    dynamic "ip_restriction" {
+      for_each = var.agent_subnet_id == null ? [] : [var.agent_subnet_id]
+      content {
+        name                      = "allow-agents"
+        priority                  = 200
+        action                    = "Allow"
+        virtual_network_subnet_id = ip_restriction.value
+      }
     }
 
-    # Deployment (SCM) site: the pipeline's agents only.
+    # Deployment (SCM) site: the pipeline's agents only - or, with no agent
+    # subnet (the teardown, 2026-10-31: the agent VNets are destroyed), no one.
     scm_use_main_ip_restriction       = false
     scm_ip_restriction_default_action = "Deny"
-    scm_ip_restriction {
-      name                      = "allow-agents"
-      priority                  = 200
-      action                    = "Allow"
-      virtual_network_subnet_id = var.agent_subnet_id
+    dynamic "scm_ip_restriction" {
+      for_each = var.agent_subnet_id == null ? [] : [var.agent_subnet_id]
+      content {
+        name                      = "allow-agents"
+        priority                  = 200
+        action                    = "Allow"
+        virtual_network_subnet_id = scm_ip_restriction.value
+      }
     }
   }
 
