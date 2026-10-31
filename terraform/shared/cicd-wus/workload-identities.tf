@@ -41,19 +41,9 @@ resource "azurerm_user_assigned_identity" "workload" {
   }
 }
 
-# Recreating an identity would change its object ID and break every grant
-# and database user made for it. A lock also refuses deleting the role
-# assignments scoped to the identity (Managed Identity Operator, 07-4b):
-# removing one is a lock-lift PR. Lifted only by PR, which pauses for the
-# owner's manual verification.
-resource "azurerm_management_lock" "workload_identity" {
-  for_each = local.workload_identities
-
-  name       = "lock-iaclab-cannotdelete"
-  scope      = azurerm_user_assigned_identity.workload[each.key].id
-  lock_level = "CanNotDelete"
-  notes      = "Stage 07 workload identity: its object ID holds tier-0 grants (and database users). Lift only by PR (terraform/shared/cicd-wus)."
-}
+# The identity's CanNotDelete lock went in the burn-down (BD-B, 2026-10-31):
+# it refused deleting the role assignments scoped to the identity
+# (ScopeLocked, #20261031.9), and nothing grants roles on it any more.
 
 # For shared/identity's grants (PR 07-4b), copied there as strings.
 output "workload_identity_principal_ids" {

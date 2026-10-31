@@ -266,7 +266,7 @@ exit 0
 # accounts, and the evidence account its frozen content is copied from.
 PROTECTED_NAMES = ', '.join(f"'{n}'" for n in (
     'app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus',
-    'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus',
+    'id-iaclab-review-prod-wus',
     'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc',
     'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc',
     'stiaclabevidencewus', 'rg-iaclab-evidence-wus',

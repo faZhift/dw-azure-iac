@@ -375,7 +375,9 @@ locals {
 
   # The North Central US write-once archive's lock has its own switch:
   # lifting the state accounts' locks must not lift the archive's.
-  archive_delete_lock = true
+  # Off since BD-B (2026-10-31): the lock refused deleting role assignments
+  # under the archive (ScopeLocked); its write-once immutability is Locked.
+  archive_delete_lock = false
 }
 
 resource "azurerm_management_lock" "state" {

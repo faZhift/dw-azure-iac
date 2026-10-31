@@ -692,7 +692,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(sharedStateDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -922,7 +922,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(sharedSubscriptionDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -1122,7 +1122,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(sharedIdentityDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -1290,7 +1290,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(sharedCicdWusDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -1484,7 +1484,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(sharedWusDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -1699,7 +1699,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(devDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -1885,7 +1885,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(testDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -2081,7 +2081,7 @@ stages:
             # the identity the site runs as fails here, before any apply.
             - pwsh: |
                 Set-Location "$(prodDir)"
-                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
                 $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -2414,7 +2414,7 @@ stages:
           # the identity the site runs as fails here, before any apply.
           - pwsh: |
               Set-Location "$(sharedCicdCncDir)"
-              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
               $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -2604,7 +2604,7 @@ stages:
           # the identity the site runs as fails here, before any apply.
           - pwsh: |
               Set-Location "$(sharedCncDir)"
-              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
               $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -2839,7 +2839,7 @@ stages:
           # the identity the site runs as fails here, before any apply.
           - pwsh: |
               Set-Location "$(prodDrDir)"
-              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
               $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
@@ -3107,7 +3107,7 @@ stages:
           # the identity the site runs as fails here, before any apply.
           - pwsh: |
               Set-Location "$(sharedSqlAliasDir)"
-              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
               $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })

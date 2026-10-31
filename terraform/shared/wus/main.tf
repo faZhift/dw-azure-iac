@@ -157,9 +157,12 @@ output "platform_workspace_id" {
 # ---------------------------------------------------------------------
 
 locals {
-  # CanNotDelete lock on this region's evidence account (owner's rule:
-  # any PR that turns it off waits for manual verification).
-  storage_delete_locks = true
+  # Off since the burn-down (BD-B, owner 2026-10-31): a CanNotDelete lock
+  # refuses deleting role assignments under it, so tier 0 could not remove
+  # the destroyed pipeline identities' grants (#20261031.9, ScopeLocked).
+  # The data stays protected: its write-once immutability is Locked, and
+  # Azure refuses to delete the account early either way.
+  storage_delete_locks = false
 }
 
 module "evidence" {
