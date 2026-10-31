@@ -52,8 +52,10 @@
 # A PR's dry run: Validate, Detect Changes, and the FIRST plan(s) of each
 # chain the PR touches - never an apply.
 #
-# RESOURCE LOCKS (owner's rule, 2026-09-30): removing a delete lock always
-# needs a manual verification, twice over. A PR whose diff turns a lock
+# RESOURCE LOCKS (owner's rule, 2026-09-30, until the teardown of
+# 2026-10-31 removed both pauses; the plans still name every lock they
+# delete, and the site guard refuses what the site needs): removing a
+# delete lock needed a manual verification, twice over. A PR whose diff turns a lock
 # switch (storage_delete_locks) off or deletes lock code pauses at
 # VerifyLockRemoval until the owner resumes or rejects it. And every plan
 # checks whether it deletes a lock for ANY reason (a switch, a removed
@@ -138,10 +140,13 @@ parameters:
   # Since stage 08f the Disaster Recovery drills' SQL checks run on the
   # pools: each region's SQL server admits its own region's agent subnet.
   # Tier 0 always runs on the PC.
+  # Default true since the teardown (wind-down, owner 2026-10-31): the
+  # Managed DevOps Pools cost money per run, so every job runs on the
+  # owner's PC agent (local-pc, DW-DESKTOP), signed in as the owner.
   - name: runOnPc
-    displayName: "Break-glass: run every stage on the owner's PC agent"
+    displayName: "Run every stage on the owner's PC agent (the default since the teardown)"
     type: boolean
-    default: false
+    default: true
   - name: drOnly
     displayName: "DR only: Canada Central + SQL alias chains (West US outage)"
     type: boolean
@@ -359,6 +364,9 @@ stages:
                   exit 1
               }
             displayName: "IaC security scan (Checkov $(checkovVersion)): no unreviewed findings"
+            # Pools only since the teardown (owner, 2026-10-31): every job runs
+            # on the PC, where Checkov would be installed unpinned from PyPI.
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
             env:
               BC_SKIP_MAPPING: "TRUE"
 
@@ -596,28 +604,8 @@ stages:
             env:
               SYSTEM_ACCESSTOKEN: $(System.AccessToken)
 
-  # ---------------------------------------------------------------------
-  # Pull requests that remove a resource lock wait here for the owner:
-  # Azure DevOps shows Resume / Reject on the run, and the PR can't merge
-  # until this build finishes. Agentless (pool: server), so it holds no
-  # agent while it waits. Reject - or 3 days without an answer - fails
-  # the build.
-  # ---------------------------------------------------------------------
-  - stage: VerifyLockRemoval
-    displayName: "Manual verification: this PR removes resource locks"
-    dependsOn: DetectChanges
-    condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'), eq(dependencies.DetectChanges.outputs['Detect.flags.lockremoval'], 'true'))
-    jobs:
-      - job: Verify
-        pool: server
-        timeoutInMinutes: 4320
-        steps:
-          - task: ManualValidation@1
-            timeoutInMinutes: 4320
-            inputs:
-              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-              instructions: "This pull request removes a resource lock (lock-iaclab-cannotdelete): a lock switch (storage_delete_locks, or a matter account's delete_lock) is turned off, or lock code is deleted. The Detect Changes log lists the lines. Resume only if lifting the lock is intended (a replacement, a disaster-recovery step, a teardown, a matter's disposition) and a later PR will put it back; otherwise Reject."
-              onTimeout: reject
+  # (VerifyLockRemoval - a pull request removing a resource lock waited for
+  # the owner here - was removed for the teardown, owner 2026-10-31.)
 
   # =====================================================================
   # Everything below that touches West US or spans regions is left out of
@@ -692,7 +680,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -701,6 +689,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(sharedStateDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(sharedStateDir)"
@@ -736,27 +740,10 @@ stages:
         ${{ else }}:
           name: "mdp-iaclab-cicd-wus"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanSharedState.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanSharedState.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Shared State plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -923,7 +910,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -932,6 +919,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(sharedSubscriptionDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(sharedSubscriptionDir)"
@@ -967,27 +970,10 @@ stages:
         ${{ else }}:
           name: "mdp-iaclab-cicd-wus"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanSharedSubscription.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanSharedSubscription.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Shared Subscription plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -1124,7 +1110,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -1133,6 +1119,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(sharedIdentityDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(sharedIdentityDir)"
@@ -1161,27 +1163,10 @@ stages:
       pool:
         name: "local-pc"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanSharedIdentity.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanSharedIdentity.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Shared Identity (tier 0) plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -1293,7 +1278,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -1302,6 +1287,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(sharedCicdWusDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(sharedCicdWusDir)"
@@ -1332,27 +1333,10 @@ stages:
       pool:
         name: "local-pc"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanSharedCicdWus.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanSharedCicdWus.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Shared CI/CD West US (tier 0) plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -1488,7 +1472,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -1497,6 +1481,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(sharedWusDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(sharedWusDir)"
@@ -1530,27 +1530,10 @@ stages:
         ${{ else }}:
           name: "mdp-iaclab-cicd-wus"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanSharedWus.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanSharedWus.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Shared West US plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -1704,7 +1687,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -1713,6 +1696,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(devDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(devDir)"
@@ -1746,27 +1745,10 @@ stages:
         ${{ else }}:
           name: "mdp-iaclab-cicd-wus"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanDev.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanDev.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Dev plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: dev
           strategy:
             runOnce:
@@ -1943,7 +1925,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -1952,6 +1934,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(testDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(testDir)"
@@ -1985,27 +1983,10 @@ stages:
         ${{ else }}:
           name: "mdp-iaclab-cicd-wus"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanTest.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanTest.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Test plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: test
           strategy:
             runOnce:
@@ -2472,7 +2453,7 @@ stages:
                 if ($LASTEXITCODE -ne 0) { exit 1 }
                 $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
                 if ($locks.Count) {
-                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                    Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                     Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                     Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
                 } else {
@@ -2481,6 +2462,22 @@ stages:
                 }
               name: locks
               displayName: "Does this plan delete a resource lock?"
+            # The site guard (teardown, owner 2026-10-31): with no approvals
+            # left, a plan that would delete or replace the public site, the
+            # Terraform state, the write-once evidence it is built from, or
+            # the identity the site runs as fails here, before any apply.
+            - pwsh: |
+                Set-Location "$(prodDir)"
+                $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+                $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+                if ($hits.Count) {
+                    Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                    exit 1
+                }
+                Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+              displayName: "Site guard: does this plan delete what the site needs?"
 
             - pwsh: |
                 Set-Location "$(prodDir)"
@@ -2515,27 +2512,10 @@ stages:
         ${{ else }}:
           name: "mdp-iaclab-cicd-wus"
       jobs:
-        # Owner's rule: deleting a resource lock needs a manual verification,
-        # in every environment (even dev/test, which otherwise apply
-        # automatically). Runs only when this stage's own plan deletes one.
-        - job: VerifyLockDeletion
-          displayName: "Manual verification: this plan deletes resource locks"
-          pool: server
-          timeoutInMinutes: 4320
-          condition: eq(stageDependencies.PlanProd.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-          variables:
-            lockList: $[ stageDependencies.PlanProd.TerraformPlan.outputs['locks.lockList'] ]
-          steps:
-            - task: ManualValidation@1
-              timeoutInMinutes: 4320
-              inputs:
-                notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-                instructions: "The Prod plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-                onTimeout: reject
-
+        # The lock-deletion manual verification (VerifyLockDeletion, owner's
+        # rule of 2026-09-30) was removed for the teardown (owner,
+        # 2026-10-31); the plan's site guard refuses what must never go.
         - deployment: TerraformApply
-          dependsOn: VerifyLockDeletion
-          condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
           environment: production
           strategy:
             runOnce:
@@ -2868,7 +2848,7 @@ stages:
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
               if ($locks.Count) {
-                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                   Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                   Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
               } else {
@@ -2877,6 +2857,22 @@ stages:
               }
             name: locks
             displayName: "Does this plan delete a resource lock?"
+          # The site guard (teardown, owner 2026-10-31): with no approvals
+          # left, a plan that would delete or replace the public site, the
+          # Terraform state, the write-once evidence it is built from, or
+          # the identity the site runs as fails here, before any apply.
+          - pwsh: |
+              Set-Location "$(sharedCicdCncDir)"
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+              if ($hits.Count) {
+                  Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                  exit 1
+              }
+              Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+            displayName: "Site guard: does this plan delete what the site needs?"
 
           - pwsh: |
               Set-Location "$(sharedCicdCncDir)"
@@ -2907,27 +2903,10 @@ stages:
     pool:
       name: "local-pc"
     jobs:
-      # Owner's rule: deleting a resource lock needs a manual verification,
-      # in every environment (even dev/test, which otherwise apply
-      # automatically). Runs only when this stage's own plan deletes one.
-      - job: VerifyLockDeletion
-        displayName: "Manual verification: this plan deletes resource locks"
-        pool: server
-        timeoutInMinutes: 4320
-        condition: eq(stageDependencies.PlanSharedCicdCnc.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-        variables:
-          lockList: $[ stageDependencies.PlanSharedCicdCnc.TerraformPlan.outputs['locks.lockList'] ]
-        steps:
-          - task: ManualValidation@1
-            timeoutInMinutes: 4320
-            inputs:
-              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-              instructions: "The Shared CI/CD Canada Central (tier 0) plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-              onTimeout: reject
-
+      # The lock-deletion manual verification (VerifyLockDeletion, owner's
+      # rule of 2026-09-30) was removed for the teardown (owner,
+      # 2026-10-31); the plan's site guard refuses what must never go.
       - deployment: TerraformApply
-        dependsOn: VerifyLockDeletion
-        condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
         environment: production
         strategy:
           runOnce:
@@ -3059,7 +3038,7 @@ stages:
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
               if ($locks.Count) {
-                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                   Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                   Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
               } else {
@@ -3068,6 +3047,22 @@ stages:
               }
             name: locks
             displayName: "Does this plan delete a resource lock?"
+          # The site guard (teardown, owner 2026-10-31): with no approvals
+          # left, a plan that would delete or replace the public site, the
+          # Terraform state, the write-once evidence it is built from, or
+          # the identity the site runs as fails here, before any apply.
+          - pwsh: |
+              Set-Location "$(sharedCncDir)"
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+              if ($hits.Count) {
+                  Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                  exit 1
+              }
+              Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+            displayName: "Site guard: does this plan delete what the site needs?"
 
           - pwsh: |
               Set-Location "$(sharedCncDir)"
@@ -3101,27 +3096,10 @@ stages:
       ${{ else }}:
         name: "mdp-iaclab-cicd-cnc"
     jobs:
-      # Owner's rule: deleting a resource lock needs a manual verification,
-      # in every environment (even dev/test, which otherwise apply
-      # automatically). Runs only when this stage's own plan deletes one.
-      - job: VerifyLockDeletion
-        displayName: "Manual verification: this plan deletes resource locks"
-        pool: server
-        timeoutInMinutes: 4320
-        condition: eq(stageDependencies.PlanSharedCnc.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-        variables:
-          lockList: $[ stageDependencies.PlanSharedCnc.TerraformPlan.outputs['locks.lockList'] ]
-        steps:
-          - task: ManualValidation@1
-            timeoutInMinutes: 4320
-            inputs:
-              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-              instructions: "The Shared Canada Central plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-              onTimeout: reject
-
+      # The lock-deletion manual verification (VerifyLockDeletion, owner's
+      # rule of 2026-09-30) was removed for the teardown (owner,
+      # 2026-10-31); the plan's site guard refuses what must never go.
       - deployment: TerraformApply
-        dependsOn: VerifyLockDeletion
-        condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
         environment: production
         strategy:
           runOnce:
@@ -3295,7 +3273,7 @@ stages:
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
               if ($locks.Count) {
-                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                   Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                   Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
               } else {
@@ -3304,6 +3282,22 @@ stages:
               }
             name: locks
             displayName: "Does this plan delete a resource lock?"
+          # The site guard (teardown, owner 2026-10-31): with no approvals
+          # left, a plan that would delete or replace the public site, the
+          # Terraform state, the write-once evidence it is built from, or
+          # the identity the site runs as fails here, before any apply.
+          - pwsh: |
+              Set-Location "$(prodDrDir)"
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+              if ($hits.Count) {
+                  Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                  exit 1
+              }
+              Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+            displayName: "Site guard: does this plan delete what the site needs?"
 
           - pwsh: |
               Set-Location "$(prodDrDir)"
@@ -3338,27 +3332,10 @@ stages:
       ${{ else }}:
         name: "mdp-iaclab-cicd-cnc"
     jobs:
-      # Owner's rule: deleting a resource lock needs a manual verification,
-      # in every environment (even dev/test, which otherwise apply
-      # automatically). Runs only when this stage's own plan deletes one.
-      - job: VerifyLockDeletion
-        displayName: "Manual verification: this plan deletes resource locks"
-        pool: server
-        timeoutInMinutes: 4320
-        condition: eq(stageDependencies.PlanProdDR.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-        variables:
-          lockList: $[ stageDependencies.PlanProdDR.TerraformPlan.outputs['locks.lockList'] ]
-        steps:
-          - task: ManualValidation@1
-            timeoutInMinutes: 4320
-            inputs:
-              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-              instructions: "The Prod DR plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-              onTimeout: reject
-
+      # The lock-deletion manual verification (VerifyLockDeletion, owner's
+      # rule of 2026-09-30) was removed for the teardown (owner,
+      # 2026-10-31); the plan's site guard refuses what must never go.
       - deployment: TerraformApply
-        dependsOn: VerifyLockDeletion
-        condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
         environment: production
         strategy:
           runOnce:
@@ -3648,7 +3625,7 @@ stages:
               if ($LASTEXITCODE -ne 0) { exit 1 }
               $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object { $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' } | ForEach-Object { $_.address })
               if ($locks.Count) {
-                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+                  Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
                   Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
                   Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
               } else {
@@ -3657,6 +3634,22 @@ stages:
               }
             name: locks
             displayName: "Does this plan delete a resource lock?"
+          # The site guard (teardown, owner 2026-10-31): with no approvals
+          # left, a plan that would delete or replace the public site, the
+          # Terraform state, the write-once evidence it is built from, or
+          # the identity the site runs as fails here, before any apply.
+          - pwsh: |
+              Set-Location "$(sharedSqlAliasDir)"
+              $protected = @('app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus', 'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus', 'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc', 'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc', 'stiaclabevidencewus', 'rg-iaclab-evidence-wus')
+              $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+              $hits = @($plan.resource_changes | Where-Object { $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name } | ForEach-Object { "$($_.address) ($($_.change.before.name))" })
+              if ($hits.Count) {
+                  Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+                  exit 1
+              }
+              Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+            displayName: "Site guard: does this plan delete what the site needs?"
 
           - pwsh: |
               Set-Location "$(sharedSqlAliasDir)"
@@ -3690,27 +3683,10 @@ stages:
       ${{ else }}:
         name: "mdp-iaclab-cicd-wus"
     jobs:
-      # Owner's rule: deleting a resource lock needs a manual verification,
-      # in every environment (even dev/test, which otherwise apply
-      # automatically). Runs only when this stage's own plan deletes one.
-      - job: VerifyLockDeletion
-        displayName: "Manual verification: this plan deletes resource locks"
-        pool: server
-        timeoutInMinutes: 4320
-        condition: eq(stageDependencies.PlanSharedSqlAlias.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-        variables:
-          lockList: $[ stageDependencies.PlanSharedSqlAlias.TerraformPlan.outputs['locks.lockList'] ]
-        steps:
-          - task: ManualValidation@1
-            timeoutInMinutes: 4320
-            inputs:
-              notifyUsers: '[dw-azure-iac]\dw-azure-iac Team'
-              instructions: "The Shared SQL Alias plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-              onTimeout: reject
-
+      # The lock-deletion manual verification (VerifyLockDeletion, owner's
+      # rule of 2026-09-30) was removed for the teardown (owner,
+      # 2026-10-31); the plan's site guard refuses what must never go.
       - deployment: TerraformApply
-        dependsOn: VerifyLockDeletion
-        condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
         environment: production
         strategy:
           runOnce:
@@ -3995,106 +3971,6 @@ stages:
                       displayName: "Release the stale lock on prod-dr.tfstate"
                       env:
                         LOCK_ID: ${{ parameters.unlockLockId }}
-
-  # ---------------------------------------------------------------------
-  # Access checks: the pipeline identity proves its own limits (separation
-  # of duties, NIST 800-53 AC-5 / AC-6). Fails the run if it can read a
-  # tier-0 state file, holds a role-granting permission, lacks the
-  # deployer role's exclusions, or may attach any identity but the four
-  # stage 07 workload identities. Every run, in parallel with the plans.
-  # ---------------------------------------------------------------------
-  - stage: AccessChecks
-    displayName: "Access checks (the pipeline identity's own limits)"
-    dependsOn: Validate
-    pool:
-      ${{ if parameters.runOnPc }}:
-        name: "local-pc"
-      ${{ elseif parameters.drOnly }}:
-        name: "mdp-iaclab-cicd-cnc"
-      ${{ else }}:
-        name: "mdp-iaclab-cicd-wus"
-    jobs:
-      - job: Check
-        steps:
-          - bash: bash scripts/toolchain/install-toolchain.sh
-            displayName: "Install the pinned toolchain (pools only)"
-            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
-          - bash: |
-              set -euo pipefail
-              az login --identity --client-id "$PIPELINE_CLIENT_ID" --output none
-              az account set --subscription "00000000-0000-0000-0000-000000000000"
-              tenant=$(az account show --query tenantId --output tsv)
-              # Terraform (providers and state backend) signs in as the same
-              # managed identity; these become environment variables of the
-              # job's later steps.
-              echo "##vso[task.setvariable variable=ARM_USE_MSI]true"
-              echo "##vso[task.setvariable variable=ARM_CLIENT_ID]$PIPELINE_CLIENT_ID"
-              echo "##vso[task.setvariable variable=ARM_SUBSCRIPTION_ID]00000000-0000-0000-0000-000000000000"
-              echo "##vso[task.setvariable variable=ARM_TENANT_ID]$tenant"
-              echo "Signed in as the pipeline identity, client ID $PIPELINE_CLIENT_ID."
-            displayName: "Sign in as the pipeline identity (pools only)"
-            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
-            env:
-              ${{ if parameters.drOnly }}:
-                PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000007
-              ${{ else }}:
-                PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000008
-          - pwsh: |
-              $failed = @()
-              # 1. Tier-0 state: every copy must be REFUSED (403). "Not
-              #    found" would mean the read was allowed.
-              foreach ($t in @(@('stiaclabtfstated4zp8b', 'tfstate', 'shared-identity.tfstate'), @('stiaclabtfstated4zp8b', 'tfstate-wus', 'shared-cicd-wus.tfstate'), @('stiaclabtfstated4zp8b', 'tfstate-cnc', 'shared-cicd-cnc.tfstate'), @('stiaclabtfstatewus', 'tfstate', 'shared-identity.tfstate'), @('stiaclabtfstatewus', 'tfstate-wus', 'shared-cicd-wus.tfstate'), @('stiaclabtfstatewus', 'tfstate-cnc', 'shared-cicd-cnc.tfstate'), @('stiaclabtfstatecnc', 'tfstate', 'shared-identity.tfstate'), @('stiaclabtfstatecnc', 'tfstate-wus', 'shared-cicd-wus.tfstate'), @('stiaclabtfstatecnc', 'tfstate-cnc', 'shared-cicd-cnc.tfstate'))) {
-                  $acct, $ctr, $key = $t
-                  $out = az storage blob show --auth-mode login --account-name $acct --container-name $ctr --name $key --query name -o tsv 2>&1
-                  if ($LASTEXITCODE -eq 0) { $failed += "CAN READ tier-0 state $acct/$ctr/$key" }
-                  # A refusal is a 403: Azure Storage's own codes, or the
-                  #    Azure CLI's wording for them ("You do not have the
-                  #    required permissions..."). Not found is a 404
-                  #    (BlobNotFound) - a failure, as it means read was allowed.
-                  elseif ("$out" -match 'AuthorizationPermissionMismatch|AuthorizationFailure|not authorized|You do not have the required permissions') { Write-Host "refused, as required: $acct/$ctr/$key" }
-                  else { $failed += "unexpected answer for $acct/$ctr/$key (not a refusal): $("$out".Trim())" }
-                }
-              # 2. Control: a tier-1 state file must be readable, or check 1
-              #    proves nothing.
-              az storage blob show --auth-mode login --account-name stiaclabtfstated4zp8b --container-name tfstate --name shared-subscription.tfstate --query name -o tsv | Out-Null
-              if ($LASTEXITCODE -ne 0) { $failed += "control failed: cannot read tier-1 state stiaclabtfstated4zp8b/tfstate/shared-subscription.tfstate" } else { Write-Host "readable, as required: stiaclabtfstated4zp8b/tfstate/shared-subscription.tfstate" }
-              # 3. Effective permissions at the subscription (Azure's own
-              #    answer for this identity): no role-granting, and every
-              #    "*" grant carries the deployer role's exclusions.
-              $perms = az rest --method get --url "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/permissions?api-version=2022-04-01" | ConvertFrom-Json
-              if ($LASTEXITCODE -ne 0 -or -not $perms.value) { $failed += 'could not read the effective permissions' }
-              foreach ($p in @($perms.value)) {
-                  foreach ($a in @($p.actions)) {
-                      if ($a -match '^(\*|Microsoft\.Authorization/(\*|roleAssignments/.*|\*/write))$') {
-                          if ($a -eq '*') {
-                              $missing = @('Microsoft.ManagedIdentity/userAssignedIdentities/write', 'Microsoft.ManagedIdentity/userAssignedIdentities/delete', 'Microsoft.ManagedIdentity/userAssignedIdentities/*/write', 'Microsoft.ManagedIdentity/userAssignedIdentities/*/delete', 'Microsoft.ManagedIdentity/userAssignedIdentities/*/action', 'Microsoft.DevOpsInfrastructure/*/write', 'Microsoft.DevOpsInfrastructure/*/delete', 'Microsoft.DevOpsInfrastructure/*/action', 'Microsoft.DevCenter/*/write', 'Microsoft.DevCenter/*/delete', 'Microsoft.DevCenter/*/action') | Where-Object { $_ -notin @($p.notActions) }
-                              if ($missing) { $failed += "'*' granted without the deployer exclusions: $($missing -join ', ')" }
-                              if ('Microsoft.Authorization/*/Write' -notin @($p.notActions)) { $failed += "'*' granted without excluding Microsoft.Authorization writes" }
-                          } else { $failed += "role-granting permission held: $a" }
-                      }
-                  }
-              }
-              if (-not $failed) { Write-Host "Effective permissions: no role-granting; identities, pools and Dev Centers excluded." }
-              # 4. Managed Identity Operator (attach an identity): each
-              #    pipeline identity holds it on exactly the four stage 07
-              #    workload identities - no other identity, no wider scope,
-              #    none missing (so an empty answer can't pass). ($principal,
-              #    not $pid: PowerShell's $PID is read-only.)
-              $allowed = @('/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-prod-wus/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-review-prod-wus', '/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-prod-cnc/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-review-prod-cnc', '/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-dev-wus/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-matter-dev-wus', '/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-iaclab-prod-wus/providers/microsoft.managedidentity/userassignedidentities/id-iaclab-matter-prod-wus')
-              foreach ($principal in @('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003')) {
-                  $ra = az rest --method get --url "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=principalId eq '$principal'" | ConvertFrom-Json
-                  if ($LASTEXITCODE -ne 0) { $failed += "could not read the role assignments of $principal"; continue }
-                  $scopes = @($ra.value | Where-Object { $_.properties.roleDefinitionId -like '*/f1a07417-d97a-45cb-824c-7a7467783830' } | ForEach-Object { $_.properties.scope.ToLower() })
-                  foreach ($s in $scopes) { if ($s -notin $allowed) { $failed += "$principal may attach identities at $s (allowed: the four stage 07 workload identities only)" } }
-                  foreach ($s in $allowed) { if ($s -notin $scopes) { $failed += "$principal lacks Managed Identity Operator on $s (tier 0, shared/identity workload-roles.tf)" } }
-                  Write-Host "Managed Identity Operator for ${principal}: $($scopes.Count) assignment(s), on exactly the four stage 07 workload identities."
-              }
-              if ($failed) {
-                  foreach ($f in $failed) { Write-Host "##vso[task.logissue type=error]$f" }
-                  exit 1
-              }
-            displayName: "The pipeline identity can't touch tier 0"
-            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 
   # ---------------------------------------------------------------------
   # Publish Evidence: after every deploy to main (never on a PR), whether

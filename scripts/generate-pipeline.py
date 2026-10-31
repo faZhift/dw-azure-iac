@@ -261,6 +261,18 @@ exit 0
 '''
 
 
+# What the public site needs (teardown, owner 2026-10-31): the app, its
+# plan and resource group, the identity it runs as, the Terraform state
+# accounts, and the evidence account its frozen content is copied from.
+PROTECTED_NAMES = ', '.join(f"'{n}'" for n in (
+    'app-iaclab-review-prod-wus', 'asp-iaclab-prod-wus', 'rg-iaclab-prod-wus',
+    'id-iaclab-review-prod-wus', 'rg-iaclab-cicd-wus',
+    'stiaclabtfstated4zp8b', 'stiaclabtfstatewus', 'stiaclabtfstatecnc',
+    'rg-iaclab-tfstate', 'rg-iaclab-tfstate-wus', 'rg-iaclab-tfstate-cnc',
+    'stiaclabevidencewus', 'rg-iaclab-evidence-wus',
+))
+
+
 def lock_check(dirvar, ind):
     """A step after `terraform plan`: does the saved plan delete (or replace)
     any resource lock - by a switch, a removed module, or a replaced
@@ -274,7 +286,7 @@ def lock_check(dirvar, ind):
 {ind}            if ($LASTEXITCODE -ne 0) {{ exit 1 }}
 {ind}            $locks = @(($json | ConvertFrom-Json -Depth 100).resource_changes | Where-Object {{ $_.type -eq 'azurerm_management_lock' -and $_.change.actions -contains 'delete' }} | ForEach-Object {{ $_.address }})
 {ind}            if ($locks.Count) {{
-{ind}                Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). The apply waits for a manual verification."
+{ind}                Write-Host "##vso[task.logissue type=warning]This plan deletes resource locks: $($locks -join ', '). Applied without a pause since the teardown (owner, 2026-10-31)."
 {ind}                Write-Host "##vso[task.setvariable variable=deletesLocks;isOutput=true]true"
 {ind}                Write-Host "##vso[task.setvariable variable=lockList;isOutput=true]$($locks -join ', ')"
 {ind}            }} else {{
@@ -283,6 +295,22 @@ def lock_check(dirvar, ind):
 {ind}            }}
 {ind}          name: locks
 {ind}          displayName: "Does this plan delete a resource lock?"
+{ind}        # The site guard (teardown, owner 2026-10-31): with no approvals
+{ind}        # left, a plan that would delete or replace the public site, the
+{ind}        # Terraform state, the write-once evidence it is built from, or
+{ind}        # the identity the site runs as fails here, before any apply.
+{ind}        - pwsh: |
+{ind}            Set-Location "$({dirvar})"
+{ind}            $protected = @({PROTECTED_NAMES})
+{ind}            $plan = terraform show -json -no-color tfplan | ConvertFrom-Json -Depth 100
+{ind}            if ($LASTEXITCODE -ne 0) {{ exit 1 }}
+{ind}            $hits = @($plan.resource_changes | Where-Object {{ $_.change.actions -contains 'delete' -and $_.change.before -and $protected -contains $_.change.before.name }} | ForEach-Object {{ "$($_.address) ($($_.change.before.name))" }})
+{ind}            if ($hits.Count) {{
+{ind}                Write-Host "##vso[task.logissue type=error]This plan deletes or replaces something the site needs: $($hits -join ', '). Nothing is applied."
+{ind}                exit 1
+{ind}            }}
+{ind}            Write-Host "Site guard: this plan deletes nothing protected ($($protected.Count) names)."
+{ind}          displayName: "Site guard: does this plan delete what the site needs?"
 '''
 
 def drift_list(dirvar, ind):
@@ -468,27 +496,10 @@ def apply_stage(sid, display, dirvar, key, environment, gate_note, env=None, ind
 {ind}  condition: and(succeeded('Plan{sid}'), {DEPLOY}, eq(dependencies.Plan{sid}.outputs['TerraformPlan.plan.hasChanges'], 'true'){waits}){stage_groups(ind, groups)}
 {pool_block(ind + '  ', where)}
 {ind}  jobs:
-{ind}    # Owner's rule: deleting a resource lock needs a manual verification,
-{ind}    # in every environment (even dev/test, which otherwise apply
-{ind}    # automatically). Runs only when this stage's own plan deletes one.
-{ind}    - job: VerifyLockDeletion
-{ind}      displayName: "Manual verification: this plan deletes resource locks"
-{ind}      pool: server
-{ind}      timeoutInMinutes: 4320
-{ind}      condition: eq(stageDependencies.Plan{sid}.TerraformPlan.outputs['locks.deletesLocks'], 'true')
-{ind}      variables:
-{ind}        lockList: $[ stageDependencies.Plan{sid}.TerraformPlan.outputs['locks.lockList'] ]
-{ind}      steps:
-{ind}        - task: ManualValidation@1
-{ind}          timeoutInMinutes: 4320
-{ind}          inputs:
-{ind}            notifyUsers: '{NOTIFY}'
-{ind}            instructions: "The {display} plan deletes these resource locks: $(lockList). Resume only if that is intended (the lock switch storage_delete_locks was turned off for a replacement, disaster-recovery step or teardown); otherwise Reject, and nothing is applied."
-{ind}            onTimeout: reject
-
+{ind}    # The lock-deletion manual verification (VerifyLockDeletion, owner's
+{ind}    # rule of 2026-09-30) was removed for the teardown (owner,
+{ind}    # 2026-10-31); the plan's site guard refuses what must never go.
 {ind}    - deployment: TerraformApply
-{ind}      dependsOn: VerifyLockDeletion
-{ind}      condition: and(not(canceled()), in(dependencies.VerifyLockDeletion.result, 'Succeeded', 'Skipped'))
 {ind}      environment: {environment}
 {ind}      strategy:
 {ind}        runOnce:
@@ -796,8 +807,10 @@ HEADER = r'''# GENERATED by scripts/generate-pipeline.py - do not edit this file
 # A PR's dry run: Validate, Detect Changes, and the FIRST plan(s) of each
 # chain the PR touches - never an apply.
 #
-# RESOURCE LOCKS (owner's rule, 2026-09-30): removing a delete lock always
-# needs a manual verification, twice over. A PR whose diff turns a lock
+# RESOURCE LOCKS (owner's rule, 2026-09-30, until the teardown of
+# 2026-10-31 removed both pauses; the plans still name every lock they
+# delete, and the site guard refuses what the site needs): removing a
+# delete lock needed a manual verification, twice over. A PR whose diff turns a lock
 # switch (storage_delete_locks) off or deletes lock code pauses at
 # VerifyLockRemoval until the owner resumes or rejects it. And every plan
 # checks whether it deletes a lock for ANY reason (a switch, a removed
@@ -882,10 +895,13 @@ parameters:
   # Since stage 08f the Disaster Recovery drills' SQL checks run on the
   # pools: each region's SQL server admits its own region's agent subnet.
   # Tier 0 always runs on the PC.
+  # Default true since the teardown (wind-down, owner 2026-10-31): the
+  # Managed DevOps Pools cost money per run, so every job runs on the
+  # owner's PC agent (local-pc, DW-DESKTOP), signed in as the owner.
   - name: runOnPc
-    displayName: "Break-glass: run every stage on the owner's PC agent"
+    displayName: "Run every stage on the owner's PC agent (the default since the teardown)"
     type: boolean
-    default: false
+    default: true
   - name: drOnly
     displayName: "DR only: Canada Central + SQL alias chains (West US outage)"
     type: boolean
@@ -1067,6 +1083,9 @@ val += '''
                   exit 1
               }
             displayName: "IaC security scan (Checkov $(checkovVersion)): no unreviewed findings"
+            # Pools only since the teardown (owner, 2026-10-31): every job runs
+            # on the PC, where Checkov would be installed unpinned from PyPI.
+            condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
             env:
               BC_SKIP_MAPPING: "TRUE"
 '''
@@ -1290,28 +1309,8 @@ DETECT = r'''
             env:
               SYSTEM_ACCESSTOKEN: $(System.AccessToken)
 
-  # ---------------------------------------------------------------------
-  # Pull requests that remove a resource lock wait here for the owner:
-  # Azure DevOps shows Resume / Reject on the run, and the PR can't merge
-  # until this build finishes. Agentless (pool: server), so it holds no
-  # agent while it waits. Reject - or 3 days without an answer - fails
-  # the build.
-  # ---------------------------------------------------------------------
-  - stage: VerifyLockRemoval
-    displayName: "Manual verification: this PR removes resource locks"
-    dependsOn: DetectChanges
-    condition: and(succeeded(), ''' + PR + ''', eq(dependencies.DetectChanges.outputs['Detect.flags.lockremoval'], 'true'))
-    jobs:
-      - job: Verify
-        pool: server
-        timeoutInMinutes: 4320
-        steps:
-          - task: ManualValidation@1
-            timeoutInMinutes: 4320
-            inputs:
-              notifyUsers: \'''' + NOTIFY + '''\'
-              instructions: "This pull request removes a resource lock (lock-iaclab-cannotdelete): a lock switch (storage_delete_locks, or a matter account's delete_lock) is turned off, or lock code is deleted. The Detect Changes log lists the lines. Resume only if lifting the lock is intended (a replacement, a disaster-recovery step, a teardown, a matter's disposition) and a later PR will put it back; otherwise Reject."
-              onTimeout: reject
+  # (VerifyLockRemoval - a pull request removing a resource lock waited for
+  # the owner here - was removed for the teardown, owner 2026-10-31.)
 '''
 
 out = HEADER + val + DETECT
@@ -2037,7 +2036,8 @@ def access_checks_stage():
             condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 """
 
-out += access_checks_stage()
+# Access checks (the pipeline identity proving its own limits) stopped with
+# the teardown: every job runs on the owner's PC as the owner (2026-10-31).
 
 # ---- Publish Evidence (roadmap C3 part 2). After every deploy to main: the
 # ---- compliance site with that moment's Azure Policy results, uploaded as a
