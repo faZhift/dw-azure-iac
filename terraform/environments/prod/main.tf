@@ -301,8 +301,12 @@ module "matter_storage" {
   admin_ip_address = var.admin_ip_address
 }
 
-# The review app (stage 07, PR 07-8c2; design sections 3, 4 and 8): B1,
-# its own user-assigned identity (tier 0; its storage role
+# The review app (stage 07, PR 07-8c2; design sections 3, 4 and 8): F1
+# since wind-down W-5 (B1 until 2026-10-31; ADR-0016) - free, the same app
+# and address, scaled in place once W-3 took it off the network and W-4
+# freed West US's one Free Linux plan. F1's daily quotas (60 CPU minutes,
+# about 165 MB out; then 403 until midnight UTC) are about 40 times the
+# busiest week before (89 CPU seconds, 4.4 MB a day). Its own user-assigned identity (tier 0; its storage role
 # role-iaclab-review-app, #158; its database user by SID, created by the
 # pipeline's "Database users for the app (prod)" step), VNet-integrated
 # into subnet-app so its only outbound paths are SQL (the private
@@ -318,7 +322,7 @@ module "web" {
   location            = local.location
   location_short      = local.location_short
   resource_group_name = module.workload.resource_group_name
-  sku_name            = "B1"
+  sku_name            = "F1"
   data_classification = "restricted" # client matter documents (POL-DATA)
 
   user_assigned_identity_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-iaclab-review-prod-wus" # tier 0 (shared/cicd-wus)

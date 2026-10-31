@@ -88,7 +88,6 @@ locals {
     # Flow-log accounts: shared keys off, so Terraform's own data-plane calls
     # on them (blob service properties) need a data role (PR #72).
     "flowlogs-dev"     = "${local.subscription_id}/resourceGroups/rg-iaclab-dev-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsdevwus"
-    "flowlogs-test"    = "${local.subscription_id}/resourceGroups/rg-iaclab-test-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogstestwus"
     "flowlogs-prod"    = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsprodwus"
     "flowlogs-prod-dr" = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-cnc/providers/Microsoft.Storage/storageAccounts/stiaclabflowlogsprodcnc"
     # The agent VNets' flow-log accounts (stage 08f): created by shared/wus
@@ -107,7 +106,6 @@ locals {
   # (checked 2026-10-11), as for the owner's eligible role below.
   key_vaults = {
     "kv-dev"     = "${local.subscription_id}/resourceGroups/rg-iaclab-dev-wus"
-    "kv-test"    = "${local.subscription_id}/resourceGroups/rg-iaclab-test-wus"
     "kv-prod"    = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-wus"
     "kv-prod-dr" = "${local.subscription_id}/resourceGroups/rg-iaclab-prod-cnc"
   }
@@ -442,9 +440,9 @@ locals {
     "rg-iaclab-networkwatcher-wus", "rg-iaclab-networkwatcher-cnc",        # agent VNets' flow logs (stage 08f)
   ]
   # Test's group left both lists with wind-down W-4 (ADR-0016): the owner's
-  # eligibility goes before test is destroyed, in the same run. The
-  # pipeline's own grants on test's flow-log account and vault
-  # (data_scopes, key_vaults above) stay until W-5: the destroy needs them.
+  # eligibility went before test was destroyed, in the same run; the
+  # pipeline's own grants on test's flow-log account and vault (data_scopes,
+  # key_vaults above), which the destroy needed, followed in W-5.
   vault_resource_groups = ["rg-iaclab-dev-wus", "rg-iaclab-prod-wus", "rg-iaclab-prod-cnc"]
 
   owner_eligible = merge(

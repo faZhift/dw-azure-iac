@@ -48,9 +48,9 @@ can be unavailable without blocking changes or recovery ({{link:PLAN-BCDR}}).
 - **Networks:** a DMZ virtual network and an internal virtual network (app
   and data subnets), peered; network security groups (NSGs) on every subnet
   deny all traffic not explicitly needed, including internet-bound outbound.
-- **Compute:** the review app on App Service (Basic B1 in prod, none in
-  dev; Free F1 in test until test was destroyed, W-4, 2026-10-31), with its
-  own user-assigned identity and no secrets.
+- **Compute:** the review app on App Service (Free F1 in prod since W-5,
+  2026-10-31, Basic B1 before; none in dev; F1 in test until test was
+  destroyed, W-4), with its own user-assigned identity and no secrets.
   Since the wind-down (W-3, 2026-10-30; ADR-0016) prod's app, as test's did,
   serves the bundled synthetic matters from memory and the showcase's final
   posture and public edition from its package: it reaches no database or

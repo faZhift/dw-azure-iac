@@ -24,12 +24,12 @@ variable "resource_group_name" {
 }
 
 variable "sku_name" {
-  description = "F1 in test (free, no VNet integration), B1 in prod."
+  description = "F1 (free, no VNet integration): test until wind-down W-4, prod since W-5. B1: prod until W-5, and prod-dr."
   type        = string
 
   validation {
     condition     = contains(["F1", "B1"], var.sku_name)
-    error_message = "The review app runs on F1 (test) or B1 (prod)."
+    error_message = "The review app runs on F1 (prod since wind-down W-5) or B1 (prod-dr)."
   }
 }
 
