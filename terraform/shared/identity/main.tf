@@ -495,6 +495,24 @@ resource "azurerm_pim_eligible_role_assignment" "owner" {
   depends_on = [azurerm_role_management_policy.owner_eligible]
 }
 
+# The teardown (owner, 2026-10-31; ADR-0016): every pipeline job runs on the
+# owner's PC, signed in as the owner, so the owner's data access is standing
+# again - the same roles at the same scopes as the eligibilities above, plus
+# the write-once archives' groups (Terraform reads those accounts' blob
+# service on every refresh). Without it, every tier-1 root's state read is
+# refused (403) on the PC. Ends with the teardown.
+resource "azurerm_role_assignment" "owner_teardown" {
+  for_each = merge(local.owner_eligible, {
+    for rg in ["rg-iaclab-archive-wus", "rg-iaclab-archive-cnc", "rg-iaclab-archive-ncus"] :
+    "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob }
+  })
+
+  scope              = each.value.scope
+  role_definition_id = each.value.role
+  principal_id       = data.azurerm_client_config.current.object_id
+  description        = "Teardown (2026-10-31): the pipeline runs on the owner's PC as the owner (terraform/shared/identity, tier 0)."
+}
+
 # ---------------------------------------------------------------------
 # The Managed DevOps Pools service on the agent subnets (stage 08f, owner
 # 2026-10-12). To put a pool's agents in our own virtual network, the
