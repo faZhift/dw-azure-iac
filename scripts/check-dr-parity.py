@@ -89,6 +89,7 @@ ALLOWED = {
         # Prod's SQL private endpoint (stage 07, design decision D3):
         # prod-dr's database exists only in a drill or failover, and keeps
         # the service endpoint path.
+        # (The endpoint, zone and link went with wind-down W-7; listed only as allowed.)
         'prod': {'azurerm_private_dns_zone.sql', 'azurerm_private_dns_zone_virtual_network_link.sql', 'azurerm_private_endpoint.sql',
                  # IR-2026-001: deletes a portal-added firewall rule on prod's server, once.
                  'azapi_resource_action.remove_query_editor_firewall_rule'},

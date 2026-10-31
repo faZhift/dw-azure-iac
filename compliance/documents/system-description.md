@@ -57,13 +57,16 @@ can be unavailable without blocking changes or recovery ({{link:PLAN-BCDR}}).
   storage and has no VNet integration. Until then it was integrated into
   prod's app subnet, whose NSG allows only SQL and Storage outbound.
   Prod-dr's copy exists only in a drill or failover.
-- **Data:** Azure SQL Database (Basic in prod, free offer in dev, and in test until W-4);
+- **Data:** Azure SQL Database (free offer in dev; Basic in prod until W-7,
+  2026-10-31, and the free offer in test until W-4);
   Microsoft Entra ID authentication only; TLS 1.2 minimum; prod reached
-  through a private endpoint in its data subnet, the others from their app
+  through a private endpoint in its data subnet (until W-7), the others from their app
   subnet; the pipeline's agent subnets and the administrator's address are
   the only other callers. Coding, productions and audit events are
   append-only ledger tables (prod's app wrote them until W-3; the database
-  stays until W-7, with its Locked long-term backups after that).
+  was deleted in W-7). Prod's server remains, with no database, until its
+  last Locked long-term backup expires (2026-11-23): Azure refuses to
+  delete a server that holds one.
 - **Matter storage:** one storage account per environment, a container and
   a customer-managed key per matter (keys-only Key Vault), legal holds
   placed by pull request; read-access geo-redundant in prod.

@@ -528,7 +528,7 @@ each; every x86 family 0) - so agents are ARM64 and Microsoft's x86
 | W-4 | Test destroyed: the root emptied (Apply Test deletes it all), its app's deploy stage gone; test out of 4 policy exemptions and the 2 cross-workspace alerts; the owner's just-in-time eligibility on its group removed (the pipeline's grants follow in W-5); CM-4, SA-11, AU-5, AU-6 and the system description as built (#191) | done |
 | W-5 | Prod's plan B1 -> F1, the same app and address (in place; quotas measured at about 40 times its use); prod-dr keeps B1 until W-8 (DR parity allows it); the pipeline's grants on test's resources removed; SYS-DESCRIPTION, the BIA and R-30 as built | this change |
 | W-6 | Matter disposal: holds released (own PR), matters disposed, destruction certificates, per-matter keys erased, matter accounts and keys vaults destroyed | planned |
-| W-7 | Prod's SQL, private endpoint, private DNS and `shared/sqlalias` (the Locked long-term backups remain) | planned |
+| W-7 | Prod's SQL database, private endpoint and private DNS (this change); the server and `shared/sqlalias` follow once the last Locked long-term backup expires (2026-11-23) - Azure refuses to delete a server holding one | in progress |
 | W-8 | dev and prod-dr destroyed | planned |
 | W-9 | Canada Central: `shared/cnc` except its Locked accounts, `shared/cicd-cnc`, the state copy | planned |
 | W-10 | West US leftovers: flow logs, Network Watcher, the gallery (the pool on a Microsoft image), the alerts swapped, the extra workspace | planned |

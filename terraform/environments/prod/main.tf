@@ -111,74 +111,10 @@ module "networking" {
   app_storage_outbound    = { name = "AllowStorageOutbound", service_tag = "Storage.WestUS" }
 }
 
-# ---------------------------------------------------------------------
-# Prod's SQL private endpoint (stage 07, PR 07-7a; design decision D3):
-# the integrated review app reaches the database on a private address in
-# subnet-data (nsg-data admits subnet-app on 1433 only - network policies
-# are on for private endpoints there). The private DNS zone, linked to the
-# internal VNet only, makes the server's name - and the SQL alias, which
-# resolves through it - answer with that address inside the VNet.
-# Everything else (the pipeline agents, the owner's PC) keeps resolving
-# and using the public endpoint and its firewall rules, and so does the
-# app's fallback path (allow-subnet-app). Prod only: prod-dr's database
-# exists only in a drill or failover and keeps the service endpoint path.
-# No log categories on any of the three (design section 12).
-# ---------------------------------------------------------------------
-resource "azurerm_private_dns_zone" "sql" {
-  name                = "privatelink.database.windows.net"
-  resource_group_name = module.workload.resource_group_name
-  tags = {
-    workload            = "iaclab"
-    environment         = "prod"
-    managedBy           = "terraform"
-    repo                = "azure-iac-lab"
-    data_classification = "internal" # POL-DATA: network plumbing, holds no data itself
-  }
-}
-
-resource "azurerm_private_dns_zone_virtual_network_link" "sql" {
-  name                  = "link-vnet-iaclab-internal-prod-wus"
-  resource_group_name   = module.workload.resource_group_name
-  private_dns_zone_name = azurerm_private_dns_zone.sql.name
-  virtual_network_id    = module.networking.internal_vnet_id
-  registration_enabled  = false
-  tags = {
-    workload            = "iaclab"
-    environment         = "prod"
-    managedBy           = "terraform"
-    repo                = "azure-iac-lab"
-    data_classification = "internal" # POL-DATA: network plumbing, holds no data itself
-  }
-}
-
-resource "azurerm_private_endpoint" "sql" {
-  name                          = "pe-sql-iaclab-prod-wus"
-  location                      = local.location
-  resource_group_name           = module.workload.resource_group_name
-  subnet_id                     = module.networking.data_subnet_id
-  custom_network_interface_name = "nic-pe-sql-iaclab-prod-wus"
-
-  private_service_connection {
-    name                           = "psc-sql-iaclab-prod-wus"
-    private_connection_resource_id = module.database.sql_server_id
-    subresource_names              = ["sqlServer"]
-    is_manual_connection           = false
-  }
-
-  # Azure writes the endpoint's A record into the zone and keeps it current.
-  private_dns_zone_group {
-    name                 = "default"
-    private_dns_zone_ids = [azurerm_private_dns_zone.sql.id]
-  }
-
-  tags = {
-    workload            = "iaclab"
-    environment         = "prod"
-    managedBy           = "terraform"
-    repo                = "azure-iac-lab"
-    data_classification = "internal" # POL-DATA: network plumbing, holds no data itself
-  }
-}
+# Prod's SQL private endpoint, its private DNS zone and the zone's VNet
+# link (stage 07, PR 07-7a; design decision D3) are gone since wind-down W-7
+# (ADR-0016): the review app reaches no database since W-3, and the
+# database itself is gone (create_database = false, below).
 
 # IR-2026-001 (compliance/incidents/2026-10-21-unrecorded-privileged-access.md):
 # on 2026-10-21 an ETSU tenant administrator opened this database in the
@@ -382,6 +318,17 @@ module "database" {
   # that can be geo-restored to another region (stage 06). Changing
   # use_free_offer replaces the database, data included.
   use_free_offer = false
+
+  # No database since wind-down W-7 (2026-10-31; ADR-0016; owner 2026-10-29):
+  # the server, its firewall, auditing and connection-string secret stay,
+  # because Azure refuses to delete a server while it holds immutable
+  # long-term backups (since 2026-02-17). Its two Locked weekly backups
+  # expire on 2026-11-16 and 2026-11-23, its unlocked monthly one on
+  # 2027-10-02; a later PR deletes the server once the last immutable one
+  # has expired. Deleting the database now stops new Locked backups, each
+  # of which would hold the server four weeks longer. The settings below
+  # only apply while a database exists.
+  create_database = false
 
   # Long-term backups (owner, 2026-10-07; GAP-CP-LTR): each week's full
   # backup kept 4 weeks, the first of each month kept 12 months - the
