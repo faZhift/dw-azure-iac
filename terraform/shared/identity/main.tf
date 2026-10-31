@@ -53,10 +53,11 @@ locals {
   # (principal) ID - outputs pipeline_identity_principal_id of
   # terraform/shared/wus and shared/cnc. Both get identical permissions:
   # either region's pool must be able to run any chain during an outage.
-  pipeline_identities = {
-    wus = "00000000-0000-0000-0000-000000000001" # id-iaclab-pipeline-wus
-    cnc = "00000000-0000-0000-0000-000000000003" # id-iaclab-pipeline-cnc
-  }
+  # Empty since the burn-down (BD-A, owner 2026-10-31): every job runs on
+  # the owner's PC as the owner, and the pools and their identities
+  # (id-iaclab-pipeline-wus 698f0148-..., -cnc ec2ea576-...) are destroyed,
+  # so every grant built from this map goes with them.
+  pipeline_identities = {}
 
   # ---- Control plane, subscription scope (owner, 2026-10-09: least
   # ---- privilege instead of Owner; 2026-10-11: no Contributor, no
@@ -453,47 +454,9 @@ locals {
   )
 }
 
-# The rules for activating each role at each scope. Without one, Microsoft's
-# default applies (up to 8 hours, a reason, no multi-factor authentication).
-resource "azurerm_role_management_policy" "owner_eligible" {
-  for_each = local.owner_eligible
-
-  scope              = each.value.scope
-  role_definition_id = each.value.role
-
-  activation_rules {
-    maximum_duration                   = "PT4H"
-    require_justification              = true
-    require_multifactor_authentication = true
-  }
-
-  # Permanent eligibility. Standing (active) assignments come from
-  # Terraform role assignments (which don't go through PIM), never from
-  # PIM: an active assignment made through PIM must expire, within 180
-  # days - Microsoft's default, kept (owner, 2026-10-11). The provider
-  # only sends expiration_required when it sees it change, so on a new
-  # policy `false` is never sent (PR #96 asked for false and Azure kept
-  # true); a change of this value needs checking in the next plan.
-  eligible_assignment_rules {
-    expiration_required = false
-  }
-  active_assignment_rules {
-    expiration_required = true
-    expire_after        = "P180D"
-  }
-}
-
-resource "azurerm_pim_eligible_role_assignment" "owner" {
-  for_each = local.owner_eligible
-
-  scope              = each.value.scope
-  role_definition_id = each.value.role
-  principal_id       = data.azurerm_client_config.current.object_id
-  justification      = "Stage 08g: the owner's data access is just-in-time (terraform/shared/identity, tier 0)."
-  # No schedule: eligible permanently, which the policy above allows.
-
-  depends_on = [azurerm_role_management_policy.owner_eligible]
-}
+# The owner's just-in-time (PIM) eligibilities and their activation rules
+# went in the burn-down (BD-A, 2026-10-31), while their resource groups still
+# existed: the owner's access is standing for the teardown (owner_teardown).
 
 # The teardown (owner, 2026-10-31; ADR-0016): every pipeline job runs on the
 # owner's PC, signed in as the owner, so the owner's data access is standing
@@ -593,9 +556,4 @@ output "sql_admin_group_object_id" {
 # update this ID in the same pull request.
 # ---------------------------------------------------------------------
 
-resource "azurerm_role_assignment" "policy_alert_reader" {
-  scope                = local.subscription_id
-  role_definition_name = "Reader"
-  principal_id         = "00000000-0000-0000-0000-000000000019" # alert-iaclab-policy-noncompliant
-  principal_type       = "ServicePrincipal"
-}
+# (policy_alert_reader went with alert-iaclab-policy-noncompliant, BD-A.)
