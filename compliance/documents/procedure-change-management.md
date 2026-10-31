@@ -55,7 +55,12 @@ request's description.
    roots with changes, promoting dev → test → prod.
 6. **Approve** each production gate in Azure DevOps after reading its
    plan. Changes that remove a delete lock also wait for the owner's
-   manual verification.
+   manual verification. **Suspended for the teardown (owner,
+   2026-10-31; ADR-0016):** no gate, no build-validation policy and no
+   lock verification; every plan's site guard fails the run if it would
+   delete or replace the public site, its identity, the Terraform state or
+   the evidence it is built from (`scripts/generate-pipeline.py`,
+   PROTECTED_NAMES). The settings removed are in {{link:REG-CHANGES-MANUAL}}.
 7. **Verify:** post-apply checks run automatically (sign-ins, DNS, the
    pipeline identity's own limits), the evidence snapshot is published,
    and the next plan of each root confirms Azure matches `main` (the

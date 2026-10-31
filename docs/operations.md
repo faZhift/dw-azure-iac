@@ -20,8 +20,10 @@ One person holds every role (an accepted, compensated risk:
 3. **Merging deploys.** Dev applies on its own (test did too, until it
    was destroyed in wind-down W-4); production, the
    recovery region, tier 0, the agent image and the production app each
-   wait for the owner's recorded approval. A change that lifts a delete
-   lock pauses twice: a lock lift needs a second, manual verification.
+   waited for the owner's recorded approval, and a lock lift for a second,
+   manual verification, until the teardown (owner, 2026-10-31): since then
+   nothing waits, every job runs on the owner's PC, and each plan's site
+   guard refuses to delete what the public site needs.
 4. **Proof after deploy:** smoke tests against the running app, then a
    write-once evidence snapshot in both regions.
 
