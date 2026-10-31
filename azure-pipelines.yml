@@ -1317,16 +1317,14 @@ stages:
 
     - stage: ApplySharedCicdWus
       displayName: "Apply Shared CI/CD West US (tier 0) (manual approval gate)"
-      dependsOn: 
-        - PlanSharedCicdWus
-        - BuildAgentImage
+      dependsOn: PlanSharedCicdWus
       # Real merges only (never a PR dry run or the nightly drift run), and
       # only when the plan has something to change.
       # succeeded('PlanSharedCicdWus'), NOT a bare succeeded(): with no arguments it
       # checks EVERY earlier stage in the dependency graph, and an earlier
       # apply that skipped itself (nothing to change) counts as not
       # succeeded - which silently skipped this apply in build 55.
-      condition: and(succeeded('PlanSharedCicdWus'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedCicdWus.outputs['TerraformPlan.plan.hasChanges'], 'true'), in(dependencies.BuildAgentImage.result, 'Succeeded', 'Skipped'))
+      condition: and(succeeded('PlanSharedCicdWus'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedCicdWus.outputs['TerraformPlan.plan.hasChanges'], 'true'))
       pool:
         name: "local-pc"
       jobs:
@@ -2275,94 +2273,6 @@ stages:
   # when West US wasn't touched - or on a DR-only run - it doesn't wait.
   # ---------------------------------------------------------------------
 
-  # ---------------------------------------------------------------------
-  # Build agent image - TIER 0 (stage 08e): the golden image both pools
-  # run, from images/agent with Packer, on the owner's PC agent as the
-  # owner. Dry runs only check the template; a deploy builds the version
-  # in scripts/toolchain/versions.env if it doesn't exist (production
-  # approval), scans it (Trivy: fixable critical vulnerabilities fail the
-  # build) and publishes it to Canada Central's gallery. The runner applies
-  # wait for it; Publish Evidence stores its SBOM and scan report.
-  # ---------------------------------------------------------------------
-  - stage: BuildAgentImage
-    displayName: "Build agent image (tier 0)"
-    dependsOn:
-      - Validate
-      - DetectChanges
-    condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.image'], 'true'), ne(variables['Build.Reason'], 'Schedule'))
-    variables:
-      - group: vg-iaclab-contacts
-    pool:
-      name: "local-pc"
-    jobs:
-      - job: Check
-        displayName: "Check the image template"
-        steps:
-          - checkout: self
-          - pwsh: |
-              & "$(System.DefaultWorkingDirectory)/scripts/toolchain/install-packer.ps1"
-            displayName: "Install the pinned Packer"
-          - pwsh: |
-              $PSNativeCommandUseErrorActionPreference = $true
-              & $env:PACKER fmt -check -diff images/agent
-              & $env:PACKER validate -syntax-only images/agent/agent.pkr.hcl
-            displayName: "packer fmt + validate"
-
-      - deployment: Build
-        displayName: "Build, scan and publish the image"
-        dependsOn: Check
-        condition: and(succeeded(), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'))
-        timeoutInMinutes: 120
-        environment: production
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                - checkout: self
-                - pwsh: |
-                    & "$(System.DefaultWorkingDirectory)/scripts/toolchain/install-packer.ps1"
-                  displayName: "Install the pinned Packer"
-                - pwsh: |
-                    $PSNativeCommandUseErrorActionPreference = $true
-                    $pins = @{}
-                    foreach ($line in Get-Content scripts/toolchain/versions.env) { if ($line -match '^([A-Z0-9_]+)=(.*)$') { $pins[$Matches[1]] = $Matches[2] } }
-                    $v = $pins.AGENT_IMAGE_VERSION
-                    $rg = 'rg-iaclab-cicd-cnc'; $gallery = 'gal_iaclab_cicd_cnc'; $definition = 'img-iaclab-agent-ubuntu2404-arm64'
-                    az account set --subscription 00000000-0000-0000-0000-000000000000
-                    $PSNativeCommandUseErrorActionPreference = $false
-                    $existing = az sig image-version show --resource-group $rg --gallery-name $gallery --gallery-image-definition $definition --gallery-image-version $v --query name -o tsv 2>$null
-                    $PSNativeCommandUseErrorActionPreference = $true
-                    if ($existing) {
-                        Write-Host "Agent image $v already exists in $gallery - nothing to build."
-                        Write-Host "##vso[task.setvariable variable=built;isOutput=true]false"
-                        exit 0
-                    }
-                    # The build VM accepts SSH only from the owner's PC.
-                    if ($env:PKR_VAR_allowed_ip -notmatch '^\d{1,3}(\.\d{1,3}){3}$') {
-                        Write-Host "##vso[task.logissue type=error]ADMIN_IP_ADDRESS (vg-iaclab-contacts) must be this PC's public IPv4 address to build the image - the build VM accepts SSH only from it."
-                        exit 1
-                    }
-                    # The exact Canonical image to build from, recorded with the
-                    # evidence, so the build is reproducible. Azure's own "latest" is
-                    # the newest version it will deploy: the version list can show a
-                    # release still being published, which a deployment rejects as not
-                    # found (24.04.202610090, deploy #20261012.9).
-                    $base = az vm image show --location canadacentral --urn canonical:ubuntu-24_04-lts:server-arm64:latest --query name -o tsv
-                    if (-not $base) { Write-Host "##vso[task.logissue type=error]No Canonical ubuntu-24_04-lts server-arm64 image found in canadacentral."; exit 1 }
-                    Write-Host "Building agent image $v from Canonical server-arm64 $base."
-                    $evidence = Join-Path '$(Build.ArtifactStagingDirectory)' 'agent-image'
-                    New-Item -ItemType Directory -Force $evidence | Out-Null
-                    & $env:PACKER build -color=false -var "subscription_id=00000000-0000-0000-0000-000000000000" -var "image_version=$v" -var "base_image_version=$base" -var "evidence_dir=$evidence" images/agent/agent.pkr.hcl
-                    Write-Host "##vso[task.setvariable variable=built;isOutput=true]true"
-                    Write-Host "##vso[task.setvariable variable=imageVersion;isOutput=true]$v"
-                  name: packer
-                  displayName: "packer build (skipped if the version exists)"
-                  env:
-                    PKR_VAR_allowed_ip: $(ADMIN_IP_ADDRESS)
-                - publish: "$(Build.ArtifactStagingDirectory)/agent-image"
-                  artifact: agent-image-evidence
-                  condition: and(succeeded(), eq(variables['packer.built'], 'true'))
-
   # Shared CI/CD Canada Central - TIER 0 (stage 08d): Canada Central's
   # pipeline runners (pool, pipeline identity, and the Dev Center and
   # project both pools use). PC agent only, as the owner. Its apply waits
@@ -2441,16 +2351,14 @@ stages:
 
   - stage: ApplySharedCicdCnc
     displayName: "Apply Shared CI/CD Canada Central (tier 0) (manual approval gate)"
-    dependsOn: 
-      - PlanSharedCicdCnc
-      - BuildAgentImage
+    dependsOn: PlanSharedCicdCnc
     # Real merges only (never a PR dry run or the nightly drift run), and
     # only when the plan has something to change.
     # succeeded('PlanSharedCicdCnc'), NOT a bare succeeded(): with no arguments it
     # checks EVERY earlier stage in the dependency graph, and an earlier
     # apply that skipped itself (nothing to change) counts as not
     # succeeded - which silently skipped this apply in build 55.
-    condition: and(succeeded('PlanSharedCicdCnc'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedCicdCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'), in(dependencies.BuildAgentImage.result, 'Succeeded', 'Skipped'))
+    condition: and(succeeded('PlanSharedCicdCnc'), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.PlanSharedCicdCnc.outputs['TerraformPlan.plan.hasChanges'], 'true'))
     pool:
       name: "local-pc"
     jobs:
@@ -3453,7 +3361,6 @@ stages:
     dependsOn:
       - Validate
       - DetectChanges
-      - BuildAgentImage
       - ApplySharedCicdCnc
       - ApplySharedCnc
       - ApplyProdDR
@@ -3480,11 +3387,6 @@ stages:
         variables:
           # The public edition's leak check (showcase S-4c).
           - group: vg-iaclab-contacts
-          # Set only when this run built a new agent image (stage 08e).
-          - name: imageBuilt
-            value: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.built'] ]
-          - name: imageVersion
-            value: $[ stageDependencies.BuildAgentImage.Build.outputs['Build.packer.imageVersion'] ]
         steps:
           - checkout: self
             fetchDepth: 0
@@ -3523,18 +3425,6 @@ stages:
               & "$(System.DefaultWorkingDirectory)/compliance/tools/Build-ComplianceSite.ps1" -OutDir $site -PolicyResultsPath $policy
               if (Test-Path $policy) { Copy-Item $policy (Join-Path $site 'policy-results.json') }
             displayName: "Build the evidence site with the policy results"
-          # A new agent image's software bill of materials and vulnerability
-          # report (stage 08e), stored with this snapshot.
-          - download: current
-            artifact: agent-image-evidence
-            condition: and(succeeded(), eq(variables['imageBuilt'], 'true'))
-          - pwsh: |
-              $to = Join-Path "$(Agent.TempDirectory)/evidence-site" "agent-image/$(imageVersion)"
-              New-Item -ItemType Directory -Force $to | Out-Null
-              Copy-Item -Recurse "$(Pipeline.Workspace)/agent-image-evidence/*" $to
-              Write-Host "Agent image $(imageVersion): SBOM and vulnerability report added to the snapshot."
-            displayName: "Add the agent image's SBOM and scan report"
-            condition: and(succeeded(), eq(variables['imageBuilt'], 'true'))
           - pwsh: |
               $site = "$(Agent.TempDirectory)/evidence-site"
               # <date>-build<id>-<commit> (owner-approved); a re-run gets its

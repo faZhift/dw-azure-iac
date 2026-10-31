@@ -38,10 +38,10 @@ locals {
 
   # Strings, not data sources: planning this root never reads the cicd
   # roots (tier 0) or another region.
-  agent_subnet_ids = [
-    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-wus/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-wus/subnets/subnet-agents",
-    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-cicd-cnc/providers/Microsoft.Network/virtualNetworks/vnet-iaclab-cicd-cnc/subnets/subnet-agents",
-  ]
+  # Empty since the burn-down (BD-B, owner 2026-10-31): both agent subnets
+  # are destroyed, and Azure refuses any update to an account whose rules
+  # still name a subnet in a deleted group (#20261031.12).
+  agent_subnet_ids = []
 
   admin_ip       = trimspace(var.admin_ip_address)
   admin_ip_valid = nonsensitive(can(regex("^(\\d{1,3}\\.){3}\\d{1,3}$", local.admin_ip)))
