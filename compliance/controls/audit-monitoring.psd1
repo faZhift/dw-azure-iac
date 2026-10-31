@@ -15,7 +15,7 @@
             Title          = 'Response to audit logging process failures'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Log Analytics workspaces have daily ingestion caps (cost guard: 0.5 GB dev/test, 1.5 GB prod and platform). If a cap is reached, ingestion stops until the next day - so the log search alert alert-iaclab-log-daily-cap checks all five workspaces every 15 minutes (one cross-workspace query) and emails the owner through action group ag-iaclab-owner (owner, 2026-10-07).'
+            Implementation = 'Log Analytics workspaces have daily ingestion caps (cost guard: 0.5 GB dev/test, 1.5 GB prod and platform). If a cap is reached, ingestion stops until the next day - so the log search alert alert-iaclab-log-daily-cap checks all four workspaces (five until test was destroyed, wind-down W-4, 2026-10-31) every 15 minutes (one cross-workspace query) and emails the owner through action group ag-iaclab-owner (owner, 2026-10-07).'
             Evidence       = @('repo:terraform/modules/monitoring/main.tf', 'repo:terraform/shared/wus/main.tf', 'repo:terraform/shared/subscription/alerts.tf')
         }
         @{
@@ -23,7 +23,7 @@
             Title          = 'Audit record review, analysis and reporting'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Logs are centralized and queryable in Log Analytics (365 days for prod, prod DR and the platform workspace). The free activity-log alert alert-iaclab-security-changes emails the owner on every successful role-assignment, policy-assignment, resource-lock deletion, Key Vault deletion, network-security-rule or diagnostic-setting deletion change in the subscription (owner, 2026-10-07); nightly drift detection flagged changes made outside Terraform from 2026-10-06 to 2026-10-29 (ended for the wind-down; GAP-CA-NIGHTLY), and every merge still re-plans the roots it touches. Log content is reviewed automatically every 15 minutes by alert-iaclab-security-denials (owner, 2026-10-08): failed SQL logins, denied Key Vault secret operations, Azure Policy denials and refused requests to the state and evidence storage, across all five workspaces - tuned against 14 days of real logs so routine noise (sign-in handshakes, Terraform''s own refresh) does not alert.'
+            Implementation = 'Logs are centralized and queryable in Log Analytics (365 days for prod, prod DR and the platform workspace). The free activity-log alert alert-iaclab-security-changes emails the owner on every successful role-assignment, policy-assignment, resource-lock deletion, Key Vault deletion, network-security-rule or diagnostic-setting deletion change in the subscription (owner, 2026-10-07); nightly drift detection flagged changes made outside Terraform from 2026-10-06 to 2026-10-29 (ended for the wind-down; GAP-CA-NIGHTLY), and every merge still re-plans the roots it touches. Log content is reviewed automatically every 15 minutes by alert-iaclab-security-denials (owner, 2026-10-08): failed SQL logins, denied Key Vault secret operations, Azure Policy denials and refused requests to the state and evidence storage, across all four workspaces (five until W-4) - tuned against 14 days of real logs so routine noise (sign-in handshakes, Terraform''s own refresh) does not alert.'
             Evidence       = @('doc:STD-LOGGING', 'repo:terraform/shared/subscription/alerts.tf')
         }
         @{

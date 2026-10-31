@@ -23,7 +23,7 @@
             Title          = 'Impact analyses'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Every pull request is analyzed before it merges: the pull request template asks for the expected plan of every affected root, the risk and impact (what could break, how far it reaches, anything replaced or irreversible, anything sent to Azure for the first time in production) and a rollback plan; the automatic dry run then produces a real terraform plan of each affected root and a Checkov security scan, and the owner compares each plan with the expected one before merging and again at each production gate. Changes are proven in dev and test before production; a request only production can exercise is named as such in its pull request (lesson of PIR-2026-001).'
+            Implementation = 'Every pull request is analyzed before it merges: the pull request template asks for the expected plan of every affected root, the risk and impact (what could break, how far it reaches, anything replaced or irreversible, anything sent to Azure for the first time in production) and a rollback plan; the automatic dry run then produces a real terraform plan of each affected root and a Checkov security scan, and the owner compares each plan with the expected one before merging and again at each production gate. Changes are proven in dev (and in test until it was destroyed, wind-down W-4, 2026-10-31; ADR-0016) before production; a request only production can exercise is named as such in its pull request (lesson of PIR-2026-001).'
             Evidence       = @('repo:.azuredevops/pull_request_template.md', 'doc:PROC-CHANGE', 'doc:REG-CHANGES-PIR', 'repo:scripts/generate-pipeline.py')
         }
         @{
@@ -88,7 +88,7 @@
             Title          = 'Developer testing and evaluation'
             Status         = 'Implemented'
             Responsibility = 'Customer'
-            Implementation = 'Every PR runs terraform fmt and validate on every root, the compliance completeness check, and a real plan against Azure, and a static security scan of every root and module (Checkov, pinned version; it fails on any finding not fixed or accepted with a written reason on the resource itself - owner, 2026-10-06); changes promote dev then test then prod; disaster recovery paths are proven by drills with automatic login checks.'
+            Implementation = 'Every PR runs terraform fmt and validate on every root, the compliance completeness check, and a real plan against Azure, and a static security scan of every root and module (Checkov, pinned version; it fails on any finding not fixed or accepted with a written reason on the resource itself - owner, 2026-10-06); changes promote dev then prod (dev, test, prod until wind-down W-4, 2026-10-31); disaster recovery paths are proven by drills with automatic login checks.'
             Evidence       = @('repo:azure-pipelines.yml', 'repo:scripts/generate-pipeline.py', 'doc:STD-SECDEV', 'doc:REF-DR-RUNBOOK')
         }
         @{

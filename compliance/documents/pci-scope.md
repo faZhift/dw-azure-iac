@@ -30,7 +30,7 @@ inside client collections - a spreadsheet, an email, a scanned receipt.
 |---|---|
 | In scope when a "cardholder" matter exists | That matter's storage and database records, the processing compute that touched them, the review application, and the identities and pipeline that administer them |
 | Out of scope | Dev and test (never hold client data); the compliance evidence store; matters without PANs - **separated by per-matter storage and access** (stage 07) |
-| Network segmentation (implemented) | Dev, test and prod are separate networks and databases; NSGs deny every flow not explicitly required; data services admit only named subnets ({{link:SYS-DESCRIPTION}}) |
+| Network segmentation (implemented) | Dev and prod are separate networks and databases (test was too, until wind-down W-4); NSGs deny every flow not explicitly required; data services admit only named subnets ({{link:SYS-DESCRIPTION}}) |
 
 ## 4. To complete with stage 07
 

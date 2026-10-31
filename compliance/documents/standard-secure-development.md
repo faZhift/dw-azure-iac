@@ -6,7 +6,8 @@
 - All infrastructure is Terraform in a protected repository; changes by PR only.
 - Every PR: `terraform fmt`, `terraform validate` (every root), the compliance
   completeness check, and a real plan.
-- Environments separated (dev, test, prod), promoted in order.
+- Environments separated (dev and prod; test too until wind-down W-4,
+  2026-10-31, ADR-0016), promoted in order.
 - Provider versions pinned with checksums; Terraform version enforced.
 - New resource types cannot merge without a compliance mapping.
 - Static security scanning of every root and module (Checkov, pinned

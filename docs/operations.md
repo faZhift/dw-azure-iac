@@ -17,7 +17,8 @@ One person holds every role (an accepted, compensated risk:
    public edition's leak check, the app's tests, and a Terraform plan of
    every root the change touches. Main is protected: nothing merges
    without a green dry run.
-3. **Merging deploys.** Dev and test apply on their own; production, the
+3. **Merging deploys.** Dev applies on its own (test did too, until it
+   was destroyed in wind-down W-4); production, the
    recovery region, tier 0, the agent image and the production app each
    wait for the owner's recorded approval. A change that lifts a delete
    lock pauses twice: a lock lift needs a second, manual verification.
