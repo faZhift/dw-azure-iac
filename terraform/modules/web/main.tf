@@ -31,9 +31,9 @@ locals {
 }
 
 resource "azurerm_service_plan" "this" {
-  #checkov:skip=CKV_AZURE_212:One instance: a lab budget (B1, about $13 a month); the DR region's cold plan is the resilience (design section 10)
+  #checkov:skip=CKV_AZURE_212:One instance: a lab budget (F1, free, since wind-down W-5; B1 before); the DR region's cold plan is the resilience (design section 10)
   #checkov:skip=CKV_AZURE_225:Zone redundancy needs Premium v3 (three instances); not within the $100 budget
-  #checkov:skip=CKV_AZURE_211:Lab budget (design section 15): F1 in test (free; decision D5), B1 in prod; Premium plans are outside the $100 budget
+  #checkov:skip=CKV_AZURE_211:Lab budget (design section 15; ADR-0016): F1 in prod since wind-down W-5 (and in test until W-4), B1 in prod-dr; Premium plans are outside the $100 credit
   name                = "asp-${var.workload_name}-${var.environment}-${var.location_short}"
   resource_group_name = var.resource_group_name
   location            = var.location
@@ -47,7 +47,7 @@ resource "azurerm_linux_web_app" "review" {
   #checkov:skip=CKV_AZURE_13:App Service authentication needs an app registration, which the tenant forbids; simulated personas instead (STMT-REAL-SIMULATED, design section 13)
   #checkov:skip=CKV_AZURE_222:Public endpoint kept: prod and prod-dr serve the public showcase (public_access, ADR-0015, S-5); test closes it with access restrictions (default Deny)
   #checkov:skip=CKV_AZURE_88:No Azure Files mount: the package runs read-only from WEBSITE_RUN_FROM_PACKAGE, and documents live in the matter account
-  #checkov:skip=CKV_AZURE_214:Always on is set for every tier but F1 (test, free; decision D5), which can't keep an app always on; prod's B1 has it
+  #checkov:skip=CKV_AZURE_214:Always on is set for every tier but F1 (prod since wind-down W-5, ADR-0016), which can't keep an app always on; prod-dr's B1 has it
   #checkov:skip=CKV_AZURE_16:Microsoft Entra ID registration (app registrations) is forbidden in the tenant; the app's own managed identity is used for Azure access
   name                = "app-${var.workload_name}-review-${var.environment}-${var.location_short}"
   resource_group_name = var.resource_group_name

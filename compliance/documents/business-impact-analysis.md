@@ -91,7 +91,7 @@ The minimum level of service, whatever the cause:
 | Matter storage (`stiaclabmatterprodwus`) | Originals, holds, productions | Built: a container and a key per matter, read-access geo-redundant, every matter under legal hold (overwrites refused by Azure) | Read from the secondary region; GAP-CP-IMMUTABLE-BACKUP closed 2026-10-25 (PR 2c), before client data |
 | Log Analytics workspaces | Investigations; proof of who saw what | 365-day retention, role-based access | Canada Central has its own workspace; West US history: finding F3 |
 | Compliance evidence storage | Audit evidence | Write-once for 365 days, in two regions | The other region's copy |
-| Review application (`app-iaclab-review-prod-wus`) | Review and production | Built: B1 in West US, its own identity, no secrets | A cold copy in Canada Central, created by a one-line PR; proven in the app drill of 2026-10-25 (reads from the matter account's secondary; productions paused) |
+| Review application (`app-iaclab-review-prod-wus`) | Review and production | Built: F1 (free) in West US since wind-down W-5 (B1 until 2026-10-31), its own identity, no secrets | A cold copy in Canada Central, created by a one-line PR; proven in the app drill of 2026-10-25 (reads from the matter account's secondary; productions paused) |
 
 ## 6. Supplier criticality
 
