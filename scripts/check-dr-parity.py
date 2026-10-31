@@ -63,7 +63,8 @@ ALLOWED = {
         # and DR_MODE.
         # sku_name: prod on F1 since wind-down W-5; prod-dr keeps B1 (it is
         # VNet-integrated, which F1 can't be) until W-8 destroys it.
-        'web': {'count', 'user_assigned_identity_id', 'integration_subnet_id', 'app_settings', 'sku_name'},
+        # always_on: prod turns it off before moving to F1 (PIR-2026-007).
+        'web': {'count', 'user_assigned_identity_id', 'integration_subnet_id', 'app_settings', 'sku_name', 'always_on'},
         'database': {
             # prod-dr has no database until dr_mode restores prod's.
             'create_database', 'restore_from_recoverable_database_id',

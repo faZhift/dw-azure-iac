@@ -90,7 +90,7 @@ resource "azurerm_linux_web_app" "review" {
   }
 
   site_config {
-    always_on                         = !local.free_tier # F1 can't keep an app always on
+    always_on                         = coalesce(var.always_on, !local.free_tier) # F1 can't keep an app always on
     ftps_state                        = "Disabled"
     http2_enabled                     = true
     minimum_tls_version               = "1.2"
