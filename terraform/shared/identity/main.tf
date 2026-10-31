@@ -465,10 +465,15 @@ locals {
 # service on every refresh). Without it, every tier-1 root's state read is
 # refused (403) on the PC. Ends with the teardown.
 resource "azurerm_role_assignment" "owner_teardown" {
-  for_each = merge(local.owner_eligible, {
-    for rg in ["rg-iaclab-archive-wus", "rg-iaclab-archive-cnc", "rg-iaclab-archive-ncus"] :
-    "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob }
-  })
+  # Since BD-B: only the groups that remain - the state, the write-once
+  # evidence and archives. The others were deleted in BD-A.
+  for_each = {
+    for rg in [
+      "rg-iaclab-tfstate", "rg-iaclab-tfstate-wus", "rg-iaclab-tfstate-cnc",
+      "rg-iaclab-evidence-wus", "rg-iaclab-evidence-cnc",
+      "rg-iaclab-archive-wus", "rg-iaclab-archive-cnc", "rg-iaclab-archive-ncus",
+    ] : "blob-${rg}" => { scope = "${local.subscription_id}/resourceGroups/${rg}", role = local.role_ids.blob }
+  }
 
   scope              = each.value.scope
   role_definition_id = each.value.role
