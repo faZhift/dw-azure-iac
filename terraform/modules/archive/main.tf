@@ -172,18 +172,8 @@ resource "azurerm_storage_management_policy" "archive" {
   }
 }
 
-# Who read the archive, and any attempt to delete from it (owner,
-# 2026-10-16). Writes are left out: Azure Monitor appends all day, and
-# every write is itself the archived file. To Log Analytics only - never
-# to the archive itself, which would log its own writes in a loop.
-resource "azurerm_monitor_diagnostic_setting" "archive_blobs" {
-  name                       = "diag-to-log-iaclab-platform-wus"
-  target_resource_id         = "${azurerm_storage_account.archive.id}/blobServices/default"
-  log_analytics_workspace_id = var.log_analytics_workspace_id
-
-  enabled_log { category = "StorageRead" }
-  enabled_log { category = "StorageDelete" }
-}
+# The archive access logs (diagnostic setting) went with the platform
+# workspace: Burn-down BD-D (owner 2026-11-01).
 
 # CanNotDelete lock (CIS Foundations 9.3.9), same rule as the state and
 # evidence accounts: lifting it needs the owner's manual verification in
@@ -196,5 +186,5 @@ resource "azurerm_management_lock" "archive" {
   lock_level = "CanNotDelete"
   notes      = "Write-once archive of logs and state. Lift only by PR (storage_delete_locks = false in this region's root)."
 
-  depends_on = [azurerm_storage_container.tfstate_archive, azurerm_storage_management_policy.archive, azurerm_monitor_diagnostic_setting.archive_blobs]
+  depends_on = [azurerm_storage_container.tfstate_archive, azurerm_storage_management_policy.archive]
 }

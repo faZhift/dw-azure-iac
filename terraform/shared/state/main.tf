@@ -370,8 +370,12 @@ removed {
 
 locals {
   # Lifted for one PR on 2026-10-17 (#140, ADR-0013) to delete the six
-  # object replication policies; back on since the next PR.
-  storage_delete_locks = true
+  # object replication policies; back on since the next PR. Lifted again
+  # for one PR in burn-down BD-D (2026-11-01): a CanNotDelete lock refuses
+  # deleting the diagnostic settings under it, as it did the role
+  # assignments in BD-B (ScopeLocked). The lock goes first in the same
+  # apply; the next PR puts it back.
+  storage_delete_locks = false
 
   # The North Central US write-once archive's lock has its own switch:
   # lifting the state accounts' locks must not lift the archive's.
@@ -391,7 +395,7 @@ resource "azurerm_management_lock" "state" {
   # Destroy order: Terraform deletes a resource before what it depends on,
   # so with these the lock goes first and the lift and the change can be
   # one PR.
-  depends_on = [azurerm_storage_container.chain, azurerm_monitor_diagnostic_setting.state_blobs]
+  depends_on = [azurerm_storage_container.chain]
 }
 
 resource "azurerm_management_lock" "state_replica" {
@@ -402,48 +406,11 @@ resource "azurerm_management_lock" "state_replica" {
   lock_level = "CanNotDelete"
   notes      = "Terraform state replica. Lift only by PR, or by the break-glass procedure (docs/02-break-glass.md)."
 
-  depends_on = [azurerm_storage_container.chain, azurerm_monitor_diagnostic_setting.state_replica_blobs]
+  depends_on = [azurerm_storage_container.chain]
 }
 
-# ---------------------------------------------------------------------
-# Audit logs of the state accounts, sent to the platform workspace
-# (log-iaclab-platform-wus, managed in terraform/shared/wus). Referenced
-# by its ID as a plain string, not a data source, so this root never
-# reads the workspace just to plan.
-# ---------------------------------------------------------------------
-
-locals {
-  platform_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus"
-}
-
-resource "azurerm_monitor_diagnostic_setting" "state_blobs" {
-  name                       = "diag-to-log-iaclab-platform-wus"
-  target_resource_id         = "${azurerm_storage_account.state.id}/blobServices/default"
-  log_analytics_workspace_id = local.platform_workspace_id
-  storage_account_id         = module.archive.storage_account_id # North Central US write-once archive (owner, 2026-10-16)
-
-  enabled_log { category = "StorageWrite" }
-  enabled_log { category = "StorageDelete" }
-}
-
-# The West US and Canada Central accounts: writes and deletes. Each is
-# the home of one chain's state, so every state write there must be
-# attributable, like on the primary (owner-approved 2026-09-30).
-# The pipeline's copies into the replica containers are logged too - two
-# per apply.
-resource "azurerm_monitor_diagnostic_setting" "state_replica_blobs" {
-  for_each = local.state_replicas
-
-  name                       = "diag-to-log-iaclab-platform-wus"
-  target_resource_id         = "${azurerm_storage_account.state_replica[each.key].id}/blobServices/default"
-  log_analytics_workspace_id = local.platform_workspace_id
-  # The replica's own region's write-once archive (shared/wus, shared/cnc):
-  # Azure Monitor writes only within a resource's region.
-  storage_account_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-archive-${each.key}/providers/Microsoft.Storage/storageAccounts/stiaclabarchive${each.key}"
-
-  enabled_log { category = "StorageWrite" }
-  enabled_log { category = "StorageDelete" }
-}
+# The state accounts' audit logs (diagnostic settings) went with the
+# platform workspace: Burn-down BD-D (owner 2026-11-01).
 
 # ---------------------------------------------------------------------
 # Moved out of this root (2026-09-27) so that one region being down can't
@@ -538,11 +505,10 @@ output "container_name" {
 module "archive" {
   source = "../../modules/archive"
 
-  workload_name              = "iaclab"
-  location                   = "northcentralus"
-  location_short             = "ncus"
-  log_analytics_workspace_id = local.platform_workspace_id
-  storage_delete_lock        = local.archive_delete_lock
+  workload_name       = "iaclab"
+  location            = "northcentralus"
+  location_short      = "ncus"
+  storage_delete_lock = local.archive_delete_lock
 
   firewall_default_action = local.state_firewall_default_action.primary
   firewall_subnet_ids     = local.agent_subnet_ids

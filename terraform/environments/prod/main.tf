@@ -76,11 +76,6 @@ provider "azapi" {}
 locals {
   location       = "westus"
   location_short = "wus"
-
-  # The app's logs: the platform workspace (shared/wus), which outlives this
-  # environment's own, and this region's write-once archive.
-  platform_workspace_id      = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus"
-  archive_storage_account_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-archive-${local.location_short}/providers/Microsoft.Storage/storageAccounts/stiaclabarchive${local.location_short}"
 }
 
 module "workload" {
@@ -126,10 +121,27 @@ module "web" {
 
   # No agent rules (BD-A): the agent VNets are destroyed, and nothing
   # deploys to the app any more - the deployment site admits no one.
-  agent_subnet_id            = null
-  admin_ip_address           = var.admin_ip_address
-  log_analytics_workspace_id = local.platform_workspace_id
-  archive_storage_account_id = local.archive_storage_account_id
+  agent_subnet_id  = null
+  admin_ip_address = var.admin_ip_address
+}
+
+# Burn-down BD-D (owner 2026-11-01): Traffic Analytics' own data collection rule and
+# endpoint in this group, which Azure created for the flow logs and never
+# removed. Terraform never managed them, so deleted by action: the rule
+# first, since it names the endpoint. (The platform group's four went with
+# that group, in shared/wus.)
+resource "azapi_resource_action" "delete_nwta_rule" {
+  type        = "Microsoft.Insights/dataCollectionRules@2022-06-01"
+  resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Insights/dataCollectionRules/NWTA-00000000-0000-0000-0000-000000000014YGFYKR"
+  method      = "DELETE"
+}
+
+resource "azapi_resource_action" "delete_nwta_endpoint" {
+  type        = "Microsoft.Insights/dataCollectionEndpoints@2022-06-01"
+  resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-prod-wus/providers/Microsoft.Insights/dataCollectionEndpoints/NWTA-258be41c-925d-4821-a204-33f2fcSCYSZI"
+  method      = "DELETE"
+
+  depends_on = [azapi_resource_action.delete_nwta_rule]
 }
 
 # Prod's SQL server stays in Azure, out of Terraform (BD-A): since
