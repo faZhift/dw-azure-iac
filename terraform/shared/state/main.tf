@@ -374,8 +374,8 @@ locals {
   # for one PR in burn-down BD-D (2026-11-01): a CanNotDelete lock refuses
   # deleting the diagnostic settings under it, as it did the role
   # assignments in BD-B (ScopeLocked). The lock goes first in the same
-  # apply; the next PR puts it back.
-  storage_delete_locks = false
+  # apply; the next PR (BD-D re-lock) put it back.
+  storage_delete_locks = true
 
   # The North Central US write-once archive's lock has its own switch:
   # lifting the state accounts' locks must not lift the archive's.
