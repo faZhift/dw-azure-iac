@@ -183,19 +183,8 @@ removed {
   }
 }
 
-# Who read, wrote or tried to delete evidence. StorageRead is the point
-# here: it records every page an auditor opens, and through which signed
-# link. Volume is tiny - only publishes and auditor visits touch it.
-resource "azurerm_monitor_diagnostic_setting" "evidence_blobs" {
-  name                       = "diag-to-log-iaclab-platform-wus"
-  target_resource_id         = "${azurerm_storage_account.evidence.id}/blobServices/default"
-  log_analytics_workspace_id = var.log_analytics_workspace_id
-  storage_account_id         = var.archive_storage_account_id
-
-  enabled_log { category = "StorageRead" }
-  enabled_log { category = "StorageWrite" }
-  enabled_log { category = "StorageDelete" }
-}
+# The evidence access logs (diagnostic setting) went with the platform
+# workspace: Burn-down BD-D (owner 2026-11-01).
 
 # CanNotDelete lock (CIS Foundations 9.3.9). Its children can't be
 # deleted while it's on; depends_on makes Terraform delete the lock
@@ -209,5 +198,5 @@ resource "azurerm_management_lock" "evidence" {
   lock_level = "CanNotDelete"
   notes      = "Compliance evidence. Lift only by PR (storage_delete_locks = false in this region's shared root)."
 
-  depends_on = [azurerm_storage_container.evidence, azurerm_storage_container.showcase, azurerm_monitor_diagnostic_setting.evidence_blobs]
+  depends_on = [azurerm_storage_container.evidence, azurerm_storage_container.showcase]
 }

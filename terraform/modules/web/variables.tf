@@ -93,17 +93,6 @@ variable "admin_ip_address" {
   }
 }
 
-variable "log_analytics_workspace_id" {
-  description = "The environment's Log Analytics workspace."
-  type        = string
-}
-
-variable "archive_storage_account_id" {
-  description = "This region's write-once archive for the app's logs too (prod); null = Log Analytics only (test)."
-  type        = string
-  default     = null
-}
-
 variable "data_classification" {
   description = "POL-DATA class of what the app shows: internal in test (synthetic data bundled in the package), restricted in prod (client matters)."
   type        = string

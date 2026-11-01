@@ -33,36 +33,9 @@ provider "azapi" {}
 
 data "azurerm_subscription" "current" {}
 
-# Where the Activity Log goes: the platform workspace, managed in
-# terraform/shared/wus. A plain ID string (not a data source), so this
-# root never reads West US to plan.
-locals {
-  platform_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus"
-
-  # The West US write-once archive (terraform/modules/archive, managed in
-  # shared/wus). The Activity Log has no region, so any archive will do.
-  archive_wus_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-archive-wus/providers/Microsoft.Storage/storageAccounts/stiaclabarchivewus"
-}
-
-resource "azurerm_monitor_diagnostic_setting" "activity_log" {
-  name                       = "activity-log-to-log-iaclab-platform-wus"
-  target_resource_id         = data.azurerm_subscription.current.id
-  log_analytics_workspace_id = local.platform_workspace_id
-
-  # Second copy, write-once for 365 days (GAP-AU-IMMUTABLE; owner
-  # 2026-10-16). The canary for every other setting: the archives allow
-  # no shared keys, and whether Azure Monitor writes to such an account
-  # isn't documented - this proves it before the rest follow. Exporting
-  # the Activity Log is free. (The name predates the second destination;
-  # renaming would replace the setting.)
-  storage_account_id = local.archive_wus_id
-
-  enabled_log { category = "Administrative" } # create/update/delete of resources, role assignments
-  enabled_log { category = "Security" }       # Microsoft Defender for Cloud alerts
-  enabled_log { category = "Policy" }         # Azure Policy decisions - e.g. the allowed-regions policy denying something
-  enabled_log { category = "ServiceHealth" }  # Azure incidents affecting this subscription
-  enabled_log { category = "Alert" }          # Azure Monitor alerts firing
-}
+# The Activity Log's export (to the platform workspace and the West US
+# archive) went with the workspace: Burn-down BD-D (owner 2026-11-01). Azure still keeps 90
+# days of it in the portal, free.
 
 # Who wrote or deleted Terraform state. Reads are left out - the
 # pipeline reads state constantly, which would be noise.
@@ -187,12 +160,6 @@ resource "azurerm_consumption_budget_subscription" "credit" {
   lifecycle {
     ignore_changes = [time_period[0].end_date]
   }
-}
-
-# Moved here from the state root (2026-09-27): adopted as-is.
-import {
-  to = azurerm_monitor_diagnostic_setting.activity_log
-  id = "/subscriptions/00000000-0000-0000-0000-000000000000|activity-log-to-log-iaclab-platform-wus"
 }
 
 import {

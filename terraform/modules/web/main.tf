@@ -147,19 +147,5 @@ resource "azurerm_linux_web_app" "review" {
   tags = local.tags
 }
 
-# Everything the app and App Service log (design section 12, pre-approved):
-# requests, the app's audit events (standard output), sign-ins to the SCM
-# site, access-restriction decisions and platform events.
-resource "azurerm_monitor_diagnostic_setting" "review" {
-  name                       = "diag-to-log-${var.workload_name}-${var.environment}-${var.location_short}"
-  target_resource_id         = azurerm_linux_web_app.review.id
-  log_analytics_workspace_id = var.log_analytics_workspace_id
-  storage_account_id         = var.archive_storage_account_id
-
-  enabled_log { category = "AppServiceHTTPLogs" }
-  enabled_log { category = "AppServiceConsoleLogs" }
-  enabled_log { category = "AppServiceAppLogs" }
-  enabled_log { category = "AppServiceAuditLogs" }
-  enabled_log { category = "AppServiceIPSecAuditLogs" }
-  enabled_log { category = "AppServicePlatformLogs" }
-}
+# The app's logs (diagnostic setting) went with the platform workspace:
+# Burn-down BD-D (owner 2026-11-01).

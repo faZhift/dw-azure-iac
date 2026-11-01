@@ -1,7 +1,6 @@
-# Canada Central shared infrastructure: the region's Network Watcher,
-# used by the pre-staged Disaster Recovery copy of prod
-# (environments/prod-dr), and the Canada Central copy of the compliance
-# evidence store. One of four "shared" roots - see
+# Canada Central shared infrastructure: the Canada Central copy of the
+# compliance evidence store and the region's write-once archive (the
+# Network Watcher went in burn-down BD-D, 2026-11-01). One of four "shared" roots - see
 # terraform/shared/README.md. Touches only Canada Central.
 # Changed only through pull requests.
 
@@ -30,35 +29,8 @@ provider "azurerm" {
   storage_use_azuread = true
 }
 
-resource "azurerm_resource_group" "network_watcher_cnc" {
-  name     = "rg-iaclab-networkwatcher-cnc"
-  location = "canadacentral"
-
-  tags = {
-    workload            = "iaclab"
-    purpose             = "network-watcher"
-    managedBy           = "terraform-bootstrap"
-    data_classification = "internal" # POL-DATA class (owner, 2026-10-08)
-  }
-}
-
-resource "azurerm_network_watcher" "cnc" {
-  name                = "NetworkWatcher_canadacentral"
-  resource_group_name = azurerm_resource_group.network_watcher_cnc.name
-  location            = azurerm_resource_group.network_watcher_cnc.location
-  tags                = azurerm_resource_group.network_watcher_cnc.tags
-}
-
-# Moved here from the state root (2026-09-27): adopted as-is.
-import {
-  to = azurerm_resource_group.network_watcher_cnc
-  id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-networkwatcher-cnc"
-}
-
-import {
-  to = azurerm_network_watcher.cnc
-  id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-networkwatcher-cnc/providers/Microsoft.Network/networkWatchers/NetworkWatcher_canadacentral"
-}
+# Burn-down BD-D (owner 2026-11-01): the Network Watcher and its group are destroyed by
+# this root declaring them no more - they served only the flow logs.
 
 # ---------------------------------------------------------------------
 # Compliance evidence store, Canada Central copy (roadmap C3; module
@@ -79,13 +51,11 @@ locals {
 module "evidence" {
   source = "../../modules/evidence"
 
-  archive_storage_account_id = module.archive.storage_account_id
 
-  workload_name              = "iaclab"
-  location                   = "canadacentral"
-  location_short             = "cnc"
-  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string, not a data source: planning Canada Central never reads West US
-  storage_delete_lock        = local.storage_delete_locks
+  workload_name       = "iaclab"
+  location            = "canadacentral"
+  location_short      = "cnc"
+  storage_delete_lock = local.storage_delete_locks
 
   firewall_default_action = local.firewall_default_action # stage 08f
   firewall_subnet_ids     = []                            # BD-A: no subnets - the owner's address and trusted services only
@@ -107,11 +77,10 @@ output "evidence_url" {
 module "archive" {
   source = "../../modules/archive"
 
-  workload_name              = "iaclab"
-  location                   = "canadacentral"
-  location_short             = "cnc"
-  log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-iaclab-platform-wus/providers/Microsoft.OperationalInsights/workspaces/log-iaclab-platform-wus" # a string: planning Canada Central never reads West US
-  storage_delete_lock        = local.storage_delete_locks
+  workload_name       = "iaclab"
+  location            = "canadacentral"
+  location_short      = "cnc"
+  storage_delete_lock = local.storage_delete_locks
 
   firewall_default_action = local.firewall_default_action
   firewall_subnet_ids     = [] # BD-A: no subnets - the owner's address and trusted services only

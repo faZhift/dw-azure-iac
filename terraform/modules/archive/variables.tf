@@ -22,15 +22,6 @@ variable "location_short" {
   }
 }
 
-variable "log_analytics_workspace_id" {
-  description = <<-EOT
-    Resource ID of the workspace that receives this archive's own access
-    logs (log-iaclab-platform-wus). Pass it as a string, not from a data
-    source, so planning one region never reads another.
-  EOT
-  type        = string
-}
-
 variable "retention_days" {
   description = <<-EOT
     How long every file is immutable (write once, read many), counted

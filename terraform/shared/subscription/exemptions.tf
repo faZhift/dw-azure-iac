@@ -179,11 +179,11 @@ locals {
     # isn't one of our pa-iaclab-* assignments (GEN-POLICY doesn't count
     # it, nor does the nightly policy check), and exempting the
     # organization's assignment isn't ours to do. Our own diagnostic
-    # setting already streams every Activity Log category to
-    # log-iaclab-platform-wus for 365 days (legacy-activity-log, below).
+    # setting streamed the Activity Log to log-iaclab-platform-wus for 365
+    # days until the burn-down (BD-D; legacy-activity-log, below).
     "legacy-activity-log" = {
       category = "Mitigated"
-      reason   = "Intent met another way (Mitigated). These checks look for retired log profiles and one alert per operation. Here a diagnostic setting streams every Activity Log category to log-iaclab-platform-wus (365 days), and alert-iaclab-security-changes covers the administrative, security and policy operations in one rule; the Security and Audit solution is deprecated. Cost: $0. Revisit: annual review."
+      reason   = "Intent met another way (Mitigated). These checks look for retired log profiles and one alert per operation. Until the burn-down (BD-D, 2026-11-01) a diagnostic setting streamed the Activity Log to log-iaclab-platform-wus (365 days); since then Azure's own 90 days. alert-iaclab-security-changes covers the administrative, security and policy operations in one rule; the Security and Audit solution is deprecated. Cost: $0. Revisit: annual review."
       policies = [
         "b02aacc0-b073-424e-8298-42b22829ee0a", # Activity log retained for at least one year
         "b954148f-4c11-4c38-8221-be76711e194a", # Activity log alert for Administrative operations
