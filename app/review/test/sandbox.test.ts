@@ -125,9 +125,13 @@ test('in the showcase, a visitor codes privately: not another visitor, not the r
 test('the showcase is marked on every page, kept out of search engines', async () => {
   const res = await fetch(`${base}/`);
   assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
-  assert.match(await res.text(), /Public showcase: this is the real platform\. Your coding and productions stay in your own sandbox/);
+  const html = await res.text();
+  assert.match(html, /Public showcase: this is the real platform\. Your coding and productions stay in your own sandbox/);
   const robots = await fetch(`${base}/robots.txt`);
-  assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
+  assert.equal(await robots.text(), 'User-agent: LinkedInBot\nAllow: /\n\nUser-agent: *\nDisallow: /\n', 'only LinkedIn, for link previews');
+  // The preview card of a shared link (Open Graph).
+  assert.match(html, /<meta property="og:title" content="[^"]+ - DW Review">/);
+  assert.match(html, /<meta property="og:description" content="A fictional eDiscovery provider on a real Azure platform/);
 });
 
 test('the front door: the tour above the personas, and the public edition at /site/ to anyone', async () => {

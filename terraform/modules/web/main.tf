@@ -3,7 +3,8 @@
 # prod-dr by showcase S-5): the main site admits the owner's address and the
 # agent subnet of the app's region - and anyone, where public_access is true
 # (prod and prod-dr); the deployment (SCM) site admits only that agent
-# subnet, always. The app holds no secret at all; the pipeline deploys
+# subnet - and, where scm_admin_access is true (prod, since the teardown),
+# the owner's address. The app holds no secret at all; the pipeline deploys
 # its package with its own identity (publishing basic authentication off).
 
 terraform {
@@ -130,9 +131,20 @@ resource "azurerm_linux_web_app" "review" {
     }
 
     # Deployment (SCM) site: the pipeline's agents only - or, with no agent
-    # subnet (the teardown, 2026-10-31: the agent VNets are destroyed), no one.
+    # subnet (the teardown, 2026-10-31: the agent VNets are destroyed), no one
+    # but the owner's PC where scm_admin_access is on (the PC agent deploys
+    # the app since 2026-11-22). Entra ID tokens only: basic auth is off.
     scm_use_main_ip_restriction       = false
     scm_ip_restriction_default_action = "Deny"
+    dynamic "scm_ip_restriction" {
+      for_each = var.scm_admin_access && local.admin_ip_valid ? [local.admin_ip] : []
+      content {
+        name       = "allow-admin-pc"
+        priority   = 100
+        action     = "Allow"
+        ip_address = "${scm_ip_restriction.value}/32"
+      }
+    }
     dynamic "scm_ip_restriction" {
       for_each = var.agent_subnet_id == null ? [] : [var.agent_subnet_id]
       content {

@@ -20,8 +20,9 @@
 // answers 503 "Productions are off" before anything else is decided.
 //
 // --showcase (prod and prod-dr, showcase S-3a): the public-showcase banner
-// is on the page, every response carries X-Robots-Tag noindex, and
-// robots.txt disallows everything.
+// is on the page, every response carries X-Robots-Tag noindex, robots.txt
+// disallows everything but LinkedIn's link previews, and the home page
+// carries the preview card's Open Graph tags.
 //
 //   node scripts/smoke.ts <base URL> <expected build ID> [--productions] [--live-holds] [--drill | --failover] [--showcase]
 
@@ -181,7 +182,8 @@ if (failures.length === 0) {
     const home = await fetch(`${base}/`);
     check(home.headers.get('x-robots-tag') === 'noindex, nofollow', 'showcase: X-Robots-Tag noindex, nofollow');
     check(signInPage.includes('Public showcase: this is the real platform'), 'showcase: the sandbox banner is on the page');
-    check((await (await fetch(`${base}/robots.txt`)).text()) === 'User-agent: *\nDisallow: /\n', 'showcase: robots.txt disallows everything');
+    check((await (await fetch(`${base}/robots.txt`)).text()) === 'User-agent: LinkedInBot\nAllow: /\n\nUser-agent: *\nDisallow: /\n', 'showcase: robots.txt disallows everything but LinkedIn link previews');
+    check(signInPage.includes('<meta property="og:title"') && signInPage.includes('<meta property="og:description"'), 'showcase: the link-preview (Open Graph) tags are on the home page');
     await home.arrayBuffer();
     check(signInPage.includes('a cloud platform you can inspect'), 'showcase: the front door is on the home page');
     for (const page of ['/site/index.html', '/site/docs/ARCHITECTURE.html', '/site/docs/OPERATIONS.html']) {
