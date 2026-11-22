@@ -183,9 +183,8 @@ is: it is the audit record.
   trusted entry.
 - **Request size limits** on every form (4 KB a body); no uploads at all.
 - **`X-Robots-Tag: noindex, nofollow`** and a `robots.txt` that disallows
-  everything but LinkedIn's crawler, for the preview card of a shared link
-  (owner, 2026-11-22; the pages carry Open Graph title and description):
-  the site is for people given the link.
+  everything but `LinkedInBot` (2026-11-22): the site is for people given
+  the link.
 - **A request-spike alert** (S-5): a Log Analytics query alert on the
   app's request log, emailing the owner.
 - **Cost stays fixed:** one B1 instance, no autoscale; the workspace's

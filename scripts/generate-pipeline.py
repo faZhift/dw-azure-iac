@@ -142,31 +142,6 @@ def agent_setup(ind, where, login=True):
     return steps
 
 
-def node_setup(ind):
-    """Node.js on the PC (the review app's build, tests and smoke test,
-    since 2026-11-22): the pinned version from nodejs.org, checked against
-    the vendor's SHA-256 in versions.env, kept in the agent's tools folder
-    and put first on PATH for the job's later steps. On a pool,
-    install-toolchain.sh already did this."""
-    v, sha = VERSIONS['NODE_VERSION'], VERSIONS['NODE_SHA256_WINDOWS_X64']
-    return f'''{ind}- pwsh: |
-{ind}    {FAIL_FAST}
-{ind}    $dir = Join-Path '$(Agent.ToolsDirectory)' 'node-v{v}-win-x64'
-{ind}    if (-not (Test-Path -LiteralPath (Join-Path $dir 'node.exe'))) {{
-{ind}        $zip = Join-Path '$(Agent.TempDirectory)' 'node-v{v}-win-x64.zip'
-{ind}        Invoke-WebRequest -Uri 'https://nodejs.org/dist/v{v}/node-v{v}-win-x64.zip' -OutFile $zip
-{ind}        $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
-{ind}        if ($hash -ne '{sha}') {{ Write-Host "##vso[task.logissue type=error]Node.js {v}: SHA-256 $hash is not the pinned {sha}."; exit 1 }}
-{ind}        Expand-Archive -LiteralPath $zip -DestinationPath '$(Agent.ToolsDirectory)' -Force
-{ind}        Remove-Item -LiteralPath $zip
-{ind}    }}
-{ind}    Write-Host "##vso[task.prependpath]$dir"
-{ind}    Write-Host "Node.js $(& (Join-Path $dir 'node.exe') --version) from $dir."
-{ind}  displayName: "Node.js {v} (PC only; pinned, SHA-256 checked)"
-{ind}  condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
-'''
-
-
 def toolchain_versions():
     """scripts/toolchain/versions.env: the pinned toolchain the pools install
     (stage 08d). The pipeline's terraformVersion and checkovVersion come
@@ -1467,23 +1442,20 @@ def build_review_app_stage(ind):
 {ind}# register, and the tests' results (evidence/tests.json). Also for the
 {ind}# DR app (PR 07-9), so on the region-less pool: Canada Central's on a
 {ind}# DR-only run, when West US is down.
-{ind}# Back since 2026-11-22 (owner: LinkedIn link previews), on the PC
-{ind}# agent as the owner - the pools are gone (BD-B) - and only when the
-{ind}# app itself changed (Detect Changes' reviewapp flag).
 {ind}# -------------------------------------------------------------------
 {ind}- stage: BuildReviewApp
 {ind}  displayName: "Build and test the review app"
 {ind}  dependsOn:
 {ind}    - Validate
 {ind}    - DetectChanges
-{ind}  condition: and(succeeded(), eq({flag('reviewapp')}, 'true'))
+{ind}  condition: and(succeeded(), or(eq({flag('wus')}, 'true'), eq({flag('drapp')}, 'true')))
 {pool_block(ind + '  ', 'any')}
 {ind}  jobs:
 {ind}    - job: Build
 {ind}      steps:
 {ind}        - checkout: self
 {ind}          fetchDepth: 1
-{agent_setup(ind + '        ', 'any')}{node_setup(ind + '        ')}{ind}        - pwsh: |
+{agent_setup(ind + '        ', 'any')}{ind}        - pwsh: |
 {ind}            {FAIL_FAST}
 {ind}            Set-Location app/review
 {ind}            npm ci --ignore-scripts --no-audit --no-fund
@@ -1492,9 +1464,11 @@ def build_review_app_stage(ind):
 {ind}            New-Item -ItemType Directory -Force test-results | Out-Null
 {ind}            npm run test:evidence
 {ind}          displayName: "Build and test the review app (type check, tests, ethical-wall test)"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - download: current
 {ind}          artifact: compliance-site-public
 {ind}          displayName: "Download the compliance site's public edition (Validate, this commit)"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - pwsh: |
 {ind}            {FAIL_FAST}
 {ind}            # Wind-down W-2 (ADR-0016): the showcase's final content, so the
@@ -1530,6 +1504,7 @@ def build_review_app_stage(ind):
 {ind}            if ($extra -ne 0) {{ Write-Host "##vso[task.logissue type=error]site/$snap has $extra file(s) its manifest does not list."; exit 1 }}
 {ind}            Write-Host "Frozen showcase from $account/${{ctr}}: $($keep.Count) posture file(s), the newest $($pin.posture) (SHA-256 $((Get-FileHash -LiteralPath "$dir/$($pin.posture)" -Algorithm SHA256).Hash.ToLower())); public edition $snap, $(@($manifest.files).Count) files, each matching its manifest (manifest SHA-256 $((Get-FileHash -LiteralPath "$dir/site/$snap.json" -Algorithm SHA256).Hash.ToLower()))."
 {ind}          displayName: "Copy the showcase's frozen content from the write-once evidence (wind-down W-2)"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - pwsh: |
 {ind}            {FAIL_FAST}
 {ind}            # What runs on App Service: the server, its stylesheet, the
@@ -1558,10 +1533,7 @@ def build_review_app_stage(ind):
 {ind}            Set-Content -LiteralPath "$stage/build-id.txt" -Value $build -NoNewline
 {ind}            $out = "$(Build.ArtifactStagingDirectory)/review-app"
 {ind}            New-Item -ItemType Directory -Force $out | Out-Null
-{ind}            # .NET's zip, not Compress-Archive: entry names with forward slashes
-{ind}            # on any OS (App Service runs Linux; the package is built on the PC).
-{ind}            Add-Type -AssemblyName System.IO.Compression.FileSystem
-{ind}            [IO.Compression.ZipFile]::CreateFromDirectory($stage, "$out/review-app.zip")
+{ind}            Compress-Archive -Path "$stage/*" -DestinationPath "$out/review-app.zip"
 {ind}            Set-Content -LiteralPath "$out/build-id.txt" -Value $build -NoNewline
 {ind}            Add-Type -AssemblyName System.IO.Compression.FileSystem
 {ind}            $zip = [IO.Compression.ZipFile]::OpenRead("$out/review-app.zip")
@@ -1574,9 +1546,11 @@ def build_review_app_stage(ind):
 {ind}            }}
 {ind}            Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"
 {ind}          displayName: "Package the review app"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}        - publish: "$(Build.ArtifactStagingDirectory)/review-app"
 {ind}          artifact: review-app
 {ind}          displayName: "Publish the package as a pipeline artifact"
+{ind}          condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 '''
 
 
@@ -1669,11 +1643,7 @@ def deploy_review_app_prod_stage(ind):
 {ind}# integration tests passed with the same package (and, until wind-down
 {ind}# W-4, test's smoke test).
 {ind}# In order: the package (OneDeploy, the pipeline identity's token),
-{ind}# the smoke test from the agent subnet.
-{ind}# Since 2026-11-22 (back after BD-A, owner: LinkedIn link previews): on
-{ind}# the PC agent as the owner, the deployment site admitting the owner's
-{ind}# address (scm_admin_access); after Build, as dev's integration tests
-{ind}# went with dev's database. No approval: the teardown removed it. (Prod's migrations and the apps'
+{ind}# the smoke test from the agent subnet. (Prod's migrations and the apps'
 {ind}# database users ran first until wind-down W-7 removed the database.)
 {ind}# -------------------------------------------------------------------
 {ind}- stage: DeployReviewAppProd
@@ -1682,8 +1652,8 @@ def deploy_review_app_prod_stage(ind):
 {ind}    - DetectChanges
 {ind}    - PlanProd
 {ind}    - ApplyProd
-{ind}    - BuildReviewApp
-{ind}  condition: and(not(canceled()), {DEPLOY}, eq({flag('reviewapp')}, 'true'), eq(dependencies.PlanProd.result, 'Succeeded'), in(dependencies.ApplyProd.result, 'Succeeded', 'Skipped'), eq(dependencies.BuildReviewApp.result, 'Succeeded'))
+{ind}    - IntegrationTestReviewApp
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq({flag('reviewapp')}, 'true'), eq(dependencies.PlanProd.result, 'Succeeded'), in(dependencies.ApplyProd.result, 'Succeeded', 'Skipped'), eq(dependencies.IntegrationTestReviewApp.result, 'Succeeded'))
 {pool_block(ind + '  ', 'wus')}
 {ind}  jobs:
 {ind}    - deployment: Deploy
@@ -1694,7 +1664,7 @@ def deploy_review_app_prod_stage(ind):
 {ind}            steps:
 {ind}              - checkout: self
 {ind}                fetchDepth: 1
-{agent_setup(ind + '              ', 'wus')}{node_setup(ind + '              ')}{ind}              - download: current
+{agent_setup(ind + '              ', 'wus')}{ind}              - download: current
 {ind}                artifact: review-app
 {ind}              - pwsh: |
 {ind}                  {FAIL_FAST}
@@ -1703,6 +1673,7 @@ def deploy_review_app_prod_stage(ind):
 {ind}                  Invoke-RestMethod -Method Post -Uri "https://{app}.scm.azurewebsites.net/api/publish?type=zip" -Headers @{{ Authorization = "Bearer $token" }} -InFile $zip -ContentType 'application/zip' -TimeoutSec 600 | Out-Null
 {ind}                  Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to {app} ({rg})."
 {ind}                displayName: "Deploy the review app"
+{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
 {ind}              # Signs in as each reviewer and opens a document, from the agent
 {ind}              # subnet. No --live-holds since wind-down W-3: the app reads no
 {ind}              # storage now (STORE=memory), so it has no holds of Azure's to show.
@@ -1710,6 +1681,108 @@ def deploy_review_app_prod_stage(ind):
 {ind}                  node app/review/scripts/smoke.ts "https://{app}.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --showcase
 {ind}                  exit $LASTEXITCODE
 {ind}                displayName: "Smoke test the review app"
+{ind}                condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+'''
+
+
+def deploy_frozen_package_stage(ind):
+    # The public site stays the frozen package (owner, 2026-11-22): the
+    # package deploy #20261031.6 published (run 469, build ID
+    # 20261031.6-cae1dbc), with ONE file swapped - src/server.ts, whose only
+    # change is robots.txt allowing LinkedInBot. Nothing is rebuilt. Both
+    # hashes are pinned: the file in the frozen package, and the repo's file
+    # that replaces it (LF line endings, as in the package), so any other
+    # change to server.ts stops the deploy. On the PC as the owner; the
+    # deployment site admits the owner's address (scm_admin_access).
+    rg, app = 'rg-iaclab-prod-wus', 'app-iaclab-review-prod-wus'
+    was, now = '9eac6d2f61ea08ce83a661ee8de15e4a2522ee78290871447249ef6450afedab', '08d9c9283b4c2109fbd425d2a714cb401a804ddfdb6574d233074dbe66b37615'
+    return f'''
+{ind}# -------------------------------------------------------------------
+{ind}# Deploy the review app (prod): the frozen package from run 469, only
+{ind}# src/server.ts swapped (robots.txt allows LinkedInBot; owner,
+{ind}# 2026-11-22). Runs only when app/review changes.
+{ind}# -------------------------------------------------------------------
+{ind}- stage: DeployReviewAppProd
+{ind}  displayName: "Deploy the review app (prod): frozen package, robots.txt only"
+{ind}  dependsOn:
+{ind}    - DetectChanges
+{ind}    - PlanProd
+{ind}    - ApplyProd
+{ind}  condition: and(not(canceled()), {DEPLOY}, eq({flag('reviewapp')}, 'true'), eq(dependencies.PlanProd.result, 'Succeeded'), in(dependencies.ApplyProd.result, 'Succeeded', 'Skipped'))
+{pool_block(ind + '  ', 'tier0')}
+{ind}  jobs:
+{ind}    - deployment: Deploy
+{ind}      environment: production
+{ind}      strategy:
+{ind}        runOnce:
+{ind}          deploy:
+{ind}            steps:
+{ind}              - download: none
+{ind}              - checkout: self
+{ind}                fetchDepth: 1
+{ind}              - task: DownloadPipelineArtifact@2
+{ind}                displayName: "Download the frozen package (run 469, 20261031.6-cae1dbc)"
+{ind}                inputs:
+{ind}                  buildType: specific
+{ind}                  project: dw-azure-iac
+{ind}                  definition: 1
+{ind}                  buildVersionToDownload: specific
+{ind}                  pipelineId: 469
+{ind}                  artifactName: review-app
+{ind}                  targetPath: "$(Pipeline.Workspace)/frozen-package"
+{ind}              - pwsh: |
+{ind}                  {FAIL_FAST}
+{ind}                  $zip = "$(Pipeline.Workspace)/frozen-package/review-app.zip"
+{ind}                  function Sha([byte[]] $b) {{ ([Security.Cryptography.SHA256]::HashData($b) | ForEach-Object {{ $_.ToString('x2') }}) -join '' }}
+{ind}                  $text = [IO.File]::ReadAllText("$(System.DefaultWorkingDirectory)/app/review/src/server.ts").Replace("`r`n", "`n")
+{ind}                  $new = [Text.UTF8Encoding]::new($false).GetBytes($text)
+{ind}                  if ((Sha $new) -ne '{now}') {{ Write-Host "##vso[task.logissue type=error]app/review/src/server.ts is not the pinned robots.txt-only version (SHA-256 $(Sha $new))."; exit 1 }}
+{ind}                  Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+{ind}                  $a = [IO.Compression.ZipFile]::Open($zip, 'Update')
+{ind}                  try {{
+{ind}                      $e = $a.GetEntry('src/server.ts')
+{ind}                      $ms = [IO.MemoryStream]::new(); $st = $e.Open(); $st.CopyTo($ms); $st.Dispose()
+{ind}                      if ((Sha $ms.ToArray()) -ne '{was}') {{ Write-Host "##vso[task.logissue type=error]The frozen package's src/server.ts is not the one that is live (SHA-256 $(Sha $ms.ToArray()))."; exit 1 }}
+{ind}                      $e.Delete()
+{ind}                      $st = $a.CreateEntry('src/server.ts').Open(); $st.Write($new, 0, $new.Length); $st.Dispose()
+{ind}                  }} finally {{ $a.Dispose() }}
+{ind}                  Write-Host "Frozen package with src/server.ts swapped (robots.txt only): SHA-256 $((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower())"
+{ind}                displayName: "Swap src/server.ts in the frozen package (robots.txt only)"
+{ind}              # Asynchronous: on the Free plan, unpacking takes longer than one
+{ind}              # request may wait (#20261122.1 timed out after 600 seconds).
+{ind}              - pwsh: |
+{ind}                  {FAIL_FAST}
+{ind}                  $scm = 'https://{app}.scm.azurewebsites.net'
+{ind}                  $token = az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv
+{ind}                  $h = @{{ Authorization = "Bearer $token" }}
+{ind}                  $before = (Invoke-RestMethod -Uri "$scm/api/deployments/latest" -Headers $h -TimeoutSec 120).id
+{ind}                  Invoke-WebRequest -Method Post -Uri "$scm/api/publish?type=zip&async=true" -Headers $h -InFile "$(Pipeline.Workspace)/frozen-package/review-app.zip" -ContentType 'application/zip' -TimeoutSec 900 | Out-Null
+{ind}                  $deadline = (Get-Date).AddMinutes(30)
+{ind}                  do {{
+{ind}                      Start-Sleep -Seconds 20
+{ind}                      $d = Invoke-RestMethod -Uri "$scm/api/deployments/latest" -Headers $h -TimeoutSec 120
+{ind}                      Write-Host "Deployment $($d.id): status $($d.status), complete $($d.complete)"
+{ind}                  }} until (($d.id -ne $before -and $d.complete) -or (Get-Date) -gt $deadline)
+{ind}                  if ($d.id -eq $before -or $d.status -ne 4) {{ Write-Host "##vso[task.logissue type=error]The deployment did not succeed (latest $($d.id), status $($d.status))."; exit 1 }}
+{ind}                  Write-Host "Deployed the frozen package, robots.txt only, to {app} ({rg})."
+{ind}                displayName: "Deploy the package (asynchronous, then wait for it)"
+{ind}              - pwsh: |
+{ind}                  $site = 'https://{app}.azurewebsites.net'
+{ind}                  $want = "User-agent: LinkedInBot`nAllow: /`n`nUser-agent: *`nDisallow: /`n"
+{ind}                  $deadline = (Get-Date).AddMinutes(10)
+{ind}                  do {{
+{ind}                      Start-Sleep -Seconds 15
+{ind}                      try {{ $r = Invoke-WebRequest -Uri "$site/robots.txt" -TimeoutSec 120 }} catch {{ $r = $null }}
+{ind}                  }} until (($r -and $r.Content -eq $want) -or (Get-Date) -gt $deadline)
+{ind}                  if (-not $r -or $r.Content -ne $want) {{ Write-Host "##vso[task.logissue type=error]robots.txt is not the new one."; exit 1 }}
+{ind}                  $id = "$($r.Headers['X-Build-Id'])"
+{ind}                  if ($id -ne '20261031.6-cae1dbc') {{ Write-Host "##vso[task.logissue type=error]X-Build-Id is $id, not the frozen package's 20261031.6-cae1dbc."; exit 1 }}
+{ind}                  foreach ($p in '/', '/site/index.html', '/posture') {{
+{ind}                      $c = (Invoke-WebRequest -Uri "$site$p" -TimeoutSec 120 -SkipHttpErrorCheck).StatusCode
+{ind}                      if ($c -ne 200) {{ Write-Host "##vso[task.logissue type=error]$p answered $c."; exit 1 }}
+{ind}                  }}
+{ind}                  Write-Host "Live: robots.txt allows LinkedInBot; build ID still 20261031.6-cae1dbc; /, /site/index.html and /posture answer 200."
+{ind}                displayName: "Check the live site: new robots.txt, same frozen build"
 '''
 
 
@@ -1769,9 +1842,8 @@ def deploy_review_app_dr_stage(ind):
 # (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
 out += '\n' + plan_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', ['PlanTest', 'ApplyTest'], after('Test'), ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
 out += '\n' + apply_stage('Prod', 'Prod', 'prodDir', 'prod.tfstate', 'production', 'manual approval gate', ind=ind, home='wus', secrets=True, env=ADMIN_ENV, groups=[CONTACTS_GROUP])
-# The review app, built and deployed again from the PC (owner, 2026-11-22).
-out += build_review_app_stage(ind).rstrip(chr(10)) + chr(10)
-out += deploy_review_app_prod_stage(ind).rstrip(chr(10)) + chr(10)
+# The frozen package, robots.txt only (owner, 2026-11-22).
+out += deploy_frozen_package_stage(ind).rstrip(chr(10)) + chr(10)
 # Prod's six matters (PR 07-7b): loaded after the approved apply, every
 # hold proven by an overwrite Azure must refuse.
 # (Burn-down BD-A, owner 2026-10-31: stage removed - what it worked on is destroyed, and the site is frozen in its package.)
