@@ -63,9 +63,15 @@ variable "integration_subnet_id" {
 }
 
 variable "agent_subnet_id" {
-  description = "The pipeline agents' subnet in the app's region: admitted to the main site (smoke test) and the deployment site (deploys). null since the teardown (2026-10-31): no agent rules, and the deployment site admits no one."
+  description = "The pipeline agents' subnet in the app's region: admitted to the main site (smoke test) and the deployment site (deploys). null since the teardown (2026-10-31): no agent rules; the deployment site admits no one, or the owner's address alone with scm_admin_access."
   type        = string
   default     = null
+}
+
+variable "scm_admin_access" {
+  description = "true admits the owner's address (admin_ip_address) to the deployment (SCM) site: the PC agent deploys the app since the teardown destroyed the agent subnets (2026-11-22). Prod only."
+  type        = bool
+  default     = false
 }
 
 variable "public_access" {

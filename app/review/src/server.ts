@@ -34,6 +34,12 @@ const SANDBOXED = new Set<AuditEvent>(['document.coded', 'production.built', 'pr
 
 const CSS = readFileSync(fileURLToPath(new URL('../static/app.css', import.meta.url)), 'utf8');
 
+// The showcase's robots.txt: shared by link, not by search (design section
+// 7) - except LinkedIn's crawler, which fetches a shared link's page to
+// build its preview card (owner, 2026-11-22). Every response still carries
+// X-Robots-Tag noindex, so nothing it reads is indexed.
+const ROBOTS ='User-agent: LinkedInBot\nAllow: /\n\nUser-agent: *\nDisallow: /\n';
+
 // Every response: no scripts, no framing, no caching of client data, HTTPS
 // only, and the build that answered (the smoke test checks it).
 function baseHeaders(buildId: string): Record<string, string> {
@@ -180,7 +186,7 @@ export function createReviewServer({ config, matters, store = new MemoryStore(),
     const wait = limiter?.take(clientAddress(req), method === 'POST');
     if (wait !== undefined) return send(res, 429, 'text/plain', 'Too many requests: slow down and try again shortly.', { 'Retry-After': String(wait) });
     if (config.showcase && method === 'GET' && path === '/robots.txt') {
-      return send(res, 200, 'text/plain', 'User-agent: *\nDisallow: /\n');
+      return send(res, 200, 'text/plain', ROBOTS);
     }
     if (method === 'GET' && path === '/static/app.css') {
       send(res, 200, 'text/css; charset=utf-8', CSS, { 'Cache-Control': 'public, max-age=3600' });

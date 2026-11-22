@@ -119,10 +119,12 @@ module "web" {
   # door: false here (docs/operations.md).
   public_access = true
 
-  # No agent rules (BD-A): the agent VNets are destroyed, and nothing
-  # deploys to the app any more - the deployment site admits no one.
+  # No agent rules (BD-A): the agent VNets are destroyed. The PC agent
+  # deploys the app (owner, 2026-11-22), so the deployment site admits the
+  # owner's address alone.
   agent_subnet_id  = null
   admin_ip_address = var.admin_ip_address
+  scm_admin_access = true
 }
 
 # Burn-down BD-D (owner 2026-11-01): Traffic Analytics' own data collection rule and

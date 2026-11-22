@@ -31,6 +31,11 @@ interface LayoutOptions {
 const SHOWCASE_BANNER =
   'Public showcase: this is the real platform. Your coding and productions stay in your own sandbox and are gone when you sign out. DW Security Services is fictional and not affiliated with any real company of a similar name.';
 
+// The preview card of a shared link (Open Graph: LinkedIn and the like;
+// owner, 2026-11-22). Showcase only. No image, so no og:image.
+const SHOWCASE_DESCRIPTION =
+  'A fictional eDiscovery provider on a real Azure platform: built only as Terraform code through pull requests, governed by Azure Policy, and documented control by control.';
+
 const DR_BANNERS: Record<DrMode, string> = {
   off: '',
   drill: 'Disaster-recovery drill: productions and links are off; nothing is written to storage.',
@@ -59,13 +64,21 @@ export function layout({ title, body, persona, drMode, showcase, strip }: Layout
     : '';
   const drill = drMode === 'off' ? '' : `<div class="drill">${DR_BANNERS[drMode]}</div>`;
   const sandbox = showcase ? `<div class="synthetic">${esc(SHOWCASE_BANNER)}</div>` : '';
+  const preview = showcase
+    ? `<meta name="description" content="${esc(SHOWCASE_DESCRIPTION)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DW Review">
+<meta property="og:title" content="${esc(title)} - DW Review">
+<meta property="og:description" content="${esc(SHOWCASE_DESCRIPTION)}">
+`
+    : '';
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} - DW Review</title>
-<link rel="stylesheet" href="/static/app.css">
+${preview}<link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <div class="synthetic">Synthetic data, simulated accounts: a DW Security Services lab. Every person, company, case and number here is fictional.</div>

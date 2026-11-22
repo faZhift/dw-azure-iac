@@ -2265,6 +2265,262 @@ stages:
                           Write-Host "${vault}: every secret is declared in terraform/environments/prod-secrets.json or written by Terraform."
                       }
                     displayName: "Does the vault hold any undeclared secret? (R2)"
+    # -------------------------------------------------------------------
+    # Build and test the review app (app/review): npm ci from the lockfile
+    # (every package pinned by hash; install scripts off), npm audit of
+    # the runtime packages, the type check, the tests - the ethical-wall
+    # test among them: every persona against every document of every
+    # matter - then the package, with its build ID inside. Azure access
+    # only to read the showcase's frozen content (wind-down W-2, below).
+    # With it, for the audit workspace (PR 07-8e): the
+    # compliance site Validate built from this commit, prod's matter
+    # register, and the tests' results (evidence/tests.json). Also for the
+    # DR app (PR 07-9), so on the region-less pool: Canada Central's on a
+    # DR-only run, when West US is down.
+    # Back since 2026-11-22 (owner: LinkedIn link previews), on the PC
+    # agent as the owner - the pools are gone (BD-B) - and only when the
+    # app itself changed (Detect Changes' reviewapp flag).
+    # -------------------------------------------------------------------
+    - stage: BuildReviewApp
+      displayName: "Build and test the review app"
+      dependsOn:
+        - Validate
+        - DetectChanges
+      condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['Detect.flags.reviewapp'], 'true'))
+      pool:
+        ${{ if parameters.runOnPc }}:
+          name: "local-pc"
+        ${{ elseif parameters.drOnly }}:
+          name: "mdp-iaclab-cicd-cnc"
+        ${{ else }}:
+          name: "mdp-iaclab-cicd-wus"
+      jobs:
+        - job: Build
+          steps:
+            - checkout: self
+              fetchDepth: 1
+            - bash: bash scripts/toolchain/install-toolchain.sh
+              displayName: "Install the pinned toolchain (pools only)"
+              condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+            - bash: |
+                set -euo pipefail
+                az login --identity --client-id "$PIPELINE_CLIENT_ID" --output none
+                az account set --subscription "00000000-0000-0000-0000-000000000000"
+                tenant=$(az account show --query tenantId --output tsv)
+                # Terraform (providers and state backend) signs in as the same
+                # managed identity; these become environment variables of the
+                # job's later steps.
+                echo "##vso[task.setvariable variable=ARM_USE_MSI]true"
+                echo "##vso[task.setvariable variable=ARM_CLIENT_ID]$PIPELINE_CLIENT_ID"
+                echo "##vso[task.setvariable variable=ARM_SUBSCRIPTION_ID]00000000-0000-0000-0000-000000000000"
+                echo "##vso[task.setvariable variable=ARM_TENANT_ID]$tenant"
+                echo "Signed in as the pipeline identity, client ID $PIPELINE_CLIENT_ID."
+              displayName: "Sign in as the pipeline identity (pools only)"
+              condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+              env:
+                ${{ if parameters.drOnly }}:
+                  PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000007
+                ${{ else }}:
+                  PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000008
+            - pwsh: |
+                $PSNativeCommandUseErrorActionPreference = $true
+                $dir = Join-Path '$(Agent.ToolsDirectory)' 'node-v24.21.0-win-x64'
+                if (-not (Test-Path -LiteralPath (Join-Path $dir 'node.exe'))) {
+                    $zip = Join-Path '$(Agent.TempDirectory)' 'node-v24.21.0-win-x64.zip'
+                    Invoke-WebRequest -Uri 'https://nodejs.org/dist/v24.21.0/node-v24.21.0-win-x64.zip' -OutFile $zip
+                    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+                    if ($hash -ne '158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541') { Write-Host "##vso[task.logissue type=error]Node.js 24.21.0: SHA-256 $hash is not the pinned 158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541."; exit 1 }
+                    Expand-Archive -LiteralPath $zip -DestinationPath '$(Agent.ToolsDirectory)' -Force
+                    Remove-Item -LiteralPath $zip
+                }
+                Write-Host "##vso[task.prependpath]$dir"
+                Write-Host "Node.js $(& (Join-Path $dir 'node.exe') --version) from $dir."
+              displayName: "Node.js 24.21.0 (PC only; pinned, SHA-256 checked)"
+              condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
+            - pwsh: |
+                $PSNativeCommandUseErrorActionPreference = $true
+                Set-Location app/review
+                npm ci --ignore-scripts --no-audit --no-fund
+                npm audit --omit=dev --audit-level=high
+                npm run typecheck
+                New-Item -ItemType Directory -Force test-results | Out-Null
+                npm run test:evidence
+              displayName: "Build and test the review app (type check, tests, ethical-wall test)"
+            - download: current
+              artifact: compliance-site-public
+              displayName: "Download the compliance site's public edition (Validate, this commit)"
+            - pwsh: |
+                $PSNativeCommandUseErrorActionPreference = $true
+                # Wind-down W-2 (ADR-0016): the showcase's final content, so the
+                # app reads no storage. From this region's write-once evidence
+                # account (the pool's identity has a data role on public-showcase;
+                # its firewall admits this region's agents): every posture file up
+                # to the pinned one, and the pinned public edition with its
+                # manifest - each file checked against the manifest's SHA-256, or
+                # no package. Pinned in app/review/frozen.json.
+                $pin = Get-Content -Raw -LiteralPath app/review/frozen.json | ConvertFrom-Json
+                $region = if ('${{ parameters.drOnly }}' -eq 'True') { 'cnc' } else { 'wus' }
+                $account = $pin.accounts.$region
+                $ctr = $pin.container
+                $dir = "$(Agent.TempDirectory)/frozen"
+                New-Item -ItemType Directory -Force "$dir/posture", "$dir/site" | Out-Null
+                function Order([string] $n) { if ($n -match '(\d{4}-\d\d-\d\d)-build(\d+)') { '{0}-{1:D9}' -f $Matches[1], [int]$Matches[2] } else { '' } }
+                $names = @(az storage blob list --auth-mode login --account-name $account --container-name $ctr --prefix posture/ --query "[].name" -o tsv --only-show-errors) | Where-Object { $_ -like '*.json' }
+                if ($names -notcontains $pin.posture) { Write-Host "##vso[task.logissue type=error]$($pin.posture) is not in $account/$ctr."; exit 1 }
+                $keep = @($names | Where-Object { (Order $_) -le (Order $pin.posture) })
+                foreach ($n in $keep) { az storage blob download --auth-mode login --account-name $account --container-name $ctr --name $n --file "$dir/$n" --no-progress --only-show-errors -o none }
+                $snap = $pin.snapshot
+                az storage blob download --auth-mode login --account-name $account --container-name $ctr --name "site/$snap.json" --file "$dir/site/$snap.json" --no-progress --only-show-errors -o none
+                az storage blob download-batch --auth-mode login --account-name $account --source $ctr --pattern "site/$snap/*" --destination $dir --no-progress --only-show-errors -o none
+                $manifest = Get-Content -Raw -LiteralPath "$dir/site/$snap.json" | ConvertFrom-Json
+                if ($manifest.edition -ne 'public' -or $manifest.snapshot -ne $snap) { Write-Host "##vso[task.logissue type=error]site/$snap.json is not the public edition $snap."; exit 1 }
+                foreach ($f in $manifest.files) {
+                    $file = Join-Path "$dir/site/$snap" $f.path
+                    if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower() -ne $f.sha256.ToLower()) {
+                        Write-Host "##vso[task.logissue type=error]site/$snap/$($f.path) is missing or does not match its manifest."; exit 1
+                    }
+                }
+                $extra = @(Get-ChildItem -LiteralPath "$dir/site/$snap" -Recurse -File).Count - @($manifest.files).Count
+                if ($extra -ne 0) { Write-Host "##vso[task.logissue type=error]site/$snap has $extra file(s) its manifest does not list."; exit 1 }
+                Write-Host "Frozen showcase from $account/${ctr}: $($keep.Count) posture file(s), the newest $($pin.posture) (SHA-256 $((Get-FileHash -LiteralPath "$dir/$($pin.posture)" -Algorithm SHA256).Hash.ToLower())); public edition $snap, $(@($manifest.files).Count) files, each matching its manifest (manifest SHA-256 $((Get-FileHash -LiteralPath "$dir/site/$snap.json" -Algorithm SHA256).Hash.ToLower()))."
+              displayName: "Copy the showcase's frozen content from the write-once evidence (wind-down W-2)"
+            - pwsh: |
+                $PSNativeCommandUseErrorActionPreference = $true
+                # What runs on App Service: the server, its stylesheet, the
+                # bundled synthetic matters (their metadata and SHA-256s; test's
+                # STORE=memory also serves their text), the runtime packages
+                # (installed from the lockfile, no development tools, no install
+                # scripts) and the build ID. For the audit workspace: the compliance
+                # site's PUBLIC edition (showcase S-3a: anyone may be the auditor
+                # persona once the site is open; the private edition stays the
+                # audit record in the evidence snapshots), the matter register and
+                # the tests' results.
+                $stage = "$(Agent.TempDirectory)/review-app"
+                New-Item -ItemType Directory -Force "$stage/data", "$stage/evidence" | Out-Null
+                Copy-Item -Recurse app/review/src, app/review/static, app/review/package.json, app/review/package-lock.json $stage
+                Copy-Item -Recurse app/review/data/matters "$stage/data/matters"
+                Copy-Item -Recurse "$(Pipeline.Workspace)/compliance-site-public" "$stage/site"
+                Copy-Item -Recurse "$(Agent.TempDirectory)/frozen" "$stage/frozen"
+                Copy-Item -LiteralPath terraform/environments/prod-matters.json -Destination "$stage/register.json"
+                Copy-Item -LiteralPath app/review/test-results/tests.json -Destination "$stage/evidence/tests.json"
+                Push-Location $stage
+                npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+                Pop-Location
+                $build = '$(Build.BuildNumber)-' + '$(Build.SourceVersion)'.Substring(0, 7)
+                # Named parameters: "Set-Content -NoNewline <path> <value>" binds them
+                # differently and silently writes another file (deploy #20261020.3).
+                Set-Content -LiteralPath "$stage/build-id.txt" -Value $build -NoNewline
+                $out = "$(Build.ArtifactStagingDirectory)/review-app"
+                New-Item -ItemType Directory -Force $out | Out-Null
+                # .NET's zip, not Compress-Archive: entry names with forward slashes
+                # on any OS (App Service runs Linux; the package is built on the PC).
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                [IO.Compression.ZipFile]::CreateFromDirectory($stage, "$out/review-app.zip")
+                Set-Content -LiteralPath "$out/build-id.txt" -Value $build -NoNewline
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $zip = [IO.Compression.ZipFile]::OpenRead("$out/review-app.zip")
+                $entries = @($zip.Entries.FullName)
+                $zip.Dispose()
+                if (-not ($entries -contains 'build-id.txt') -or -not (Test-Path "$out/build-id.txt")) { Write-Host "##vso[task.logissue type=error]build-id.txt missing from the package or the artifact."; exit 1 }
+                $pin = Get-Content -Raw -LiteralPath app/review/frozen.json | ConvertFrom-Json
+                foreach ($need in 'site/index.html', 'register.json', 'evidence/tests.json', "frozen/$($pin.posture)", "frozen/site/$($pin.snapshot).json", "frozen/site/$($pin.snapshot)/index.html") {
+                    if ($entries -notcontains $need) { Write-Host "##vso[task.logissue type=error]$need missing from the package (the audit workspace needs it)."; exit 1 }
+                }
+                Write-Host "Package $build, SHA-256 $((Get-FileHash -Algorithm SHA256 "$out/review-app.zip").Hash.ToLower())"
+              displayName: "Package the review app"
+            - publish: "$(Build.ArtifactStagingDirectory)/review-app"
+              artifact: review-app
+              displayName: "Publish the package as a pipeline artifact"
+
+    # -------------------------------------------------------------------
+    # Deploy the review app (prod): ALWAYS behind the owner's approval (a
+    # deployment job in the production environment, owner 2026-10-20) -
+    # even when Apply Prod had nothing to change - and only when the app
+    # itself changed (Detect Changes' reviewapp flag), after dev's
+    # integration tests passed with the same package (and, until wind-down
+    # W-4, test's smoke test).
+    # In order: the package (OneDeploy, the pipeline identity's token),
+    # the smoke test from the agent subnet.
+    # Since 2026-11-22 (back after BD-A, owner: LinkedIn link previews): on
+    # the PC agent as the owner, the deployment site admitting the owner's
+    # address (scm_admin_access); after Build, as dev's integration tests
+    # went with dev's database. No approval: the teardown removed it. (Prod's migrations and the apps'
+    # database users ran first until wind-down W-7 removed the database.)
+    # -------------------------------------------------------------------
+    - stage: DeployReviewAppProd
+      displayName: "Deploy the review app (prod)"
+      dependsOn:
+        - DetectChanges
+        - PlanProd
+        - ApplyProd
+        - BuildReviewApp
+      condition: and(not(canceled()), notIn(variables['Build.Reason'], 'PullRequest', 'Schedule'), eq(dependencies.DetectChanges.outputs['Detect.flags.reviewapp'], 'true'), eq(dependencies.PlanProd.result, 'Succeeded'), in(dependencies.ApplyProd.result, 'Succeeded', 'Skipped'), eq(dependencies.BuildReviewApp.result, 'Succeeded'))
+      pool:
+        ${{ if parameters.runOnPc }}:
+          name: "local-pc"
+        ${{ else }}:
+          name: "mdp-iaclab-cicd-wus"
+      jobs:
+        - deployment: Deploy
+          environment: production
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+                    fetchDepth: 1
+                  - bash: bash scripts/toolchain/install-toolchain.sh
+                    displayName: "Install the pinned toolchain (pools only)"
+                    condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+                  - bash: |
+                      set -euo pipefail
+                      az login --identity --client-id "$PIPELINE_CLIENT_ID" --output none
+                      az account set --subscription "00000000-0000-0000-0000-000000000000"
+                      tenant=$(az account show --query tenantId --output tsv)
+                      # Terraform (providers and state backend) signs in as the same
+                      # managed identity; these become environment variables of the
+                      # job's later steps.
+                      echo "##vso[task.setvariable variable=ARM_USE_MSI]true"
+                      echo "##vso[task.setvariable variable=ARM_CLIENT_ID]$PIPELINE_CLIENT_ID"
+                      echo "##vso[task.setvariable variable=ARM_SUBSCRIPTION_ID]00000000-0000-0000-0000-000000000000"
+                      echo "##vso[task.setvariable variable=ARM_TENANT_ID]$tenant"
+                      echo "Signed in as the pipeline identity, client ID $PIPELINE_CLIENT_ID."
+                    displayName: "Sign in as the pipeline identity (pools only)"
+                    condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))
+                    env:
+                      PIPELINE_CLIENT_ID: 00000000-0000-0000-0000-000000000008
+                  - pwsh: |
+                      $PSNativeCommandUseErrorActionPreference = $true
+                      $dir = Join-Path '$(Agent.ToolsDirectory)' 'node-v24.21.0-win-x64'
+                      if (-not (Test-Path -LiteralPath (Join-Path $dir 'node.exe'))) {
+                          $zip = Join-Path '$(Agent.TempDirectory)' 'node-v24.21.0-win-x64.zip'
+                          Invoke-WebRequest -Uri 'https://nodejs.org/dist/v24.21.0/node-v24.21.0-win-x64.zip' -OutFile $zip
+                          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+                          if ($hash -ne '158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541') { Write-Host "##vso[task.logissue type=error]Node.js 24.21.0: SHA-256 $hash is not the pinned 158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541."; exit 1 }
+                          Expand-Archive -LiteralPath $zip -DestinationPath '$(Agent.ToolsDirectory)' -Force
+                          Remove-Item -LiteralPath $zip
+                      }
+                      Write-Host "##vso[task.prependpath]$dir"
+                      Write-Host "Node.js $(& (Join-Path $dir 'node.exe') --version) from $dir."
+                    displayName: "Node.js 24.21.0 (PC only; pinned, SHA-256 checked)"
+                    condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
+                  - download: current
+                    artifact: review-app
+                  - pwsh: |
+                      $PSNativeCommandUseErrorActionPreference = $true
+                      $zip = "$(Pipeline.Workspace)/review-app/review-app.zip"
+                      $token = az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv
+                      Invoke-RestMethod -Method Post -Uri "https://app-iaclab-review-prod-wus.scm.azurewebsites.net/api/publish?type=zip" -Headers @{ Authorization = "Bearer $token" } -InFile $zip -ContentType 'application/zip' -TimeoutSec 600 | Out-Null
+                      Write-Host "Deployed $(Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") to app-iaclab-review-prod-wus (rg-iaclab-prod-wus)."
+                    displayName: "Deploy the review app"
+                  # Signs in as each reviewer and opens a document, from the agent
+                  # subnet. No --live-holds since wind-down W-3: the app reads no
+                  # storage now (STORE=memory), so it has no holds of Azure's to show.
+                  - pwsh: |
+                      node app/review/scripts/smoke.ts "https://app-iaclab-review-prod-wus.azurewebsites.net" (Get-Content "$(Pipeline.Workspace)/review-app/build-id.txt") --showcase
+                      exit $LASTEXITCODE
+                    displayName: "Smoke test the review app"
+
   # ---------------------------------------------------------------------
   # Canada Central chain: shared/cnc (Network Watcher), then prod-dr, the
   # pre-staged Disaster Recovery copy of prod. Independent of West US:
