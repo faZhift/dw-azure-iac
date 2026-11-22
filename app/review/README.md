@@ -127,10 +127,8 @@ be public. Since S-5 (2026-10-29) prod is open to anyone (the web module's
   app from public addresses too. Addresses are kept hashed, in memory, at
   most 10,000.
 - **`X-Robots-Tag: noindex, nofollow`** on every response and a
-  `robots.txt` that disallows everything but LinkedIn's crawler
-  (`LinkedInBot`, owner 2026-11-22), which reads a shared link's page to
-  build its preview card: shared by link, not by search. Every page
-  carries the card's Open Graph tags (title and description, no image).
+  `robots.txt` that disallows everything but `LinkedInBot` (2026-11-22): shared
+  by link, not by search.
 - **A banner** on every page: the real platform, your changes stay in your
   sandbox, a fictional company not affiliated with any real one.
 
